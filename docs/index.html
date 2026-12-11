@@ -65,7 +65,33 @@ h1:has(+.sample){margin-bottom:8px}.sample{font-size:15px;color:var(--mut);margi
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
 .calg{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start}
 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:16px;margin:0 0 20px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:16px;margin:0 0 20px}
+.av{--c:#8e8e93;display:inline-grid;place-items:center;flex:none;width:28px;height:28px;border-radius:50%;font-size:11px;font-weight:600;letter-spacing:0;line-height:1;background:color-mix(in srgb,var(--c) 18%,var(--card));color:color-mix(in srgb,var(--c) 62%,var(--ink))}
+.av.c{border-radius:8px}.av.lg{width:36px;height:36px;font-size:13px}
+.nm{display:inline-flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}.nm>span:last-child{overflow:hidden;text-overflow:ellipsis}
+button.kpi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;justify-content:stretch;text-align:left;min-height:0;padding:18px 20px;border-radius:var(--r);background:var(--card);color:var(--ink);box-shadow:var(--shadow);border:1.5px solid light-dark(transparent,var(--line));transition:border-color .15s var(--ease),box-shadow .15s var(--ease),transform .1s var(--ease)}
+button.kpi:hover{background:var(--card);border-color:color-mix(in srgb,var(--c) 45%,transparent)}
+button.kpi[aria-pressed=true]{border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 18%,transparent)}
+button.kpi b{display:block;font-size:clamp(34px,3.4vw,44px);font-weight:600;letter-spacing:-.035em;line-height:1.05;font-variant-numeric:tabular-nums}
+button.kpi .lb{grid-column:1;font-size:14px;font-weight:500}button.kpi .sb{grid-column:1;font-size:12px;color:var(--mut)}
+button.kpi .rg{grid-column:2;grid-row:1/4;width:60px;height:60px}
+.rg circle{fill:none;stroke-width:6}.rg .tr{stroke:var(--fill)}.rg .ar{stroke:var(--c);stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%}
+.rg.an .ar{animation:rg .8s var(--ease)}@keyframes rg{from{stroke-dashoffset:var(--len)}}
+.rg text{font:600 13px var(--font);fill:var(--ink);text-anchor:middle;dominant-baseline:central;font-variant-numeric:tabular-nums}
+.dt{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px}.dt h2{margin:0}
+.chipx{display:inline-flex;align-items:center;gap:6px;padding:3px 4px 3px 4px;border-radius:99px;background:var(--fill);font-size:13px;font-weight:500}
+.chipx button{min-height:28px;width:28px;padding:0;border-radius:50%;background:transparent;color:var(--mut);font-size:16px}.chipx button:hover{background:var(--fill-h);color:var(--ink)}
+button.pr{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 2em;gap:12px;align-items:center;justify-content:stretch;width:100%;text-align:left;min-height:48px;padding:6px 10px;margin:2px -10px;width:calc(100% + 20px);border-radius:12px;background:transparent;color:var(--ink);font-size:15px}
+button.pr:hover{background:var(--fill)}button.pr[aria-pressed=true]{background:var(--fill-h)}
+button.pr .t{height:10px;border-radius:99px;background:var(--fill);display:flex;overflow:hidden;gap:2px}button.pr .t i{display:block;height:100%;border-radius:99px}
+button.pr .n{text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
+i.hat{background:repeating-linear-gradient(135deg,var(--red) 0 4px,color-mix(in srgb,var(--red) 55%,var(--card)) 4px 8px)!important}
+.pipe{display:flex;gap:3px;height:16px;margin:4px 0 14px}.pipe i{display:block;min-width:14px;border-radius:99px;background:var(--c);cursor:pointer;transition:opacity .15s,transform .15s}
+.pipe.sel i{opacity:.35}.pipe.sel i.on{opacity:1;transform:scaleY(1.25)}
+.chips2{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+button.cs{min-height:36px;padding:0 14px 0 10px;background:var(--fill);color:var(--ink);font-size:14px}button.cs:hover{background:var(--fill-h)}
+button.cs::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}button.cs[aria-pressed=true]{background:var(--card);box-shadow:0 0 0 2px var(--c)}
+button.cs b{font-variant-numeric:tabular-nums}
 .fig1{background:var(--card);border-radius:var(--r);padding:20px 22px;box-shadow:var(--shadow);border:1px solid light-dark(transparent,var(--line))}
 .fig1 b{display:block;font-size:clamp(34px,4vw,44px);font-weight:600;letter-spacing:-.035em;line-height:1.05;font-variant-numeric:tabular-nums;margin-bottom:4px}.fig1.late b{color:var(--red)}
 .fig1 span{font-size:13px;color:var(--mut);font-weight:500}
@@ -110,7 +136,7 @@ button[disabled]{opacity:.45;cursor:progress;transform:none}
 .err{background:light-dark(#fff1f0,rgba(255,69,58,.14));color:var(--red);padding:12px 16px;border-radius:var(--r2);margin:12px 0;font-size:14px}
 .load{height:3px;border-radius:99px;background:linear-gradient(90deg,transparent,var(--accent),transparent) var(--fill);background-size:40% 100%;background-repeat:no-repeat;animation:sl 1.1s var(--ease) infinite;margin:12px 0}
 @keyframes sl{from{background-position:-40% 0}to{background-position:140% 0}}
-@media(prefers-reduced-motion:reduce){*,.load{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){*,.load,.rg .ar{animation:none!important;transition:none!important}}
 .bars .b{display:grid;grid-template-columns:8em minmax(0,1fr) 2.5em;gap:12px;align-items:center;margin:12px 0}
 .bars .t{height:8px;border-radius:99px;background:var(--fill);display:flex;overflow:hidden;gap:2px}
 .bars .t i{display:block;height:100%;border-radius:99px}.bars .n{text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
@@ -140,7 +166,7 @@ footer{--g:max(3vw,20px);border-top:1px solid var(--line);padding:20px 0 28px;wi
 pre.cap{white-space:pre-wrap;font:15px/1.5 var(--font);background:var(--well);border-radius:12px;padding:14px 16px;margin:0}
 @media(max-width:1180px){.g3{grid-template-columns:1fr}}
 @media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.side{position:fixed;left:0;top:0;bottom:0;width:min(288px,86vw);transform:translateX(-100%);transition:transform .25s var(--ease),visibility .25s;visibility:hidden}.app.open .side{transform:none;visibility:visible;box-shadow:0 0 40px rgba(0,0,0,.2)}.app.open .scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:15}.menu{display:inline-flex}main{padding-top:60px}}
-@media(max-width:640px){.pico{width:40px;height:40px;border-radius:11px}.pico svg{width:22px;height:22px}.g2{grid-template-columns:1fr}.panel{padding:18px;border-radius:16px}.figs{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.fig1{padding:16px}.cal{gap:3px}.cal .d{min-height:56px;padding:3px;border-radius:8px}.cal .ci{font-size:0;height:6px;padding:0;border-radius:99px;background:var(--c)}.bars .b{grid-template-columns:6em minmax(0,1fr) 2em}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}.stack tbody tr:last-child{border-bottom:0}.stack td{border:0;padding:3px 0;display:flex;justify-content:space-between;align-items:center;gap:12px}.stack td::before{content:attr(data-l);color:var(--mut);font-size:13px}.stack select{width:auto}dl.kv{grid-template-columns:1fr;gap:2px}dl.kv dd{margin-bottom:8px}}
+@media(max-width:640px){button.kpi{padding:14px;gap:2px 8px}button.kpi .rg{width:38px;height:38px}.rg text{display:none}button.kpi .lb{font-size:13px}.pico{width:40px;height:40px;border-radius:11px}.pico svg{width:22px;height:22px}.g2{grid-template-columns:1fr}.panel{padding:18px;border-radius:16px}.figs{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.fig1{padding:16px}.cal{gap:3px}.cal .d{min-height:56px;padding:3px;border-radius:8px}.cal .ci{font-size:0;height:6px;padding:0;border-radius:99px;background:var(--c)}.bars .b{grid-template-columns:6em minmax(0,1fr) 2em}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}.stack tbody tr:last-child{border-bottom:0}.stack td{border:0;padding:3px 0;display:flex;justify-content:space-between;align-items:center;gap:12px}.stack td::before{content:attr(data-l);color:var(--mut);font-size:13px}.stack select{width:auto}dl.kv{grid-template-columns:1fr;gap:2px}dl.kv dd{margin-bottom:8px}}
 </style>
 </head>
 <body>
@@ -194,6 +220,10 @@ const save=()=>{try{localStorage.setItem('narta-site-v2',JSON.stringify(S))}catc
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=s=>document.querySelector(s);
 const uname=id=>USERS.find(u=>u.id===id)?.n||'—';
+const AVC=['#0071e3','#5856d6','#ff9500','#34c759','#ff2d55','#af52de','#30b0c7','#8e8e93'];
+const ini=n=>{const w=String(n).trim().split(/\s+/);return(w.length>1?w[0][0]+w[1][0]:w[0].slice(0,1)).toUpperCase()};
+const av=(n,k)=>`<span class="av${k==='c'?' c':''}" style="--c:${AVC[[...String(n)].reduce((a,c)=>a+c.charCodeAt(0),0)%AVC.length]}" aria-hidden="true">${esc(ini(n))}</span>`;
+const nm=(n,k)=>`<span class="nm">${av(n,k)}<span>${esc(n)}</span></span>`;
 const P=id=>S.proj.find(p=>p.id===id);
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2800)};
 const fmt=d=>{const[y,m,dd]=d.split('-').map(Number);return new Date(y,m-1,dd).toLocaleDateString('id-ID',{day:'numeric',month:'short'})};
@@ -218,20 +248,37 @@ function nav(){const mine=S.tasks.filter(t=>t.u===S.user&&t.st!=='selesai').leng
  <div class="sec">Ruang kerja</div>${['dashboard','tugas','lead','proyek','konten','laporan'].map(link).join('')}
  <div class="sec">Agency</div>${[['NRT','Studio Narta','#5856d6'],['WPB','WP Build','#ff9500']].map(([k,v,c])=>`<a href="#proyek" data-k="${v.toLowerCase()}" data-ag="${k}" class="${view==='proyek'&&!sel&&window._f===k?'on':''}" style="--c:${c}"><span class="dot"></span><span>${v}</span></a>`).join('')}
  <div class="sec">Tentang</div>${link('ai')}
- <div class="foot"><label for="usr">Masuk sebagai</label><div class="row2">${LOGO.replace('<svg','<svg style="width:28px;height:28px;flex:none"')}<select id="usr" aria-label="Pengguna">${USERS.map(u=>`<option value="${u.id}" ${u.id===S.user?'selected':''}>${u.n} · ${u.a}</option>`).join('')}</select>${themeBtn()}</div></div>`;
+ <div class="foot"><label for="usr">Masuk sebagai</label><div class="row2">${av(uname(S.user))}<select id="usr" aria-label="Pengguna">${USERS.map(u=>`<option value="${u.id}" ${u.id===S.user?'selected':''}>${u.n} · ${u.a}</option>`).join('')}</select>${themeBtn()}</div></div>`;
  $('#menu').innerHTML=SVG(UI.panel);
 }
 
-function dashboard(){const lt=S.tasks.filter(late).sort((a,b)=>a.due<b.due?-1:1);const nodp=S.proj.filter(p=>!p.dp&&!['batal','selesai'].includes(p.st));const week=addD(TODAY,7);
- const soon=S.tasks.filter(t=>t.st!=='selesai'&&t.due>=TODAY&&t.due<=week);const newL=S.leads.filter(l=>l.st==='baru');
- const rev=S.content.filter(c=>['draf','review_klien','revisi'].includes(c.st)&&c.date>=TODAY&&c.date<=week);
- const load=USERS.map(u=>{const ts=S.tasks.filter(t=>t.u===u.id&&t.st!=='selesai');return{u,l:ts.filter(late).length,o:ts.filter(t=>!late(t)).length}});const mx=Math.max(1,...load.map(x=>x.l+x.o));
+let ringAnim=true;
+const DK={late:'Tugas terlambat',soon:'Tenggat 7 hari ke depan',nodp:'Proyek belum DP',lead:'Lead belum dihubungi',open:'Tugas terbuka'};
+const TASKK=['late','soon','open'];
+const ring=(v,t,len,an)=>{const C=2*Math.PI*24;const f=t?Math.min(1,v/t):0;return `<svg class="rg ${an?'an':''}" viewBox="0 0 60 60" aria-hidden="true" style="--len:${C.toFixed(1)}"><circle class="tr" cx="30" cy="30" r="24"/><circle class="ar" cx="30" cy="30" r="24" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C*(1-f)).toFixed(1)}"/><text x="30" y="30">${t?Math.round(f*100):0}%</text></svg>`};
+function dashboard(){const an=ringAnim;ringAnim=false;
+ const open=S.tasks.filter(t=>t.st!=='selesai');const lt=open.filter(late).sort((a,b)=>a.due<b.due?-1:1);const week=addD(TODAY,7);
+ const soon=open.filter(t=>t.due>=TODAY&&t.due<=week).sort((a,b)=>a.due<b.due?-1:1);
+ const act=S.proj.filter(p=>!['batal','selesai'].includes(p.st));const nodp=act.filter(p=>!p.dp);const newL=S.leads.filter(l=>l.st==='baru');
+ const load=USERS.map(u=>{const ts=open.filter(t=>t.u===u.id);return{u,l:ts.filter(late).length,o:ts.filter(t=>!late(t)).length}});const mx=Math.max(1,...load.map(x=>x.l+x.o));
+ const dk=DK[window._dk]?window._dk:'late';const dp=USERS.find(u=>u.id===window._dp)?window._dp:null;
+ const kp=[['late','Tugas terlambat',lt.length,open.length,'tugas terbuka','var(--red)'],['soon','Tenggat 7 hari ke depan',soon.length,open.length,'tugas terbuka','var(--accent)'],['nodp','Proyek belum DP',nodp.length,act.length,'proyek aktif','var(--orange)'],['lead','Lead belum dihubungi',newL.length,S.leads.length,'lead','var(--indigo)']];
+ const taskRows=ts=>ts.length?`<div class="scroll"><table class="stack"><thead><tr><th>Tenggat</th><th>Klien</th><th>Tugas</th><th>PIC</th></tr></thead><tbody>${ts.map(t=>`<tr class="click" data-p="${t.p}"><td data-l="Tenggat" class="${late(t)?'late':''}">${fmt(t.due)}</td><td data-l="Klien">${nm(P(t.p).client,'c')}</td><td data-l="Tugas">${esc(t.t)}</td><td data-l="PIC">${nm(uname(t.u))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Tidak ada.</p>';
+ let body;
+ if(TASKK.includes(dk)){const src=dk==='late'?lt:dk==='soon'?soon:open.slice().sort((a,b)=>a.due<b.due?-1:1);body=taskRows(dp?src.filter(t=>t.u===dp):src)}
+ else if(dk==='nodp')body=nodp.length?`<div class="scroll"><table class="stack"><thead><tr><th>Klien</th><th>Agency</th><th>Status</th><th>Tenggat</th></tr></thead><tbody>${nodp.map(x=>`<tr class="click" data-p="${x.id}"><td data-l="Klien">${nm(x.client,'c')}</td><td data-l="Agency"><span class="tag ${x.ag}">${x.ag}</span></td><td data-l="Status">${PSTAT[x.st]}</td><td data-l="Tenggat">${fmt(x.due)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Tidak ada.</p>';
+ else body=newL.length?`<div class="scroll"><table class="stack"><thead><tr><th>Klien</th><th>Agency</th><th>Layanan</th><th>Masuk</th></tr></thead><tbody>${newL.map(l=>`<tr><td data-l="Klien">${nm(l.client,'c')}</td><td data-l="Agency"><span class="tag ${l.ag}">${l.ag}</span></td><td data-l="Layanan">${esc(l.svc)}</td><td data-l="Masuk">${fmt(l.date)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Tidak ada.</p>';
+ const du=dp&&USERS.find(u=>u.id===dp);
+ const cm=TODAY.slice(0,7);const cs=S.content.filter(c=>c.date.startsWith(cm));const CK=['draf','review_klien','revisi','disetujui','terbit'];
+ const cc=window._dc&&CSTAT[window._dc]?window._dc:'review_klien';const cnt=k=>cs.filter(c=>c.st===k).length;
+ const clist=cs.filter(c=>c.st===cc).sort((a,b)=>a.date<b.date?-1:1);
  return `<div class="hero"><h1>Dashboard</h1></div>
- <div class="figs"><div class="fig1 late"><b>${lt.length}</b><span>Tugas terlambat</span></div><div class="fig1"><b>${soon.length}</b><span>Tenggat 7 hari ke depan</span></div><div class="fig1"><b>${nodp.length}</b><span>Proyek belum DP</span></div><div class="fig1"><b>${newL.length}</b><span>Lead belum dihubungi</span></div></div>
- <div class="g2"><div class="panel"><h2>Beban kerja per orang</h2><div class="legend"><span><i style="background:var(--red)"></i>Terlambat</span><span><i style="background:var(--accent)"></i>Terbuka</span></div><div class="bars">${load.map(x=>`<div class="b"><span>${x.u.n} <span class="muted">${x.u.a}</span></span><div class="t">${x.l?`<i style="width:${x.l/mx*100}%;background:var(--red)"></i>`:''}${x.o?`<i style="width:${x.o/mx*100}%;background:var(--accent)"></i>`:''}</div><span class="n">${x.l+x.o}</span></div>`).join('')}</div></div>
- <div class="panel"><h2>Tugas terlambat</h2>${lt.length?`<div class="scroll"><table class="stack"><thead><tr><th>Tenggat</th><th>Proyek</th><th>Tugas</th><th>PIC</th></tr></thead><tbody>${lt.map(t=>`<tr class="click" data-p="${t.p}"><td data-l="Tenggat" class="late">${fmt(t.due)}</td><td data-l="Proyek">${esc(P(t.p).client)}</td><td data-l="Tugas">${esc(t.t)}</td><td data-l="PIC">${uname(t.u)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Tidak ada. Bagus.</p>'}</div></div>
- <div class="g2"><div class="panel"><h2>Proyek belum DP</h2>${nodp.map(p=>`<p><span class="tag ${p.ag}">${p.ag}</span> <a href="#proyek" data-open="${p.id}">${esc(p.client)}</a> · ${PSTAT[p.st]}</p>`).join('')||'<p class="muted">Tidak ada.</p>'}</div>
- <div class="panel"><h2>Konten 7 hari ke depan belum disetujui</h2>${rev.map(c=>`<p>${fmt(c.date)} · ${esc(c.idea)} <span class="muted">${CSTAT[c.st]}</span></p>`).join('')||'<p class="muted">Tidak ada.</p>'}</div></div>`}
+ <div class="figs">${kp.map(([k,l,v,t,u,col])=>`<button class="kpi" data-kpi="${k}" aria-pressed="${dk===k}" aria-controls="dd" style="--c:${col}" title="${l}: ${v} dari ${t} ${u}"><b>${v}</b><span class="lb">${l}</span><span class="sb">dari ${t} ${u}</span>${ring(v,t,0,an)}</button>`).join('')}</div>
+ <div class="g2 calg"><div class="panel" id="dd"><div class="dt"><h2>${DK[dk]}</h2>${du?`<span class="chipx">${nm(du.n)}<button data-clr="1" aria-label="Hapus filter ${esc(du.n)}">×</button></span>`:''}</div>${body}</div>
+ <div class="panel"><h2>Beban kerja per orang</h2><div class="legend"><span><i class="hat" style="display:inline-block;width:14px;height:8px;border-radius:99px;vertical-align:0"></i>Terlambat</span><span><i style="background:var(--accent)"></i>Terbuka</span></div><div style="margin-top:8px">${load.map(x=>`<button class="pr" data-pp="${x.u.id}" aria-pressed="${dp===x.u.id}" aria-label="${x.u.n}: ${x.l} terlambat, ${x.o} terbuka. Filter tugas" title="${x.u.n}: ${x.l} terlambat, ${x.o} terbuka">${nm(x.u.n)}<div class="t">${x.l?`<i class="hat" style="width:${x.l/mx*100}%"></i>`:''}${x.o?`<i style="width:${x.o/mx*100}%;background:var(--accent)"></i>`:''}</div><span class="n">${x.l+x.o}</span></button>`).join('')}</div></div></div>
+ <div class="panel"><h2>Konten ${MNL[cm]||cm}</h2><div class="pipe ${cs.length?'sel':''}" aria-hidden="true">${CK.filter(k=>cnt(k)).map(k=>`<i class="st-${k}${k===cc?' on':''}" data-cs="${k}" style="flex:${cnt(k)}" title="${CSTAT[k]}: ${cnt(k)}"></i>`).join('')}</div>
+ <div class="chips2">${CK.map(k=>`<button class="cs st-${k}" data-cs="${k}" aria-pressed="${cc===k}"><span>${CSTAT[k]}</span> <b>${cnt(k)}</b></button>`).join('')}</div>
+ ${clist.length?`<div class="scroll"><table class="stack"><thead><tr><th>Tanggal</th><th>Klien</th><th>Konten</th><th>Platform</th></tr></thead><tbody>${clist.map(c=>`<tr><td data-l="Tanggal">${fmt(c.date)}</td><td data-l="Klien">${nm(P(c.p).client,'c')}</td><td data-l="Konten">${esc(c.idea)}</td><td data-l="Platform">${esc(c.pf)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Tidak ada.</p>'}</div>`}
 
 function tugas(){const ts=S.tasks.filter(t=>t.u===S.user&&t.st!=='selesai').sort((a,b)=>a.due<b.due?-1:1);
  return `<h1>Tugas ${uname(S.user)}</h1><div class="panel">${ts.length?`<div class="scroll"><table class="stack"><thead><tr><th>Selesai</th><th>Tenggat</th><th>Proyek</th><th>Tugas</th></tr></thead><tbody>${ts.map(t=>`<tr><td data-l="Selesai"><input type="checkbox" data-done="${t.id}" aria-label="Tandai selesai"></td><td data-l="Tenggat" class="${late(t)?'late':''}">${fmt(t.due)}${late(t)?' · terlambat':''}</td><td data-l="Proyek">${esc(P(t.p).client)}</td><td data-l="Tugas">${esc(t.t)} ${t.ai?'<span class="ai">AI</span>':''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Tidak ada tugas terbuka.</p>'}</div>`}
@@ -363,7 +410,11 @@ document.addEventListener('click',e=>{
  const sa=e.target.closest('.side a');if(sa){if(sa.dataset.ag!==undefined){e.preventDefault();window._f=sa.dataset.ag;return go('proyek')}if(sa.getAttribute('href')==='#proyek')window._f='';if(sa.getAttribute('href')==='#'+view){e.preventDefault();sel=null;render()}return}
  if(e.target.closest('#theme')){const n=isDark()?'light':'dark';document.documentElement.dataset.theme=n;try{localStorage.setItem('narta-theme',n)}catch(_){}$('#theme').outerHTML=themeBtn();$('#theme').focus();return}
  if(e.target.closest('#newp')){window._f='';go('proyek');return setTimeout(()=>{$('#np')?.scrollIntoView({behavior:'smooth',block:'center'});$('#np-c')?.focus({preventScroll:true})},0)}
- const t=e.target.closest('button,tr.click,a[data-open],a#back,a[data-goc]');if(!t)return;const d=t.dataset;
+ const t=e.target.closest('button,tr.click,a[data-open],a#back,a[data-goc],i[data-cs]');if(!t)return;const d=t.dataset;
+ if(d.kpi||d.pp||d.cs||d.clr){if(d.kpi){window._dk=d.kpi;if(!TASKK.includes(d.kpi))window._dp=null}
+  else if(d.pp){if(window._dp===d.pp){window._dp=null;if(window._dk==='open')window._dk='late'}else{window._dp=d.pp;if(!TASKK.includes(window._dk))window._dk='open'}}
+  else if(d.cs)window._dc=d.cs;else{window._dp=null;if(window._dk==='open')window._dk='late'}
+  render();const sel=d.kpi?`[data-kpi="${d.kpi}"]`:d.pp?`[data-pp="${d.pp}"]`:d.cs?`button[data-cs="${d.cs}"]`:'.chipx button';($(sel)||$('#dd'))?.focus();return}
  if(d.open){e.preventDefault();return go('proyek',+d.open)}
  if(t.matches('tr.click'))return go('proyek',+d.p);
  if(t.id==='back'){e.preventDefault();return go('proyek')}
@@ -418,7 +469,7 @@ document.addEventListener('input',e=>{if(e.target.id!=='q')return;const q=e.targ
 document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('.app').classList.add('open');$('#q')?.focus()}
  if(e.target.id==='q'&&e.key==='Enter'){const a=[...document.querySelectorAll('.side a:not(.hide)')][0];if(a)a.click()}
  if(e.key==='Escape')$('.app').classList.remove('open')});
-window.addEventListener('hashchange',()=>{if(location.hash.slice(1)!=='proyek')sel=null;render()});
+window.addEventListener('hashchange',()=>{ringAnim=true;if(location.hash.slice(1)!=='proyek')sel=null;render()});
 render();
 }
 </script>
