@@ -4,6 +4,7 @@ import "./globals.css";
 import { currentUser } from "@/lib/auth";
 import { logout } from "./actions";
 import { Icon, type IconName } from "@/lib/ui/Icon";
+import { ThemeToggle, themeInitScript } from "@/lib/ui/ThemeToggle";
 
 const NAV: [string, string, IconName, string][] = [
   ["/", "Dashboard", "dashboard", "#0071e3"],
@@ -17,7 +18,10 @@ export const metadata: Metadata = { title: "Narta Dev", robots: { index: false, 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await currentUser();
   return (
-    <html lang="id">
+    <html lang="id" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
       <body>
         {user ? (
           <div className="shell">
@@ -30,6 +34,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <div className="who">
                 <span className="logo" aria-hidden="true">{user.name.slice(0, 1).toUpperCase()}</span>
                 <div><b>{user.name}</b><span>{user.agency === "ALL" ? "Semua agency" : user.agency}</span></div>
+                <ThemeToggle />
                 <form action={logout}>
                   <button className="small ghost">Keluar</button>
                 </form>
