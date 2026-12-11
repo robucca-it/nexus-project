@@ -165,6 +165,15 @@ ol,ul{padding-left:20px}li{margin:4px 0}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:900px){.pkg{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
 @media(max-width:640px){.pk{padding:14px 16px}.pk b{font-size:24px}td.num{text-align:left}}
+.steps{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 18px}
+.steps a{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 14px;border-radius:99px;background:var(--fill);color:var(--ink);font-size:14px;text-decoration:none}
+.steps a:hover{background:var(--fill-h)}.steps a.on{background:var(--ink);color:var(--bg)}
+.steps i{width:8px;height:8px;border-radius:50%;background:var(--mut);opacity:.45;flex:none}
+.steps .st-selesai i{background:#34c759;opacity:1}.steps .st-dikerjakan i,.steps .st-review_klien i{background:var(--accent);opacity:1}
+.sbar{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center}.sbar>div{display:flex;align-items:center;gap:10px}.sbar select{width:auto}
+.ck{list-style:none;padding:0;margin:0}.ck li{padding:9px 0;border-top:1px solid var(--line)}.ck li:first-child{border-top:0}
+.ck label{display:flex;gap:10px;align-items:flex-start;margin:0;font-size:15px;font-weight:400;color:var(--ink)}.ck input{width:18px;height:18px;min-height:0;margin:2px 0 0;padding:0;flex:none}
+.bast{white-space:pre-wrap;background:var(--fill);border-radius:12px;padding:14px 16px;margin-top:16px;font-size:14px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .bs{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px;align-items:start}
 @media(max-width:900px){.bs{grid-template-columns:1fr}}
@@ -256,16 +265,17 @@ let view='dashboard',sel=null,busy=false;
 
 const SVG=(d,f)=>`<svg viewBox="0 0 24 24" fill="${f?'currentColor':'none'}" stroke="${f?'none':'currentColor'}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON={dashboard:['#0071e3','<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>'],tugas:['#28a745','<circle cx="12" cy="12" r="9"/><path d="m8 12.2 2.8 2.8L16.2 9.5"/>'],lead:['#5856d6','<path d="M20.5 11.6a8.4 8.4 0 0 1-12.3 7.5L3.5 20.5l1.4-4.5A8.4 8.4 0 1 1 20.5 11.6z"/>'],proyek:['#ff9500','<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.8l2.2 2.2h7A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/>'],konten:['#ff2d55','<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>'],laporan:['#30b0c7','<path d="M14 3H7a2.5 2.5 0 0 0-2.5 2.5v13A2.5 2.5 0 0 0 7 21h10a2.5 2.5 0 0 0 2.5-2.5V8.5z"/><path d="M14 3v5.5h5.5M8.5 13h7M8.5 16.5h4.5"/>'],ai:['#af52de','<path d="M12 2.5c.6 5 4.5 8.9 9.5 9.5-5 .6-8.9 4.5-9.5 9.5-.6-5-4.5-8.9-9.5-9.5 5-.6 8.9-4.5 9.5-9.5z"/>']};
-ICON.tahap=['#e8590c','<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>'];
+Object.assign(ICON,{survei:['#0ca678','<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>'],konsep:['#f08c00','<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>'],gambar:['#1c7ed6','<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h6M3 15h4M9 3v6M15 3v4"/>'],render:['#7048e8','<path d="m12 2.5 8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5z"/><path d="m3.5 7.25 8.5 4.75 8.5-4.75M12 12v9.5"/>'],rab:['#e8590c','<rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8.5 6.5h7M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 14.5h.01M12 14.5h.01M15.5 14.5h.01M8.5 18h.01M12 18h.01M15.5 18h.01"/>'],serah:['#c2255c','<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M17 6l2.5 2.5M14.5 8.5 16 10"/>']});
 ICON.performa=['#0fb5ae','<path d="M5 20v-6M12 20V5M19 20v-9"/><path d="M3 20h18"/>'];
 ICON.generate=['#a2845e','<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="m14.5 6.5 3 3"/>'];
 const ic=k=>SVG(ICON[k][1],k==='ai');
 const UI={search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',plus:'<path d="M12 5v14M5 12h14"/>',chat:'<path d="M4 5h16v11H9l-5 4z"/>',panel:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9.5 4v16"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',moon:'<path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7z"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'};
-const VIEWS={dashboard:'Dashboard',tugas:'Tugas saya',lead:'Lead & brief',proyek:'Proyek',konten:'Konten sosmed',generate:'Generate Content',performa:'Performa konten',tahap:'Tahap desain',laporan:'Laporan klien',ai:'AI Assistance'};
-const AG={NRT:['nrt','Studio Narta','#5856d6',['tugas','konten','generate','performa','ai']],WPB:['wpb','WP Build','#ff9500',['tugas','tahap']]};
+const VIEWS={dashboard:'Dashboard',tugas:'Tugas saya',lead:'Lead & brief',proyek:'Proyek',konten:'Konten sosmed',generate:'Generate Content',performa:'Performa konten',survei:'Survei lahan',konsep:'Konsep & zonasi',gambar:'Gambar kerja',render:'Render 3D',rab:'RAB',serah:'Serah terima',laporan:'Laporan klien',ai:'AI Assistance'};
+const AG={NRT:['nrt','Studio Narta','#5856d6',['tugas','konten','generate','performa','ai']],WPB:['wpb','WP Build','#ff9500',['tugas','survei','konsep','gambar','render','rab','serah']]};
 const agOf=t=>P(t.p)?.ag;
-function route(h){if(h==='tahap')return['tahap','WPB'];if(/^(nrt|wpb)-lead$/.test(h))return['lead',null];const m=/^(nrt|wpb)-(\w+)$/.exec(h);if(m){const a=m[1].toUpperCase();if(AG[a][3].includes(m[2]))return[m[2],a]}
+function route(h){if(h==='tahap'||h==='wpb-tahap')return['survei','WPB'];if(/^(nrt|wpb)-lead$/.test(h))return['lead',null];const m=/^(nrt|wpb)-(\w+)$/.exec(h);if(m){const a=m[1].toUpperCase();if(AG[a][3].includes(m[2]))return[m[2],a]}
  if(AG.NRT[3].includes(h)){const u=USERS.find(x=>x.id===S.user);return[h,u?.a==='WPB'&&AG.WPB[3].includes(h)?'WPB':'NRT']}
+ if(AG.WPB[3].includes(h))return[h,'WPB'];
  return[VIEWS[h]?h:'dashboard',null]}
 const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
 const themeBtn=()=>{const d=isDark();return `<button class="ib" id="theme" aria-label="${d?'Ganti ke mode terang':'Ganti ke mode gelap'}" title="${d?'Mode terang':'Mode gelap'}">${SVG(d?UI.sun:UI.moon)}</button>`};
@@ -482,15 +492,48 @@ function stages(p){if(S.stg[p.id])return S.stg[p.id];const days=Math.max(STG.len
  const a=STG.map((n,i)=>({n,st:'belum',u:i===3?'u5':'u4',due:addD(TODAY,Math.round((i+1)*days/STG.length))}));
  if(p.id===3){a[0].st='selesai';a[0].due='2026-12-05';a[0].u='u5';a[1].st='dikerjakan';a[1].due='2026-12-09'}
  return S.stg[p.id]=a}
-function tahap(){const ps=S.proj.filter(p=>p.ag==='WPB'&&p.st!=='batal');const pid=ps.some(p=>p.id===window._tp)?window._tp:ps[0]?.id;const p=P(pid);
- if(!p)return `<h1>Tahap desain</h1><div class="panel"><p class="muted">Belum ada proyek.</p></div>`;
- const a=stages(p);const dn=a.filter(x=>x.st==='selesai').length;const lt=x=>x.st!=='selesai'&&x.due<TODAY;
- return `<h1>Tahap desain</h1>
- <div class="row" style="margin-bottom:14px"><label for="tp" style="margin:0">Proyek</label><select id="tp" style="width:auto">${ps.map(x=>`<option value="${x.id}" ${x.id===pid?'selected':''}>${esc(x.client)}</option>`).join('')}</select></div>
- <div class="pkg">${ps.map(x=>{const b=stages(x);const d=b.filter(y=>y.st==='selesai').length;const l=b.filter(lt).length;return `<div class="pk"><b>${d}/${b.length}</b><span class="lb">${nm(x.client,'c')}</span><span class="sb">${l?`<span class="late">${l} tahap terlambat</span>`:'tahap selesai'}</span></div>`}).join('')}</div>
- <div class="panel"><div class="row" style="justify-content:space-between"><h2>${esc(p.title)}</h2><span class="muted">tenggat ${fmt(p.due)}</span></div>
- <div class="bars"><div class="b"><span>${dn} dari ${a.length} selesai</span><div class="t"><i style="width:${dn/a.length*100}%;background:var(--accent)"></i></div><span class="n">${Math.round(dn/a.length*100)}%</span></div></div>
- <div class="scroll"><table class="stack"><thead><tr><th>Tahap</th><th>PIC</th><th>Tenggat</th><th>Status</th></tr></thead><tbody>${a.map((x,i)=>`<tr><td data-l="Tahap">${i+1}. ${esc(x.n)}</td><td data-l="PIC">${nm(uname(x.u))}</td><td data-l="Tenggat" class="${lt(x)?'late':''}">${fmt(x.due)}${lt(x)?' · terlambat':''}</td><td data-l="Status"><select data-stg="${p.id}:${i}" aria-label="Status ${esc(x.n)}">${Object.entries(SST).map(([k,v])=>`<option value="${k}" ${k===x.st?'selected':''}>${v}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div></div>`}
+const SK=['survei','konsep','gambar','render','rab','serah'];
+const kopiP=p=>p.id===4,parkP=p=>p.id===3;
+const AIS={
+ survei:{h:'Catatan lapangan',b:'Ringkas catatan survei',t:'Ringkasan survei',
+  pre:p=>parkP(p)?'Lahan berkontur, beda tinggi sekitar 2 m dari timur ke barat. Ada 3 pohon trembesi besar di tengah. Akses dari jalan utama lebar 6 m. Listrik PLN ada, air dari sumur. Saluran air hujan belum ada, ada genangan di sisi barat setelah hujan.':kopiP(p)?'Lahan 12 x 20 m di pinggir rel, depan menghadap jalan kampung lebar 5 m. Bangunan lama 1 lantai akan dibongkar. Tetangga rapat di kiri dan kanan. Getaran kereta terasa tiap sekitar 30 menit.':p.scope||'',
+  gen:p=>parkP(p)?[['Kontur','Beda tinggi ±2 m timur-barat; perlu terasering atau ramp.'],['Vegetasi','3 trembesi dipertahankan sebagai peneduh.'],['Akses','Satu akses dari jalan 6 m, cukup untuk kendaraan servis.'],['Utilitas','Listrik PLN ada, air dari sumur, drainase belum ada.'],['Risiko','Genangan di sisi barat setelah hujan.'],['Data yang masih kurang','Peta topografi, batas lahan bersertifikat, debit sumur.']]
+   :kopiP(p)?[['Ukuran','12 x 20 m (240 m²).'],['Akses','Jalan kampung 5 m; parkir terbatas.'],['Kondisi','Bangunan lama 1 lantai dibongkar.'],['Tetangga','Rapat di dua sisi; perlu dinding api dan ventilasi dari atas.'],['Risiko','Getaran dan bising kereta tiap ±30 menit; pertimbangkan peredam.'],['Data yang masih kurang','KRK dan GSB, status lahan dekat rel, ukur ulang.']]
+   :[['Kondisi lahan','Belum lengkap.'],['Data yang masih kurang','Ukuran lahan, akses, utilitas, KRK.']]},
+ konsep:{h:'Brief desain',b:'Susun alternatif konsep',t:'Alternatif konsep',
+  pre:p=>`${p.title}. ${p.scope||''}`.trim(),
+  gen:p=>parkP(p)?[['A · Hutan Kecil','Bermain di bawah 3 trembesi. Balita 20%, petualangan 35%, pasir & air 15%, duduk orang tua 15%, sirkulasi 15%.'],['B · Bukit Berundak','Beda tinggi 2 m jadi teras bermain dan seluncuran lereng; balita di teras atas yang datar.'],['C · Desa Mainan','Rumah mini sebagai wahana per tema; sirkulasi melingkar, satu pintu masuk untuk pengawasan.']]
+   :kopiP(p)?[['A · Peron','Lantai 1 bar dan takeaway menghadap jalan; lantai 2 ruang duduk dengan jendela besar ke arah rel.'],['B · Gudang Rel','Bata ekspos dan baja, void tengah untuk cahaya dan aliran udara.'],['C · Teras Hijau','Lantai 2 setengah terbuka dengan tanaman sebagai peredam bising kereta.']]
+   :[['A','Konsep fungsional sesuai brief.'],['B','Konsep dengan ruang terbuka lebih banyak.'],['C','Konsep hemat biaya.']]},
+ gambar:{h:'Lingkup gambar',b:'Susun daftar gambar',t:'Daftar gambar kerja',chk:true,
+  pre:p=>p.scope||p.title,
+  gen:p=>(parkP(p)?['Site plan dan zonasi','Rencana kontur dan cut-fill','Denah wahana per zona','Detail wahana (tampak dan potongan)','Rencana lantai karet dan pasir','Rencana drainase','Rencana pencahayaan taman','Detail pagar dan gerbang','Rencana vegetasi']
+   :['Denah per lantai','Tampak empat sisi','Potongan memanjang dan melintang','Rencana atap','Rencana lantai','Rencana plafon','Detail tangga','Rencana kusen pintu dan jendela','Rencana titik lampu dan stop kontak','Rencana air bersih dan air kotor']).map(h=>[h,''])},
+ render:{h:'Suasana yang diinginkan',b:'Buat brief render',t:'Brief render',
+  pre:p=>parkP(p)?'Ceria tapi tidak norak, warna alami, terlihat aman untuk balita.':kopiP(p)?'Hangat, industrial, terasa ramai di sore hari.':'',
+  gen:p=>parkP(p)?[['Mata burung','Seluruh site dan zonasi, sore hari, bayangan pohon terlihat.'],['Gerbang utama','Eye level dari jalan, pengunjung datang.'],['Zona balita','Setinggi mata anak (±1 m), lantai karet, orang tua di tepi.'],['Lereng seluncur','Sudut rendah, anak meluncur.'],['Malam','Lampu taman menyala.'],['Material dan warna','Kayu, rumput, karet warna tanah; aksen kuning dan hijau daun.']]
+   :kopiP(p)?[['Fasad sore','Eye level dari seberang jalan, lampu dalam menyala.'],['Bar lantai 1','Barista dan antrean, cahaya hangat.'],['Lantai 2 ke arah rel','Kereta lewat di jendela besar.'],['Void tengah','Dari lantai 2 melihat ke bawah.'],['Material dan warna','Bata ekspos, baja hitam, kayu jati, lampu 2700K.']]
+   :[['Eksterior','Eye level, siang hari.'],['Interior utama','Sudut lebar, cahaya alami.']]},
+ rab:{h:'Lingkup pekerjaan',b:'Susun struktur RAB',t:'Struktur RAB (tanpa harga)',
+  pre:p=>p.scope||p.title,
+  gen:p=>(parkP(p)?[['Pekerjaan persiapan','ls'],['Galian dan urugan','m³'],['Drainase','m'],['Lantai karet EPDM','m²'],['Pasir bermain','m³'],['Wahana','unit'],['Pagar dan gerbang','m'],['Pencahayaan taman','titik'],['Vegetasi dan rumput','m²']]
+   :[['Pembongkaran','ls'],['Pondasi','m³'],['Struktur beton','m³'],['Dinding bata','m²'],['Atap','m²'],['Lantai','m²'],['Kusen pintu dan jendela','unit'],['Instalasi listrik','titik'],['Instalasi air','titik'],['Finishing interior','m²']]).map(([h,u])=>[h,'Satuan '+u+' · volume dan harga diisi tim'])},
+ serah:{h:'Catatan serah terima',b:'Susun checklist dan berita acara',t:'Checklist serah terima',chk:true,
+  pre:p=>`Serah terima ${p.title} ke ${p.client}.`,
+  gen:p=>['Gambar kerja final (PDF dan DWG)','Render final','RAB final','Laporan survei','Spesifikasi material','Berita acara ditandatangani'].map(h=>[h,'']),
+  txt:p=>`BERITA ACARA SERAH TERIMA\n\nPada tanggal ____ telah diserahkan hasil pekerjaan "${p.title}" dari WP Build kepada ${p.client}, berupa:\n1. Gambar kerja final\n2. Render 3D\n3. RAB\n\nPihak klien menyatakan menerima hasil pekerjaan tersebut.\n\nWP Build: ____\n${p.client}: ____`}};
+function stagePage(k){const i=SK.indexOf(k);const A=AIS[k];const ps=S.proj.filter(p=>p.ag==='WPB'&&p.st!=='batal');const pid=ps.some(p=>p.id===window._tp)?window._tp:ps[0]?.id;const p=P(pid);
+ if(!p)return `<h1>${STG[i]}</h1><div class="panel"><p class="muted">Belum ada proyek.</p></div>`;
+ const a=stages(p);const x=a[i];const lt=x.st!=='selesai'&&x.due<TODAY;
+ const out=x.ai?`<div class="panel fill"><div class="row" style="justify-content:space-between"><h2>${A.t}</h2><span class="ai">draf AI · cek sebelum dipakai</span></div>
+  ${A.chk?`<ul class="ck">${x.ai.items.map((y,j)=>`<li><label><input type="checkbox" data-ck="${p.id}:${i}:${j}" ${y.done?'checked':''}>${esc(y.h)}</label></li>`).join('')}</ul>`:`<ol>${x.ai.items.map(y=>`<li><b>${esc(y.h)}</b>${y.d?`<br><span class="muted">${esc(y.d)}</span>`:''}</li>`).join('')}</ol>`}
+  ${x.ai.txt?`<div class="bast">${esc(x.ai.txt)}</div>`:''}</div>`:`<div class="panel"><h2>${A.t}</h2><p class="muted">Belum ada.</p></div>`;
+ return `<h1>${STG[i]}</h1>
+ <div class="row" style="margin-bottom:14px"><label for="tp" style="margin:0">Proyek</label><select id="tp" style="width:auto">${ps.map(y=>`<option value="${y.id}" ${y.id===pid?'selected':''}>${esc(y.client)}</option>`).join('')}</select></div>
+ <nav class="steps" aria-label="Tahap">${a.map((y,j)=>`<a href="#wpb-${SK[j]}" class="st-${y.st} ${j===i?'on':''}" title="${SST[y.st]}" ${j===i?'aria-current="page"':''}><i aria-hidden="true"></i>${j+1}. ${esc(y.n)}<span class="sr"> (${SST[y.st]})</span></a>`).join('')}</nav>
+ <div class="panel"><div class="sbar"><div><span class="muted">PIC</span>${nm(uname(x.u))}</div><div><span class="muted">Tenggat</span><span class="${lt?'late':''}">${fmt(x.due)}${lt?' · terlambat':''}</span></div><div><label for="sst" class="muted" style="margin:0;font-size:15px;font-weight:400">Status</label><select id="sst" data-stg="${p.id}:${i}">${Object.entries(SST).map(([v,l])=>`<option value="${v}" ${v===x.st?'selected':''}>${l}</option>`).join('')}</select></div></div></div>
+ <div class="g2 calg"><div class="panel zone"><h2>${A.h}</h2><label for="sin" class="sr">${A.h}</label><textarea id="sin" rows="7">${esc(x.note??A.pre(p))}</textarea><div class="row" style="margin-top:10px"><button class="aib" id="sai">${x.ai?'Susun ulang (AI)':A.b+' (AI)'}</button></div></div><div>${out}</div></div>`}
+
 function aimap(){const ps=S.proj.filter(p=>p.ag===window._ag);const pid=ps.some(p=>p.id===window._bp)?window._bp:ps[0]?.id;const p=P(pid);
  if(!p)return `<h1>AI Assistance</h1><div class="panel"><p class="muted">Belum ada proyek.</p></div>`;
  const b=S.brain[pid]||{m:[],s:[]};const has=h=>b.s.some(x=>x.h===h);
@@ -503,7 +546,7 @@ function aimap(){const ps=S.proj.filter(p=>p.ag===window._ag);const pid=ps.some(
  <div class="panel"><h2>Ide tersimpan</h2>${b.s.length?`<ul class="svl">${b.s.map((x,i)=>`<li><div><b>${esc(x.h)}</b><span>${esc(x.d)}</span></div><button class="ib" data-bdel="${i}" aria-label="Hapus ${esc(x.h)}" title="Hapus">×</button></li>`).join('')}</ul>`:'<p class="muted">Belum ada.</p>'}</div></div>`}
 function brainSend(q){q=q.trim();if(!q||busy)return;const pid=+$('#bp').value;const p=P(pid);const b=S.brain[pid]??={m:[],s:[]};b.m.push({r:'u',t:q});save();render();
  const m=$('#msgs');m.scrollTop=m.scrollHeight;busy=true;fakeAI($('#bf button'),1200,()=>{busy=false;b.m.push(brainAI(p,q));save();render();const m2=$('#msgs');m2.scrollTop=m2.scrollHeight;$('#bq')?.focus()})}
-function render(){const h=location.hash.slice(1);if(h.startsWith('klien-')){$('.app').classList.add('client');view='konten';window._ag='NRT';$('#main').innerHTML=klien(h.slice(6));return}$('.app').classList.remove('client');[view,window._ag]=route(h);nav();$('.app').classList.remove('open');$('#main').innerHTML=({dashboard,tugas,lead,proyek,konten,generate,performa,tahap,laporan,ai:aimap})[view]();const hd=$('#main h1');if(hd&&!(view==='proyek'&&sel&&P(sel)))hd.innerHTML=`<span class="pico" style="--c:${ICON[view][0]}" aria-hidden="true">${ic(view)}</span><span>${hd.innerHTML}</span>`;}
+function render(){const h=location.hash.slice(1);if(h.startsWith('klien-')){$('.app').classList.add('client');view='konten';window._ag='NRT';$('#main').innerHTML=klien(h.slice(6));return}$('.app').classList.remove('client');[view,window._ag]=route(h);nav();$('.app').classList.remove('open');$('#main').innerHTML=({dashboard,tugas,lead,proyek,konten,generate,performa,laporan,ai:aimap,...Object.fromEntries(SK.map(k=>[k,()=>stagePage(k)]))})[view]();const hd=$('#main h1');if(hd&&!(view==='proyek'&&sel&&P(sel)))hd.innerHTML=`<span class="pico" style="--c:${ICON[view][0]}" aria-hidden="true">${ic(view)}</span><span>${hd.innerHTML}</span>`;}
 function go(v,s){sel=s??null;if(location.hash==='#'+v)render();else location.hash=v}
 
 document.addEventListener('click',e=>{
@@ -514,6 +557,7 @@ document.addEventListener('click',e=>{
  if(e.target.closest('#newp')){window._f='';go('proyek');return setTimeout(()=>{$('#np')?.scrollIntoView({behavior:'smooth',block:'center'});$('#np-c')?.focus({preventScroll:true})},0)}
  const t=e.target.closest('button,tr.click,a[data-open],a#back,a[data-goc],i[data-cs]');if(!t)return;const d=t.dataset;
  if(d.pf!==undefined){window._pf=d.pf;render();$('[data-pf="'+d.pf+'"]')?.focus();return}
+ if(t.id==='sai'){const k=view,i=SK.indexOf(k),p=P(+$('#tp').value),x=stages(p)[i],note=$('#sin').value;return fakeAI(t,1200,()=>{x.note=note;x.ai={items:AIS[k].gen(p,note).map(([h,d])=>({h,d})),txt:AIS[k].txt?.(p)};save();render();toast('Draf AI siap')})}
  if(d.bqp)return brainSend(d.bqp);
  if(d.bsv){const [i,j]=d.bsv.split(':').map(Number);const b=S.brain[+$('#bp').value];const x=b.m[i].items[j];if(!b.s.some(y=>y.h===x.h))b.s.push({h:x.h,d:x.d});save();render();return toast('Ide disimpan')}
  if(d.bdel!==undefined){S.brain[+$('#bp').value].s.splice(+d.bdel,1);save();return render()}
@@ -567,6 +611,7 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
  if(t.id==='kp'){window._kp=+t.value;window._ci=null;return render()}
  if(t.id==='bp'){window._bp=+t.value;return render()}
  if(t.id==='tp'){window._tp=+t.value;render();$('#tp')?.focus();return}
+ if(d.ck){const [pid,i,j]=d.ck.split(':').map(Number);S.stg[pid][i].ai.items[j].done=t.checked;save();return}
  if(d.stg){const [pid,i]=d.stg.split(':').map(Number);S.stg[pid][i].st=t.value;save();render();$(`[data-stg="${d.stg}"]`)?.focus();return toast('Status tahap disimpan')}
  if(['pc','pm','ps'].includes(t.id)){window['_'+t.id]=t.id==='pc'?+t.value:t.value;render();$('#'+t.id)?.focus();return}
  if(t.id==='rp'){window._rp=+t.value;return render()}
