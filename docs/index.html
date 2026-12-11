@@ -48,18 +48,12 @@ h2{font-size:17px;font-weight:600;line-height:1.3;letter-spacing:-.015em;margin:
 .side a .badge{margin-left:auto}
 .side a.hide{display:none}
 .side .dot{width:18px;display:grid;place-items:center}.side .dot::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
-.side .foot{margin-top:auto;padding-top:10px;border-top:1px solid var(--line);display:flex;align-items:center;gap:10px;padding-left:8px;font-size:13px}
-.side .foot b{display:block;font-weight:600;font-size:14px}.side .foot span{color:var(--mut);font-size:12px}
+.side .foot{margin-top:auto;padding-top:10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px;padding-left:4px}
+.side .foot label{margin:0 0 0 4px;font-size:12px}.side .foot .row2{display:flex;align-items:center;gap:8px}
+.side .foot select{flex:1;width:auto;min-height:36px;padding:0 30px 0 12px;font-size:14px;border-radius:99px;background-color:var(--fill);border-color:transparent}
+.menu{display:none;position:fixed;top:8px;left:8px;z-index:12;background:var(--card);box-shadow:0 1px 6px rgba(0,0,0,.15)}
 .badge{font-size:11px;font-weight:600;line-height:18px;min-width:18px;text-align:center;background:#d70015;color:#fff;border-radius:99px;padding:0 5px}
 .col{min-width:0;display:flex;flex-direction:column;min-height:100vh}
-.top{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:10px;height:52px;padding:0 16px 0 20px;background:color-mix(in srgb,var(--bg) 78%,transparent);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--line)}
-.top .crumb{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.top .crumb svg{width:16px;height:16px;flex:none;color:var(--c)}.top .crumb .sep{color:var(--mut);font-weight:400}.top .crumb .root{color:var(--mut)}
-.top .pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--mut);white-space:nowrap}.top .pill svg{width:13px;height:13px}
-.top .sp{flex:1}
-.who{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)}
-.who select{width:auto;min-height:34px;padding:0 30px 0 12px;font-size:14px;border-radius:99px;background-color:var(--fill);border-color:transparent}
-.top .menu{display:none}
 .scrim{display:none}
 .pico{width:48px;height:48px;flex:none;border-radius:13px;display:grid;place-items:center;background:var(--c);color:#fff;box-shadow:0 4px 14px color-mix(in srgb,var(--c) 35%,transparent)}
 .pico svg{width:26px;height:26px}
@@ -142,20 +136,20 @@ footer{--g:max(3vw,20px);border-top:1px solid var(--line);padding:20px 0 28px;wi
 .rv{font-size:12px;font-weight:500;padding:2px 10px;border-radius:99px;background:var(--fill);white-space:nowrap}.rv.over{background:light-dark(#fff1f0,rgba(255,69,58,.14));color:var(--red)}
 .alts{display:grid;gap:6px;margin-top:8px}.alts button.alt{display:block;text-align:left;white-space:normal;min-height:0;padding:10px 12px;border-radius:10px;background:var(--well);color:var(--ink);font-size:14px;line-height:1.4}.alts button.alt:hover{background:var(--fill-h)}
 .todo{background:light-dark(#fff8ec,rgba(255,159,10,.12));border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:14px}.todo ul{margin:6px 0 0}ul.fb{font-size:14px;margin:0 0 12px}
-.app.client{grid-template-columns:minmax(0,1fr)}.app.client .side,.app.client .top{display:none}
+.app.client{grid-template-columns:minmax(0,1fr)}.app.client .side,.app.client .menu{display:none}
 .cbar{background:light-dark(#eef4ff,rgba(10,132,255,.16));color:var(--link);border-radius:12px;padding:10px 14px;font-size:14px;margin-bottom:16px}.cl{max-width:680px}
 pre.cap{white-space:pre-wrap;font:15px/1.5 var(--font);background:var(--well);border-radius:12px;padding:14px 16px;margin:0}
-@media(max-width:1180px){.who span{display:none}.g3{grid-template-columns:1fr}}
-@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.side{position:fixed;left:0;top:0;bottom:0;width:min(288px,86vw);transform:translateX(-100%);transition:transform .25s var(--ease),visibility .25s;visibility:hidden}.app.open .side{transform:none;visibility:visible;box-shadow:0 0 40px rgba(0,0,0,.2)}.app.open .scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:15}.top{padding-left:8px}.top .menu{display:inline-flex}.top .pill{display:none}}
-@media(max-width:640px){main{padding-top:28px}.pico{width:40px;height:40px;border-radius:11px}.pico svg{width:22px;height:22px}.top .crumb .root,.top .crumb .sep{display:none}.g2{grid-template-columns:1fr}.panel{padding:18px;border-radius:16px}.figs{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.fig1{padding:16px}.cal{gap:3px}.cal .d{min-height:56px;padding:3px;border-radius:8px}.cal .ci{font-size:0;height:6px;padding:0;border-radius:99px;background:var(--c)}.bars .b{grid-template-columns:6em minmax(0,1fr) 2em}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}.stack tbody tr:last-child{border-bottom:0}.stack td{border:0;padding:3px 0;display:flex;justify-content:space-between;align-items:center;gap:12px}.stack td::before{content:attr(data-l);color:var(--mut);font-size:13px}.stack select{width:auto}dl.kv{grid-template-columns:1fr;gap:2px}dl.kv dd{margin-bottom:8px}}
+@media(max-width:1180px){.g3{grid-template-columns:1fr}}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.side{position:fixed;left:0;top:0;bottom:0;width:min(288px,86vw);transform:translateX(-100%);transition:transform .25s var(--ease),visibility .25s;visibility:hidden}.app.open .side{transform:none;visibility:visible;box-shadow:0 0 40px rgba(0,0,0,.2)}.app.open .scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:15}.menu{display:inline-flex}main{padding-top:60px}}
+@media(max-width:640px){.pico{width:40px;height:40px;border-radius:11px}.pico svg{width:22px;height:22px}.g2{grid-template-columns:1fr}.panel{padding:18px;border-radius:16px}.figs{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.fig1{padding:16px}.cal{gap:3px}.cal .d{min-height:56px;padding:3px;border-radius:8px}.cal .ci{font-size:0;height:6px;padding:0;border-radius:99px;background:var(--c)}.bars .b{grid-template-columns:6em minmax(0,1fr) 2em}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}.stack tbody tr:last-child{border-bottom:0}.stack td{border:0;padding:3px 0;display:flex;justify-content:space-between;align-items:center;gap:12px}.stack td::before{content:attr(data-l);color:var(--mut);font-size:13px}.stack select{width:auto}dl.kv{grid-template-columns:1fr;gap:2px}dl.kv dd{margin-bottom:8px}}
 </style>
 </head>
 <body>
 <div class="app">
   <aside class="side" id="nav" aria-label="Navigasi utama"></aside>
   <div class="scrim" id="scrim"></div>
+  <button class="ib menu" id="menu" aria-label="Buka menu"></button>
   <div class="col">
-    <header class="top" id="top"></header>
     <main id="main"><p>Memuat dashboard…</p></main>
     <footer><span>Narta Dev · alat internal Studio Narta &amp; WP Build</span><span>Prototipe dengan data contoh fiktif. Hasil AI disimulasikan.</span></footer>
   </div>
@@ -220,17 +214,16 @@ const VIEWS={dashboard:'Dashboard',tugas:'Tugas saya',lead:'Lead & brief',proyek
 const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
 const themeBtn=()=>{const d=isDark();return `<button class="ib" id="theme" aria-label="${d?'Ganti ke mode terang':'Ganti ke mode gelap'}" title="${d?'Mode terang':'Mode gelap'}">${SVG(d?UI.sun:UI.moon)}</button>`};
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{const b=document.querySelector('#theme');if(b)b.outerHTML=themeBtn()});
-function nav(){const mine=S.tasks.filter(t=>t.u===S.user&&t.st!=='selesai').length;const lateN=S.tasks.filter(late).length;const me=USERS.find(u=>u.id===S.user);
+function nav(){const mine=S.tasks.filter(t=>t.u===S.user&&t.st!=='selesai').length;const lateN=S.tasks.filter(late).length;
  const link=k=>`<a href="#${k}" data-k="${esc(VIEWS[k].toLowerCase())}" class="${view===k&&!(k==='proyek'&&window._f&&!sel)?'on':''}" style="--c:${ICON[k][0]}">${ic(k)}<span>${VIEWS[k]}</span>${k==='dashboard'&&lateN?`<span class="badge">${lateN}</span>`:''}${k==='tugas'&&mine?`<span class="badge">${mine}</span>`:''}</a>`;
  $('#nav').innerHTML=`<div class="hd"><div class="brand">${LOGO}Narta Dev</div><button class="ib" id="newp" title="Proyek baru" aria-label="Proyek baru">${SVG(UI.plus)}</button></div>
  <div class="srch">${SVG(UI.search)}<input id="q" type="search" placeholder="Cari atau buka…" aria-label="Cari halaman" autocomplete="off"><kbd>⌘K</kbd></div>
  <div class="sec">Ruang kerja</div>${['dashboard','tugas','lead','proyek','konten','laporan'].map(link).join('')}
  <div class="sec">Agency</div>${[['NRT','Studio Narta','#5856d6'],['WPB','WP Build','#ff9500']].map(([k,v,c])=>`<a href="#proyek" data-k="${v.toLowerCase()}" data-ag="${k}" class="${view==='proyek'&&!sel&&window._f===k?'on':''}" style="--c:${c}"><span class="dot"></span><span>${v}</span></a>`).join('')}
  <div class="sec">Tentang</div>${link('ai')}
- <div class="foot">${LOGO.replace('<svg','<svg style="width:28px;height:28px;flex:none"')}<div><b>${esc(me.n)}</b><span>${me.a==='ALL'?'Semua agency':me.a==='NRT'?'Studio Narta':'WP Build'}</span></div></div>`;
- const pr=sel&&view==='proyek'&&P(sel);
- $('#top').innerHTML=`<button class="ib menu" id="menu" aria-label="Buka menu">${SVG(UI.panel)}</button><div class="crumb" style="--c:${ICON[view][0]}"><span class="root">Narta Dev</span><span class="sep">/</span>${ic(view)}<span>${VIEWS[view]}</span>${pr?`<span class="sep">/</span><span>${pr.code}</span>`:''}</div><span class="pill">${SVG(UI.lock)}Data contoh</span><span class="sp"></span>${themeBtn()}
- <div class="who"><span>Masuk sebagai</span><select id="usr" aria-label="Pengguna">${USERS.map(u=>`<option value="${u.id}" ${u.id===S.user?'selected':''}>${u.n} · ${u.a}</option>`).join('')}</select></div>`}
+ <div class="foot"><label for="usr">Masuk sebagai</label><div class="row2">${LOGO.replace('<svg','<svg style="width:28px;height:28px;flex:none"')}<select id="usr" aria-label="Pengguna">${USERS.map(u=>`<option value="${u.id}" ${u.id===S.user?'selected':''}>${u.n} · ${u.a}</option>`).join('')}</select>${themeBtn()}</div></div>`;
+ $('#menu').innerHTML=SVG(UI.panel);
+}
 
 function dashboard(){const lt=S.tasks.filter(late).sort((a,b)=>a.due<b.due?-1:1);const nodp=S.proj.filter(p=>!p.dp&&!['batal','selesai'].includes(p.st));const week=addD(TODAY,7);
  const soon=S.tasks.filter(t=>t.st!=='selesai'&&t.due>=TODAY&&t.due<=week);const newL=S.leads.filter(l=>l.st==='baru');
