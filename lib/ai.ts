@@ -2,7 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { db } from "./db.ts";
+import { supabase, type Sb } from "./supabase/server.ts";
 
 // Satu pintu untuk semua panggilan AI:
 // - output terstruktur (divalidasi zod), bukan parsing teks bebas;
@@ -32,14 +32,19 @@ function getClient(): Anthropic {
 
 async function structured<S extends z.ZodType>(
   feature: string,
-  userId: number,
+  userId: string,
   schema: S,
   prompt: string,
   effort: "low" | "medium" = "low",
 ): Promise<z.infer<S>> {
-  const log = db().prepare(
-    "INSERT INTO ai_logs (feature, user_id, model, input_tokens, output_tokens, ok, error) VALUES (?, ?, ?, ?, ?, ?, ?)",
-  );
+  const sb: Sb = await supabase();
+  // Gagal mencatat log tidak boleh menggagalkan fitur; cukup dilaporkan ke log server.
+  const log = async (model: string | null, input: number | null, output: number | null, ok: boolean, error: string | null) => {
+    const { error: e } = await sb
+      .from("ai_logs")
+      .insert({ feature, user_id: userId, model, input_tokens: input, output_tokens: output, ok, error });
+    if (e) console.error("[ai_logs]", e.message);
+  };
   try {
     const res = await getClient().beta.messages.parse({
       model: MODEL,
@@ -54,11 +59,11 @@ async function structured<S extends z.ZodType>(
     if (res.stop_reason === "max_tokens") throw new AiError("Jawaban AI terpotong. Coba input yang lebih pendek.");
     const out = res.parsed_output;
     if (out == null) throw new AiError("Format jawaban AI tidak valid. Coba lagi.");
-    log.run(feature, userId, res.model, res.usage.input_tokens, res.usage.output_tokens, 1, null);
+    await log(res.model, res.usage.input_tokens, res.usage.output_tokens, true, null);
     return out as z.infer<S>;
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    log.run(feature, userId, MODEL, null, null, 0, msg.slice(0, 500));
+    await log(MODEL, null, null, false, msg.slice(0, 500));
     if (e instanceof AiError) throw e;
     if (e instanceof Anthropic.RateLimitError) throw new AiError("Batas pemakaian AI tercapai. Coba beberapa menit lagi.");
     if (e instanceof Anthropic.AuthenticationError) throw new AiError("Kunci API AI tidak valid.");
@@ -83,7 +88,7 @@ export const LeadSchema = z.object({
   deadline_text: z.string().nullable(),
   missing_info: z.array(z.string()).describe("Pertanyaan yang perlu ditanyakan balik ke klien agar brief lengkap"),
 });
-export function extractLead(rawText: string, userId: number) {
+export function extractLead(rawText: string, userId: string) {
   return structured(
     "lead_extract",
     userId,
@@ -105,7 +110,7 @@ export const TaskPlanSchema = z.object({
 });
 export function planTasks(
   p: { agency: string; kind: string; title: string; scope: string | null; startDate: string | null; dueDate: string | null },
-  userId: number,
+  userId: string,
 ) {
   const agencyName = p.agency === "NRT" ? "Studio Narta (creative studio)" : "WP Build (desain bangunan)";
   return structured(
@@ -132,7 +137,7 @@ export const ContentPlanSchema = z.object({
 });
 export function planContent(
   p: { clientName: string; brief: string; month: string; count: number; history: string[] },
-  userId: number,
+  userId: string,
 ) {
   return structured(
     "content_plan",
@@ -151,7 +156,7 @@ export const ReportSchema = z.object({
 });
 export function draftReport(
   p: { code: string; title: string; clientName: string; period: string; doneTasks: string[]; openTasks: string[]; content: string[] },
-  userId: number,
+  userId: string,
 ) {
   return structured(
     "monthly_report",

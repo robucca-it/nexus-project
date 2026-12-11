@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { got, supabase } from "@/lib/supabase/server";
 import { addDays, todayWIB } from "@/lib/util";
 import { AgencyTag } from "@/lib/ui/Flash";
 
@@ -10,37 +10,46 @@ export default async function Dashboard() {
   const user = await requireUser();
   const today = todayWIB();
   const week = addDays(today, 7);
-  const conn = db();
+  const sb = await supabase();
 
-  const overdue = conn
-    .prepare(
-      `SELECT t.id, t.title, t.due_date, p.id AS pid, p.code, p.agency, u.name AS assignee
-       FROM tasks t JOIN projects p ON p.id=t.project_id LEFT JOIN users u ON u.id=t.assignee_id
-       WHERE t.status!='selesai' AND t.due_date < ? AND p.status NOT IN ('batal','selesai','ditahan')
-       ORDER BY t.due_date LIMIT 50`,
-    )
-    .all(today) as { id: number; title: string; due_date: string; pid: number; code: string; agency: string; assignee: string | null }[];
-  const mineThisWeek = conn
-    .prepare(
-      `SELECT COUNT(*) FROM tasks WHERE assignee_id=? AND status!='selesai' AND due_date BETWEEN ? AND ?`,
-    )
-    .pluck()
-    .get(user.id, today, week) as number;
-  const waitingDp = conn
-    .prepare(
-      `SELECT p.id, p.code, p.title, p.agency, c.name AS client FROM projects p JOIN clients c ON c.id=p.client_id
-       WHERE p.dp_received=0 AND p.status IN ('draf','menunggu_dp','berjalan') ORDER BY p.created_at`,
-    )
-    .all() as { id: number; code: string; title: string; agency: string; client: string }[];
-  const newLeads = conn
-    .prepare("SELECT id, client_name, agency, created_at FROM leads WHERE status='baru' ORDER BY created_at")
-    .all() as { id: number; client_name: string; agency: string | null; created_at: string }[];
-  const contentReview = conn
-    .prepare(
-      `SELECT ci.publish_date, ci.idea, p.id AS pid, p.code FROM content_items ci JOIN projects p ON p.id=ci.project_id
-       WHERE ci.status IN ('draf','review_klien') AND ci.publish_date BETWEEN ? AND ? ORDER BY ci.publish_date LIMIT 30`,
-    )
-    .all(today, week) as { publish_date: string; idea: string; pid: number; code: string }[];
+  const [overdueR, mineR, waitingR, leadsR, contentR] = await Promise.all([
+    sb
+      .from("task_overview")
+      .select("id, title, due_date, project_id, code, agency, assignee")
+      .neq("status", "selesai")
+      .lt("due_date", today)
+      .not("project_status", "in", "(batal,selesai,ditahan)")
+      .order("due_date")
+      .limit(50),
+    sb
+      .from("tasks")
+      .select("id", { count: "exact", head: true })
+      .eq("assignee_id", user.id)
+      .neq("status", "selesai")
+      .gte("due_date", today)
+      .lte("due_date", week),
+    sb
+      .from("project_overview")
+      .select("id, code, title, agency, client")
+      .eq("dp_received", false)
+      .in("status", ["draf", "menunggu_dp", "berjalan"])
+      .order("created_at"),
+    sb.from("leads").select("id, client_name, agency, created_at").eq("status", "baru").order("created_at"),
+    sb
+      .from("content_overview")
+      .select("publish_date, idea, project_id, code")
+      .in("status", ["draf", "review_klien"])
+      .gte("publish_date", today)
+      .lte("publish_date", week)
+      .order("publish_date")
+      .limit(30),
+  ]);
+  const overdue = got(overdueR);
+  if (mineR.error) console.error("[supabase]", mineR.error.message);
+  const mineThisWeek = mineR.count ?? 0;
+  const waitingDp = got(waitingR);
+  const newLeads = got(leadsR);
+  const contentReview = got(contentR);
 
   return (
     <>
@@ -60,7 +69,7 @@ export default async function Dashboard() {
               {overdue.map((t) => (
                 <tr key={t.id}>
                   <td className="overdue">{t.due_date}</td>
-                  <td><AgencyTag agency={t.agency} /> <Link href={`/projects/${t.pid}`}>{t.code}</Link></td>
+                  <td><AgencyTag agency={t.agency} /> <Link href={`/projects/${t.project_id}`}>{t.code}</Link></td>
                   <td>{t.title}</td>
                   <td>{t.assignee ?? <span className="muted">belum ada</span>}</td>
                 </tr>
@@ -93,7 +102,7 @@ export default async function Dashboard() {
         <h2>Konten 7 hari ke depan yang belum disetujui</h2>
         {contentReview.length === 0 ? <p className="muted">Tidak ada.</p> : (
           <ul>{contentReview.map((c, i) => (
-            <li key={i}>{c.publish_date} · <Link href={`/projects/${c.pid}#konten`}>{c.code}</Link> · {c.idea}</li>
+            <li key={i}>{c.publish_date} · <Link href={`/projects/${c.project_id}#konten`}>{c.code}</Link> · {c.idea}</li>
           ))}</ul>
         )}
       </div>

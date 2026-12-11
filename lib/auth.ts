@@ -1,48 +1,29 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cache } from "react";
 import { redirect } from "next/navigation";
-import { db } from "./db.ts";
-import { signSession, verifySession } from "./password.ts";
-
-const COOKIE = "narta_session";
-const TTL_SEC = 60 * 60 * 24 * 7;
+import { supabase } from "./supabase/server.ts";
 
 export type SessionUser = {
-  id: number;
+  id: string;
   name: string;
   email: string;
   agency: "NRT" | "WPB" | "ALL";
   role: "admin" | "staff";
 };
 
-function secret(): string {
-  const s = process.env.SESSION_SECRET;
-  if (!s || s.length < 32) throw new Error("SESSION_SECRET belum diisi (minimal 32 karakter). Lihat .env.example");
-  return s;
-}
-
-export async function startSession(userId: number) {
-  (await cookies()).set(COOKIE, signSession(userId, TTL_SEC, secret()), {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: TTL_SEC,
-  });
-}
-
-export async function endSession() {
-  (await cookies()).delete(COOKIE);
-}
-
-export async function currentUser(): Promise<SessionUser | null> {
-  const token = (await cookies()).get(COOKIE)?.value;
-  if (!token) return null;
-  const id = verifySession(token, secret());
-  if (!id) return null;
-  const row = db().prepare("SELECT id, name, email, agency, role FROM users WHERE id = ?").get(id);
-  return (row as SessionUser | undefined) ?? null;
-}
+/**
+ * Pengguna saat ini: token diverifikasi (getClaims) lalu dicocokkan dengan public.profiles.
+ * Akun Supabase tanpa baris profil BUKAN anggota tim dan dianggap tidak login.
+ */
+export const currentUser = cache(async (): Promise<SessionUser | null> => {
+  const sb = await supabase();
+  const { data } = await sb.auth.getClaims();
+  const claims = data?.claims;
+  if (!claims?.sub) return null;
+  const { data: profile } = await sb.from("profiles").select("id, name, agency, role").eq("id", claims.sub).maybeSingle();
+  if (!profile) return null;
+  return { ...(profile as Omit<SessionUser, "email">), email: String(claims.email ?? "") };
+});
 
 /** Wajib dipanggil di setiap halaman dan server action yang dilindungi. */
 export async function requireUser(): Promise<SessionUser> {

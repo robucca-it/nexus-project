@@ -1,15 +1,19 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { got, must, supabase } from "@/lib/supabase/server";
 import { LEAD_STATUSES } from "@/lib/config";
 import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { createLeadFromChat, createLeadManual } from "../actions";
 
+// Aksi AI (Claude) bisa memakan puluhan detik; naikkan batas fungsi Vercel untuk halaman yang memicunya.
+export const maxDuration = 60;
+
 export default async function LeadsPage({ searchParams }: { searchParams: SearchParams }) {
   await requireUser();
-  const leads = db()
-    .prepare("SELECT id, agency, client_name, services, status, ai_extracted, created_at FROM leads ORDER BY id DESC LIMIT 200")
-    .all() as { id: number; agency: string | null; client_name: string; services: string | null; status: keyof typeof LEAD_STATUSES; ai_extracted: number; created_at: string }[];
+  const sb = await supabase();
+  const leads = got(
+    await sb.from("leads").select("id, agency, client_name, services, status, ai_extracted, created_at").order("id", { ascending: false }).limit(200),
+  ) as { id: number; agency: string | null; client_name: string; services: string | null; status: keyof typeof LEAD_STATUSES; ai_extracted: boolean; created_at: string }[];
 
   return (
     <>

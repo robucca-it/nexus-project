@@ -1,6 +1,5 @@
 node_modules/
 .next/
-data/*.db*
 .env*
 !.env.example
 next-env.d.ts
