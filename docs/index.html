@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dashboard Narta Ops</title>
+<title>Dashboard Narta Dev</title>
 <meta name="claude:search" content="Prototipe klik aplikasi operasional internal untuk sebuah creative studio dan sebuah biro desain bangunan. Berisi dashboard tugas terlambat, lead dari chat WhatsApp yang diringkas AI, proyek berkode, daftar tugas, kalender konten media sosial dan draf laporan klien. Tampilan bersih dan minimalis bergaya sistem Apple: latar abu terang, kartu putih membulat, biru untuk aksi, merah hanya untuk yang terlambat; data contoh dan hasil AI simulasi.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -148,7 +148,7 @@ footer{--g:max(4vw,20px);border-top:1px solid var(--line);padding:20px 0 28px;wi
   <div class="col">
     <header class="top" id="top"></header>
     <main id="main"><p>Memuat dashboard…</p></main>
-    <footer><span>Narta Ops · alat internal Studio Narta &amp; WP Build</span><span>Prototipe dengan data contoh fiktif. Hasil AI disimulasikan.</span></footer>
+    <footer><span>Narta Dev · alat internal Studio Narta &amp; WP Build</span><span>Prototipe dengan data contoh fiktif. Hasil AI disimulasikan.</span></footer>
   </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
@@ -200,7 +200,7 @@ const UI={search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',plus:'<
 const VIEWS={dashboard:'Dashboard',tugas:'Tugas saya',lead:'Lead & brief',proyek:'Proyek',konten:'Kalender konten',laporan:'Laporan klien',ai:'Peta AI'};
 function nav(){const mine=S.tasks.filter(t=>t.u===S.user&&t.st!=='selesai').length;const lateN=S.tasks.filter(late).length;const me=USERS.find(u=>u.id===S.user);
  const link=k=>`<a href="#${k}" data-k="${esc(VIEWS[k].toLowerCase())}" class="${view===k&&!(k==='proyek'&&window._f&&!sel)?'on':''}" style="--c:${ICON[k][0]}">${ic(k)}<span>${VIEWS[k]}</span>${k==='dashboard'&&lateN?`<span class="badge">${lateN}</span>`:''}${k==='tugas'&&mine?`<span class="badge">${mine}</span>`:''}</a>`;
- $('#nav').innerHTML=`<div class="hd"><div class="brand">${LOGO}Narta Ops</div><button class="ib" id="newp" title="Proyek baru" aria-label="Proyek baru">${SVG(UI.plus)}</button></div>
+ $('#nav').innerHTML=`<div class="hd"><div class="brand">${LOGO}Narta Dev</div><button class="ib" id="newp" title="Proyek baru" aria-label="Proyek baru">${SVG(UI.plus)}</button></div>
  <div class="srch">${SVG(UI.search)}<input id="q" type="search" placeholder="Cari atau buka…" aria-label="Cari halaman" autocomplete="off"><kbd>⌘K</kbd></div>
  <a href="#lead" data-k="tempel chat whatsapp" data-quick="raw" style="--c:#28a745">${SVG(UI.chat)}<span>Tempel chat WhatsApp</span></a>
  <div class="sec">Ruang kerja</div>${['dashboard','tugas','lead','proyek','konten','laporan'].map(link).join('')}
@@ -208,7 +208,7 @@ function nav(){const mine=S.tasks.filter(t=>t.u===S.user&&t.st!=='selesai').leng
  <div class="sec">Tentang</div>${link('ai')}
  <div class="foot">${LOGO.replace('<svg','<svg style="width:28px;height:28px;flex:none"')}<div><b>${esc(me.n)}</b><span>${me.a==='ALL'?'Semua agency':me.a==='NRT'?'Studio Narta':'WP Build'}</span></div></div>`;
  const pr=sel&&view==='proyek'&&P(sel);
- $('#top').innerHTML=`<button class="ib menu" id="menu" aria-label="Buka menu">${SVG(UI.panel)}</button><div class="crumb" style="--c:${ICON[view][0]}"><span class="root">Narta Ops</span><span class="sep">/</span>${ic(view)}<span>${VIEWS[view]}</span>${pr?`<span class="sep">/</span><span>${pr.code}</span>`:''}</div><span class="pill">${SVG(UI.lock)}Data contoh</span><span class="sp"></span>
+ $('#top').innerHTML=`<button class="ib menu" id="menu" aria-label="Buka menu">${SVG(UI.panel)}</button><div class="crumb" style="--c:${ICON[view][0]}"><span class="root">Narta Dev</span><span class="sep">/</span>${ic(view)}<span>${VIEWS[view]}</span>${pr?`<span class="sep">/</span><span>${pr.code}</span>`:''}</div><span class="pill">${SVG(UI.lock)}Data contoh</span><span class="sp"></span>
  <div class="who"><span>Masuk sebagai</span><select id="usr" aria-label="Pengguna">${USERS.map(u=>`<option value="${u.id}" ${u.id===S.user?'selected':''}>${u.n} · ${u.a}</option>`).join('')}</select></div>`}
 
 function dashboard(){const lt=S.tasks.filter(late).sort((a,b)=>a.due<b.due?-1:1);const nodp=S.proj.filter(p=>!p.dp&&!['batal','selesai'].includes(p.st));const week=addD(TODAY,7);

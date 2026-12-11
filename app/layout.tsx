@@ -12,7 +12,7 @@ const NAV: [string, string, IconName, string][] = [
   ["/projects", "Proyek", "projects", "#ff9500"],
 ];
 
-export const metadata: Metadata = { title: "Narta Ops", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Narta Dev", robots: { index: false, follow: false } };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await currentUser();
@@ -22,7 +22,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {user ? (
           <div className="shell">
             <nav className="side">
-              <div className="brand"><span className="logo" aria-hidden="true">N</span>Narta Ops</div>
+              <div className="brand"><span className="logo" aria-hidden="true">N</span>Narta Dev</div>
               <div className="sec">Ruang kerja</div>
               {NAV.map(([href, label, icon, color]) => (
                 <Link key={href} href={href} style={{ "--c": color } as React.CSSProperties}><Icon name={icon} />{label}</Link>
