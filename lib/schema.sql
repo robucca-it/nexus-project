@@ -107,3 +107,44 @@ CREATE TABLE IF NOT EXISTS ai_logs (
   error TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Strategi konten per proyek Studio Narta: hasil riset dari brief klien.
+-- Satu baris per proyek; pilar disimpan sebagai JSON [{name, goal, share}].
+CREATE TABLE IF NOT EXISTS content_strategies (
+  project_id INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+  brief TEXT NOT NULL,
+  audience TEXT,
+  tone TEXT,
+  pillars TEXT NOT NULL DEFAULT '[]',
+  guardrails TEXT,
+  open_questions TEXT,
+  ai_generated INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Link pratinjau untuk klien (tanpa login). Token acak 128-bit, bisa kedaluwarsa
+-- dan dicabut. Token disimpan apa adanya supaya tim bisa menyalin ulang link;
+-- isi yang dibuka token ini memang sudah ada di database yang sama.
+CREATE TABLE IF NOT EXISTS review_links (
+  id INTEGER PRIMARY KEY,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  month TEXT NOT NULL,
+  token TEXT NOT NULL UNIQUE,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  expires_at TEXT NOT NULL,
+  revoked INTEGER NOT NULL DEFAULT 0 CHECK (revoked IN (0,1)),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS review_links_project_idx ON review_links(project_id, month);
+
+-- Keputusan klien per konten. Jumlah baris kind='revisi' = jumlah revisi konten itu.
+CREATE TABLE IF NOT EXISTS content_feedback (
+  id INTEGER PRIMARY KEY,
+  content_id INTEGER NOT NULL REFERENCES content_items(id) ON DELETE CASCADE,
+  link_id INTEGER REFERENCES review_links(id) ON DELETE SET NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('setuju','revisi')),
+  author TEXT,
+  body TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS content_feedback_content_idx ON content_feedback(content_id, kind);

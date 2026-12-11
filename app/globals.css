@@ -102,3 +102,26 @@ pre.report { white-space: pre-wrap; font: inherit; }
 button.ib { min-height: 34px; width: 34px; padding: 0; border-radius: 8px; background: transparent; color: var(--muted); flex: none; }
 button.ib:hover { background: var(--fill); color: var(--ink); }
 button.ib svg { width: 18px; height: 18px; }
+
+/* Alur konten: status, item yang bisa dibuka, halaman pratinjau klien */
+.tag[class*="st-"]::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--muted)); }
+.st-ide, .st-draf { --c: #8e8e93; }
+.st-review_klien { --c: #ff9500; }
+.st-revisi { --c: #ff3b30; }
+.st-disetujui { --c: #0071e3; }
+.st-terbit { --c: #34c759; }
+.tag.over { background: light-dark(#fff1f0, rgba(255,69,58,.14)); color: var(--warn); }
+details.item { border-top: 1px solid var(--line); }
+details.item > summary { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 0; cursor: pointer; list-style: none; }
+details.item > summary::-webkit-details-marker { display: none; }
+details.item > summary .d { width: 32px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); }
+details.item > summary .grow { flex: 1 1 260px; }
+details.item[open] > summary { border-bottom: 1px dashed var(--line); }
+details.item .body { padding: 4px 0 18px 42px; }
+details.alts pre { background: var(--well); border-radius: var(--r2); padding: 10px 14px; margin: 8px 0; }
+.todo { background: light-dark(#fff8ec, rgba(255,159,10,.12)); border-radius: var(--r2); padding: 2px 14px 12px; margin-bottom: 8px; }
+ul.fb { margin: 8px 0; font-size: 14px; }
+main.bare { max-width: 760px; }
+.review pre.caption { background: var(--well); border-radius: var(--r2); padding: 14px 16px; }
+.review form.decide { border-top: 1px solid var(--line); margin-top: 14px; }
+@media (max-width: 860px) { details.item .body { padding-left: 0; } }

@@ -5,13 +5,17 @@ import { revalidatePath } from "next/cache";
 import { db, createProject } from "@/lib/db";
 import { requireUser, startSession, endSession } from "@/lib/auth";
 import { verifyPassword } from "@/lib/password";
-import { AiError, extractLead, planTasks, planContent, draftReport } from "@/lib/ai";
+import {
+  AiError, extractLead, planTasks, planContent, draftReport, planStrategy, contentPackage, summarizeRevisions,
+} from "@/lib/ai";
+import { cleanPillars, newReviewToken, normalizeHashtags, parsePillars, pillarsFromForm, toLines } from "@/lib/content";
 import {
   AGENCIES,
   CONTENT_STATUSES,
   LEAD_STATUSES,
   PROJECT_KINDS,
   PROJECT_STATUSES,
+  REVIEW_LINK_DAYS,
   TASK_STATUSES,
   isKey,
 } from "@/lib/config";
@@ -265,26 +269,105 @@ export async function aiPlanTasks(fd: FormData) {
 }
 
 // ---------- Konten (Studio Narta) ----------
+// Alur: brief klien -> strategi & pilar (AI) -> kalender bulanan (AI) -> paket konten
+// per post (AI) -> kirim ke review klien (link pratinjau) -> revisi diringkas AI.
+// AI selalu menulis draf berlabel; status hanya diubah manusia (tim atau klien).
+
+const kontenPath = (projectId: number | null, month?: string | null) =>
+  `/projects/${projectId}/konten${month ? `?m=${month}` : ""}`;
+
+function monthOrNull(fd: FormData, key = "month"): string | null {
+  const m = str(fd, key, 7);
+  return m && /^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? m : null;
+}
+
+type NrtProject = { id: number; agency: string; client_name: string; revision_limit: number | null };
+function nrtProject(id: number | null, back: string): NrtProject {
+  const p = db()
+    .prepare("SELECT p.id, p.agency, p.revision_limit, c.name AS client_name FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.id=?")
+    .get(id) as NrtProject | undefined;
+  if (!p) fail("/projects", "Proyek tidak ditemukan.");
+  if (p.agency !== "NRT") fail(back, "Alur konten hanya untuk proyek Studio Narta.");
+  return p;
+}
+
+type StrategyRow = { brief: string; audience: string | null; tone: string | null; pillars: string; guardrails: string | null };
+function strategyOf(projectId: number) {
+  const r = db()
+    .prepare("SELECT brief, audience, tone, pillars, guardrails FROM content_strategies WHERE project_id=?")
+    .get(projectId) as StrategyRow | undefined;
+  return r ? { ...r, pillars: parsePillars(r.pillars) } : null;
+}
+
+export async function aiPlanStrategy(fd: FormData) {
+  const user = await requireUser();
+  const id = intOrNull(fd, "project_id");
+  const back = kontenPath(id);
+  const brief = str(fd, "brief", 8000);
+  if (!brief || brief.length < 30) fail(back, "Isi brief klien dulu (minimal 30 karakter): brand, produk, audiens, tujuan.");
+  const p = nrtProject(id, back);
+  const past = db()
+    .prepare("SELECT idea FROM content_items WHERE project_id=? ORDER BY publish_date DESC LIMIT 40")
+    .pluck()
+    .all(p.id) as string[];
+  let s;
+  try {
+    s = await planStrategy({ clientName: p.client_name, brief, pastContent: past }, user.id);
+  } catch (e) {
+    fail(back, aiMessage(e));
+  }
+  db()
+    .prepare(
+      `INSERT INTO content_strategies (project_id, brief, audience, tone, pillars, guardrails, open_questions, ai_generated, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 1, datetime('now'))
+       ON CONFLICT(project_id) DO UPDATE SET brief=excluded.brief, audience=excluded.audience, tone=excluded.tone,
+         pillars=excluded.pillars, guardrails=excluded.guardrails, open_questions=excluded.open_questions,
+         ai_generated=1, updated_at=excluded.updated_at`,
+    )
+    .run(p.id, brief, s.audience, s.tone, JSON.stringify(cleanPillars(s.pillars)), toLines(s.guardrails), toLines(s.open_questions));
+  redirect(`${back}?ok=${encodeURIComponent("Draf strategi dari AI tersimpan. Periksa pilar dan porsinya sebelum membuat kalender.")}`);
+}
+
+export async function saveStrategy(fd: FormData) {
+  await requireUser();
+  const id = intOrNull(fd, "project_id");
+  const back = kontenPath(id);
+  const p = nrtProject(id, back);
+  const brief = str(fd, "brief", 8000);
+  if (!brief) fail(back, "Brief klien wajib diisi.");
+  db()
+    .prepare(
+      `INSERT INTO content_strategies (project_id, brief, audience, tone, pillars, guardrails, open_questions, ai_generated, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 0, datetime('now'))
+       ON CONFLICT(project_id) DO UPDATE SET brief=excluded.brief, audience=excluded.audience, tone=excluded.tone,
+         pillars=excluded.pillars, guardrails=excluded.guardrails, open_questions=excluded.open_questions,
+         updated_at=excluded.updated_at`,
+    )
+    .run(p.id, brief, str(fd, "audience", 1000), str(fd, "tone", 500), JSON.stringify(pillarsFromForm(fd)), str(fd, "guardrails", 2000), str(fd, "open_questions", 2000));
+  redirect(`${back}?ok=Strategi%20tersimpan`);
+}
+
 export async function aiPlanContent(fd: FormData) {
   const user = await requireUser();
   const id = intOrNull(fd, "project_id");
-  const back = `/projects/${id}`;
-  const month = str(fd, "month", 7);
+  const month = monthOrNull(fd);
+  const back = kontenPath(id, month);
   const count = Math.min(Math.max(intOrNull(fd, "count") ?? 12, 1), 31);
   const brief = str(fd, "brief", 4000);
-  if (!month || !/^\d{4}-\d{2}$/.test(month)) fail(back, "Pilih bulan.");
-  if (!brief) fail(back, "Isi arah/brief konten bulan ini.");
-  const p = db()
-    .prepare("SELECT p.id, p.agency, c.name AS client_name FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.id=?")
-    .get(id) as { id: number; agency: string; client_name: string } | undefined;
-  if (!p || p.agency !== "NRT") fail(back, "Rencana konten hanya untuk proyek Studio Narta.");
+  if (!month) fail(back, "Pilih bulan.");
+  if (!brief) fail(back, "Isi arah konten bulan ini.");
+  const p = nrtProject(id, back);
   const history = db()
     .prepare("SELECT idea FROM content_items WHERE project_id=? ORDER BY publish_date DESC LIMIT 40")
     .pluck()
     .all(p.id) as string[];
+  const st = strategyOf(p.id);
   let plan;
   try {
-    plan = await planContent({ clientName: p.client_name, brief, month, count, history }, user.id);
+    plan = await planContent(
+      { clientName: p.client_name, brief, month, count, history, strategy: st && st.pillars.length ? st : null },
+      user.id,
+    );
   } catch (e) {
     fail(back, aiMessage(e));
   }
@@ -292,9 +375,51 @@ export async function aiPlanContent(fd: FormData) {
     "INSERT INTO content_items (project_id, publish_date, platform, pillar, idea, caption, status, ai_generated) VALUES (?, ?, ?, ?, ?, ?, 'draf', 1)",
   );
   db().transaction(() => {
-    for (const it of plan.items.slice(0, count)) ins.run(p.id, dateInMonth(month, it.day), it.platform, it.pillar, it.idea, it.caption);
+    for (const it of plan.items.slice(0, count))
+      ins.run(p.id, dateInMonth(month, it.day), it.platform, it.pillar.slice(0, 60), it.idea.slice(0, 500), it.caption.slice(0, 5000));
   })();
-  redirect(`${back}?ok=${encodeURIComponent("Draf kalender konten dibuat. Wajib direview sebelum dikirim ke klien.")}#konten`);
+  redirect(`${back}&ok=${encodeURIComponent("Draf kalender konten dibuat. Lengkapi paket konten lalu kirim ke klien.")}`);
+}
+
+export async function aiContentPackage(fd: FormData) {
+  const user = await requireUser();
+  const id = intOrNull(fd, "id");
+  const c = db()
+    .prepare(
+      `SELECT ci.id, ci.project_id, ci.publish_date, ci.platform, ci.pillar, ci.idea, ci.caption, c.name AS client_name, p.agency
+       FROM content_items ci JOIN projects p ON p.id=ci.project_id JOIN clients c ON c.id=p.client_id WHERE ci.id=?`,
+    )
+    .get(id) as
+    | { id: number; project_id: number; publish_date: string; platform: string; pillar: string | null; idea: string; caption: string | null; client_name: string; agency: string }
+    | undefined;
+  if (!c) fail("/projects", "Konten tidak ditemukan.");
+  const back = kontenPath(c.project_id, c.publish_date.slice(0, 7));
+  let pkg;
+  try {
+    pkg = await contentPackage(
+      { clientName: c.client_name, platform: c.platform, pillar: c.pillar, idea: c.idea, caption: c.caption, strategy: strategyOf(c.project_id) },
+      user.id,
+    );
+  } catch (e) {
+    fail(back, aiMessage(e));
+  }
+  const alts = pkg.caption_variants.map((x) => x.trim()).filter(Boolean).slice(0, 5);
+  db()
+    .prepare(
+      `UPDATE content_items SET caption_alts=?, hashtags=?, cta=?, hook=?, script=?, shot_list=?, package_ai=1,
+         caption=COALESCE(NULLIF(caption,''), ?) WHERE id=?`,
+    )
+    .run(
+      JSON.stringify(alts),
+      normalizeHashtags(pkg.hashtags).join(" ") || null,
+      pkg.cta.slice(0, 300) || null,
+      pkg.hook?.slice(0, 500) || null,
+      pkg.script?.slice(0, 5000) || null,
+      toLines(pkg.shot_list),
+      alts[0] ?? null,
+      c.id,
+    );
+  redirect(`${back}&open=${c.id}&ok=${encodeURIComponent("Paket konten dari AI ditambahkan. Pilih caption dan sunting sebelum dikirim.")}#c${c.id}`);
 }
 
 export async function updateContent(fd: FormData) {
@@ -303,9 +428,24 @@ export async function updateContent(fd: FormData) {
   const status = str(fd, "status", 30);
   if (!id || !isKey(CONTENT_STATUSES, status)) return;
   const date = dateOrNull(fd, "publish_date");
+  const tags = str(fd, "hashtags", 2000);
   db()
-    .prepare("UPDATE content_items SET status=?, caption=?, publish_date=COALESCE(?, publish_date) WHERE id=?")
-    .run(status, str(fd, "caption", 5000), date, id);
+    .prepare(
+      `UPDATE content_items SET status=?, caption=?, publish_date=COALESCE(?, publish_date), hook=?, script=?, hashtags=?, cta=?,
+         shot_list=?, revision_todo=? WHERE id=?`,
+    )
+    .run(
+      status,
+      str(fd, "caption", 5000),
+      date,
+      str(fd, "hook", 500),
+      str(fd, "script", 5000),
+      tags ? normalizeHashtags(tags.split(/[\s,]+/)).join(" ") || null : null,
+      str(fd, "cta", 300),
+      str(fd, "shot_list", 3000),
+      str(fd, "revision_todo", 3000),
+      id,
+    );
   revalidatePath("/", "layout");
 }
 
@@ -314,6 +454,76 @@ export async function deleteContent(fd: FormData) {
   const id = intOrNull(fd, "id");
   if (id) db().prepare("DELETE FROM content_items WHERE id=?").run(id);
   revalidatePath("/", "layout");
+}
+
+/** Kirim semua draf (dan yang sudah direvisi) bulan itu ke review klien. */
+export async function submitForReview(fd: FormData) {
+  await requireUser();
+  const id = intOrNull(fd, "project_id");
+  const month = monthOrNull(fd);
+  const back = kontenPath(id, month);
+  if (!month) fail(back, "Pilih bulan.");
+  const p = nrtProject(id, back);
+  const n = db()
+    .prepare("UPDATE content_items SET status='review_klien' WHERE project_id=? AND substr(publish_date,1,7)=? AND status IN ('draf','revisi')")
+    .run(p.id, month).changes;
+  redirect(`${back}&ok=${encodeURIComponent(`${n} konten dikirim ke review klien.`)}`);
+}
+
+export async function createReviewLink(fd: FormData) {
+  const user = await requireUser();
+  const id = intOrNull(fd, "project_id");
+  const month = monthOrNull(fd);
+  const back = kontenPath(id, month);
+  if (!month) fail(back, "Pilih bulan.");
+  const p = nrtProject(id, back);
+  const expires = new Date(Date.now() + REVIEW_LINK_DAYS * 86_400_000).toISOString();
+  db()
+    .prepare("INSERT INTO review_links (project_id, month, token, created_by, expires_at) VALUES (?, ?, ?, ?, ?)")
+    .run(p.id, month, newReviewToken(), user.id, expires);
+  redirect(`${back}&ok=${encodeURIComponent(`Link pratinjau dibuat, berlaku ${REVIEW_LINK_DAYS} hari. Salin dan kirim ke klien.`)}#approval`);
+}
+
+export async function revokeReviewLink(fd: FormData) {
+  await requireUser();
+  const id = intOrNull(fd, "id");
+  if (id) db().prepare("UPDATE review_links SET revoked=1 WHERE id=?").run(id);
+  revalidatePath("/", "layout");
+}
+
+export async function aiSummarizeRevisions(fd: FormData) {
+  const user = await requireUser();
+  const id = intOrNull(fd, "project_id");
+  const month = monthOrNull(fd);
+  const back = kontenPath(id, month);
+  if (!month) fail(back, "Pilih bulan.");
+  const p = nrtProject(id, back);
+  const conn = db();
+  const items = conn
+    .prepare("SELECT id, idea, caption FROM content_items WHERE project_id=? AND substr(publish_date,1,7)=? AND status='revisi'")
+    .all(p.id, month) as { id: number; idea: string; caption: string | null }[];
+  if (!items.length) fail(back, "Tidak ada konten berstatus revisi bulan ini.");
+  // Hanya komentar sejak keputusan terakhir yang relevan; cukup ambil yang terbaru per konten.
+  const fbStmt = conn.prepare("SELECT body FROM content_feedback WHERE content_id=? AND kind='revisi' AND body IS NOT NULL ORDER BY id DESC LIMIT 3");
+  const input = items.map((it) => ({ ...it, comments: (fbStmt.pluck().all(it.id) as string[]).reverse() }));
+  let r;
+  try {
+    r = await summarizeRevisions({ clientName: p.client_name, items: input }, user.id);
+  } catch (e) {
+    fail(back, aiMessage(e));
+  }
+  const valid = new Set(items.map((i) => i.id));
+  const upd = conn.prepare("UPDATE content_items SET revision_todo=? WHERE id=?");
+  let n = 0;
+  conn.transaction(() => {
+    for (const it of r.items) {
+      if (!valid.has(it.content_id)) continue; // abaikan id yang tidak diminta
+      const lines = [...it.fixes, ...it.unclear.map((u) => `Tanyakan ke klien: ${u}`)];
+      upd.run(toLines(lines), it.content_id);
+      n++;
+    }
+  })();
+  redirect(`${back}&ok=${encodeURIComponent(`Daftar perbaikan dari AI dibuat untuk ${n} konten. Cek sebelum dikerjakan.`)}`);
 }
 
 // ---------- Laporan ----------

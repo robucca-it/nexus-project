@@ -14,7 +14,36 @@ export function openDb(file: string): DB {
   db.pragma("busy_timeout = 5000");
   const schema = fs.readFileSync(path.join(process.cwd(), "lib", "schema.sql"), "utf8");
   db.exec(schema);
+  migrate(db);
   return db;
+}
+
+// Kolom yang ditambahkan setelah v0.1. SQLite tidak punya "ADD COLUMN IF NOT EXISTS",
+// jadi cek dulu lewat table_info. ADD COLUMN dengan default konstan aman untuk data lama.
+const ADDED_COLUMNS: [table: string, column: string, ddl: string][] = [
+  ["content_items", "hook", "TEXT"],
+  ["content_items", "script", "TEXT"],
+  ["content_items", "caption_alts", "TEXT"],
+  ["content_items", "hashtags", "TEXT"],
+  ["content_items", "cta", "TEXT"],
+  ["content_items", "shot_list", "TEXT"],
+  ["content_items", "package_ai", "INTEGER NOT NULL DEFAULT 0"],
+  ["content_items", "revision_todo", "TEXT"],
+];
+
+function migrate(conn: DB) {
+  const cols = new Map<string, Set<string>>();
+  for (const [table, column, ddl] of ADDED_COLUMNS) {
+    if (!cols.has(table)) {
+      const names = (conn.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((r) => r.name);
+      cols.set(table, new Set(names));
+    }
+    const have = cols.get(table)!;
+    if (!have.has(column)) {
+      conn.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+      have.add(column);
+    }
+  }
 }
 
 const g = globalThis as unknown as { __nartaDb?: DB };

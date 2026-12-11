@@ -1,0 +1,157 @@
+// Logika alur konten (strategi, paket konten, approval klien) yang tidak
+// bergantung pada Next.js, supaya bisa diuji langsung dengan node --test.
+import crypto from "node:crypto";
+import type { DB } from "./db.ts";
+
+export type Pillar = { name: string; goal: string; share: number };
+
+const MAX_PILLARS = 8;
+
+/** Baca kolom JSON pilar dengan aman (data lama/rusak -> []). */
+export function parsePillars(json: string | null | undefined): Pillar[] {
+  if (!json) return [];
+  try {
+    const v = JSON.parse(json);
+    if (!Array.isArray(v)) return [];
+    return cleanPillars(v.map((p) => ({ name: p?.name, goal: p?.goal, share: p?.share })));
+  } catch {
+    return [];
+  }
+}
+
+/** Normalisasi pilar dari form atau AI: buang baris kosong, potong panjang, jepit porsi 0-100. */
+export function cleanPillars(rows: { name: unknown; goal: unknown; share: unknown }[]): Pillar[] {
+  const out: Pillar[] = [];
+  for (const r of rows) {
+    const name = typeof r.name === "string" ? r.name.trim().slice(0, 60) : "";
+    if (!name) continue;
+    const goal = typeof r.goal === "string" ? r.goal.trim().slice(0, 300) : "";
+    const n = Number(r.share);
+    const share = Number.isFinite(n) ? Math.min(100, Math.max(0, Math.round(n))) : 0;
+    out.push({ name, goal, share });
+    if (out.length === MAX_PILLARS) break;
+  }
+  return out;
+}
+
+export function pillarsFromForm(fd: FormData): Pillar[] {
+  const names = fd.getAll("pillar_name");
+  const goals = fd.getAll("pillar_goal");
+  const shares = fd.getAll("pillar_share");
+  return cleanPillars(names.map((name, i) => ({ name, goal: goals[i], share: shares[i] })));
+}
+
+/** Daftar teks satu-item-per-baris <-> array. */
+export function toLines(items: string[] | null | undefined): string | null {
+  const t = (items ?? []).map((s) => s.trim()).filter(Boolean);
+  return t.length ? t.join("\n") : null;
+}
+export function fromLines(text: string | null | undefined): string[] {
+  return (text ?? "").split("\n").map((s) => s.trim()).filter(Boolean);
+}
+
+export function parseCaptionAlts(json: string | null | undefined): string[] {
+  if (!json) return [];
+  try {
+    const v = JSON.parse(json);
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.trim() !== "") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Hashtag dirapikan: diawali #, tanpa spasi, unik, maks 30 (batas Instagram). */
+export function normalizeHashtags(tags: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of tags) {
+    const t = raw.trim().replace(/^#+/, "").replace(/\s+/g, "");
+    if (!t) continue;
+    const k = t.toLowerCase();
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(`#${t}`);
+    if (out.length === 30) break;
+  }
+  return out;
+}
+
+// ---------- Revisi ----------
+export type RevisionState = { count: number; limit: number | null; over: boolean; label: string };
+
+/**
+ * Batas revisi belum ditetapkan client (pertanyaan terbuka). Karena itu aplikasi
+ * tidak memblokir: hanya menandai bila jumlah revisi sudah melewati batas yang
+ * diisi tim di proyek. `limit` null = belum ditentukan.
+ */
+export function revisionState(count: number, limit: number | null): RevisionState {
+  if (limit == null) return { count, limit, over: false, label: `${count}x revisi · batas belum ditentukan` };
+  return { count, limit, over: count > limit, label: `${count} dari ${limit} revisi` };
+}
+
+export function revisionCounts(conn: DB, contentIds: number[]): Map<number, number> {
+  const m = new Map<number, number>();
+  if (!contentIds.length) return m;
+  const rows = conn
+    .prepare(
+      `SELECT content_id, COUNT(*) AS n FROM content_feedback
+       WHERE kind='revisi' AND content_id IN (SELECT value FROM json_each(?)) GROUP BY content_id`,
+    )
+    .all(JSON.stringify(contentIds)) as { content_id: number; n: number }[];
+  for (const r of rows) m.set(r.content_id, r.n);
+  return m;
+}
+
+// ---------- Link pratinjau klien ----------
+const TOKEN_RE = /^[A-Za-z0-9_-]{22}$/;
+
+export function newReviewToken(): string {
+  return crypto.randomBytes(16).toString("base64url"); // 128 bit, 22 karakter
+}
+export function isTokenShape(t: unknown): t is string {
+  return typeof t === "string" && TOKEN_RE.test(t);
+}
+
+export type ReviewLink = { id: number; project_id: number; month: string; expires_at: string };
+
+/** Link yang masih berlaku (belum dicabut, belum kedaluwarsa). `now` dalam ISO UTC. */
+export function findActiveLink(conn: DB, token: unknown, now = new Date()): ReviewLink | null {
+  if (!isTokenShape(token)) return null;
+  const row = conn
+    .prepare("SELECT id, project_id, month, expires_at FROM review_links WHERE token=? AND revoked=0")
+    .get(token) as ReviewLink | undefined;
+  if (!row || row.expires_at <= now.toISOString()) return null;
+  return row;
+}
+
+export type Decision = "setuju" | "revisi";
+export type DecisionResult = { ok: true; status: "disetujui" | "revisi" } | { ok: false; error: string };
+
+/**
+ * Catat keputusan klien untuk satu konten. Hanya konten milik proyek+bulan link
+ * itu dan berstatus "review_klien" yang bisa diputuskan, jadi token satu klien
+ * tidak bisa menyentuh konten klien lain, dan klik ganda tidak menghitung revisi dua kali.
+ */
+export function recordClientDecision(
+  conn: DB,
+  p: { token: unknown; contentId: number; decision: Decision; author: string | null; body: string | null; now?: Date },
+): DecisionResult {
+  const tx = conn.transaction((): DecisionResult => {
+    const link = findActiveLink(conn, p.token, p.now);
+    if (!link) return { ok: false, error: "Link pratinjau tidak berlaku lagi. Minta link baru ke tim Studio Narta." };
+    const item = conn
+      .prepare("SELECT id, status FROM content_items WHERE id=? AND project_id=? AND substr(publish_date,1,7)=?")
+      .get(p.contentId, link.project_id, link.month) as { id: number; status: string } | undefined;
+    if (!item) return { ok: false, error: "Konten tidak ditemukan." };
+    if (item.status !== "review_klien") return { ok: false, error: "Konten ini sudah diputuskan atau sedang direvisi tim." };
+    const body = p.body?.trim() || null;
+    if (p.decision === "revisi" && (!body || body.length < 3)) return { ok: false, error: "Tulis catatan revisinya." };
+    conn
+      .prepare("INSERT INTO content_feedback (content_id, link_id, kind, author, body) VALUES (?, ?, ?, ?, ?)")
+      .run(item.id, link.id, p.decision, p.author?.trim().slice(0, 80) || null, body?.slice(0, 2000) ?? null);
+    const status = p.decision === "setuju" ? "disetujui" : "revisi";
+    conn.prepare("UPDATE content_items SET status=? WHERE id=?").run(status, item.id);
+    return { ok: true, status };
+  });
+  return tx.immediate();
+}

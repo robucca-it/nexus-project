@@ -47,4 +47,6 @@ Backup harian file `DATABASE_PATH` (dan file `-wal`).
 - `lib/config.ts`: semua daftar status (placeholder sampai dokumen konteks diterima).
 - `lib/db.ts`, `lib/schema.sql`: database dan pembuatan kode proyek.
 - `lib/ai.ts`: semua panggilan AI (output terstruktur, log ke `ai_logs`).
+- `lib/content.ts`: logika alur konten (pilar, hashtag, hitung revisi, link pratinjau klien, keputusan klien).
+- `app/review/`: halaman pratinjau untuk klien, satu-satunya halaman tanpa login. Aksesnya lewat token acak 128-bit yang kedaluwarsa (14 hari) dan bisa dicabut.
 - `app/actions.ts`: semua mutasi; setiap action memanggil `requireUser()`.
