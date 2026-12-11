@@ -156,6 +156,17 @@ button[disabled]{opacity:.45;cursor:progress;transform:none}
 pre.rep{white-space:pre-wrap;font:15px/1.6 var(--font);margin:0}
 dl.kv{display:grid;grid-template-columns:9em minmax(0,1fr);gap:10px 16px;margin:0}dl.kv dt{color:var(--mut);font-size:13px}dl.kv dd{margin:0}
 ol,ul{padding-left:20px}li{margin:4px 0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.bs{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:900px){.bs{grid-template-columns:1fr}}
+.msgs{display:flex;flex-direction:column;gap:14px;max-height:58vh;overflow:auto;margin:0 -6px 16px;padding:2px 6px}
+.mu{align-self:flex-end;max-width:85%;background:color-mix(in srgb,var(--accent) 14%,var(--card));padding:10px 14px;border-radius:18px 18px 6px 18px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ma{align-self:flex-start;width:100%;background:var(--fill);padding:14px 16px;border-radius:18px 18px 18px 6px}
+.ma>p{margin:6px 0 0;font-weight:600}.ma ol{margin:10px 0 0;padding-left:22px}.ma li{margin:0 0 12px}.ma li:last-child{margin:0}
+.ma li span{display:block;color:var(--mut);font-size:14px;margin:2px 0 6px}
+#bf{display:flex;gap:10px;align-items:flex-end}#bf textarea{min-height:52px}#bf button{flex:none}
+.svl{list-style:none;margin:0;padding:0}.svl li{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}.svl li:first-child{border-top:0}
+.svl li div{flex:1;min-width:0}.svl li span{display:block;color:var(--mut);font-size:13px}
 .fill{animation:fi .35s var(--ease)}@keyframes fi{from{opacity:0;transform:translateY(6px)}}
 footer{--g:max(3vw,20px);border-top:1px solid var(--line);padding:20px 0 28px;width:calc(100% - 2*var(--g));margin:0 auto;color:var(--mut);font-size:12px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .stt{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;padding:2px 10px 2px 8px;border-radius:99px;background:var(--fill);white-space:nowrap}.stt::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c)}
@@ -177,7 +188,7 @@ pre.cap{white-space:pre-wrap;font:15px/1.5 var(--font);background:var(--well);bo
   <button class="ib menu" id="menu" aria-label="Buka menu"></button>
   <div class="col">
     <main id="main"><p>Memuat dashboard…</p></main>
-    <footer><span>Narta Dev · alat internal Studio Narta &amp; WP Build</span><span>Prototipe dengan data contoh fiktif. Hasil AI disimulasikan.</span></footer>
+    <footer><span>Narta Dev · alat internal Studio Narta &amp; WP Build</span><span>Prototipe dengan data contoh fiktif. Hasil AI disimulasikan. <button class="gh sm" id="reset">Reset data contoh</button></span></footer>
   </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
@@ -214,9 +225,9 @@ const seed=()=>({user:'u1',proj:[
  content:[[2,'Instagram Feed','Produk','Kopi gula aren versi hujan','terbit'],[4,'Instagram Reels','Behind the scene','Barista menyiapkan V60 pagi','terbit'],[6,'Instagram Feed','Edukasi','Beda arabika & robusta dalam 3 slide','terbit'],[9,'Instagram Story','Promo','Polling menu baru','terbit'],[11,'Instagram Reels','Produk','Slow-mo es kopi susu','disetujui'],[13,'Instagram Feed','Komunitas','Repost foto pelanggan','review_klien'],[16,'Instagram Reels','Behind the scene','Roasting batch Desember','revisi'],[18,'Instagram Feed','Promo','Paket ngopi akhir tahun','review_klien'],[20,'Instagram Feed','Edukasi','Cara simpan biji kopi','review_klien'],[23,'Instagram Reels','Produk','Menu Natal: kopi kayu manis','draf'],[27,'Instagram Feed','Komunitas','Rekap 2026 bersama pelanggan','draf'],[30,'Instagram Story','Promo','Jam buka malam tahun baru','draf']].map((c,i)=>({id:i+1,p:1,date:'2026-12-'+String(c[0]).padStart(2,'0'),pf:c[1],pil:c[2],idea:c[3],st:c[4],cap:c[3]+'. Mampir ke kedai atau pesan lewat link di bio.',ai:i>5})).map(c=>[7,8,9].includes(c.id)?Object.assign(c,mkPkg(c,{id:1})):c),
  fb:[{c:5,k:'setuju',who:'Nadia',body:'',at:'2026-12-08'},{c:7,k:'revisi',who:'Nadia',body:'Videonya terlalu gelap di awal. Tolong sebut juga jam buka sore, dan jangan pakai lagu yang ramai.',at:'2026-12-10'}],
  links:[{tok:'d3mo7k2qx',p:1,m:'2026-12',exp:'2026-12-25',rev:false}],strat:{},
- reports:{},next:{tid:100,pid:10,lid:10,cid:100}});
+ reports:{},brain:{},next:{tid:100,pid:10,lid:10,cid:100}});
 let S;try{S=JSON.parse(localStorage.getItem('narta-site-v2'))}catch(e){}
-if(!S||!S.proj)S=seed();S.fb??=[];S.links??=[];S.strat??={};
+if(!S||!S.proj)S=seed();S.fb??=[];S.links??=[];S.strat??={};S.brain??={};
 const save=()=>{try{localStorage.setItem('narta-site-v2',JSON.stringify(S))}catch(e){}};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=s=>document.querySelector(s);
@@ -405,12 +416,37 @@ function laporan(){const pid=window._rp||1;const p=P(pid);const r=S.reports[pid]
 function mkReport(p){const ts=S.tasks.filter(t=>t.p===p.id);const dn=ts.filter(t=>t.st==='selesai'),op=ts.filter(t=>t.st!=='selesai');const cs=S.content.filter(c=>c.p===p.id&&c.date.startsWith('2026-12'));const pub=cs.filter(c=>c.st==='terbit');
  return `Laporan Desember 2026\n${p.client} · ${p.title}\n\nRingkasan\nBulan ini ${dn.length} pekerjaan selesai dan ${op.length} masih berjalan.${p.ag==='NRT'?` Dari ${cs.length} konten terjadwal, ${pub.length} sudah terbit.`:''}\n\nYang dikerjakan\n${dn.map(t=>'- '+t.t).join('\n')||'- (belum ada yang selesai)'}\n${p.ag==='NRT'?`\nKonten terbit\n${pub.map(c=>`- ${fmt(c.date)} ${c.pf}: ${c.idea}`).join('\n')||'-'}\n\nPerforma\n[isi data insight: reach, engagement, pengikut baru]\n`:''}\nKendala\n${op.filter(late).map(t=>'- '+t.t+' (mundur dari jadwal)').join('\n')||'- Tidak ada kendala berarti.'}\n\nRencana bulan depan\n${op.map(t=>'- '+t.t).join('\n')||'- Disepakati bersama klien.'}`}
 
-function aimap(){const Y=[['Ekstrak brief dari chat WhatsApp','Klien masuk lewat WA; teks bebas jadi data rapi + daftar pertanyaan'],['Pecah scope jadi tugas','Kerja kecil berulang; hasil mudah dicek dan dihapus'],['Strategi & pilar konten dari brief klien','Riset awal paling makan waktu; hasilnya draf yang disetujui tim'],['Ide konten + draf caption','Social media management adalah layanan paling sering di portofolio'],['Paket konten per post','Variasi caption, hashtag, CTA, hook dan naskah Reels, shot list'],['Ringkas revisi klien','Komentar bebas klien jadi daftar perbaikan yang bisa dikerjakan'],['Draf laporan bulanan','Data sudah tercatat; manusia tinggal menyunting']];
- const N=[['Dashboard & pengingat','Query pasti lebih cepat, gratis, tidak berhalusinasi'],['Harga, DP, syarat bayar, kontrak','Risiko uang dan hukum'],['Ubah status proyek','Keputusan manusia'],['Posting ke Instagram / kirim WA otomatis','Harus lewat review dulu'],['Gambar kerja & RAB WP Build','Di luar yang bisa dipertanggungjawabkan AI'],['Menilai kinerja staf','Sensitif; AI cukup bantu SOP & checklist']];
- const tb=(r,h)=>`<div class="scroll"><table class="stack"><thead><tr><th>${h}</th><th>Alasan</th></tr></thead><tbody>${r.map(x=>`<tr><td data-l="${h}">${x[0]}</td><td data-l="Alasan">${x[1]}</td></tr>`).join('')}</tbody></table></div>`;
- return `<h1>AI Assistance</h1><div class="g2"><div class="panel"><h2>AI dipakai</h2>${tb(Y,'Fitur')}</div><div class="panel"><h2>AI sengaja tidak dipakai</h2>${tb(N,'Area')}</div></div>
- <div class="panel zone"><h2>Belum terjawab dari client</h2><ul><li>Dokumen konteks: konvensi status proyek, status pembelian, penamaan file</li><li>Kebijakan DP, batas revisi, kill-fee</li><li>Apakah staf satu agency boleh melihat data agency lain</li></ul><button class="gh sm" id="reset">Reset data contoh</button></div>`}
-
+const BQP=['Ide konten bulan depan','Referensi visual','Angle kampanye','Hook pembuka reels'];
+function brainAI(p,q){const st=S.strat[p.id];const kopi=p.id===1,pat=p.id===2;const Q=q.toLowerCase();
+ const mode=/referensi|visual|moodboard|gaya|warna|foto/.test(Q)?'ref':/kampanye|campaign|angle|tema/.test(Q)?'camp':/hook|pembuka|judul|headline/.test(Q)?'hook':'ide';
+ const B={
+  ide:kopi?[['Seri "Sore di Arunika"','Reels 15 detik tiap Kamis: suasana kedai jam 15.00-18.00, untuk dorong kunjungan sore.'],['Barista menjawab komentar','Pilih satu pertanyaan pelanggan, jawab sambil menyeduh.'],['Menu musim hujan dalam 3 slide','Carousel: rasa, cara pesan, jam tersedia.'],['Hitung mundur cabang kedua','Story mingguan menuju Februari: proses, lokasi, kru baru.'],['Repost pelanggan bertema','Ajak pelanggan unggah foto dengan satu tema per bulan.']]
+   :pat?[['Satu menu, satu cerita','Feed per menu baru: asal ide dan bahan utamanya.'],['Proses dari adonan ke etalase','Reels time-lapse 20 detik di dapur.'],['Panduan pilih kue ulang tahun','Carousel: ukuran, porsi, waktu pre-order.'],['Sebelum dan sesudah branding','Perbandingan logo dan kemasan lama vs baru.'],['Pesanan minggu ini','Story rutin berisi kue pre-order (dengan izin pemesan).']]
+   :[['Perkenalan tim',`Siapa di balik ${p.client}, satu orang per post.`],['Proses kerja','Behind the scene dari awal sampai hasil jadi.'],['Pertanyaan yang sering masuk','Jawab satu pertanyaan klien per post.'],['Hasil kerja terbaik','Satu proyek, satu cerita singkat.'],['Promo terbatas','Penawaran dengan tenggat jelas.']],
+  ref:kopi?[['Foto cahaya sore','Matahari rendah dari jendela, bayangan panjang, tone hangat oranye-cokelat.'],['Flat lay meja kayu','Kopi, buku, laptop: kesan tempat nugas yang nyaman.'],['Close-up tekstur','Crema, es mencair, uap: detail yang terasa di layar kecil.'],['Palet','Cokelat kopi, krem susu, hijau daun sebagai aksen.']]
+   :pat?[['Latar polos terang','Putih tulang atau pastel, satu kue per frame, banyak ruang kosong.'],['Makro tekstur','Lapisan, remah, kilau glaze dari dekat.'],['Tangan dan proses','Piping, menabur, memotong: memberi rasa buatan tangan.'],['Palet','Krem, merah muda pudar, emas tipis sesuai branding baru.']]
+   :[['Dokumentasi apa adanya','Foto proses tanpa pose, cahaya alami.'],['Grid rapi','Tiga warna utama dipakai konsisten di feed.'],['Detail produk','Close-up bahan dan hasil akhir.'],['Palet','Ambil dari logo klien, tambah satu warna netral.']],
+  camp:kopi?[['"Sore Itu Milik Kamu"','Kampanye 4 minggu jam sore: diskon kecil 15.00-18.00 dan konten suasana.'],['"Rumah Kedua"','Menuju cabang kedua: cerita pelanggan setia dan ajakan menebak lokasi.'],['"Seduh Bareng Barista"','Kelas seduh kecil di kedai, direkam jadi konten.']]
+   :pat?[['"Rasa Baru, Wajah Baru"','Peluncuran branding dan 20 menu dalam satu narasi.'],['"Pre-order Tanpa Drama"','Edukasi cara pesan kue ulang tahun, dorong pre-order.'],['"Dari Dapur Lumen"','Seri behind the scene untuk membangun kepercayaan.']]
+   :[[`"Kenali ${p.client}"`,'Perkenalan nilai dan layanan selama 2 minggu.'],['"Cerita Klien"','Testimoni dan hasil kerja.'],['"Musim Ini"','Tema musiman dengan penawaran terbatas.']],
+  hook:kopi?[['"Jam 3 sore, kedai ini berubah."','Buka dengan pintu terbuka dan cahaya masuk.'],['"Kopi ini cuma ada kalau hujan."','Langsung ke shot hujan di kaca.'],['"Tebak berapa gelas kami seduh hari ini?"','Ajak komentar sejak detik pertama.']]
+   :pat?[['"20 kue baru. Mana yang kamu pilih?"','Grid cepat semua menu dalam 3 detik.'],['"Kue ini butuh 2 hari dibuat."','Mulai dari adonan, akhiri potongan pertama.'],['"Logo lama kami pensiun hari ini."','Transisi logo lama ke baru.']]
+   :[['"Yang tidak terlihat dari hasil akhir kami."','Mulai dari proses yang berantakan.'],['"3 kesalahan yang sering kami lihat."','Format daftar cepat.'],['"Sebelum dan sesudah."','Potongan tajam di detik pertama.']]};
+ let items=B[mode];if(mode==='ide'&&st?.pil?.length)items=items.map((x,i)=>[x[0],x[1]+` Pilar: ${st.pil[i%st.pil.length].n}.`]);
+ const T={ide:'Ide konten',ref:'Arah referensi visual',camp:'Angle kampanye',hook:'Hook pembuka'}[mode];
+ return{r:'a',t:`${T} untuk ${p.client}`,items:items.map(([h,d])=>({h,d}))}}
+function aimap(){const ps=S.proj.filter(p=>p.ag===window._ag);const pid=ps.some(p=>p.id===window._bp)?window._bp:ps[0]?.id;const p=P(pid);
+ if(!p)return `<h1>AI Assistance</h1><div class="panel"><p class="muted">Belum ada proyek.</p></div>`;
+ const b=S.brain[pid]||{m:[],s:[]};const has=h=>b.s.some(x=>x.h===h);
+ const msg=(m,i)=>m.r==='u'?`<div class="mu">${esc(m.t)}</div>`:`<div class="ma"><span class="ai">draf AI</span><p>${esc(m.t)}</p><ol>${m.items.map((x,j)=>`<li><b>${esc(x.h)}</b><span>${esc(x.d)}</span><button class="gh sm" data-bsv="${i}:${j}" ${has(x.h)?'disabled':''}>${has(x.h)?'Tersimpan':'Simpan'}</button></li>`).join('')}</ol></div>`;
+ return `<h1>AI Assistance</h1>
+ <div class="row" style="margin-bottom:14px"><label for="bp" style="margin:0">Proyek</label><select id="bp" style="width:auto">${ps.map(x=>`<option value="${x.id}" ${x.id===pid?'selected':''}>${esc(x.client)}</option>`).join('')}</select></div>
+ <div class="bs"><div class="panel"><div class="msgs" id="msgs" aria-live="polite">${b.m.length?b.m.map(msg).join(''):'<p class="muted">Belum ada percakapan.</p>'}</div>
+ <div class="row chips" style="margin-bottom:12px">${BQP.map(x=>`<button class="sm" data-bqp="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+ <form id="bf"><label for="bq" class="sr">Pesan</label><textarea id="bq" rows="2" placeholder="Tulis ide, pertanyaan, atau topik…" required></textarea><button class="aib">Kirim</button></form></div>
+ <div class="panel"><h2>Ide tersimpan</h2>${b.s.length?`<ul class="svl">${b.s.map((x,i)=>`<li><div><b>${esc(x.h)}</b><span>${esc(x.d)}</span></div><button class="ib" data-bdel="${i}" aria-label="Hapus ${esc(x.h)}" title="Hapus">×</button></li>`).join('')}</ul>`:'<p class="muted">Belum ada.</p>'}</div></div>`}
+function brainSend(q){q=q.trim();if(!q||busy)return;const pid=+$('#bp').value;const p=P(pid);const b=S.brain[pid]??={m:[],s:[]};b.m.push({r:'u',t:q});save();render();
+ const m=$('#msgs');m.scrollTop=m.scrollHeight;busy=true;fakeAI($('#bf button'),1200,()=>{busy=false;b.m.push(brainAI(p,q));save();render();const m2=$('#msgs');m2.scrollTop=m2.scrollHeight;$('#bq')?.focus()})}
 function render(){const h=location.hash.slice(1);if(h.startsWith('klien-')){$('.app').classList.add('client');view='konten';window._ag='NRT';$('#main').innerHTML=klien(h.slice(6));return}$('.app').classList.remove('client');[view,window._ag]=route(h);nav();$('.app').classList.remove('open');$('#main').innerHTML=({dashboard,tugas,lead,proyek,konten,generate,laporan,ai:aimap})[view]();const hd=$('#main h1');if(hd&&!(view==='proyek'&&sel&&P(sel)))hd.innerHTML=`<span class="pico" style="--c:${ICON[view][0]}" aria-hidden="true">${ic(view)}</span><span>${hd.innerHTML}</span>`;}
 function go(v,s){sel=s??null;if(location.hash==='#'+v)render();else location.hash=v}
 
@@ -421,6 +457,9 @@ document.addEventListener('click',e=>{
  if(e.target.closest('#theme')){const n=isDark()?'light':'dark';document.documentElement.dataset.theme=n;try{localStorage.setItem('narta-theme',n)}catch(_){}$('#theme').outerHTML=themeBtn();$('#theme').focus();return}
  if(e.target.closest('#newp')){window._f='';go('proyek');return setTimeout(()=>{$('#np')?.scrollIntoView({behavior:'smooth',block:'center'});$('#np-c')?.focus({preventScroll:true})},0)}
  const t=e.target.closest('button,tr.click,a[data-open],a#back,a[data-goc],i[data-cs]');if(!t)return;const d=t.dataset;
+ if(d.bqp)return brainSend(d.bqp);
+ if(d.bsv){const [i,j]=d.bsv.split(':').map(Number);const b=S.brain[+$('#bp').value];const x=b.m[i].items[j];if(!b.s.some(y=>y.h===x.h))b.s.push({h:x.h,d:x.d});save();render();return toast('Ide disimpan')}
+ if(d.bdel!==undefined){S.brain[+$('#bp').value].s.splice(+d.bdel,1);save();return render()}
  if(d.kpi||d.pp||d.cs||d.clr){if(d.kpi){window._dk=d.kpi;if(!TASKK.includes(d.kpi))window._dp=null}
   else if(d.pp){if(window._dp===d.pp){window._dp=null;if(window._dk==='open')window._dk='late'}else{window._dp=d.pp;if(!TASKK.includes(window._dk))window._dk='open'}}
   else if(d.cs)window._dc=d.cs;else{window._dp=null;if(window._dk==='open')window._dk='late'}
@@ -469,15 +508,18 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
  if(t.id==='km'){window._km=t.value;window._ci=null;return render()}
  if(t.id==='arl'){const p=P(window._kp||1);p.rl=t.value===''?null:Math.max(0,Math.floor(+t.value));save();render();return toast(p.rl==null?'Batas revisi: belum ditentukan':'Batas revisi: '+p.rl+' per konten')}
  if(t.id==='kp'){window._kp=+t.value;window._ci=null;return render()}
+ if(t.id==='bp'){window._bp=+t.value;return render()}
  if(t.id==='rp'){window._rp=+t.value;return render()}
 });
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
  if(f.id==='np'){const ag=$('#np-ag').value;const id=S.next.pid++;S.proj.push({id,ag,client:$('#np-c').value.trim(),title:$('#np-t').value.trim(),kind:'proyek',st:'draf',dp:false,due:addD(TODAY,30),scope:''});save();toast('Proyek dibuat');go('proyek',id)}
+ if(f.id==='bf')return brainSend($('#bq').value);
  if(f.id==='nt'){S.tasks.push({id:S.next.tid++,p:sel,t:$('#nt-t').value.trim(),u:S.user,due:$('#nt-d').value||addD(TODAY,7),st:'todo'});save();render()}
 });
 document.addEventListener('input',e=>{if(e.target.id!=='q')return;const q=e.target.value.trim().toLowerCase();document.querySelectorAll('.side a').forEach(a=>a.classList.toggle('hide',!!q&&!a.dataset.k.includes(q)));document.querySelectorAll('.side .sec').forEach(x=>x.style.display=q?'none':'')});
 document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('.app').classList.add('open');$('#q')?.focus()}
  if(e.target.id==='q'&&e.key==='Enter'){const a=[...document.querySelectorAll('.side a:not(.hide)')][0];if(a)a.click()}
+ if(e.target.id==='bq'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();brainSend(e.target.value)}
  if(e.key==='Escape')$('.app').classList.remove('open')});
 window.addEventListener('hashchange',()=>{ringAnim=true;if(location.hash.slice(1)!=='proyek')sel=null;render()});
 render();
