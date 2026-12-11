@@ -223,7 +223,6 @@ function nav(){const mine=S.tasks.filter(t=>t.u===S.user&&t.st!=='selesai').leng
  const link=k=>`<a href="#${k}" data-k="${esc(VIEWS[k].toLowerCase())}" class="${view===k&&!(k==='proyek'&&window._f&&!sel)?'on':''}" style="--c:${ICON[k][0]}">${ic(k)}<span>${VIEWS[k]}</span>${k==='dashboard'&&lateN?`<span class="badge">${lateN}</span>`:''}${k==='tugas'&&mine?`<span class="badge">${mine}</span>`:''}</a>`;
  $('#nav').innerHTML=`<div class="hd"><div class="brand">${LOGO}Narta Dev</div><button class="ib" id="newp" title="Proyek baru" aria-label="Proyek baru">${SVG(UI.plus)}</button></div>
  <div class="srch">${SVG(UI.search)}<input id="q" type="search" placeholder="Cari atau buka…" aria-label="Cari halaman" autocomplete="off"><kbd>⌘K</kbd></div>
- <a href="#lead" data-k="tempel chat whatsapp" data-quick="raw" style="--c:#28a745">${SVG(UI.chat)}<span>Tempel chat WhatsApp</span></a>
  <div class="sec">Ruang kerja</div>${['dashboard','tugas','lead','proyek','konten','laporan'].map(link).join('')}
  <div class="sec">Agency</div>${[['NRT','Studio Narta','#5856d6'],['WPB','WP Build','#ff9500']].map(([k,v,c])=>`<a href="#proyek" data-k="${v.toLowerCase()}" data-ag="${k}" class="${view==='proyek'&&!sel&&window._f===k?'on':''}" style="--c:${c}"><span class="dot"></span><span>${v}</span></a>`).join('')}
  <div class="sec">Tentang</div>${link('ai')}
@@ -371,7 +370,7 @@ function go(v,s){sel=s??null;if(location.hash==='#'+v)render();else location.has
 document.addEventListener('click',e=>{
  if(e.target.closest('#menu')){$('.app').classList.add('open');return}
  if(e.target.id==='scrim'){$('.app').classList.remove('open');return}
- const sa=e.target.closest('.side a');if(sa){if(sa.dataset.ag!==undefined){e.preventDefault();window._f=sa.dataset.ag;return go('proyek')}if(sa.dataset.quick){e.preventDefault();go('lead');return setTimeout(()=>$('#raw')?.focus(),0)}if(sa.getAttribute('href')==='#proyek')window._f='';if(sa.getAttribute('href')==='#'+view){e.preventDefault();sel=null;render()}return}
+ const sa=e.target.closest('.side a');if(sa){if(sa.dataset.ag!==undefined){e.preventDefault();window._f=sa.dataset.ag;return go('proyek')}if(sa.getAttribute('href')==='#proyek')window._f='';if(sa.getAttribute('href')==='#'+view){e.preventDefault();sel=null;render()}return}
  if(e.target.closest('#theme')){const n=isDark()?'light':'dark';document.documentElement.dataset.theme=n;try{localStorage.setItem('narta-theme',n)}catch(_){}$('#theme').outerHTML=themeBtn();$('#theme').focus();return}
  if(e.target.closest('#newp')){window._f='';go('proyek');return setTimeout(()=>{$('#np')?.scrollIntoView({behavior:'smooth',block:'center'});$('#np-c')?.focus({preventScroll:true})},0)}
  const t=e.target.closest('button,tr.click,a[data-open],a#back,a[data-goc]');if(!t)return;const d=t.dataset;
