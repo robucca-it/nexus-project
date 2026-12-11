@@ -41,6 +41,7 @@ h2{font-size:17px;font-weight:600;line-height:1.3;letter-spacing:-.015em;margin:
 .srch input{min-height:36px;padding:6px 44px 6px 32px;font-size:14px;border-radius:10px;background:var(--fill);border-color:transparent}
 .srch kbd{position:absolute;right:8px;top:50%;transform:translateY(-50%);font:500 11px var(--font);color:var(--mut);background:var(--card);border-radius:5px;padding:2px 6px;box-shadow:0 0 0 1px var(--line)}
 .sec{font-size:12px;font-weight:500;color:var(--mut);padding:16px 10px 6px}
+.sec .sd{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--c);margin-right:7px;vertical-align:1px}
 .side a,.side .it{display:flex;align-items:center;gap:10px;min-height:34px;padding:0 10px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:14px;font-weight:500;white-space:nowrap;transition:background .12s var(--ease)}
 .side a:hover{background:var(--fill);text-decoration:none}.side a.on{background:var(--fill-h)}
 .side a svg{width:18px;height:18px;flex:none;color:var(--c,var(--mut))}
@@ -235,19 +236,24 @@ let view='dashboard',sel=null,busy=false;
 
 const SVG=(d,f)=>`<svg viewBox="0 0 24 24" fill="${f?'currentColor':'none'}" stroke="${f?'none':'currentColor'}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON={dashboard:['#0071e3','<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>'],tugas:['#28a745','<circle cx="12" cy="12" r="9"/><path d="m8 12.2 2.8 2.8L16.2 9.5"/>'],lead:['#5856d6','<path d="M20.5 11.6a8.4 8.4 0 0 1-12.3 7.5L3.5 20.5l1.4-4.5A8.4 8.4 0 1 1 20.5 11.6z"/>'],proyek:['#ff9500','<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.8l2.2 2.2h7A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/>'],konten:['#ff2d55','<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>'],laporan:['#30b0c7','<path d="M14 3H7a2.5 2.5 0 0 0-2.5 2.5v13A2.5 2.5 0 0 0 7 21h10a2.5 2.5 0 0 0 2.5-2.5V8.5z"/><path d="M14 3v5.5h5.5M8.5 13h7M8.5 16.5h4.5"/>'],ai:['#af52de','<path d="M12 2.5c.6 5 4.5 8.9 9.5 9.5-5 .6-8.9 4.5-9.5 9.5-.6-5-4.5-8.9-9.5-9.5 5-.6 8.9-4.5 9.5-9.5z"/>']};
+ICON.generate=['#a2845e','<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="m14.5 6.5 3 3"/>'];
 const ic=k=>SVG(ICON[k][1],k==='ai');
 const UI={search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',plus:'<path d="M12 5v14M5 12h14"/>',chat:'<path d="M4 5h16v11H9l-5 4z"/>',panel:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9.5 4v16"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',moon:'<path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7z"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'};
-const VIEWS={dashboard:'Dashboard',tugas:'Tugas saya',lead:'Lead & brief',proyek:'Proyek',konten:'Konten sosmed',laporan:'Laporan klien',ai:'Peta AI'};
+const VIEWS={dashboard:'Dashboard',tugas:'Tugas saya',lead:'Lead & brief',proyek:'Proyek',konten:'Konten sosmed',generate:'Generate Content',laporan:'Laporan klien',ai:'AI Assistance'};
+const AG={NRT:['nrt','Studio Narta','#5856d6',['tugas','lead','konten','generate','ai']],WPB:['wpb','WP Build','#ff9500',['tugas','lead']]};
+const agOf=t=>P(t.p)?.ag;
+function route(h){const m=/^(nrt|wpb)-(\w+)$/.exec(h);if(m){const a=m[1].toUpperCase();if(AG[a][3].includes(m[2]))return[m[2],a]}
+ if(AG.NRT[3].includes(h)){const u=USERS.find(x=>x.id===S.user);return[h,u?.a==='WPB'&&AG.WPB[3].includes(h)?'WPB':'NRT']}
+ return[VIEWS[h]?h:'dashboard',null]}
 const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
 const themeBtn=()=>{const d=isDark();return `<button class="ib" id="theme" aria-label="${d?'Ganti ke mode terang':'Ganti ke mode gelap'}" title="${d?'Mode terang':'Mode gelap'}">${SVG(d?UI.sun:UI.moon)}</button>`};
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{const b=document.querySelector('#theme');if(b)b.outerHTML=themeBtn()});
-function nav(){const mine=S.tasks.filter(t=>t.u===S.user&&t.st!=='selesai').length;const lateN=S.tasks.filter(late).length;
- const link=k=>`<a href="#${k}" data-k="${esc(VIEWS[k].toLowerCase())}" class="${view===k&&!(k==='proyek'&&window._f&&!sel)?'on':''}" style="--c:${ICON[k][0]}">${ic(k)}<span>${VIEWS[k]}</span>${k==='dashboard'&&lateN?`<span class="badge">${lateN}</span>`:''}${k==='tugas'&&mine?`<span class="badge">${mine}</span>`:''}</a>`;
+function nav(){const lateN=S.tasks.filter(late).length;const mine=a=>S.tasks.filter(t=>t.u===S.user&&t.st!=='selesai'&&agOf(t)===a).length;
+ const link=(k,a)=>{const n=k==='tugas'?mine(a):0;return `<a href="#${a?AG[a][0]+'-':''}${k}" data-k="${esc((VIEWS[k]+(a?' '+AG[a][1]:'')).toLowerCase())}" class="${view===k&&(window._ag||null)===(a||null)?'on':''}" style="--c:${ICON[k][0]}">${ic(k)}<span>${VIEWS[k]}</span>${k==='dashboard'&&lateN?`<span class="badge">${lateN}</span>`:''}${n?`<span class="badge">${n}</span>`:''}</a>`};
  $('#nav').innerHTML=`<div class="hd"><div class="brand">${LOGO}Narta Dev</div><button class="ib" id="newp" title="Proyek baru" aria-label="Proyek baru">${SVG(UI.plus)}</button></div>
  <div class="srch">${SVG(UI.search)}<input id="q" type="search" placeholder="Cari atau buka…" aria-label="Cari halaman" autocomplete="off"><kbd>⌘K</kbd></div>
- <div class="sec">Ruang kerja</div>${['dashboard','tugas','lead','proyek','konten','laporan'].map(link).join('')}
- <div class="sec">Agency</div>${[['NRT','Studio Narta','#5856d6'],['WPB','WP Build','#ff9500']].map(([k,v,c])=>`<a href="#proyek" data-k="${v.toLowerCase()}" data-ag="${k}" class="${view==='proyek'&&!sel&&window._f===k?'on':''}" style="--c:${c}"><span class="dot"></span><span>${v}</span></a>`).join('')}
- <div class="sec">Tentang</div>${link('ai')}
+ <div class="sec">Ringkasan</div>${['dashboard','proyek','laporan'].map(k=>link(k)).join('')}
+ ${Object.entries(AG).map(([a,[,n,c,vs]])=>`<div class="sec"><i class="sd" style="--c:${c}" aria-hidden="true"></i>${n}</div>${vs.map(k=>link(k,a)).join('')}`).join('')}
  <div class="foot"><label for="usr">Masuk sebagai</label><div class="row2">${av(uname(S.user))}<select id="usr" aria-label="Pengguna">${USERS.map(u=>`<option value="${u.id}" ${u.id===S.user?'selected':''}>${u.n} · ${u.a}</option>`).join('')}</select>${themeBtn()}</div></div>`;
  $('#menu').innerHTML=SVG(UI.panel);
 }
@@ -280,7 +286,7 @@ function dashboard(){const an=ringAnim;ringAnim=false;
  <div class="chips2">${CK.map(k=>`<button class="cs st-${k}" data-cs="${k}" aria-pressed="${cc===k}"><span>${CSTAT[k]}</span> <b>${cnt(k)}</b></button>`).join('')}</div>
  ${clist.length?`<div class="scroll"><table class="stack"><thead><tr><th>Tanggal</th><th>Klien</th><th>Konten</th><th>Platform</th></tr></thead><tbody>${clist.map(c=>`<tr><td data-l="Tanggal">${fmt(c.date)}</td><td data-l="Klien">${nm(P(c.p).client,'c')}</td><td data-l="Konten">${esc(c.idea)}</td><td data-l="Platform">${esc(c.pf)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Tidak ada.</p>'}</div>`}
 
-function tugas(){const ts=S.tasks.filter(t=>t.u===S.user&&t.st!=='selesai').sort((a,b)=>a.due<b.due?-1:1);
+function tugas(){const ts=S.tasks.filter(t=>t.u===S.user&&t.st!=='selesai'&&agOf(t)===window._ag).sort((a,b)=>a.due<b.due?-1:1);
  return `<h1>Tugas ${uname(S.user)}</h1><div class="panel">${ts.length?`<div class="scroll"><table class="stack"><thead><tr><th>Selesai</th><th>Tenggat</th><th>Proyek</th><th>Tugas</th></tr></thead><tbody>${ts.map(t=>`<tr><td data-l="Selesai"><input type="checkbox" data-done="${t.id}" aria-label="Tandai selesai"></td><td data-l="Tenggat" class="${late(t)?'late':''}">${fmt(t.due)}${late(t)?' · terlambat':''}</td><td data-l="Proyek">${esc(P(t.p).client)}</td><td data-l="Tugas">${esc(t.t)} ${t.ai?'<span class="ai">AI</span>':''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Tidak ada tugas terbuka.</p>'}</div>`}
 
 const CHATS={kopi:`[09.12] Bu Laras: Halo kak, saya Laras dari Kopi Senja Ijen, Malang. Mau tanya jasa kelola Instagram.
@@ -294,10 +300,10 @@ function heur(txt){const ph=(txt.match(/(\+62|0)8[\d\- ]{7,14}/)||[])[0]||null;c
  const wp=/(bangun|desain (kedai|cafe|coffee|pabrik|taman)|arsitek|kebun binatang|playground|pabrik|m2|m²|interior)/i.test(txt);const nm=(txt.match(/dari ([A-Z][\w ]{2,30}?)[,.]/)||[])[1]||'Belum disebut';
  return{client:nm,contact:null,phone:ph,city,ag:wp?'WPB':'NRT',svc:wp?'Desain bangunan':'Belum jelas',sum:txt.replace(/\[[^\]]*\]/g,'').replace(/\s+/g,' ').slice(0,180)+'…',budget:(txt.match(/(budget|anggaran)[^.\n]*/i)||[])[0]||null,dl:null,miss:['Layanan apa yang dibutuhkan secara spesifik?','Kapan target mulai dan selesai?','Berapa budget yang disiapkan?']}}
 function lead(){return `<h1>Lead dari chat WhatsApp</h1>
- <div class="g2"><div class="panel zone"><h2>Tempel chat</h2><div class="row chips"><span class="muted">Contoh:</span><button class="sm" data-chat="kopi">Kedai kopi (Studio Narta)</button><button class="sm" data-chat="taman">Playground (WP Build)</button></div>
+ <div class="g2"><div class="panel zone"><h2>Tempel chat</h2><div class="row chips"><span class="muted">Contoh:</span>${window._ag==='WPB'?'<button class="sm" data-chat="taman">Playground</button>':'<button class="sm" data-chat="kopi">Kedai kopi</button>'}</div>
  <label for="raw">Isi chat</label><textarea id="raw" rows="8" placeholder="[09.12] Klien: Halo kak…"></textarea><div class="row" style="margin-top:10px"><button class="aib" id="ext">Ekstrak brief dengan AI</button></div></div>
  <div class="panel" id="brief">${sel?briefCard(sel):'<h2>Brief</h2><p class="muted">Belum ada.</p>'}</div></div>
- <div class="panel"><h2>Semua lead</h2><div class="scroll"><table class="stack"><thead><tr><th>Masuk</th><th>Agency</th><th>Klien</th><th>Layanan</th><th>Status</th></tr></thead><tbody>${S.leads.slice().reverse().map(l=>`<tr><td data-l="Masuk">${fmt(l.date)}</td><td data-l="Agency"><span class="tag ${l.ag}">${l.ag}</span></td><td data-l="Klien">${esc(l.client)} ${l.ai?'<span class="ai">AI</span>':''}</td><td data-l="Layanan">${esc(l.svc)}</td><td data-l="Status"><select data-lst="${l.id}" aria-label="Status lead">${Object.entries(LSTAT).map(([k,v])=>`<option value="${k}" ${k===l.st?'selected':''}>${v}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div></div>`}
+ <div class="panel"><h2>Semua lead</h2><div class="scroll"><table class="stack"><thead><tr><th>Masuk</th><th>Agency</th><th>Klien</th><th>Layanan</th><th>Status</th></tr></thead><tbody>${S.leads.filter(l=>l.ag===window._ag).reverse().map(l=>`<tr><td data-l="Masuk">${fmt(l.date)}</td><td data-l="Agency"><span class="tag ${l.ag}">${l.ag}</span></td><td data-l="Klien">${esc(l.client)} ${l.ai?'<span class="ai">AI</span>':''}</td><td data-l="Layanan">${esc(l.svc)}</td><td data-l="Status"><select data-lst="${l.id}" aria-label="Status lead">${Object.entries(LSTAT).map(([k,v])=>`<option value="${k}" ${k===l.st?'selected':''}>${v}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div></div>`}
 function briefCard(b){return `<div class="fill"><div class="row" style="justify-content:space-between"><h2>Brief ${esc(b.client)}</h2><span class="ai">diisi AI · cek dulu</span></div>
  <dl class="kv"><dt>Agency</dt><dd><span class="tag ${b.ag}">${b.ag==='NRT'?'Studio Narta':'WP Build'}</span></dd><dt>Kontak</dt><dd>${esc(b.contact||'—')} · ${esc(b.phone||'no. belum ada')}</dd><dt>Kota</dt><dd>${esc(b.city||'—')}</dd><dt>Layanan</dt><dd>${esc(b.svc)}</dd><dt>Ringkasan</dt><dd>${esc(b.sum)}</dd><dt>Budget (kata klien)</dt><dd>${esc(b.budget||'tidak disebut')}</dd><dt>Waktu</dt><dd>${esc(b.dl||'tidak disebut')}</dd></dl>
  <h2 style="margin-top:14px">Tanyakan balik ke klien</h2><ol>${b.miss.map(m=>`<li>${esc(m)}</li>`).join('')}</ol>
@@ -319,7 +325,7 @@ function detail(p){const ts=S.tasks.filter(t=>t.p===p.id).sort((a,b)=>(a.st==='s
 const STEPS={NRT:[['Kickoff & kumpulkan aset brand dari klien',1],['Susun moodboard dan arahan visual',4],['Presentasi konsep ke klien',8],['Revisi konsep (maks. sesuai batas revisi)',12],['Produksi photoshoot',15],['Seleksi & retouch foto',19],['Serah terima file final ke Drive',22]],
  WPB:[['Survei lokasi & ukur ulang site',2],['Studi zonasi dan alur pengunjung',7],['Presentasi konsep massa ke klien',12],['Revisi konsep',17],['Gambar kerja arsitektur',28],['Render 3D 4 sudut pandang',34],['Serah terima gambar & render',40]]};
 
-const KT={strategi:'1 · Strategi & pilar',kalender:'2 · Kalender & paket',approval:'3 · Approval klien'};
+const KT={kalender:'1 · Kalender & paket',approval:'2 · Approval klien'};
 const MNL={'2026-12':'Desember 2026','2027-01':'Januari 2027'};
 const BRIEF={1:'Kedai kopi lokal di Malang. Pelanggan utama mahasiswa dan pekerja muda. Tone hangat dan santai, pakai "kamu". Tujuan 3 bulan: ramaikan jam sore (15.00-18.00) dan persiapan buka cabang kedua Februari 2027. Konten lama yang paling ramai: reels proses seduh dan repost foto pelanggan. Hindari membandingkan dengan kedai lain.',
  2:'Patisserie di Jakarta yang sedang refresh branding dan meluncurkan 20 menu baru. Pembeli utama pekerja kantoran dan pemesan kue ulang tahun. Tone elegan tapi ramah. Tujuan: kenalkan menu baru dan naikkan pre-order.'};
@@ -334,11 +340,15 @@ function mkStrat(p,brief){const kopi=p.id===1;
   avoid:kopi?['Membandingkan dengan kedai lain','Klaim kesehatan tentang kopi','Menyebut harga atau promo yang belum dikonfirmasi klien']:['Menyebut harga yang belum dikonfirmasi','Klaim bahan "paling" tanpa bukti'],
   ask:kopi?['Jam buka dan alamat pasti cabang kedua','Apakah ada promo jam sore yang sudah disetujui pemilik?','Boleh menampilkan wajah barista dan pelanggan?']:['Tanggal peluncuran menu baru','Minimal waktu pre-order','Boleh menampilkan wajah tim dapur?']}}
 
-function konten(){const ps=S.proj.filter(p=>p.ag==='NRT');const pid=window._kp||1;const p=P(pid);const km=window._km||'2026-12';const kt=window._kt||'strategi';const items=S.content.filter(c=>c.p===pid&&c.date.startsWith(km));
+function konten(){const ps=S.proj.filter(p=>p.ag==='NRT');const pid=window._kp||1;const p=P(pid);const km=window._km||'2026-12';const kt=window._kt==='approval'?'approval':'kalender';const items=S.content.filter(c=>c.p===pid&&c.date.startsWith(km));
  return `<h1>Konten ${esc(p.client)}</h1>
- <div class="row" style="margin-bottom:14px"><label for="kp" style="margin:0">Klien</label><select id="kp" style="width:auto">${ps.map(x=>`<option value="${x.id}" ${x.id===pid?'selected':''}>${esc(x.client)}</option>`).join('')}</select>${kt==='strategi'?'':`<label for="km" style="margin:0">Bulan</label><select id="km" style="width:auto">${Object.entries(MNL).map(([k,v])=>`<option value="${k}" ${k===km?'selected':''}>${v}</option>`).join('')}</select>`}</div>
+ <div class="row" style="margin-bottom:14px"><label for="kp" style="margin:0">Klien</label><select id="kp" style="width:auto">${ps.map(x=>`<option value="${x.id}" ${x.id===pid?'selected':''}>${esc(x.client)}</option>`).join('')}</select>${`<label for="km" style="margin:0">Bulan</label><select id="km" style="width:auto">${Object.entries(MNL).map(([k,v])=>`<option value="${k}" ${k===km?'selected':''}>${v}</option>`).join('')}</select>`}</div>
  <div class="seg" role="group" aria-label="Langkah">${Object.entries(KT).map(([k,v])=>`<button data-kt="${k}" aria-pressed="${k===kt}">${v}</button>`).join('')}</div>
- ${({strategi:kStrat,kalender:kCal,approval:kAppr})[kt](p,km,items)}`}
+ ${({kalender:kCal,approval:kAppr})[kt](p,km,items)}`}
+function generate(){const ps=S.proj.filter(p=>p.ag==='NRT');const pid=window._kp||1;const p=P(pid);
+ return `<h1>Generate Content</h1>
+ <div class="row" style="margin-bottom:14px"><label for="kp" style="margin:0">Klien</label><select id="kp" style="width:auto">${ps.map(x=>`<option value="${x.id}" ${x.id===pid?'selected':''}>${esc(x.client)}</option>`).join('')}</select></div>
+ ${kStrat(p)}`}
 
 function kStrat(p){const s=S.strat[p.id];
  return `<div class="g2 calg"><div class="panel zone"><h2>Brief klien</h2><label for="sbr">Brand, produk, audiens, tujuan, konten lama yang berhasil</label><textarea id="sbr" rows="9">${esc(s?s.brief:BRIEF[p.id]||'')}</textarea><div id="serr"></div><div class="row" style="margin-top:10px"><button class="aib" id="sgen">${s?'Susun ulang dari brief (AI)':'Susun strategi &amp; pilar (AI)'}</button></div></div>
@@ -375,10 +385,10 @@ function kAppr(p,km,items){const cnt=k=>items.filter(x=>x.st===k).length;const n
  <div class="g2"><div class="panel"><h2>Kirim ke klien</h2> <div class="row"><button id="asub" ${n2?'':'disabled'}>Kirim ${n2} ke review klien</button><button class="gh" id="alink">Buat link pratinjau</button></div>
  ${ls.length?`<div class="scroll" style="margin-top:14px"><table><thead><tr><th>Link untuk klien</th><th>Berlaku s.d.</th><th></th></tr></thead><tbody>${ls.map(l=>`<tr><td>${l.rev?'<span class="muted">Dicabut</span>':`<a href="#klien-${l.tok}">Buka sebagai klien</a>`}</td><td>${fmt(l.exp)}</td><td>${l.rev?'':`<div class="row" style="gap:6px;justify-content:flex-end"><button class="gh sm" data-lcp="${l.tok}">Salin</button><button class="gh sm" data-lrv="${l.tok}" style="color:var(--red)">Cabut</button></div>`}</td></tr>`).join('')}</tbody></table></div>`:''}</div>
  <div class="panel"><h2>Revisi</h2><label for="arl">Batas revisi per konten</label><input id="arl" type="number" min="0" value="${p.rl??''}" placeholder="Belum ditentukan" style="max-width:12em">${over?`<p class="late">${over} konten melewati batas.</p>`:''}
- ${rv.length?`<ul>${rv.map(c=>`<li><a href="#konten" data-goc="${c.id}">${fmt(c.date)} · ${esc(c.idea)}</a> ${revTag(c,p)}<br><span class="muted">Klien: ${esc(S.fb.filter(f=>f.c===c.id&&f.k==='revisi').slice(-1)[0]?.body||'-')}</span>${c.todo?.length?`<div class="todo" style="margin-top:6px"><b>Daftar perbaikan</b> <span class="ai">AI</span><ul>${c.todo.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}</li>`).join('')}</ul>`:'<p class="muted">Tidak ada konten yang diminta revisi bulan ini.</p>'}
+ ${rv.length?`<ul>${rv.map(c=>`<li><a href="#nrt-konten" data-goc="${c.id}">${fmt(c.date)} · ${esc(c.idea)}</a> ${revTag(c,p)}<br><span class="muted">Klien: ${esc(S.fb.filter(f=>f.c===c.id&&f.k==='revisi').slice(-1)[0]?.body||'-')}</span>${c.todo?.length?`<div class="todo" style="margin-top:6px"><b>Daftar perbaikan</b> <span class="ai">AI</span><ul>${c.todo.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}</li>`).join('')}</ul>`:'<p class="muted">Tidak ada konten yang diminta revisi bulan ini.</p>'}
  <div class="row" style="margin-top:10px"><button class="aib" id="asum" ${rv.length?'':'disabled'}>Ringkas ${rv.length} revisi jadi daftar perbaikan (AI)</button></div></div></div>`}
 
-function klien(tok){const l=S.links.find(x=>x.tok===tok);const top='<p><a href="#konten">← Kembali ke tampilan tim</a></p>';
+function klien(tok){const l=S.links.find(x=>x.tok===tok);const top='<p><a href="#nrt-konten">← Kembali ke tampilan tim</a></p>';
  if(!l||l.rev||l.exp<TODAY)return top+'<h1>Link tidak berlaku</h1><p>Link pratinjau ini sudah kedaluwarsa atau dicabut. Minta link baru ke tim Studio Narta.</p>';
  const p=P(l.p);const its=S.content.filter(c=>c.p===l.p&&c.date.startsWith(l.m)&&['review_klien','revisi','disetujui','terbit'].includes(c.st)).sort((a,b)=>a.date<b.date?-1:1);const w=its.filter(c=>c.st==='review_klien').length;
  return top+`<div class="cl"><p class="muted" style="margin:24px 0 4px">Studio Narta · pratinjau konten</p><h1>${esc(p.client)} · ${MNL[l.m]||l.m}</h1><p class="sample">${w?w+' konten menunggu persetujuan Anda.':'Tidak ada konten yang menunggu persetujuan.'}</p>
@@ -398,16 +408,16 @@ function mkReport(p){const ts=S.tasks.filter(t=>t.p===p.id);const dn=ts.filter(t
 function aimap(){const Y=[['Ekstrak brief dari chat WhatsApp','Klien masuk lewat WA; teks bebas jadi data rapi + daftar pertanyaan'],['Pecah scope jadi tugas','Kerja kecil berulang; hasil mudah dicek dan dihapus'],['Strategi & pilar konten dari brief klien','Riset awal paling makan waktu; hasilnya draf yang disetujui tim'],['Ide konten + draf caption','Social media management adalah layanan paling sering di portofolio'],['Paket konten per post','Variasi caption, hashtag, CTA, hook dan naskah Reels, shot list'],['Ringkas revisi klien','Komentar bebas klien jadi daftar perbaikan yang bisa dikerjakan'],['Draf laporan bulanan','Data sudah tercatat; manusia tinggal menyunting']];
  const N=[['Dashboard & pengingat','Query pasti lebih cepat, gratis, tidak berhalusinasi'],['Harga, DP, syarat bayar, kontrak','Risiko uang dan hukum'],['Ubah status proyek','Keputusan manusia'],['Posting ke Instagram / kirim WA otomatis','Harus lewat review dulu'],['Gambar kerja & RAB WP Build','Di luar yang bisa dipertanggungjawabkan AI'],['Menilai kinerja staf','Sensitif; AI cukup bantu SOP & checklist']];
  const tb=(r,h)=>`<div class="scroll"><table class="stack"><thead><tr><th>${h}</th><th>Alasan</th></tr></thead><tbody>${r.map(x=>`<tr><td data-l="${h}">${x[0]}</td><td data-l="Alasan">${x[1]}</td></tr>`).join('')}</tbody></table></div>`;
- return `<h1>AI membuat draf, manusia memutuskan</h1><div class="g2"><div class="panel"><h2>AI dipakai</h2>${tb(Y,'Fitur')}</div><div class="panel"><h2>AI sengaja tidak dipakai</h2>${tb(N,'Area')}</div></div>
+ return `<h1>AI Assistance</h1><div class="g2"><div class="panel"><h2>AI dipakai</h2>${tb(Y,'Fitur')}</div><div class="panel"><h2>AI sengaja tidak dipakai</h2>${tb(N,'Area')}</div></div>
  <div class="panel zone"><h2>Belum terjawab dari client</h2><ul><li>Dokumen konteks: konvensi status proyek, status pembelian, penamaan file</li><li>Kebijakan DP, batas revisi, kill-fee</li><li>Apakah staf satu agency boleh melihat data agency lain</li></ul><button class="gh sm" id="reset">Reset data contoh</button></div>`}
 
-function render(){const h=location.hash.slice(1);if(h.startsWith('klien-')){$('.app').classList.add('client');view='konten';$('#main').innerHTML=klien(h.slice(6));return}$('.app').classList.remove('client');view=VIEWS[h]?h:'dashboard';nav();$('.app').classList.remove('open');$('#main').innerHTML=({dashboard,tugas,lead,proyek,konten,laporan,ai:aimap})[view]();const hd=$('#main h1');if(hd&&!(view==='proyek'&&sel&&P(sel)))hd.innerHTML=`<span class="pico" style="--c:${ICON[view][0]}" aria-hidden="true">${ic(view)}</span><span>${hd.innerHTML}</span>`;}
+function render(){const h=location.hash.slice(1);if(h.startsWith('klien-')){$('.app').classList.add('client');view='konten';window._ag='NRT';$('#main').innerHTML=klien(h.slice(6));return}$('.app').classList.remove('client');[view,window._ag]=route(h);nav();$('.app').classList.remove('open');$('#main').innerHTML=({dashboard,tugas,lead,proyek,konten,generate,laporan,ai:aimap})[view]();const hd=$('#main h1');if(hd&&!(view==='proyek'&&sel&&P(sel)))hd.innerHTML=`<span class="pico" style="--c:${ICON[view][0]}" aria-hidden="true">${ic(view)}</span><span>${hd.innerHTML}</span>`;}
 function go(v,s){sel=s??null;if(location.hash==='#'+v)render();else location.hash=v}
 
 document.addEventListener('click',e=>{
  if(e.target.closest('#menu')){$('.app').classList.add('open');return}
  if(e.target.id==='scrim'){$('.app').classList.remove('open');return}
- const sa=e.target.closest('.side a');if(sa){if(sa.dataset.ag!==undefined){e.preventDefault();window._f=sa.dataset.ag;return go('proyek')}if(sa.getAttribute('href')==='#proyek')window._f='';if(sa.getAttribute('href')==='#'+view){e.preventDefault();sel=null;render()}return}
+ const sa=e.target.closest('.side a');if(sa){if(sa.getAttribute('href')==='#proyek')window._f='';if(sa.getAttribute('href')===location.hash){e.preventDefault();sel=null;render()}return}
  if(e.target.closest('#theme')){const n=isDark()?'light':'dark';document.documentElement.dataset.theme=n;try{localStorage.setItem('narta-theme',n)}catch(_){}$('#theme').outerHTML=themeBtn();$('#theme').focus();return}
  if(e.target.closest('#newp')){window._f='';go('proyek');return setTimeout(()=>{$('#np')?.scrollIntoView({behavior:'smooth',block:'center'});$('#np-c')?.focus({preventScroll:true})},0)}
  const t=e.target.closest('button,tr.click,a[data-open],a#back,a[data-goc],i[data-cs]');if(!t)return;const d=t.dataset;
@@ -429,7 +439,7 @@ document.addEventListener('click',e=>{
  if(d.del){S.tasks=S.tasks.filter(x=>x.id!==+d.del);save();return render()}
  if(d.c){window._ci=+d.c;return render()}
  if(t.id==='csv'){const c=S.content.find(x=>x.id===window._ci);c.cap=$('#cap').value;c.st=$('#cst').value;if(c.pkg){c.tags=$('#ctag').value.trim();c.cta=$('#ccta').value.trim();if($('#chook')){c.hook=$('#chook').value.trim();c.scr=$('#cscr').value}c.shots=$('#cshot').value.split('\n').map(x=>x.trim()).filter(Boolean)}save();render();return toast('Konten disimpan')}
- if(d.kt){window._kt=d.kt;return render()}
+ if(d.kt){window._kt=d.kt;return view==='konten'?render():go('nrt-konten')}
  if(d.goc){e.preventDefault();window._kt='kalender';window._ci=+d.goc;return render()}
  if(d.alt!==undefined){const c=S.content.find(x=>x.id===window._ci);$('#cap').value=c.alts[+d.alt];return toast('Caption diganti. Tekan Simpan untuk menyimpan.')}
  if(t.id==='cpkg'){const c=S.content.find(x=>x.id===window._ci);return fakeAI(t,1300,()=>{Object.assign(c,mkPkg(c,P(c.p)));if(!c.cap)c.cap=c.alts[0];save();render();toast('Paket konten ditambahkan. Pilih caption dan sunting sebelum dikirim.')})}
