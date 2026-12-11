@@ -64,7 +64,7 @@ h2{font-size:17px;font-weight:600;line-height:1.3;letter-spacing:-.015em;margin:
 .pico{width:48px;height:48px;flex:none;border-radius:13px;display:grid;place-items:center;background:var(--c);color:#fff;box-shadow:0 4px 14px color-mix(in srgb,var(--c) 35%,transparent)}
 .pico svg{width:26px;height:26px}
 h1:has(>.pico){display:flex;align-items:center;gap:14px}
-main{padding:56px max(4vw,20px) 72px;width:100%;max-width:1120px;margin:0 auto;flex:1}
+main{padding:40px max(3vw,20px) 72px;width:100%;margin:0 auto;flex:1}
 .sample{font-size:15px;color:var(--mut);margin:0 0 28px;max-width:62ch}
 .hero{display:block}
 .panel{background:var(--card);border-radius:var(--r);padding:22px 24px;margin-bottom:20px;box-shadow:var(--shadow);border:1px solid light-dark(transparent,var(--line))}
@@ -137,7 +137,7 @@ pre.rep{white-space:pre-wrap;font:15px/1.6 var(--font);margin:0}
 dl.kv{display:grid;grid-template-columns:9em minmax(0,1fr);gap:10px 16px;margin:0}dl.kv dt{color:var(--mut);font-size:13px}dl.kv dd{margin:0}
 ol,ul{padding-left:20px}li{margin:4px 0}
 .fill{animation:fi .35s var(--ease)}@keyframes fi{from{opacity:0;transform:translateY(6px)}}
-footer{--g:max(4vw,20px);border-top:1px solid var(--line);padding:20px 0 28px;width:calc(100% - 2*var(--g));max-width:calc(1120px - 2*var(--g));margin:0 auto;color:var(--mut);font-size:12px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+footer{--g:max(3vw,20px);border-top:1px solid var(--line);padding:20px 0 28px;width:calc(100% - 2*var(--g));margin:0 auto;color:var(--mut);font-size:12px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .stt{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;padding:2px 10px 2px 8px;border-radius:99px;background:var(--fill);white-space:nowrap}.stt::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c)}
 .rv{font-size:12px;font-weight:500;padding:2px 10px;border-radius:99px;background:var(--fill);white-space:nowrap}.rv.over{background:light-dark(#fff1f0,rgba(255,69,58,.14));color:var(--red)}
 .alts{display:grid;gap:6px;margin-top:8px}.alts button.alt{display:block;text-align:left;white-space:normal;min-height:0;padding:10px 12px;border-radius:10px;background:var(--well);color:var(--ink);font-size:14px;line-height:1.4}.alts button.alt:hover{background:var(--fill-h)}
@@ -236,7 +236,7 @@ function dashboard(){const lt=S.tasks.filter(late).sort((a,b)=>a.due<b.due?-1:1)
  const soon=S.tasks.filter(t=>t.st!=='selesai'&&t.due>=TODAY&&t.due<=week);const newL=S.leads.filter(l=>l.st==='baru');
  const rev=S.content.filter(c=>['draf','review_klien','revisi'].includes(c.st)&&c.date>=TODAY&&c.date<=week);
  const load=USERS.map(u=>{const ts=S.tasks.filter(t=>t.u===u.id&&t.st!=='selesai');return{u,l:ts.filter(late).length,o:ts.filter(t=>!late(t)).length}});const mx=Math.max(1,...load.map(x=>x.l+x.o));
- return `<div class="hero"><h1>${lt.length} tugas terlambat, ${nodp.length} proyek belum DP</h1><p class="sample">Data contoh per ${fmt(TODAY)} 2026. Dashboard ini sengaja tanpa AI: hitungan pasti, cepat, gratis.</p></div>
+ return `<div class="hero"><h1>Dashboard</h1><p class="sample">Data contoh per ${fmt(TODAY)} 2026. Dashboard ini sengaja tanpa AI: hitungan pasti, cepat, gratis.</p></div>
  <div class="figs"><div class="fig1 late"><b>${lt.length}</b><span>Tugas terlambat</span></div><div class="fig1"><b>${soon.length}</b><span>Tenggat 7 hari ke depan</span></div><div class="fig1"><b>${nodp.length}</b><span>Proyek belum DP</span></div><div class="fig1"><b>${newL.length}</b><span>Lead belum dihubungi</span></div></div>
  <div class="g2"><div class="panel"><h2>Beban kerja per orang</h2><div class="legend"><span><i style="background:var(--red)"></i>Terlambat</span><span><i style="background:var(--accent)"></i>Terbuka</span></div><div class="bars">${load.map(x=>`<div class="b"><span>${x.u.n} <span class="muted">${x.u.a}</span></span><div class="t">${x.l?`<i style="width:${x.l/mx*100}%;background:var(--red)"></i>`:''}${x.o?`<i style="width:${x.o/mx*100}%;background:var(--accent)"></i>`:''}</div><span class="n">${x.l+x.o}</span></div>`).join('')}</div></div>
  <div class="panel"><h2>Tugas terlambat</h2>${lt.length?`<div class="scroll"><table class="stack"><thead><tr><th>Tenggat</th><th>Proyek</th><th>Tugas</th><th>PIC</th></tr></thead><tbody>${lt.map(t=>`<tr class="click" data-p="${t.p}"><td data-l="Tenggat" class="late">${fmt(t.due)}</td><td data-l="Proyek" class="code">${P(t.p).code}</td><td data-l="Tugas">${esc(t.t)}</td><td data-l="PIC">${uname(t.u)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Tidak ada. Bagus.</p>'}</div></div>
