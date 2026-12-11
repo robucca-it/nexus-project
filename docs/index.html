@@ -65,6 +65,7 @@ h1:has(+.sample){margin-bottom:8px}.sample{font-size:15px;color:var(--mut);margi
 .zone{background:var(--card)}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
 .calg{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start}
+.calg.eq{align-items:stretch}.calg.eq>.panel{margin-bottom:0}.calg.eq{margin-bottom:20px}
 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .av{--c:#8e8e93;display:inline-grid;place-items:center;flex:none;width:28px;height:28px;border-radius:50%;font-size:11px;font-weight:600;letter-spacing:0;line-height:1;background:color-mix(in srgb,var(--c) 18%,var(--card));color:color-mix(in srgb,var(--c) 62%,var(--ink))}
 .av.c{border-radius:8px}.av.lg{width:36px;height:36px;font-size:13px}
@@ -219,6 +220,7 @@ function mkPkg(c,p){const v=/Reels|TikTok/.test(c.pf);const kopi=p.id===1;const 
  return{pkg:true,alts:[`${b}. ${cta}.`,`Pernah coba ${l}? Ceritakan pengalamanmu di kolom komentar.`,`Ada yang baru minggu ini: ${l}. ${cta}, ya.`],tags:[...pt,...base].map(x=>'#'+x).join(' '),cta,
   hook:v?`Close-up tanpa suara, lalu teks layar: "${b}, dalam 15 detik."`:'',scr:v?`0-3 dtk: hook, close-up detail\n3-8 dtk: proses utama, potongan cepat\n8-12 dtk: hasil akhir dan reaksi\n12-15 dtk: teks layar "${cta}"`:'',
   shots:v?['Close-up tangan dan proses, slow-mo 60fps','Wide shot suasana tempat, cahaya alami sore','Detail hasil akhir, angle 45 derajat','B-roll pelanggan (dengan izin)']:['Foto utama, angle 45 derajat, latar kayu','Flat lay dengan properti pendukung','Detail tekstur, close-up','Versi 4:5 untuk feed dan 9:16 untuk story']}}
+const EXTRA_TASKS=[{id:9,p:1,t:'Kirim laporan mingguan ke klien',u:'u2',due:'2026-12-12',st:'todo'},{id:10,p:3,t:'Gambar kerja wahana balita',u:'u4',due:'2026-12-15',st:'todo'},{id:11,p:2,t:'Tagih DP branding',u:'u1',due:'2026-12-17',st:'todo'}];
 const seed=()=>({user:'u1',proj:[
  {id:1,ag:'NRT',client:'Kedai Seduh Arunika',title:'Social media management Desember',kind:'retainer',st:'berjalan',dp:true,due:'2026-12-31',scope:'12 feed + 8 reels per bulan, 1 photoshoot produk, laporan bulanan.'},
  {id:2,ag:'NRT',client:'Lumen Patisserie',title:'Branding & photoshoot menu baru',kind:'proyek',st:'menunggu_dp',dp:false,due:'2027-01-20',scope:'Logo refresh, foto 20 menu, template feed.'},
@@ -232,14 +234,14 @@ const seed=()=>({user:'u1',proj:[
  {id:5,p:3,t:'Render 3D gerbang utama',u:'u5',due:'2026-12-16',st:'todo'},
  {id:6,p:3,t:'Survei ulang kontur lahan',u:'u5',due:'2026-12-05',st:'selesai'},
  {id:7,p:2,t:'Moodboard branding',u:'u2',due:'2026-12-18',st:'todo'},
- {id:8,p:1,t:'Laporan November ke klien',u:'u1',due:'2026-12-05',st:'selesai'}],
+ {id:8,p:1,t:'Laporan November ke klien',u:'u1',due:'2026-12-05',st:'selesai'},...EXTRA_TASKS],
  leads:[{id:1,ag:'WPB',client:'CV Satwa Lestari',svc:'Desain kandang & jalur pengunjung',st:'dihubungi',date:'2026-12-09'},{id:2,ag:'NRT',client:'Rumah Batik Sinar',svc:'Photoshoot katalog',st:'baru',date:'2026-12-10'}],
  content:[[2,'Instagram Feed','Produk','Kopi gula aren versi hujan','terbit'],[4,'Instagram Reels','Behind the scene','Barista menyiapkan V60 pagi','terbit'],[6,'Instagram Feed','Edukasi','Beda arabika & robusta dalam 3 slide','terbit'],[9,'Instagram Story','Promo','Polling menu baru','terbit'],[11,'Instagram Reels','Produk','Slow-mo es kopi susu','disetujui'],[13,'Instagram Feed','Komunitas','Repost foto pelanggan','review_klien'],[16,'Instagram Reels','Behind the scene','Roasting batch Desember','revisi'],[18,'Instagram Feed','Promo','Paket ngopi akhir tahun','review_klien'],[20,'Instagram Feed','Edukasi','Cara simpan biji kopi','review_klien'],[23,'Instagram Reels','Produk','Menu Natal: kopi kayu manis','draf'],[27,'Instagram Feed','Komunitas','Rekap 2026 bersama pelanggan','draf'],[30,'Instagram Story','Promo','Jam buka malam tahun baru','draf']].map((c,i)=>({id:i+1,p:1,date:'2026-12-'+String(c[0]).padStart(2,'0'),pf:c[1],pil:c[2],idea:c[3],st:c[4],cap:c[3]+'. Mampir ke kedai atau pesan lewat link di bio.',ai:i>5})).map(c=>[7,8,9].includes(c.id)?Object.assign(c,mkPkg(c,{id:1})):c),
  fb:[{c:5,k:'setuju',who:'Nadia',body:'',at:'2026-12-08'},{c:7,k:'revisi',who:'Nadia',body:'Videonya terlalu gelap di awal. Tolong sebut juga jam buka sore, dan jangan pakai lagu yang ramai.',at:'2026-12-10'}],
  links:[{tok:'d3mo7k2qx',p:1,m:'2026-12',exp:'2026-12-25',rev:false}],strat:{},
  reports:{},brain:{},stg:{},next:{tid:100,pid:10,lid:10,cid:100}});
 let S;try{S=JSON.parse(localStorage.getItem('narta-site-v2'))}catch(e){}
-if(!S||!S.proj)S=seed();S.fb??=[];S.links??=[];S.strat??={};S.brain??={};S.stg??={};
+if(!S||!S.proj)S=seed();S.tasks??=[];EXTRA_TASKS.forEach(t=>{if(!S.tasks.some(x=>x.id===t.id))S.tasks.push({...t})});S.fb??=[];S.links??=[];S.strat??={};S.brain??={};S.stg??={};
 const save=()=>{try{localStorage.setItem('narta-site-v2',JSON.stringify(S))}catch(e){}};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=s=>document.querySelector(s);
@@ -297,7 +299,7 @@ function dashboard(){
  const cc=window._dc&&CSTAT[window._dc]?window._dc:'review_klien';const cnt=k=>cs.filter(c=>c.st===k).length;
  const clist=cs.filter(c=>c.st===cc).sort((a,b)=>a.date<b.date?-1:1);
  return `<div class="hero"><h1>Dashboard</h1></div>
- <div class="g2 calg"><div class="panel" id="dd"><div class="dt"><h2>Tenggat 7 hari ke depan</h2>${du?`<span class="chipx">${nm(du.n)}<button data-clr="1" aria-label="Hapus filter ${esc(du.n)}">×</button></span>`:''}</div>${body}</div>
+ <div class="g2 calg eq"><div class="panel" id="dd"><div class="dt"><h2>Tenggat 7 hari ke depan</h2>${du?`<span class="chipx">${nm(du.n)}<button data-clr="1" aria-label="Hapus filter ${esc(du.n)}">×</button></span>`:''}</div>${body}</div>
  <div class="panel"><h2>Progress tim</h2><div class="legend"><span><i style="background:#34c759"></i>Selesai ${tm.d}</span><span><i style="background:var(--accent)"></i>On progress ${tm.o}</span><span><i class="hat" style="width:14px;height:8px;border-radius:99px"></i>Terlambat ${tm.l}</span></div><div style="margin-top:8px"><div class="pr"><span>Seluruh tim</span><div class="t">${tm.d?`<i style="width:${tm.d/(tm.d+tm.o+tm.l)*100}%;background:#34c759"></i>`:''}${tm.o?`<i style="width:${tm.o/(tm.d+tm.o+tm.l)*100}%;background:var(--accent)"></i>`:''}${tm.l?`<i class="hat" style="width:${tm.l/(tm.d+tm.o+tm.l)*100}%"></i>`:''}</div><span class="n" title="${tm.d} dari ${tm.d+tm.o+tm.l} tugas selesai">${tm.d}/${tm.d+tm.o+tm.l}</span></div>${load.map(x=>`<button class="pr" data-pp="${x.u.id}" aria-pressed="${dp===x.u.id}" aria-label="${x.u.n}: ${x.d} selesai, ${x.o} on progress, ${x.l} terlambat. Filter tenggat" title="${x.u.n}: ${x.d} selesai, ${x.o} on progress, ${x.l} terlambat">${nm(x.u.n)}<div class="t">${x.d?`<i style="width:${x.d/(x.d+x.o+x.l)*100}%;background:#34c759"></i>`:''}${x.o?`<i style="width:${x.o/(x.d+x.o+x.l)*100}%;background:var(--accent)"></i>`:''}${x.l?`<i class="hat" style="width:${x.l/(x.d+x.o+x.l)*100}%"></i>`:''}</div><span class="n" title="${x.d} dari ${x.d+x.o+x.l} tugas selesai">${x.d}/${x.d+x.o+x.l}</span></button>`).join('')}</div></div></div>
  <div class="panel"><h2>Konten ${MNL[cm]||cm}</h2><div class="pipe ${cs.length?'sel':''}" aria-hidden="true">${CK.filter(k=>cnt(k)).map(k=>`<i class="st-${k}${k===cc?' on':''}" data-cs="${k}" style="flex:${cnt(k)}" title="${CSTAT[k]}: ${cnt(k)}"></i>`).join('')}</div>
  <div class="chips2">${CK.map(k=>`<button class="cs st-${k}" data-cs="${k}" aria-pressed="${cc===k}"><span>${CSTAT[k]}</span> <b>${cnt(k)}</b></button>`).join('')}</div>
