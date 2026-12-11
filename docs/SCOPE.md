@@ -22,6 +22,8 @@ Status: draf v0.1 (2026-12-11). Sumber: "Riset 1 - Profil Studio Narta dan WP Bu
 6. **Laporan ke klien**: draf laporan bulanan per proyek, bisa disunting.
 7. **Dashboard** (tanpa AI): tugas terlambat, proyek belum DP, lead baru, konten 7 hari ke depan belum disetujui.
 
+**Di demo saja (belum di aplikasi):** 8. **Pra-cek PBG** (WP Build), terinspirasi Building Licensing Smart Audit Dubai. Cek KDB/KLB/KDH dan jumlah lantai terhadap batas KRK/KKPR yang diisi tim, estimasi biaya kasar (luas × harga/m² dari WP Build, bukan RAB), checklist dokumen umum PBG. Tanpa AI: rumusnya pasti, batas aturan daerah tidak boleh ditebak. PBG tetap diterbitkan Pemda lewat SIMBG.
+
 ## Di mana AI dipakai
 
 | Fitur | Input | Output | Kenapa layak |

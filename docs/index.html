@@ -61,6 +61,16 @@ h2{font-size:17px;font-weight:600;line-height:1.3;letter-spacing:-.015em;margin:
 .who select{width:auto;min-height:34px;padding:0 30px 0 12px;font-size:14px;border-radius:99px;background-color:var(--fill);border-color:transparent}
 .top .menu{display:none}
 .scrim{display:none}
+.chk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.chk:last-child{border-bottom:0}
+.chk b{font-weight:600}.chk .v{font-size:13px;color:var(--mut)}
+.ok,.no,.na{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;white-space:nowrap;grid-row:span 2}
+.ok{background:light-dark(rgba(52,199,89,.14),rgba(48,209,88,.18));color:var(--green)}.no{background:light-dark(rgba(255,59,48,.1),rgba(255,69,58,.18));color:var(--red)}.na{background:var(--fill);color:var(--mut)}
+.score{display:flex;align-items:baseline;gap:10px;margin:0 0 6px}.score b{font-size:40px;font-weight:600;letter-spacing:-.035em;line-height:1}
+.fi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.fi label{margin-top:12px}
+.unit{position:relative}.unit input{padding-right:46px}.unit i{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-style:normal;font-size:13px;color:var(--mut);pointer-events:none}
+.docs label{display:flex;align-items:center;gap:10px;margin:0;padding:9px 0;color:var(--ink);font-size:15px;font-weight:400;border-bottom:1px solid var(--line);cursor:pointer}.docs label:last-child{border-bottom:0}.docs input{flex:none}
+.stick{position:sticky;top:72px}@media(max-width:900px){.stick{position:static;order:-1}}
+.money{font-size:28px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .pico{width:64px;height:64px;border-radius:16px;display:grid;place-items:center;background:var(--c);color:#fff;margin:0 0 20px;box-shadow:0 6px 20px color-mix(in srgb,var(--c) 35%,transparent)}
 .pico svg{width:32px;height:32px}
 main{padding:56px max(4vw,20px) 72px;width:100%;max-width:1120px;margin:0 auto;flex:1}
@@ -176,9 +186,11 @@ const seed=()=>({user:'u1',proj:[
  {id:8,p:1,t:'Laporan November ke klien',u:'u1',due:'2026-12-05',st:'selesai'}],
  leads:[{id:1,ag:'WPB',client:'CV Satwa Lestari',svc:'Desain kandang & jalur pengunjung',st:'dihubungi',date:'2026-12-09'},{id:2,ag:'NRT',client:'Rumah Batik Sinar',svc:'Photoshoot katalog',st:'baru',date:'2026-12-10'}],
  content:[[2,'Instagram Feed','Produk','Kopi gula aren versi hujan','terbit'],[4,'Instagram Reels','Behind the scene','Barista menyiapkan V60 pagi','terbit'],[6,'Instagram Feed','Edukasi','Beda arabika & robusta dalam 3 slide','terbit'],[9,'Instagram Story','Promo','Polling menu baru','terbit'],[11,'Instagram Reels','Produk','Slow-mo es kopi susu','disetujui'],[13,'Instagram Feed','Komunitas','Repost foto pelanggan','review_klien'],[16,'Instagram Reels','Behind the scene','Roasting batch Desember','draf'],[18,'Instagram Feed','Promo','Paket ngopi akhir tahun','draf'],[20,'Instagram Feed','Edukasi','Cara simpan biji kopi','draf'],[23,'Instagram Reels','Produk','Menu Natal: kopi kayu manis','draf'],[27,'Instagram Feed','Komunitas','Rekap 2026 bersama pelanggan','draf'],[30,'Instagram Story','Promo','Jam buka malam tahun baru','draf']].map((c,i)=>({id:i+1,p:1,date:'2026-12-'+String(c[0]).padStart(2,'0'),pf:c[1],pil:c[2],idea:c[3],st:c[4],cap:c[3]+'. Mampir ke kedai atau pesan lewat link di bio.',ai:i>5})),
- reports:{},next:{tid:100,pid:10,lid:10,cid:100}});
+ reports:{},pbg:JSON.parse(JSON.stringify(PBG0)),next:{tid:100,pid:10,lid:10,cid:100}});
+const PBG0={4:{lahan:300,kdb:60,klb:1.2,kdh:20,lmax:3,dasar:190,total:360,lantai:2,rth:45,harga:6500000,docs:{ktp:true,tanah:true}}};
 let S;try{S=JSON.parse(localStorage.getItem('narta-site-v1'))}catch(e){}
 if(!S||!S.proj)S=seed();
+if(!S.pbg)S.pbg=JSON.parse(JSON.stringify(PBG0));
 const save=()=>{try{localStorage.setItem('narta-site-v1',JSON.stringify(S))}catch(e){}};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=s=>document.querySelector(s);
@@ -198,7 +210,8 @@ const SVG=(d,f)=>`<svg viewBox="0 0 24 24" fill="${f?'currentColor':'none'}" str
 const ICON={dashboard:['#0071e3','<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>'],tugas:['#28a745','<circle cx="12" cy="12" r="9"/><path d="m8 12.2 2.8 2.8L16.2 9.5"/>'],lead:['#5856d6','<path d="M20.5 11.6a8.4 8.4 0 0 1-12.3 7.5L3.5 20.5l1.4-4.5A8.4 8.4 0 1 1 20.5 11.6z"/>'],proyek:['#ff9500','<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.8l2.2 2.2h7A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/>'],konten:['#ff2d55','<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>'],laporan:['#30b0c7','<path d="M14 3H7a2.5 2.5 0 0 0-2.5 2.5v13A2.5 2.5 0 0 0 7 21h10a2.5 2.5 0 0 0 2.5-2.5V8.5z"/><path d="M14 3v5.5h5.5M8.5 13h7M8.5 16.5h4.5"/>'],ai:['#af52de','<path d="M12 2.5c.6 5 4.5 8.9 9.5 9.5-5 .6-8.9 4.5-9.5 9.5-.6-5-4.5-8.9-9.5-9.5 5-.6 8.9-4.5 9.5-9.5z"/>']};
 const ic=k=>SVG(ICON[k][1],k==='ai');
 const UI={search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',plus:'<path d="M12 5v14M5 12h14"/>',chat:'<path d="M4 5h16v11H9l-5 4z"/>',panel:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9.5 4v16"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',moon:'<path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7z"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'};
-const VIEWS={dashboard:'Dashboard',tugas:'Tugas saya',lead:'Lead & brief',proyek:'Proyek',konten:'Kalender konten',laporan:'Laporan klien',ai:'Peta AI'};
+ICON.pbg=['#a2845e','<path d="M4 21V8.5l8-5 8 5V21"/><path d="M9 21v-6h6v6M3 21h18M9.5 10.5h5"/>'];
+const VIEWS={dashboard:'Dashboard',tugas:'Tugas saya',lead:'Lead & brief',proyek:'Proyek',konten:'Kalender konten',laporan:'Laporan klien',pbg:'Pra-cek PBG',ai:'Peta AI'};
 const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
 const themeBtn=()=>{const d=isDark();return `<button class="ib" id="theme" aria-label="${d?'Ganti ke mode terang':'Ganti ke mode gelap'}" title="${d?'Mode terang':'Mode gelap'}">${SVG(d?UI.sun:UI.moon)}</button>`};
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{const b=document.querySelector('#theme');if(b)b.outerHTML=themeBtn()});
@@ -207,7 +220,7 @@ function nav(){const mine=S.tasks.filter(t=>t.u===S.user&&t.st!=='selesai').leng
  $('#nav').innerHTML=`<div class="hd"><div class="brand">${LOGO}Narta Dev</div><button class="ib" id="newp" title="Proyek baru" aria-label="Proyek baru">${SVG(UI.plus)}</button></div>
  <div class="srch">${SVG(UI.search)}<input id="q" type="search" placeholder="Cari atau buka…" aria-label="Cari halaman" autocomplete="off"><kbd>⌘K</kbd></div>
  <a href="#lead" data-k="tempel chat whatsapp" data-quick="raw" style="--c:#28a745">${SVG(UI.chat)}<span>Tempel chat WhatsApp</span></a>
- <div class="sec">Ruang kerja</div>${['dashboard','tugas','lead','proyek','konten','laporan'].map(link).join('')}
+ <div class="sec">Ruang kerja</div>${['dashboard','tugas','lead','proyek','konten','laporan','pbg'].map(link).join('')}
  <div class="sec">Agency</div>${[['NRT','Studio Narta','#5856d6'],['WPB','WP Build','#ff9500']].map(([k,v,c])=>`<a href="#proyek" data-k="${v.toLowerCase()}" data-ag="${k}" class="${view==='proyek'&&!sel&&window._f===k?'on':''}" style="--c:${c}"><span class="dot"></span><span>${v}</span></a>`).join('')}
  <div class="sec">Tentang</div>${link('ai')}
  <div class="foot">${LOGO.replace('<svg','<svg style="width:28px;height:28px;flex:none"')}<div><b>${esc(me.n)}</b><span>${me.a==='ALL'?'Semua agency':me.a==='NRT'?'Studio Narta':'WP Build'}</span></div></div>`;
@@ -284,13 +297,42 @@ function laporan(){const pid=window._rp||1;const p=P(pid);const r=S.reports[pid]
 function mkReport(p){const ts=S.tasks.filter(t=>t.p===p.id);const dn=ts.filter(t=>t.st==='selesai'),op=ts.filter(t=>t.st!=='selesai');const cs=S.content.filter(c=>c.p===p.id&&c.date.startsWith('2026-12'));const pub=cs.filter(c=>c.st==='terbit');
  return `Laporan Desember 2026 · ${p.code}\n${p.client} · ${p.title}\n\nRingkasan\nBulan ini ${dn.length} pekerjaan selesai dan ${op.length} masih berjalan.${p.ag==='NRT'?` Dari ${cs.length} konten terjadwal, ${pub.length} sudah terbit.`:''}\n\nYang dikerjakan\n${dn.map(t=>'- '+t.t).join('\n')||'- (belum ada yang selesai)'}\n${p.ag==='NRT'?`\nKonten terbit\n${pub.map(c=>`- ${fmt(c.date)} ${c.pf}: ${c.idea}`).join('\n')||'-'}\n\nPerforma\n[isi data insight: reach, engagement, pengikut baru]\n`:''}\nKendala\n${op.filter(late).map(t=>'- '+t.t+' (mundur dari jadwal)').join('\n')||'- Tidak ada kendala berarti.'}\n\nRencana bulan depan\n${op.map(t=>'- '+t.t).join('\n')||'- Disepakati bersama klien.'}`}
 
+const PF=[['lahan','Luas lahan','m²'],['kdb','KDB maksimum','%'],['klb','KLB maksimum','×'],['kdh','KDH minimum','%'],['lmax','Jumlah lantai maks.','lt']];
+const PR=[['dasar','Luas lantai dasar','m²'],['total','Total luas lantai','m²'],['lantai','Jumlah lantai','lt'],['rth','Luas area hijau','m²']];
+const DOCS=[['ktp','Data pemohon dan KTP'],['tanah','Bukti kepemilikan tanah (sertifikat)'],['krk','KKPR / KRK lokasi'],['ars','Gambar arsitektur: situasi, denah, tampak, potongan'],['str','Gambar dan perhitungan struktur'],['mep','Gambar utilitas: listrik, air bersih, air kotor, drainase'],['ling','Dokumen lingkungan, bila disyaratkan']];
+const num=v=>v===''||v==null||isNaN(+v)?null:+v;
+const rp=n=>'Rp '+Math.round(n).toLocaleString('id-ID');
+const f1=n=>(Math.round(n*100)/100).toLocaleString('id-ID');
+function pbgCalc(d){const L=num(d.lahan);const r=[];
+ const row=(name,val,lim,ok,detail)=>r.push({name,val,lim,ok,detail});
+ const kd=num(d.kdb),dsr=num(d.dasar);if(L&&kd!=null&&dsr!=null){const v=dsr/L*100;row('KDB','Rencana '+f1(v)+'%','maks. '+f1(kd)+'%',v<=kd,'Luas dasar maks. '+f1(L*kd/100)+' m²')}else row('KDB',null,null,null,'Isi luas lahan, KDB, dan luas lantai dasar');
+ const kl=num(d.klb),tot=num(d.total);if(L&&kl!=null&&tot!=null){const v=tot/L;row('KLB','Rencana '+f1(v),'maks. '+f1(kl),v<=kl+1e-9,'Total lantai maks. '+f1(L*kl)+' m²')}else row('KLB',null,null,null,'Isi luas lahan, KLB, dan total luas lantai');
+ const kh=num(d.kdh),rth=num(d.rth);if(L&&kh!=null&&rth!=null){const v=rth/L*100;row('KDH','Rencana '+f1(v)+'%','min. '+f1(kh)+'%',v>=kh,'Area hijau min. '+f1(L*kh/100)+' m²')}else row('KDH',null,null,null,'Isi luas lahan, KDH, dan luas area hijau');
+ const lm=num(d.lmax),lt=num(d.lantai);if(lm!=null&&lt!=null)row('Jumlah lantai',lt+' lantai','maks. '+lm,lt<=lm,'');else row('Jumlah lantai',null,null,null,'Isi jumlah lantai dan batasnya');
+ return r}
+function pbgRes(pid){const d=S.pbg[pid]||{};const r=pbgCalc(d);const done=r.filter(x=>x.ok!==null);const okN=done.filter(x=>x.ok).length;const bad=done.filter(x=>!x.ok);
+ const cost=num(d.total)&&num(d.harga)?num(d.total)*num(d.harga):null;const dn=DOCS.filter(([k])=>d.docs?.[k]).length;
+ return `<div class="score"><b style="color:${!done.length?'var(--mut)':bad.length?'var(--red)':'var(--green)'}">${okN}/${r.length}</b><span class="muted">aturan intensitas terpenuhi</span></div>
+ <p class="muted" style="margin:0 0 8px">${!done.length?'Isi data lahan dan rencana untuk melihat hasil.':bad.length?'Perlu revisi desain sebelum diajukan: '+bad.map(x=>x.name).join(', ')+'.':done.length<r.length?'Sejauh ini sesuai. Lengkapi data yang kosong.':'Rencana sesuai batas KRK yang diisi. Lanjutkan ke kelengkapan dokumen.'}</p>
+ ${r.map(x=>`<div class="chk"><b>${x.name}</b><span class="${x.ok===null?'na':x.ok?'ok':'no'}">${x.ok===null?'Belum ada data':x.ok?'Sesuai':x.name==='KDH'?'Kurang':'Melebihi'}</span><span class="v">${x.val?x.val+' · '+x.lim+(x.detail?' · '+x.detail:''):x.detail}</span></div>`).join('')}
+ <div style="margin-top:18px"><span class="muted">Estimasi biaya bangun kasar</span><div class="money">${cost?rp(cost):'—'}</div><span class="muted">${cost?f1(num(d.total))+' m² × '+rp(num(d.harga))+'/m². Bukan RAB; RAB disusun manusia.':'Isi total luas lantai dan harga per m².'}</span></div>
+ <div class="row" style="margin-top:16px"><button class="sm" id="pbgcp">Salin ringkasan</button><span class="muted">Dokumen ${dn}/${DOCS.length} siap</span></div>`}
+function pbg(){const ps=S.proj.filter(p=>p.ag==='WPB').sort((a,b)=>a.code<b.code?1:-1);const pid=window._pp&&P(window._pp)?.ag==='WPB'?window._pp:(ps[0]?.id);const p=P(pid);if(!p)return '<h1>Pra-cek PBG</h1><p class="muted">Belum ada proyek WP Build.</p>';
+ const d=S.pbg[pid]||(S.pbg[pid]={docs:{}});const inp=([k,l,u])=>`<div><label for="pb-${k}">${l}</label><div class="unit"><input id="pb-${k}" data-pb="${k}" type="number" inputmode="decimal" min="0" step="any" value="${d[k]??''}"><i>${u}</i></div></div>`;
+ return `<h1>Pra-cek PBG</h1><p class="sample">Cek rencana bangunan terhadap batas intensitas di KRK/KKPR sebelum mengajukan Persetujuan Bangunan Gedung lewat SIMBG. Batas diisi dari dokumen lokasi, tidak ditebak. PBG tetap diterbitkan Pemda.</p>
+ <div class="row" style="margin-bottom:16px"><label for="pp" style="margin:0">Proyek</label><select id="pp" style="width:auto">${ps.map(x=>`<option value="${x.id}" ${x.id===pid?'selected':''}>${x.code} · ${esc(x.client)}</option>`).join('')}</select></div>
+ <div class="g2 calg"><div>
+ <div class="panel"><h2>Batas dari KRK / KKPR</h2><div class="fi">${PF.map(inp).join('')}</div></div>
+ <div class="panel"><h2>Rencana bangunan</h2><div class="fi">${PR.map(inp).join('')}${inp(['harga','Harga bangun per m²','Rp'])}</div></div>
+ <div class="panel"><h2>Kelengkapan dokumen</h2><div class="docs">${DOCS.map(([k,l])=>`<label><input type="checkbox" data-pbd="${k}" ${d.docs?.[k]?'checked':''}>${l}</label>`).join('')}</div><p class="muted">Daftar umum dokumen rencana teknis. Cek persyaratan SIMBG di kabupaten/kota lokasi.</p></div>
+ </div><div class="panel stick" id="pbg-res" aria-live="polite">${pbgRes(pid)}</div></div>`}
 function aimap(){const Y=[['Ekstrak brief dari chat WhatsApp','Klien masuk lewat WA; teks bebas jadi data rapi + daftar pertanyaan'],['Pecah scope jadi tugas','Kerja kecil berulang; hasil mudah dicek dan dihapus'],['Ide konten + draf caption','Social media management adalah layanan paling sering di portofolio'],['Draf laporan bulanan','Data sudah tercatat; manusia tinggal menyunting']];
- const N=[['Dashboard & pengingat','Query pasti lebih cepat, gratis, tidak berhalusinasi'],['Harga, DP, syarat bayar, kontrak','Risiko uang dan hukum'],['Ubah status proyek','Keputusan manusia'],['Posting ke Instagram / kirim WA otomatis','Harus lewat review dulu'],['Gambar kerja & RAB WP Build','Di luar yang bisa dipertanggungjawabkan AI'],['Menilai kinerja staf','Sensitif; AI cukup bantu SOP & checklist']];
+ const N=[['Dashboard & pengingat','Query pasti lebih cepat, gratis, tidak berhalusinasi'],['Harga, DP, syarat bayar, kontrak','Risiko uang dan hukum'],['Ubah status proyek','Keputusan manusia'],['Posting ke Instagram / kirim WA otomatis','Harus lewat review dulu'],['Gambar kerja & RAB WP Build','Di luar yang bisa dipertanggungjawabkan AI'],['Cek aturan bangunan (Pra-cek PBG)','Rumus KDB/KLB/KDH pasti; batasnya dari KRK, bukan tebakan AI'],['Menilai kinerja staf','Sensitif; AI cukup bantu SOP & checklist']];
  const tb=(r,h)=>`<div class="scroll"><table class="stack"><thead><tr><th>${h}</th><th>Alasan</th></tr></thead><tbody>${r.map(x=>`<tr><td data-l="${h}">${x[0]}</td><td data-l="Alasan">${x[1]}</td></tr>`).join('')}</tbody></table></div>`;
  return `<h1>AI membuat draf, manusia memutuskan</h1><p class="sample">Ringkasan desain MVP. Semua hasil AI diberi label dan baru berlaku setelah disimpan orang.</p><div class="g2"><div class="panel"><h2>AI dipakai</h2>${tb(Y,'Fitur')}</div><div class="panel"><h2>AI sengaja tidak dipakai</h2>${tb(N,'Area')}</div></div>
  <div class="panel zone"><h2>Belum terjawab dari client</h2><ul><li>Dokumen konteks: konvensi status proyek, status pembelian, penamaan file</li><li>Kebijakan DP, batas revisi, kill-fee</li><li>Apakah staf satu agency boleh melihat data agency lain</li></ul><button class="gh sm" id="reset">Reset data contoh</button></div>`}
 
-function render(){const h=location.hash.slice(1);view=VIEWS[h]?h:'dashboard';nav();$('.app').classList.remove('open');$('#main').innerHTML=(view==='proyek'&&sel&&P(sel)?'':`<div class="pico" style="--c:${ICON[view][0]}">${ic(view)}</div>`)+({dashboard,tugas,lead,proyek,konten,laporan,ai:aimap})[view]();}
+function render(){const h=location.hash.slice(1);view=VIEWS[h]?h:'dashboard';nav();$('.app').classList.remove('open');$('#main').innerHTML=(view==='proyek'&&sel&&P(sel)?'':`<div class="pico" style="--c:${ICON[view][0]}">${ic(view)}</div>`)+({dashboard,tugas,lead,proyek,konten,laporan,pbg,ai:aimap})[view]();}
 function go(v,s){sel=s??null;if(location.hash==='#'+v)render();else location.hash=v}
 
 document.addEventListener('click',e=>{
@@ -317,6 +359,7 @@ document.addEventListener('click',e=>{
  if(t.id==='kgen'){return fakeAI(t,1600,()=>{const ideas=[['Feed','Teaser','Sesuatu sedang diseduh di tempat baru'],['Reels','Behind the scene','Renovasi cabang kedua minggu 1'],['Story','Interaksi','Tebak lokasi cabang baru'],['Feed','Produk','Menu andalan yang akan ada di cabang baru'],['Reels','Tim','Kenalan dengan barista cabang baru'],['Feed','Edukasi','Kenapa kami pilih biji lokal'],['Reels','Behind the scene','Uji coba mesin espresso baru'],['Story','Promo','Hitung mundur pembukaan'],['Feed','Komunitas','Cerita pelanggan pertama kami'],['Reels','Produk','Signature drink edisi pembukaan'],['Feed','Info','Alamat & jam buka cabang kedua'],['Story','Promo','Voucher pembukaan untuk pengikut']];
   const pid=+$('#kp').value;ideas.forEach((x,i)=>S.content.push({id:S.next.cid++,p:pid,date:'2027-01-'+String(2+i*2.5|0).padStart(2,'0'),pf:'Instagram '+x[0],pil:x[1],idea:x[2],st:'draf',ai:true,cap:x[2]+'. Nantikan kabar selanjutnya, sampai jumpa di cabang kedua!'}));window._km='2027-01';window._ci=null;save();render();toast('12 draf konten Januari dibuat. Review sebelum dikirim ke klien.')})}
  if(t.id==='rgen'){const p=P(+$('#rp').value);return fakeAI(t,1500,()=>{S.reports[p.id]=mkReport(p);save();render()})}
+ if(t.id==='pbgcp'){const pid=+$('#pp').value;const p=P(pid);const d=S.pbg[pid];const r=pbgCalc(d);const txt=`Pra-cek PBG ${p.code} · ${p.client}\n`+r.map(x=>`- ${x.name}: ${x.ok===null?'belum ada data':(x.ok?'sesuai':'TIDAK sesuai')+' ('+x.val+', '+x.lim+')'}`).join('\n')+`\nDokumen siap: ${DOCS.filter(([k])=>d.docs?.[k]).length}/${DOCS.length}\nCatatan: hasil cek internal berdasarkan KRK; PBG tetap diterbitkan Pemda.`;navigator.clipboard?.writeText(txt).then(()=>toast('Ringkasan disalin')).catch(()=>toast('Browser menolak salin'));return}
  if(t.id==='rcp'){navigator.clipboard?.writeText($('#rbody').value).then(()=>toast('Laporan disalin')).catch(()=>toast('Browser menolak salin'));return}
  if(t.id==='reset'){S=seed();save();sel=null;render();return toast('Data contoh dikembalikan')}
 });
@@ -329,12 +372,15 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
  if(t.id==='km'){window._km=t.value;window._ci=null;return render()}
  if(t.id==='kp'){window._kp=+t.value;window._ci=null;return render()}
  if(t.id==='rp'){window._rp=+t.value;return render()}
+ if(t.id==='pp'){window._pp=+t.value;return render()}
+ if(d.pbd){const pid=+$('#pp').value;const x=S.pbg[pid];x.docs=x.docs||{};x.docs[d.pbd]=t.checked;save();$('#pbg-res').innerHTML=pbgRes(pid);return}
 });
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
  if(f.id==='np'){const ag=$('#np-ag').value;const id=S.next.pid++;S.proj.push({id,code:nextCode(ag),ag,client:$('#np-c').value.trim(),title:$('#np-t').value.trim(),kind:'proyek',st:'draf',dp:false,due:addD(TODAY,30),scope:''});save();toast('Proyek '+P(id).code+' dibuat');go('proyek',id)}
  if(f.id==='nt'){S.tasks.push({id:S.next.tid++,p:sel,t:$('#nt-t').value.trim(),u:S.user,due:$('#nt-d').value||addD(TODAY,7),st:'todo'});save();render()}
 });
-document.addEventListener('input',e=>{if(e.target.id!=='q')return;const q=e.target.value.trim().toLowerCase();document.querySelectorAll('.side a').forEach(a=>a.classList.toggle('hide',!!q&&!a.dataset.k.includes(q)));document.querySelectorAll('.side .sec').forEach(x=>x.style.display=q?'none':'')});
+document.addEventListener('input',e=>{if(e.target.dataset.pb){const pid=+$('#pp').value;const v=e.target.value;S.pbg[pid][e.target.dataset.pb]=v===''?'':+v;save();$('#pbg-res').innerHTML=pbgRes(pid);return}
+if(e.target.id!=='q')return;const q=e.target.value.trim().toLowerCase();document.querySelectorAll('.side a').forEach(a=>a.classList.toggle('hide',!!q&&!a.dataset.k.includes(q)));document.querySelectorAll('.side .sec').forEach(x=>x.style.display=q?'none':'')});
 document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('.app').classList.add('open');$('#q')?.focus()}
  if(e.target.id==='q'&&e.key==='Enter'){const a=[...document.querySelectorAll('.side a:not(.hide)')][0];if(a)a.click()}
  if(e.key==='Escape')$('.app').classList.remove('open')});
