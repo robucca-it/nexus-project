@@ -139,6 +139,7 @@ button[disabled]{opacity:.45;cursor:progress;transform:none}
 @keyframes sl{from{background-position:-40% 0}to{background-position:140% 0}}
 @media(prefers-reduced-motion:reduce){*,.load,.rg .ar{animation:none!important;transition:none!important}}
 .bars .b{display:grid;grid-template-columns:8em minmax(0,1fr) 2.5em;gap:12px;align-items:center;margin:12px 0}
+.bars.wide .b{grid-template-columns:9.5em minmax(0,1fr) 4em}
 .bars .t{height:8px;border-radius:99px;background:var(--fill);display:flex;overflow:hidden;gap:2px}
 .bars .t i{display:block;height:100%;border-radius:99px}.bars .n{text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
 .legend{display:flex;gap:16px;font-size:12px;color:var(--mut);flex-wrap:wrap;align-items:center}.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
@@ -156,6 +157,14 @@ button[disabled]{opacity:.45;cursor:progress;transform:none}
 pre.rep{white-space:pre-wrap;font:15px/1.6 var(--font);margin:0}
 dl.kv{display:grid;grid-template-columns:9em minmax(0,1fr);gap:10px 16px;margin:0}dl.kv dt{color:var(--mut);font-size:13px}dl.kv dd{margin:0}
 ol,ul{padding-left:20px}li{margin:4px 0}
+.pkg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin-bottom:20px}
+.pk{background:var(--card);border-radius:var(--r);padding:18px 20px;box-shadow:var(--shadow);border:1px solid light-dark(transparent,var(--line))}
+.pk b{display:block;font-size:30px;line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.pk .lb{display:block;margin-top:6px;font-size:14px}.pk .sb{display:block;color:var(--mut);font-size:13px;margin-top:2px}
+.pd{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.pd::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:900px){.pkg{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
+@media(max-width:640px){.pk{padding:14px 16px}.pk b{font-size:24px}td.num{text-align:left}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .bs{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px;align-items:start}
 @media(max-width:900px){.bs{grid-template-columns:1fr}}
@@ -247,11 +256,12 @@ let view='dashboard',sel=null,busy=false;
 
 const SVG=(d,f)=>`<svg viewBox="0 0 24 24" fill="${f?'currentColor':'none'}" stroke="${f?'none':'currentColor'}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON={dashboard:['#0071e3','<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>'],tugas:['#28a745','<circle cx="12" cy="12" r="9"/><path d="m8 12.2 2.8 2.8L16.2 9.5"/>'],lead:['#5856d6','<path d="M20.5 11.6a8.4 8.4 0 0 1-12.3 7.5L3.5 20.5l1.4-4.5A8.4 8.4 0 1 1 20.5 11.6z"/>'],proyek:['#ff9500','<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.8l2.2 2.2h7A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/>'],konten:['#ff2d55','<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>'],laporan:['#30b0c7','<path d="M14 3H7a2.5 2.5 0 0 0-2.5 2.5v13A2.5 2.5 0 0 0 7 21h10a2.5 2.5 0 0 0 2.5-2.5V8.5z"/><path d="M14 3v5.5h5.5M8.5 13h7M8.5 16.5h4.5"/>'],ai:['#af52de','<path d="M12 2.5c.6 5 4.5 8.9 9.5 9.5-5 .6-8.9 4.5-9.5 9.5-.6-5-4.5-8.9-9.5-9.5 5-.6 8.9-4.5 9.5-9.5z"/>']};
+ICON.performa=['#0fb5ae','<path d="M5 20v-6M12 20V5M19 20v-9"/><path d="M3 20h18"/>'];
 ICON.generate=['#a2845e','<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="m14.5 6.5 3 3"/>'];
 const ic=k=>SVG(ICON[k][1],k==='ai');
 const UI={search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',plus:'<path d="M12 5v14M5 12h14"/>',chat:'<path d="M4 5h16v11H9l-5 4z"/>',panel:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9.5 4v16"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',moon:'<path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7z"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'};
-const VIEWS={dashboard:'Dashboard',tugas:'Tugas saya',lead:'Lead & brief',proyek:'Proyek',konten:'Konten sosmed',generate:'Generate Content',laporan:'Laporan klien',ai:'AI Assistance'};
-const AG={NRT:['nrt','Studio Narta','#5856d6',['tugas','lead','konten','generate','ai']],WPB:['wpb','WP Build','#ff9500',['tugas','lead']]};
+const VIEWS={dashboard:'Dashboard',tugas:'Tugas saya',lead:'Lead & brief',proyek:'Proyek',konten:'Konten sosmed',generate:'Generate Content',performa:'Performa konten',laporan:'Laporan klien',ai:'AI Assistance'};
+const AG={NRT:['nrt','Studio Narta','#5856d6',['tugas','lead','konten','generate','performa','ai']],WPB:['wpb','WP Build','#ff9500',['tugas','lead']]};
 const agOf=t=>P(t.p)?.ag;
 function route(h){const m=/^(nrt|wpb)-(\w+)$/.exec(h);if(m){const a=m[1].toUpperCase();if(AG[a][3].includes(m[2]))return[m[2],a]}
  if(AG.NRT[3].includes(h)){const u=USERS.find(x=>x.id===S.user);return[h,u?.a==='WPB'&&AG.WPB[3].includes(h)?'WPB':'NRT']}
@@ -435,6 +445,36 @@ function brainAI(p,q){const st=S.strat[p.id];const kopi=p.id===1,pat=p.id===2;co
  let items=B[mode];if(mode==='ide'&&st?.pil?.length)items=items.map((x,i)=>[x[0],x[1]+` Pilar: ${st.pil[i%st.pil.length].n}.`]);
  const T={ide:'Ide konten',ref:'Arah referensi visual',camp:'Angle kampanye',hook:'Hook pembuka'}[mode];
  return{r:'a',t:`${T} untuk ${p.client}`,items:items.map(([h,d])=>({h,d}))}}
+const pp=(p,pf,f,d,t,v,rc,l,c,sv,sh)=>({p,pf,f,d,t,v,r:rc,l,c,s:sv,sh});
+// Data contoh fiktif; di aplikasi sungguhan diambil dari insight Instagram dan TikTok.
+const PERF=[
+ pp(1,'Instagram','Feed','2026-11-03','Rekomendasi kopi untuk nugas',2140,1650,188,14,61,22),pp(1,'Instagram','Feed','2026-11-07','Beda V60 dan Kalita',2480,1910,203,17,96,31),pp(1,'Instagram','Feed','2026-11-12','Menu baru: kopi pandan',1980,1520,171,22,38,12),pp(1,'Instagram','Feed','2026-11-18','Jam buka dan lokasi',1320,1010,97,6,18,9),pp(1,'Instagram','Feed','2026-11-26','Promo gajian',2210,1740,214,31,52,19),
+ pp(1,'Instagram','Reels','2026-11-05','Proses seduh latte art',7420,5380,412,38,87,64),pp(1,'Instagram','Reels','2026-11-14','Tur kedai jam 5 sore',5260,3910,305,27,52,41),pp(1,'Instagram','Reels','2026-11-21','Roasting batch November',8960,6240,503,52,121,98),pp(1,'Instagram','Reels','2026-11-28','Es kopi susu 3 bahan',6180,4470,348,29,74,55),
+ pp(1,'Instagram','Story','2026-11-10','Polling rasa favorit',612,498,14,21,0,6),pp(1,'Instagram','Story','2026-11-24','Countdown promo',534,441,9,7,0,4),
+ pp(1,'TikTok','Video','2026-11-04','Proses seduh latte art',12480,9870,612,41,58,73),pp(1,'TikTok','Video','2026-11-11','POV barista jam sibuk',48210,36540,2870,312,460,905),pp(1,'TikTok','Video','2026-11-19','Roasting batch November',9320,7360,438,29,44,61),pp(1,'TikTok','Video','2026-11-27','Es kopi susu 3 bahan',15640,12090,701,55,83,142),
+ pp(1,'Instagram','Feed','2026-12-02','Kopi gula aren versi hujan',2380,1840,221,19,64,28),pp(1,'Instagram','Reels','2026-12-04','Barista menyiapkan V60 pagi',6840,4960,389,33,79,58),pp(1,'Instagram','Feed','2026-12-06','Beda arabika & robusta dalam 3 slide',2910,2260,267,24,138,47),pp(1,'Instagram','Story','2026-12-09','Polling menu baru',586,471,11,18,0,5),
+ pp(1,'TikTok','Video','2026-12-03','Barista menyiapkan V60 pagi',11230,8870,529,36,51,66),pp(1,'TikTok','Video','2026-12-07','Slow-mo es kopi susu',18970,14820,982,74,127,196),pp(1,'TikTok','Video','2026-12-10','Tur kedai jam 5 sore',7640,6020,351,22,39,48),
+ pp(2,'Instagram','Feed','2026-11-06','Teaser menu baru',1740,1330,156,12,41,17),pp(2,'Instagram','Feed','2026-11-13','Behind the scene dapur',1520,1180,131,9,28,11),pp(2,'Instagram','Reels','2026-11-20','Proses lapis kue coklat',4380,3250,297,24,66,39),pp(2,'TikTok','Video','2026-11-25','Proses lapis kue coklat',6720,5260,318,21,37,54)];
+const PFS=['Instagram','TikTok'],PFC={Instagram:'#ff2d55',TikTok:'var(--ink)'},PMON={'2026-12':'Desember 2026','2026-11':'November 2026',all:'Semua bulan'};
+const eng=x=>x.l+x.c+x.s+x.sh,fn=n=>Math.round(n).toLocaleString('id-ID'),fp=v=>(v*100).toFixed(1).replace('.',',')+'%';
+const psum=a=>({n:a.length,v:a.reduce((t,x)=>t+x.v,0),r:a.reduce((t,x)=>t+x.r,0),e:a.reduce((t,x)=>t+eng(x),0)});
+const ler=x=>x.r?(x.e??eng(x))/x.r:0;
+function performa(){const nrt=S.proj.filter(p=>p.ag==='NRT');const pc=window._pc||0,pm=window._pm||'2026-12',pf=window._pf||'',ps=window._ps||'v';
+ const base=PERF.filter(x=>(!pc||x.p===pc)&&(pm==='all'||x.d.startsWith(pm)));const L=base.filter(x=>!pf||x.pf===pf);const T=psum(L);
+ const kp=(v,l,sb)=>`<div class="pk"><b>${v}</b><span class="lb">${l}</span><span class="sb">${sb}</span></div>`;
+ const avg=v=>T.n?`rata-rata ${fn(v/T.n)} per konten`:'';
+ const sorted=L.slice().sort((a,b)=>ps==='n'?(a.d<b.d?1:-1):ps==='e'?ler(b)-ler(a):b.v-a.v);
+ const fm=[...new Set(base.map(x=>x.pf+' '+x.f))].map(k=>{const a=base.filter(x=>x.pf+' '+x.f===k);return{k,pf:a[0].pf,v:psum(a).v/a.length,n:a.length}}).sort((a,b)=>b.v-a.v);const mx=Math.max(1,...fm.map(x=>x.v));
+ return `<h1>Performa konten</h1>
+ <div class="row" style="margin-bottom:14px"><label for="pc" style="margin:0">Klien</label><select id="pc" style="width:auto"><option value="0">Semua klien</option>${nrt.map(x=>`<option value="${x.id}" ${x.id===pc?'selected':''}>${esc(x.client)}</option>`).join('')}</select>
+ <label for="pm" style="margin:0">Bulan</label><select id="pm" style="width:auto">${Object.entries(PMON).map(([k,v])=>`<option value="${k}" ${k===pm?'selected':''}>${v}</option>`).join('')}</select>
+ <label for="ps" style="margin:0">Urutkan</label><select id="ps" style="width:auto">${[['v','Tayangan tertinggi'],['e','Engagement tertinggi'],['n','Terbaru']].map(([k,v])=>`<option value="${k}" ${k===ps?'selected':''}>${v}</option>`).join('')}</select></div>
+ <div class="seg" role="group" aria-label="Platform">${[['','Semua platform'],...PFS.map(x=>[x,x])].map(([k,v])=>`<button data-pf="${k}" aria-pressed="${k===pf}">${v}</button>`).join('')}</div>
+ ${!base.length?'<div class="panel"><p class="muted">Belum ada konten terbit.</p></div>':`
+ <div class="pkg">${kp(fn(T.v),'Tayangan',avg(T.v))}${kp(fn(T.r),'Jangkauan',avg(T.r))}${kp(fn(T.e),'Interaksi',avg(T.e))}${kp(T.r?fp(T.e/T.r):'-','Engagement rate',`dari ${T.n} konten`)}</div>
+ <div class="g2"><div class="panel"><h2>Per platform</h2><div class="scroll"><table class="stack"><thead><tr><th>Platform</th><th class="num">Konten</th><th class="num">Tayangan</th><th class="num">Interaksi</th><th class="num">Engagement</th></tr></thead><tbody>${PFS.map(k=>{const a=psum(base.filter(x=>x.pf===k));return `<tr><td data-l="Platform"><span class="pd" style="--c:${PFC[k]}">${k}</span></td><td class="num" data-l="Konten">${a.n}</td><td class="num" data-l="Tayangan">${fn(a.v)}</td><td class="num" data-l="Interaksi">${fn(a.e)}</td><td class="num" data-l="Engagement">${a.r?fp(a.e/a.r):'-'}</td></tr>`}).join('')}</tbody></table></div></div>
+ <div class="panel"><h2>Rata-rata tayangan per format</h2><div class="bars wide">${fm.map(x=>`<div class="b"><span>${esc(x.k)}</span><div class="t"><i style="width:${Math.max(2,x.v/mx*100)}%;background:${PFC[x.pf]}"></i></div><span class="n">${fn(x.v)}</span></div>`).join('')}</div></div></div>
+ <div class="panel"><h2>Konten terbit</h2>${L.length?`<div class="scroll"><table class="stack"><thead><tr><th>Tanggal</th>${pc?'':'<th>Klien</th>'}<th>Platform</th><th>Konten</th><th class="num">Tayangan</th><th class="num">Interaksi</th><th class="num">Engagement</th></tr></thead><tbody>${sorted.map(x=>`<tr><td data-l="Tanggal">${fmt(x.d)}</td>${pc?'':`<td data-l="Klien">${nm(P(x.p).client,'c')}</td>`}<td data-l="Platform"><span class="pd" style="--c:${PFC[x.pf]}">${x.pf} ${x.f}</span></td><td data-l="Konten">${esc(x.t)}</td><td class="num" data-l="Tayangan">${fn(x.v)}</td><td class="num" data-l="Interaksi">${fn(eng(x))}</td><td class="num" data-l="Engagement">${fp(ler(x))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Tidak ada konten untuk platform ini.</p>'}</div>`}`}
 function aimap(){const ps=S.proj.filter(p=>p.ag===window._ag);const pid=ps.some(p=>p.id===window._bp)?window._bp:ps[0]?.id;const p=P(pid);
  if(!p)return `<h1>AI Assistance</h1><div class="panel"><p class="muted">Belum ada proyek.</p></div>`;
  const b=S.brain[pid]||{m:[],s:[]};const has=h=>b.s.some(x=>x.h===h);
@@ -447,7 +487,7 @@ function aimap(){const ps=S.proj.filter(p=>p.ag===window._ag);const pid=ps.some(
  <div class="panel"><h2>Ide tersimpan</h2>${b.s.length?`<ul class="svl">${b.s.map((x,i)=>`<li><div><b>${esc(x.h)}</b><span>${esc(x.d)}</span></div><button class="ib" data-bdel="${i}" aria-label="Hapus ${esc(x.h)}" title="Hapus">×</button></li>`).join('')}</ul>`:'<p class="muted">Belum ada.</p>'}</div></div>`}
 function brainSend(q){q=q.trim();if(!q||busy)return;const pid=+$('#bp').value;const p=P(pid);const b=S.brain[pid]??={m:[],s:[]};b.m.push({r:'u',t:q});save();render();
  const m=$('#msgs');m.scrollTop=m.scrollHeight;busy=true;fakeAI($('#bf button'),1200,()=>{busy=false;b.m.push(brainAI(p,q));save();render();const m2=$('#msgs');m2.scrollTop=m2.scrollHeight;$('#bq')?.focus()})}
-function render(){const h=location.hash.slice(1);if(h.startsWith('klien-')){$('.app').classList.add('client');view='konten';window._ag='NRT';$('#main').innerHTML=klien(h.slice(6));return}$('.app').classList.remove('client');[view,window._ag]=route(h);nav();$('.app').classList.remove('open');$('#main').innerHTML=({dashboard,tugas,lead,proyek,konten,generate,laporan,ai:aimap})[view]();const hd=$('#main h1');if(hd&&!(view==='proyek'&&sel&&P(sel)))hd.innerHTML=`<span class="pico" style="--c:${ICON[view][0]}" aria-hidden="true">${ic(view)}</span><span>${hd.innerHTML}</span>`;}
+function render(){const h=location.hash.slice(1);if(h.startsWith('klien-')){$('.app').classList.add('client');view='konten';window._ag='NRT';$('#main').innerHTML=klien(h.slice(6));return}$('.app').classList.remove('client');[view,window._ag]=route(h);nav();$('.app').classList.remove('open');$('#main').innerHTML=({dashboard,tugas,lead,proyek,konten,generate,performa,laporan,ai:aimap})[view]();const hd=$('#main h1');if(hd&&!(view==='proyek'&&sel&&P(sel)))hd.innerHTML=`<span class="pico" style="--c:${ICON[view][0]}" aria-hidden="true">${ic(view)}</span><span>${hd.innerHTML}</span>`;}
 function go(v,s){sel=s??null;if(location.hash==='#'+v)render();else location.hash=v}
 
 document.addEventListener('click',e=>{
@@ -457,6 +497,7 @@ document.addEventListener('click',e=>{
  if(e.target.closest('#theme')){const n=isDark()?'light':'dark';document.documentElement.dataset.theme=n;try{localStorage.setItem('narta-theme',n)}catch(_){}$('#theme').outerHTML=themeBtn();$('#theme').focus();return}
  if(e.target.closest('#newp')){window._f='';go('proyek');return setTimeout(()=>{$('#np')?.scrollIntoView({behavior:'smooth',block:'center'});$('#np-c')?.focus({preventScroll:true})},0)}
  const t=e.target.closest('button,tr.click,a[data-open],a#back,a[data-goc],i[data-cs]');if(!t)return;const d=t.dataset;
+ if(d.pf!==undefined){window._pf=d.pf;render();$('[data-pf="'+d.pf+'"]')?.focus();return}
  if(d.bqp)return brainSend(d.bqp);
  if(d.bsv){const [i,j]=d.bsv.split(':').map(Number);const b=S.brain[+$('#bp').value];const x=b.m[i].items[j];if(!b.s.some(y=>y.h===x.h))b.s.push({h:x.h,d:x.d});save();render();return toast('Ide disimpan')}
  if(d.bdel!==undefined){S.brain[+$('#bp').value].s.splice(+d.bdel,1);save();return render()}
@@ -509,6 +550,7 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
  if(t.id==='arl'){const p=P(window._kp||1);p.rl=t.value===''?null:Math.max(0,Math.floor(+t.value));save();render();return toast(p.rl==null?'Batas revisi: belum ditentukan':'Batas revisi: '+p.rl+' per konten')}
  if(t.id==='kp'){window._kp=+t.value;window._ci=null;return render()}
  if(t.id==='bp'){window._bp=+t.value;return render()}
+ if(['pc','pm','ps'].includes(t.id)){window['_'+t.id]=t.id==='pc'?+t.value:t.value;render();$('#'+t.id)?.focus();return}
  if(t.id==='rp'){window._rp=+t.value;return render()}
 });
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
