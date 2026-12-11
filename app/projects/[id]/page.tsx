@@ -105,7 +105,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       {p.agency === "NRT" && (
         <div className="panel" id="konten">
           <h2>Kalender konten</h2>
-          <form action={aiPlanContent} className="panel" style={{ background: "#faf9fd" }}>
+          <form action={aiPlanContent} className="panel">
             <div className="grid3">
               <div><label>Bulan</label><input type="month" name="month" defaultValue={thisMonth} required /></div>
               <div><label>Jumlah konten</label><input type="number" name="count" min={1} max={31} defaultValue={12} /></div>
