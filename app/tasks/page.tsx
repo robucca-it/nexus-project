@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { got, must, supabase } from "@/lib/supabase/server";
 import { TASK_STATUSES } from "@/lib/config";
 import { todayWIB } from "@/lib/util";
 import { AgencyTag } from "@/lib/ui/Flash";
@@ -9,14 +9,15 @@ import { updateTask } from "../actions";
 export default async function MyTasks() {
   const user = await requireUser();
   const today = todayWIB();
-  const tasks = db()
-    .prepare(
-      `SELECT t.id, t.title, t.status, t.due_date, t.assignee_id, p.id AS pid, p.code, p.agency
-       FROM tasks t JOIN projects p ON p.id=t.project_id
-       WHERE t.assignee_id=? AND t.status!='selesai' AND p.status NOT IN ('batal','selesai')
-       ORDER BY t.due_date IS NULL, t.due_date`,
-    )
-    .all(user.id) as { id: number; title: string; status: string; due_date: string | null; assignee_id: number; pid: number; code: string; agency: string }[];
+  const tasks = got(
+    await (await supabase())
+      .from("task_overview")
+      .select("id, title, status, due_date, assignee_id, project_id, code, agency")
+      .eq("assignee_id", user.id)
+      .neq("status", "selesai")
+      .not("project_status", "in", "(batal,selesai)")
+      .order("due_date", { ascending: true, nullsFirst: false }),
+  ) as { id: number; title: string; status: string; due_date: string | null; assignee_id: string; project_id: number; code: string; agency: string }[];
   return (
     <>
       <h1>Tugas saya</h1>
@@ -27,7 +28,7 @@ export default async function MyTasks() {
             {tasks.map((t) => (
               <tr key={t.id}>
                 <td className={t.due_date && t.due_date < today ? "overdue" : undefined}>{t.due_date ?? "-"}</td>
-                <td><AgencyTag agency={t.agency} /> <Link href={`/projects/${t.pid}`}>{t.code}</Link></td>
+                <td><AgencyTag agency={t.agency} /> <Link href={`/projects/${t.project_id}`}>{t.code}</Link></td>
                 <td>{t.title}</td>
                 <td>
                   <form action={updateTask} className="row">

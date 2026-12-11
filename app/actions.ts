@@ -2,9 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { db, createProject } from "@/lib/db";
-import { requireUser, startSession, endSession } from "@/lib/auth";
-import { verifyPassword } from "@/lib/password";
+import { requireUser } from "@/lib/auth";
+import { got, must, supabase } from "@/lib/supabase/server";
 import { AiError, extractLead, planTasks, planContent, draftReport } from "@/lib/ai";
 import {
   AGENCIES,
@@ -15,7 +14,7 @@ import {
   TASK_STATUSES,
   isKey,
 } from "@/lib/config";
-import { addDays, dateInMonth, intOrNull, isIsoDate, str, todayWIB } from "@/lib/util";
+import { addDays, dateInMonth, intOrNull, isIsoDate, str, todayWIB, uuidOrNull } from "@/lib/util";
 
 function fail(path: string, msg: string): never {
   const sep = path.includes("?") ? "&" : "?";
@@ -35,17 +34,16 @@ function aiMessage(e: unknown): string {
 export async function login(fd: FormData) {
   const email = str(fd, "email", 200) ?? "";
   const password = (fd.get("password") as string | null) ?? "";
-  const row = db().prepare("SELECT id, password_hash FROM users WHERE email = ?").get(email) as
-    | { id: number; password_hash: string }
-    | undefined;
+  const sb = await supabase();
+  const { error } = await sb.auth.signInWithPassword({ email, password });
   // Pesan sama untuk email salah dan password salah (tidak membocorkan akun mana yang ada).
-  if (!row || !verifyPassword(password, row.password_hash)) fail("/login", "Email atau password salah.");
-  await startSession(row.id);
+  if (error) fail("/login", "Email atau password salah.");
   redirect("/");
 }
 
 export async function logout() {
-  await endSession();
+  const sb = await supabase();
+  await sb.auth.signOut();
   redirect("/login");
 }
 
@@ -60,27 +58,29 @@ export async function createLeadFromChat(fd: FormData) {
   } catch (e) {
     fail("/leads", aiMessage(e));
   }
-  const info = db()
-    .prepare(
-      `INSERT INTO leads (agency, client_name, contact_name, phone, city, summary, services, budget_text,
-         deadline_text, missing_info, raw_text, owner_id, ai_extracted)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
-    )
-    .run(
-      lead.agency === "tidak_jelas" ? null : lead.agency,
-      lead.client_name.slice(0, 200),
-      lead.contact_name,
-      lead.phone,
-      lead.city,
-      lead.summary,
-      lead.services.join(", "),
-      lead.budget_text,
-      lead.deadline_text,
-      lead.missing_info.join("\n"),
-      raw,
-      user.id,
-    );
-  redirect(`/leads/${info.lastInsertRowid}?ok=${encodeURIComponent("Lead dibuat oleh AI. Periksa dan koreksi sebelum dipakai.")}`);
+  const sb = await supabase();
+  const row = got(
+    await sb
+      .from("leads")
+      .insert({
+        agency: lead.agency === "tidak_jelas" ? null : lead.agency,
+        client_name: lead.client_name.slice(0, 200),
+        contact_name: lead.contact_name,
+        phone: lead.phone,
+        city: lead.city,
+        summary: lead.summary,
+        services: lead.services.join(", "),
+        budget_text: lead.budget_text,
+        deadline_text: lead.deadline_text,
+        missing_info: lead.missing_info.join("\n"),
+        raw_text: raw,
+        owner_id: user.id,
+        ai_extracted: true,
+      })
+      .select("id")
+      .single(),
+  );
+  redirect(`/leads/${row.id}?ok=${encodeURIComponent("Lead dibuat oleh AI. Periksa dan koreksi sebelum dipakai.")}`);
 }
 
 export async function createLeadManual(fd: FormData) {
@@ -88,10 +88,21 @@ export async function createLeadManual(fd: FormData) {
   const name = str(fd, "client_name", 200);
   if (!name) fail("/leads", "Nama klien wajib diisi.");
   const agency = str(fd, "agency", 3);
-  const info = db()
-    .prepare("INSERT INTO leads (agency, client_name, phone, summary, owner_id) VALUES (?, ?, ?, ?, ?)")
-    .run(isKey(AGENCIES, agency) ? agency : null, name, str(fd, "phone", 50), str(fd, "summary"), user.id);
-  redirect(`/leads/${info.lastInsertRowid}`);
+  const sb = await supabase();
+  const row = got(
+    await sb
+      .from("leads")
+      .insert({
+        agency: isKey(AGENCIES, agency) ? agency : null,
+        client_name: name,
+        phone: str(fd, "phone", 50),
+        summary: str(fd, "summary"),
+        owner_id: user.id,
+      })
+      .select("id")
+      .single(),
+  );
+  redirect(`/leads/${row.id}`);
 }
 
 export async function updateLead(fd: FormData) {
@@ -104,25 +115,25 @@ export async function updateLead(fd: FormData) {
   const agency = str(fd, "agency", 3);
   const status = str(fd, "status", 30);
   if (!isKey(LEAD_STATUSES, status)) fail(back, "Status tidak valid.");
-  db()
-    .prepare(
-      `UPDATE leads SET agency=?, client_name=?, contact_name=?, phone=?, city=?, summary=?, services=?,
-         budget_text=?, deadline_text=?, missing_info=?, status=? WHERE id=?`,
-    )
-    .run(
-      isKey(AGENCIES, agency) ? agency : null,
-      name,
-      str(fd, "contact_name", 200),
-      str(fd, "phone", 50),
-      str(fd, "city", 100),
-      str(fd, "summary"),
-      str(fd, "services", 500),
-      str(fd, "budget_text", 200),
-      str(fd, "deadline_text", 200),
-      str(fd, "missing_info"),
-      status,
-      id,
-    );
+  const sb = await supabase();
+  must(
+    await sb
+      .from("leads")
+      .update({
+        agency: isKey(AGENCIES, agency) ? agency : null,
+        client_name: name,
+        contact_name: str(fd, "contact_name", 200),
+        phone: str(fd, "phone", 50),
+        city: str(fd, "city", 100),
+        summary: str(fd, "summary"),
+        services: str(fd, "services", 500),
+        budget_text: str(fd, "budget_text", 200),
+        deadline_text: str(fd, "deadline_text", 200),
+        missing_info: str(fd, "missing_info"),
+        status,
+      })
+      .eq("id", id),
+  );
   redirect(`${back}?ok=Tersimpan`);
 }
 
@@ -130,29 +141,21 @@ export async function convertLead(fd: FormData) {
   await requireUser();
   const id = intOrNull(fd, "id");
   const kind = str(fd, "kind", 20);
-  const conn = db();
-  const lead = conn.prepare("SELECT * FROM leads WHERE id = ?").get(id) as Record<string, string | number | null> | undefined;
-  if (!lead) fail("/leads", "Lead tidak ditemukan.");
+  if (!id) fail("/leads", "Lead tidak ditemukan.");
   const back = `/leads/${id}`;
+  const sb = await supabase();
+  const lead = must(await sb.from("leads").select("id, agency, project_id").eq("id", id).maybeSingle());
+  if (!lead) fail("/leads", "Lead tidak ditemukan.");
   if (lead.project_id) redirect(`/projects/${lead.project_id}`);
   if (!isKey(AGENCIES, lead.agency)) fail(back, "Pilih agency (NRT/WPB) dulu sebelum dijadikan proyek.");
   if (!isKey(PROJECT_KINDS, kind)) fail(back, "Pilih jenis proyek.");
-  const agency = lead.agency;
-  const projectId = conn.transaction(() => {
-    const client = conn
-      .prepare("INSERT INTO clients (name, contact_name, phone, city) VALUES (?, ?, ?, ?)")
-      .run(lead.client_name, lead.contact_name, lead.phone, lead.city);
-    const p = createProject(conn, {
-      agency,
-      clientId: Number(client.lastInsertRowid),
-      title: `${lead.client_name} - ${lead.services || "Proyek"}`.slice(0, 200),
-      kind,
-      scope: (lead.summary as string | null) ?? null,
-    });
-    conn.prepare("UPDATE leads SET status='deal', project_id=? WHERE id=?").run(p.id, id);
-    return p.id;
-  })();
-  redirect(`/projects/${projectId}`);
+  // Klien + proyek + penandaan lead dalam satu transaksi di database (fungsi convert_lead).
+  const { data, error } = await sb.rpc("convert_lead", { p_lead_id: id, p_kind: kind });
+  if (error) {
+    console.error("[convert_lead]", error.message);
+    fail(back, "Gagal membuat proyek dari lead.");
+  }
+  redirect(`/projects/${data}`);
 }
 
 // ---------- Proyek ----------
@@ -164,23 +167,21 @@ export async function createProjectAction(fd: FormData) {
   const clientName = str(fd, "client_name", 200);
   if (!isKey(AGENCIES, agency) || !isKey(PROJECT_KINDS, kind) || !title || !clientName)
     fail("/projects", "Agency, jenis, judul, dan nama klien wajib diisi.");
-  const conn = db();
-  const p = conn.transaction(() => {
-    const existing = conn.prepare("SELECT id FROM clients WHERE name = ? COLLATE NOCASE").get(clientName) as
-      | { id: number }
-      | undefined;
-    const clientId = existing?.id ?? Number(conn.prepare("INSERT INTO clients (name) VALUES (?)").run(clientName).lastInsertRowid);
-    return createProject(conn, {
-      agency,
-      clientId,
-      title,
-      kind,
-      scope: str(fd, "scope"),
-      startDate: dateOrNull(fd, "start_date"),
-      dueDate: dateOrNull(fd, "due_date"),
-    });
-  })();
-  redirect(`/projects/${p.id}`);
+  const sb = await supabase();
+  const { data, error } = await sb.rpc("create_project_for_client", {
+    p_client_name: clientName,
+    p_agency: agency,
+    p_title: title,
+    p_kind: kind,
+    p_scope: str(fd, "scope"),
+    p_start_date: dateOrNull(fd, "start_date"),
+    p_due_date: dateOrNull(fd, "due_date"),
+  });
+  if (error || !data) {
+    console.error("[create_project_for_client]", error?.message);
+    fail("/projects", "Gagal membuat proyek.");
+  }
+  redirect(`/projects/${(data as { id: number }).id}`);
 }
 
 export async function updateProject(fd: FormData) {
@@ -189,22 +190,25 @@ export async function updateProject(fd: FormData) {
   const back = `/projects/${id}`;
   const status = str(fd, "status", 30);
   if (!id || !isKey(PROJECT_STATUSES, status)) fail(back, "Data tidak valid.");
-  const dp = fd.get("dp_received") === "on" ? 1 : 0;
+  const dp = fd.get("dp_received") === "on";
   // Aturan bisnis yang diusulkan (belum dikonfirmasi client): proyek tidak boleh "berjalan" sebelum DP diterima.
   if (status === "berjalan" && !dp && fd.get("override_dp") !== "on")
     fail(back, "DP belum ditandai diterima. Centang 'lanjut tanpa DP' jika memang disetujui.");
-  db()
-    .prepare("UPDATE projects SET title=?, status=?, scope=?, dp_received=?, revision_limit=?, start_date=?, due_date=? WHERE id=?")
-    .run(
-      str(fd, "title", 200) ?? "(tanpa judul)",
-      status,
-      str(fd, "scope"),
-      dp,
-      intOrNull(fd, "revision_limit"),
-      dateOrNull(fd, "start_date"),
-      dateOrNull(fd, "due_date"),
-      id,
-    );
+  const sb = await supabase();
+  must(
+    await sb
+      .from("projects")
+      .update({
+        title: str(fd, "title", 200) ?? "(tanpa judul)",
+        status,
+        scope: str(fd, "scope"),
+        dp_received: dp,
+        revision_limit: intOrNull(fd, "revision_limit"),
+        start_date: dateOrNull(fd, "start_date"),
+        due_date: dateOrNull(fd, "due_date"),
+      })
+      .eq("id", id),
+  );
   redirect(`${back}?ok=Tersimpan`);
 }
 
@@ -214,9 +218,15 @@ export async function addTask(fd: FormData) {
   const projectId = intOrNull(fd, "project_id");
   const title = str(fd, "title", 300);
   if (!projectId || !title) fail(`/projects/${projectId}`, "Judul tugas wajib diisi.");
-  db()
-    .prepare("INSERT INTO tasks (project_id, title, assignee_id, due_date) VALUES (?, ?, ?, ?)")
-    .run(projectId, title, intOrNull(fd, "assignee_id"), dateOrNull(fd, "due_date"));
+  const sb = await supabase();
+  must(
+    await sb.from("tasks").insert({
+      project_id: projectId,
+      title,
+      assignee_id: uuidOrNull(fd, "assignee_id"),
+      due_date: dateOrNull(fd, "due_date"),
+    }),
+  );
   revalidatePath(`/projects/${projectId}`);
 }
 
@@ -225,16 +235,20 @@ export async function updateTask(fd: FormData) {
   const id = intOrNull(fd, "id");
   const status = str(fd, "status", 30);
   if (!id || !isKey(TASK_STATUSES, status)) return;
-  db()
-    .prepare("UPDATE tasks SET status=?, assignee_id=?, due_date=? WHERE id=?")
-    .run(status, intOrNull(fd, "assignee_id"), dateOrNull(fd, "due_date"), id);
+  const sb = await supabase();
+  must(
+    await sb
+      .from("tasks")
+      .update({ status, assignee_id: uuidOrNull(fd, "assignee_id"), due_date: dateOrNull(fd, "due_date") })
+      .eq("id", id),
+  );
   revalidatePath("/", "layout");
 }
 
 export async function deleteTask(fd: FormData) {
   await requireUser();
   const id = intOrNull(fd, "id");
-  if (id) db().prepare("DELETE FROM tasks WHERE id=?").run(id);
+  if (id) must(await (await supabase()).from("tasks").delete().eq("id", id));
   revalidatePath("/", "layout");
 }
 
@@ -242,9 +256,9 @@ export async function aiPlanTasks(fd: FormData) {
   const user = await requireUser();
   const id = intOrNull(fd, "project_id");
   const back = `/projects/${id}`;
-  const p = db().prepare("SELECT * FROM projects WHERE id=?").get(id) as
-    | { id: number; agency: string; kind: string; title: string; scope: string | null; start_date: string | null; due_date: string | null }
-    | undefined;
+  if (!id) fail("/projects", "Proyek tidak ditemukan.");
+  const sb = await supabase();
+  const p = must(await sb.from("projects").select("id, agency, kind, title, scope, start_date, due_date").eq("id", id).maybeSingle());
   if (!p) fail("/projects", "Proyek tidak ditemukan.");
   if (!p.scope || p.scope.length < 20) fail(back, "Isi scope proyek dulu (minimal 20 karakter) agar AI punya bahan.");
   let plan;
@@ -257,10 +271,16 @@ export async function aiPlanTasks(fd: FormData) {
     fail(back, aiMessage(e));
   }
   const start = p.start_date ?? todayWIB();
-  const ins = db().prepare("INSERT INTO tasks (project_id, title, due_date, ai_generated) VALUES (?, ?, ?, 1)");
-  db().transaction(() => {
-    for (const t of plan.tasks.slice(0, 30)) ins.run(p.id, t.title.slice(0, 300), addDays(start, Math.max(0, t.offset_days)));
-  })();
+  must(
+    await sb.from("tasks").insert(
+      plan.tasks.slice(0, 30).map((t) => ({
+        project_id: p.id,
+        title: t.title.slice(0, 300),
+        due_date: addDays(start, Math.max(0, t.offset_days)),
+        ai_generated: true,
+      })),
+    ),
+  );
   redirect(`${back}?ok=${encodeURIComponent(`${plan.tasks.length} tugas draf dari AI ditambahkan. Hapus/ubah yang tidak sesuai.`)}`);
 }
 
@@ -272,28 +292,35 @@ export async function aiPlanContent(fd: FormData) {
   const month = str(fd, "month", 7);
   const count = Math.min(Math.max(intOrNull(fd, "count") ?? 12, 1), 31);
   const brief = str(fd, "brief", 4000);
+  if (!id) fail("/projects", "Proyek tidak ditemukan.");
   if (!month || !/^\d{4}-\d{2}$/.test(month)) fail(back, "Pilih bulan.");
   if (!brief) fail(back, "Isi arah/brief konten bulan ini.");
-  const p = db()
-    .prepare("SELECT p.id, p.agency, c.name AS client_name FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.id=?")
-    .get(id) as { id: number; agency: string; client_name: string } | undefined;
+  const sb = await supabase();
+  const p = must(await sb.from("project_overview").select("id, agency, client").eq("id", id).maybeSingle());
   if (!p || p.agency !== "NRT") fail(back, "Rencana konten hanya untuk proyek Studio Narta.");
-  const history = db()
-    .prepare("SELECT idea FROM content_items WHERE project_id=? ORDER BY publish_date DESC LIMIT 40")
-    .pluck()
-    .all(p.id) as string[];
+  const history = got(
+    await sb.from("content_items").select("idea").eq("project_id", p.id).order("publish_date", { ascending: false }).limit(40),
+  ).map((r) => r.idea as string);
   let plan;
   try {
-    plan = await planContent({ clientName: p.client_name, brief, month, count, history }, user.id);
+    plan = await planContent({ clientName: p.client, brief, month, count, history }, user.id);
   } catch (e) {
     fail(back, aiMessage(e));
   }
-  const ins = db().prepare(
-    "INSERT INTO content_items (project_id, publish_date, platform, pillar, idea, caption, status, ai_generated) VALUES (?, ?, ?, ?, ?, ?, 'draf', 1)",
+  must(
+    await sb.from("content_items").insert(
+      plan.items.slice(0, count).map((it) => ({
+        project_id: p.id,
+        publish_date: dateInMonth(month, it.day),
+        platform: it.platform,
+        pillar: it.pillar,
+        idea: it.idea,
+        caption: it.caption,
+        status: "draf",
+        ai_generated: true,
+      })),
+    ),
   );
-  db().transaction(() => {
-    for (const it of plan.items.slice(0, count)) ins.run(p.id, dateInMonth(month, it.day), it.platform, it.pillar, it.idea, it.caption);
-  })();
   redirect(`${back}?ok=${encodeURIComponent("Draf kalender konten dibuat. Wajib direview sebelum dikirim ke klien.")}#konten`);
 }
 
@@ -303,16 +330,16 @@ export async function updateContent(fd: FormData) {
   const status = str(fd, "status", 30);
   if (!id || !isKey(CONTENT_STATUSES, status)) return;
   const date = dateOrNull(fd, "publish_date");
-  db()
-    .prepare("UPDATE content_items SET status=?, caption=?, publish_date=COALESCE(?, publish_date) WHERE id=?")
-    .run(status, str(fd, "caption", 5000), date, id);
+  const patch: Record<string, unknown> = { status, caption: str(fd, "caption", 5000) };
+  if (date) patch.publish_date = date;
+  must(await (await supabase()).from("content_items").update(patch).eq("id", id));
   revalidatePath("/", "layout");
 }
 
 export async function deleteContent(fd: FormData) {
   await requireUser();
   const id = intOrNull(fd, "id");
-  if (id) db().prepare("DELETE FROM content_items WHERE id=?").run(id);
+  if (id) must(await (await supabase()).from("content_items").delete().eq("id", id));
   revalidatePath("/", "layout");
 }
 
@@ -322,25 +349,32 @@ export async function aiDraftReport(fd: FormData) {
   const id = intOrNull(fd, "project_id");
   const back = `/projects/${id}`;
   const period = str(fd, "period", 7);
+  if (!id) fail("/projects", "Proyek tidak ditemukan.");
   if (!period || !/^\d{4}-\d{2}$/.test(period)) fail(back, "Pilih periode.");
-  const conn = db();
-  const p = conn
-    .prepare("SELECT p.*, c.name AS client_name FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.id=?")
-    .get(id) as { id: number; code: string; title: string; client_name: string } | undefined;
+  const sb = await supabase();
+  const p = must(await sb.from("project_overview").select("id, code, title, client").eq("id", id).maybeSingle());
   if (!p) fail("/projects", "Proyek tidak ditemukan.");
-  const tasks = conn
-    .prepare("SELECT title, status, due_date FROM tasks WHERE project_id=? AND (due_date IS NULL OR substr(due_date,1,7)=?)")
-    .all(p.id, period) as { title: string; status: string }[];
-  const content = conn
-    .prepare("SELECT publish_date, platform, idea, status FROM content_items WHERE project_id=? AND substr(publish_date,1,7)=? ORDER BY publish_date")
-    .all(p.id, period) as { publish_date: string; platform: string; idea: string; status: string }[];
+  const from = `${period}-01`;
+  const to = dateInMonth(period, 31);
+  const tasks = got(
+    await sb.from("tasks").select("title, status, due_date").eq("project_id", p.id).or(`due_date.is.null,and(due_date.gte.${from},due_date.lte.${to})`),
+  );
+  const content = got(
+    await sb
+      .from("content_items")
+      .select("publish_date, platform, idea, status")
+      .eq("project_id", p.id)
+      .gte("publish_date", from)
+      .lte("publish_date", to)
+      .order("publish_date"),
+  );
   let r;
   try {
     r = await draftReport(
       {
         code: p.code,
         title: p.title,
-        clientName: p.client_name,
+        clientName: p.client,
         period,
         doneTasks: tasks.filter((t) => t.status === "selesai").map((t) => t.title),
         openTasks: tasks.filter((t) => t.status !== "selesai").map((t) => t.title),
@@ -351,9 +385,11 @@ export async function aiDraftReport(fd: FormData) {
   } catch (e) {
     fail(back, aiMessage(e));
   }
-  conn
-    .prepare("INSERT INTO reports (project_id, period, body) VALUES (?, ?, ?) ON CONFLICT(project_id, period) DO UPDATE SET body=excluded.body, created_at=datetime('now')")
-    .run(p.id, period, r.body);
+  must(
+    await sb
+      .from("reports")
+      .upsert({ project_id: p.id, period, body: r.body, created_at: new Date().toISOString() }, { onConflict: "project_id,period" }),
+  );
   redirect(`${back}?ok=${encodeURIComponent("Draf laporan dibuat. Sunting sebelum dikirim.")}#laporan`);
 }
 
@@ -361,6 +397,6 @@ export async function saveReport(fd: FormData) {
   await requireUser();
   const id = intOrNull(fd, "id");
   const body = str(fd, "body", 20000);
-  if (id && body) db().prepare("UPDATE reports SET body=? WHERE id=?").run(body, id);
+  if (id && body) must(await (await supabase()).from("reports").update({ body }).eq("id", id));
   revalidatePath("/", "layout");
 }

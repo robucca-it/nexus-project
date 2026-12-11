@@ -36,3 +36,9 @@ export function intOrNull(fd: FormData, key: string): number | null {
   const n = Number(v);
   return Number.isInteger(n) ? n : null;
 }
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function uuidOrNull(fd: FormData, key: string): string | null {
+  const v = str(fd, key, 36);
+  return v && UUID_RE.test(v) ? v : null;
+}

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { must, supabase } from "@/lib/supabase/server";
 import { LEAD_STATUSES, PROJECT_KINDS } from "@/lib/config";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
 import { convertLead, updateLead } from "../../actions";
@@ -10,13 +10,15 @@ type Lead = {
   id: number; agency: string | null; client_name: string; contact_name: string | null; phone: string | null;
   city: string | null; summary: string | null; services: string | null; budget_text: string | null;
   deadline_text: string | null; missing_info: string | null; raw_text: string | null; status: string;
-  ai_extracted: number; project_id: number | null;
+  ai_extracted: boolean; project_id: number | null;
 };
 
 export default async function LeadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
   await requireUser();
   const { id } = await params;
-  const l = db().prepare("SELECT * FROM leads WHERE id=?").get(Number(id)) as Lead | undefined;
+  const n = Number(id);
+  if (!Number.isInteger(n)) notFound();
+  const l = must(await (await supabase()).from("leads").select("*").eq("id", n).maybeSingle()) as Lead | null;
   if (!l) notFound();
   return (
     <>

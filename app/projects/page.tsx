@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { got, must, supabase } from "@/lib/supabase/server";
 import { AGENCIES, PROJECT_KINDS, PROJECT_STATUSES, isKey } from "@/lib/config";
 import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { createProjectAction } from "../actions";
@@ -9,17 +9,16 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
   await requireUser();
   const sp = await searchParams;
   const agency = isKey(AGENCIES, sp.agency) ? sp.agency : null;
-  const rows = db()
-    .prepare(
-      `SELECT p.id, p.code, p.agency, p.title, p.kind, p.status, p.dp_received, p.due_date, c.name AS client,
-         (SELECT COUNT(*) FROM tasks t WHERE t.project_id=p.id AND t.status!='selesai') AS open_tasks
-       FROM projects p JOIN clients c ON c.id=p.client_id
-       WHERE (? IS NULL OR p.agency=?) ORDER BY p.code DESC LIMIT 300`,
-    )
-    .all(agency, agency) as {
-      id: number; code: string; agency: string; title: string; kind: keyof typeof PROJECT_KINDS;
-      status: keyof typeof PROJECT_STATUSES; dp_received: number; due_date: string | null; client: string; open_tasks: number;
-    }[];
+  let q = (await supabase())
+    .from("project_overview")
+    .select("id, code, agency, title, kind, status, dp_received, due_date, client, open_tasks")
+    .order("code", { ascending: false })
+    .limit(300);
+  if (agency) q = q.eq("agency", agency);
+  const rows = got(await q) as {
+    id: number; code: string; agency: string; title: string; kind: keyof typeof PROJECT_KINDS;
+    status: keyof typeof PROJECT_STATUSES; dp_received: boolean; due_date: string | null; client: string; open_tasks: number;
+  }[];
   return (
     <>
       <h1>Proyek</h1>

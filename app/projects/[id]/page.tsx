@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { got, must, supabase } from "@/lib/supabase/server";
 import { CONTENT_STATUSES, PROJECT_KINDS, PROJECT_STATUSES, TASK_STATUSES } from "@/lib/config";
 import { todayWIB } from "@/lib/util";
 import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
@@ -11,28 +11,38 @@ import {
 
 type Project = {
   id: number; code: string; agency: string; title: string; kind: keyof typeof PROJECT_KINDS; status: string;
-  scope: string | null; dp_received: number; revision_limit: number | null; start_date: string | null;
+  scope: string | null; dp_received: boolean; revision_limit: number | null; start_date: string | null;
   due_date: string | null; client: string;
 };
+
+// Aksi AI (Claude) bisa memakan puluhan detik; naikkan batas fungsi Vercel untuk halaman yang memicunya.
+export const maxDuration = 60;
 
 export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
   await requireUser();
   const { id } = await params;
-  const conn = db();
-  const p = conn
-    .prepare("SELECT p.*, c.name AS client FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.id=?")
-    .get(Number(id)) as Project | undefined;
+  const n = Number(id);
+  if (!Number.isInteger(n)) notFound();
+  const sb = await supabase();
+  const p = must(await sb.from("project_overview").select("*").eq("id", n).maybeSingle()) as Project | null;
   if (!p) notFound();
-  const users = conn.prepare("SELECT id, name FROM users ORDER BY name").all() as { id: number; name: string }[];
-  const tasks = conn
-    .prepare("SELECT * FROM tasks WHERE project_id=? ORDER BY status='selesai', due_date IS NULL, due_date, id")
-    .all(p.id) as { id: number; title: string; status: string; assignee_id: number | null; due_date: string | null; ai_generated: number }[];
-  const content = conn
-    .prepare("SELECT * FROM content_items WHERE project_id=? ORDER BY publish_date DESC LIMIT 120")
-    .all(p.id) as { id: number; publish_date: string; platform: string; pillar: string | null; idea: string; caption: string | null; status: string; ai_generated: number }[];
-  const reports = conn
-    .prepare("SELECT id, period, body FROM reports WHERE project_id=? ORDER BY period DESC")
-    .all(p.id) as { id: number; period: string; body: string }[];
+  const [usersR, tasksR, contentR, reportsR] = await Promise.all([
+    sb.from("profiles").select("id, name").order("name"),
+    sb
+      .from("tasks")
+      .select("*")
+      .eq("project_id", p.id)
+      .order("due_date", { ascending: true, nullsFirst: false })
+      .order("id"),
+    sb.from("content_items").select("*").eq("project_id", p.id).order("publish_date", { ascending: false }).limit(120),
+    sb.from("reports").select("id, period, body").eq("project_id", p.id).order("period", { ascending: false }),
+  ]);
+  const users = got(usersR) as { id: string; name: string }[];
+  // Tugas selesai di urutan bawah (urutan tenggat tetap dari query).
+  const tasksAll = got(tasksR) as { id: number; title: string; status: string; assignee_id: string | null; due_date: string | null; ai_generated: boolean }[];
+  const tasks = [...tasksAll.filter((t) => t.status !== "selesai"), ...tasksAll.filter((t) => t.status === "selesai")];
+  const content = got(contentR) as { id: number; publish_date: string; platform: string; pillar: string | null; idea: string; caption: string | null; status: string; ai_generated: boolean }[];
+  const reports = got(reportsR) as { id: number; period: string; body: string }[];
   const today = todayWIB();
   const thisMonth = today.slice(0, 7);
 
