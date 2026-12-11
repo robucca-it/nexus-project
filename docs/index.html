@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard Narta Ops</title>
+<meta name="claude:search" content="Prototipe klik aplikasi operasional internal untuk sebuah creative studio dan sebuah biro desain bangunan. Berisi dashboard tugas terlambat, lead dari chat WhatsApp yang diringkas AI, proyek berkode, daftar tugas, kalender konten media sosial dan draf laporan klien. Tampilan editorial dengan judul serif, latar krem batu, tinta hitam dan aksen merah; data contoh dan hasil AI simulasi.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work, quiet and editorial like the studio's own site
+   IDEA a studio job book: serif headings, warm stone paper, black ink, one red mark for what needs attention
+   PICTURE the working dashboard; a small red sunburst seal echoes the studio's hero
+   COLOUR stone #f1ece9 ground, black ink, grey #737373, studio red #e5443a for late items and the seal
+   TYPE Cormorant Garamond for titles, nav and figures + Montserrat for data
+   LAYOUT top bar with wordmark left and serif links right; content to 1240px; phone: links scroll in one row */
+:root{color-scheme:light dark;--bg:light-dark(#f1ece9,#161311);--ink:light-dark(#0b0b0b,#f1ece9);--mut:light-dark(#737373,#a8a09a);--line:light-dark(#dcd4cf,#2e2925);--zone:light-dark(#e8e1dc,#211c19);--co:light-dark(#0b0b0b,#f1ece9);--co2:light-dark(#0b0b0b,#f1ece9);--onco:light-dark(#f1ece9,#0b0b0b);--red:#e5443a;--late:light-dark(#c9362c,#ff7a6e);--card:light-dark(#f7f3f0,#1c1815)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 Montserrat,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.brand,.side a,.fig1 b{font-family:"Cormorant Garamond",Georgia,serif;font-weight:500}
+h1{font-size:clamp(32px,4vw,46px);line-height:1.05;letter-spacing:-.01em;margin:0 0 6px;text-wrap:balance}
+h2{font-size:24px;line-height:1.15;margin:0 0 10px}
+.code{font-weight:600;white-space:nowrap;letter-spacing:.02em}
+.app{display:block;min-height:100%}
+.side{display:flex;align-items:center;gap:22px;padding:14px max(5vw,16px);border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg) 85%,transparent);position:sticky;top:0;z-index:5;backdrop-filter:blur(8px)}
+.side>*{flex:none}
+.brand{font-size:28px;margin:0 auto 0 0;white-space:nowrap}.brand i{color:var(--red);font-style:normal}
+.side a{color:var(--ink);text-decoration:none;font-size:19px;white-space:nowrap;min-height:44px;display:flex;align-items:center;gap:6px;border-bottom:1px solid transparent}
+.side a:hover{border-bottom-color:var(--ink)}.side a.on{border-bottom-color:var(--red)}
+.badge{font:600 11px Montserrat,sans-serif;background:var(--red);color:#fff;border-radius:99px;padding:1px 7px}
+.who{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut)}
+.who select{width:auto;min-height:36px;padding:4px 8px;font-size:14px}
+main{padding:32px max(5vw,16px) 56px;max-width:1340px;margin:0 auto}
+.sample{font-size:13px;color:var(--mut);margin:0 0 20px}
+.hero{display:flex;gap:24px;align-items:center;justify-content:space-between}
+.seal{width:clamp(64px,9vw,104px);flex:none}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:2px;padding:18px 20px;margin-bottom:18px}
+.zone{background:var(--zone);border-color:transparent}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:0;margin:8px 0 24px;border-top:1px solid var(--ink);border-bottom:1px solid var(--line)}
+.fig1{padding:14px 16px 12px 0}
+.fig1+.fig1{padding-left:16px;border-left:1px solid var(--line)}
+.fig1 b{display:block;font-size:clamp(40px,5vw,56px);line-height:1}.fig1.late b{color:var(--late)}
+.fig1 span{font-size:12px;color:var(--mut)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--mut);font-weight:500}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--zone)}
+a{color:var(--ink)}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 8px;border:1px solid var(--ink);border-radius:99px;white-space:nowrap;letter-spacing:.03em}
+.tag.WPB{border-style:dashed}
+.ai{display:inline-block;font-size:11px;padding:0 7px;border-radius:2px;border:1px dashed var(--mut);color:var(--mut);white-space:nowrap}
+.late{color:var(--late);font-weight:600}.done{color:var(--mut);text-decoration:line-through}
+.muted{color:var(--mut);font-size:13px}
+label{display:block;font-size:12px;color:var(--mut);margin:10px 0 4px}
+input,select,textarea{font:16px Montserrat,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:2px;padding:9px 10px;width:100%;min-height:44px}
+textarea{min-height:120px;resize:vertical}
+input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--red)}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+button{font:500 14px Montserrat,sans-serif;min-height:44px;padding:0 18px;border-radius:99px;border:1px solid var(--co);background:var(--co);color:var(--onco);cursor:pointer}
+button:hover{opacity:.85}button:active{transform:translateY(1px)}
+button.gh{background:transparent;color:var(--ink);border-color:var(--ink)}
+button.aib{background:transparent;color:var(--ink);border:1px dashed var(--ink)}
+button.sm{min-height:36px;padding:0 14px;font-size:13px}
+button[disabled]{opacity:.5;cursor:wait}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chips button{background:transparent;color:var(--ink);border-color:var(--line)}
+.toast{position:fixed;right:16px;bottom:16px;max-width:360px;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:2px;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none}
+.toast.show{opacity:1;transform:none}
+.err{border-left:3px solid var(--red);background:var(--zone);color:var(--late);padding:10px 14px;margin:10px 0}
+.load{height:2px;background:linear-gradient(90deg,var(--red) 40%,var(--line) 40%);background-size:200% 100%;animation:sl 1s linear infinite;margin:10px 0}
+@keyframes sl{to{background-position:-200% 0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.seal g{transform-origin:50px 50px;animation:spin 60s linear infinite}
+@media(prefers-reduced-motion:reduce){.load,.seal g{animation:none}.toast{transition:none}}
+.bars .b{display:grid;grid-template-columns:8em minmax(0,1fr) 3em;gap:10px;align-items:center;margin:9px 0}
+.bars .t{height:14px;background:var(--zone);display:flex;overflow:hidden}
+.bars .t i{display:block;height:100%}.bars .n{text-align:right;font-variant-numeric:tabular-nums}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--mut);flex-wrap:wrap}.legend i{display:inline-block;width:10px;height:10px;margin-right:5px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .h{font-size:12px;color:var(--mut);text-align:center}
+.cal .d{min-height:92px;border:1px solid var(--line);padding:4px;font-size:12px;background:var(--bg)}
+.cal .d.x{background:transparent;border-color:transparent}
+.cal .d.zone{border-color:var(--red)}
+.cal .d .n{color:var(--mut);font-family:"Cormorant Garamond",serif;font-size:16px}
+.ci{display:block;width:100%;text-align:left;margin-top:3px;padding:3px 6px;border-radius:2px;font-size:11px;min-height:0;border:0;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-draf{background:#a3a3a3}.st-review_klien{background:#c08a2e}.st-disetujui{background:#0b0b0b}.st-terbit{background:#5f7a4f}
+:root[data-theme=dark] .st-disetujui{background:#6b6560}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .st-disetujui{background:#6b6560}}
+pre.rep{white-space:pre-wrap;font:15px/1.6 Montserrat,sans-serif;margin:0}
+dl.kv{display:grid;grid-template-columns:9em minmax(0,1fr);gap:6px 12px;margin:0}dl.kv dt{color:var(--mut);font-size:12px}dl.kv dd{margin:0}
+.fill{animation:fi .5s ease}@keyframes fi{from{background:var(--zone)}}
+footer{border-top:1px solid var(--line);padding:18px max(5vw,16px);color:var(--mut);font-size:12px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;max-width:1340px;margin:0 auto}
+@media(max-width:980px){.side{overflow-x:auto;gap:16px}.brand{margin-right:8px}.side a{font-size:17px}.who span{display:none}.g3{grid-template-columns:1fr}}
+@media(max-width:640px){.g2{grid-template-columns:1fr}.cal .d{min-height:64px}.cal .ci{font-size:0;height:8px;padding:0}.bars .b{grid-template-columns:6em minmax(0,1fr) 2.5em}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:3px 0;display:flex;justify-content:space-between;gap:12px}.stack td::before{content:attr(data-l);color:var(--mut);font-size:12px}.fig1+.fig1{border-left:0;padding-left:0}.fig1{border-bottom:1px solid var(--line)}.seal{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="side" id="nav"></nav>
+  <main id="main"><p>Memuat dashboard…</p></main>
+  <footer><span>Narta Ops · alat internal Studio Narta &amp; WP Build</span><span>Prototipe dengan data contoh fiktif. Hasil AI disimulasikan.</span></footer>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const TODAY='2026-12-11';
+const USERS=[{id:'u1',n:'Dio',a:'ALL'},{id:'u2',n:'Rani',a:'NRT'},{id:'u3',n:'Bima',a:'NRT'},{id:'u4',n:'Sekar',a:'WPB'},{id:'u5',n:'Yoga',a:'WPB'}];
+const PSTAT={draf:'Draf',menunggu_dp:'Menunggu DP',berjalan:'Berjalan',review_klien:'Review klien',selesai:'Selesai',batal:'Batal'};
+const CSTAT={draf:'Draf',review_klien:'Review klien',disetujui:'Disetujui',terbit:'Terbit'};
+const LSTAT={baru:'Baru',dihubungi:'Dihubungi',penawaran:'Penawaran dikirim',deal:'Deal',batal:'Batal'};
+const seed=()=>({user:'u1',proj:[
+ {id:1,code:'NRT-2026-014',ag:'NRT',client:'Kedai Seduh Arunika',title:'Social media management Desember',kind:'retainer',st:'berjalan',dp:true,due:'2026-12-31',scope:'12 feed + 8 reels per bulan, 1 photoshoot produk, laporan bulanan.'},
+ {id:2,code:'NRT-2026-015',ag:'NRT',client:'Lumen Patisserie',title:'Branding & photoshoot menu baru',kind:'proyek',st:'menunggu_dp',dp:false,due:'2027-01-20',scope:'Logo refresh, foto 20 menu, template feed.'},
+ {id:3,code:'WPB-2026-008',ag:'WPB',client:'Taman Main Kenari',title:'Desain area bermain anak 1.200 m²',kind:'proyek',st:'berjalan',dp:true,due:'2027-02-28',scope:'Konsep zonasi, gambar kerja wahana, render 3D, RAB disusun terpisah.'},
+ {id:4,code:'WPB-2026-009',ag:'WPB',client:'Kopi Tepi Rel',title:'Desain coffee shop 2 lantai',kind:'proyek',st:'draf',dp:false,due:'2027-03-15',scope:''}],
+ tasks:[
+ {id:1,p:1,t:'Shooting produk minuman musim hujan',u:'u3',due:'2026-12-08',st:'todo'},
+ {id:2,p:1,t:'Kirim draf caption minggu 3 ke klien',u:'u2',due:'2026-12-10',st:'todo'},
+ {id:3,p:1,t:'Edit 4 reels behind the scene',u:'u3',due:'2026-12-14',st:'dikerjakan'},
+ {id:4,p:3,t:'Revisi zonasi area balita',u:'u4',due:'2026-12-09',st:'dikerjakan'},
+ {id:5,p:3,t:'Render 3D gerbang utama',u:'u5',due:'2026-12-16',st:'todo'},
+ {id:6,p:3,t:'Survei ulang kontur lahan',u:'u5',due:'2026-12-05',st:'selesai'},
+ {id:7,p:2,t:'Moodboard branding',u:'u2',due:'2026-12-18',st:'todo'},
+ {id:8,p:1,t:'Laporan November ke klien',u:'u1',due:'2026-12-05',st:'selesai'}],
+ leads:[{id:1,ag:'WPB',client:'CV Satwa Lestari',svc:'Desain kandang & jalur pengunjung',st:'dihubungi',date:'2026-12-09'},{id:2,ag:'NRT',client:'Rumah Batik Sinar',svc:'Photoshoot katalog',st:'baru',date:'2026-12-10'}],
+ content:[[2,'Instagram Feed','Produk','Kopi gula aren versi hujan','terbit'],[4,'Instagram Reels','Behind the scene','Barista menyiapkan V60 pagi','terbit'],[6,'Instagram Feed','Edukasi','Beda arabika & robusta dalam 3 slide','terbit'],[9,'Instagram Story','Promo','Polling menu baru','terbit'],[11,'Instagram Reels','Produk','Slow-mo es kopi susu','disetujui'],[13,'Instagram Feed','Komunitas','Repost foto pelanggan','review_klien'],[16,'Instagram Reels','Behind the scene','Roasting batch Desember','draf'],[18,'Instagram Feed','Promo','Paket ngopi akhir tahun','draf'],[20,'Instagram Feed','Edukasi','Cara simpan biji kopi','draf'],[23,'Instagram Reels','Produk','Menu Natal: kopi kayu manis','draf'],[27,'Instagram Feed','Komunitas','Rekap 2026 bersama pelanggan','draf'],[30,'Instagram Story','Promo','Jam buka malam tahun baru','draf']].map((c,i)=>({id:i+1,p:1,date:'2026-12-'+String(c[0]).padStart(2,'0'),pf:c[1],pil:c[2],idea:c[3],st:c[4],cap:c[3]+'. Mampir ke kedai atau pesan lewat link di bio.',ai:i>5})),
+ reports:{},next:{tid:100,pid:10,lid:10,cid:100}});
+let S;try{S=JSON.parse(localStorage.getItem('narta-site-v1'))}catch(e){}
+if(!S||!S.proj)S=seed();
+const save=()=>{try{localStorage.setItem('narta-site-v1',JSON.stringify(S))}catch(e){}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=s=>document.querySelector(s);
+const uname=id=>USERS.find(u=>u.id===id)?.n||'—';
+const P=id=>S.proj.find(p=>p.id===id);
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2800)};
+const fmt=d=>{const[y,m,dd]=d.split('-').map(Number);return new Date(y,m-1,dd).toLocaleDateString('id-ID',{day:'numeric',month:'short'})};
+const addD=(d,n)=>{const[y,m,dd]=d.split('-').map(Number);const x=new Date(y,m-1,dd+n);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+const nextCode=ag=>{const y=TODAY.slice(0,4);const mx=Math.max(0,...S.proj.filter(p=>p.code.startsWith(ag+'-'+y)).map(p=>+p.code.slice(-3)));return ag+'-'+y+'-'+String(mx+1).padStart(3,'0')};
+const late=t=>t.st!=='selesai'&&t.due<TODAY;
+const SEAL='<svg class="seal" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49" fill="var(--red)"/><g>'+Array.from({length:20},(_,i)=>`<path d="M50 50 L${50+49*Math.cos((i*18-4)*Math.PI/180)} ${50+49*Math.sin((i*18-4)*Math.PI/180)} A49 49 0 0 1 ${50+49*Math.cos((i*18+4)*Math.PI/180)} ${50+49*Math.sin((i*18+4)*Math.PI/180)}Z" fill="var(--bg)"/>`).join('')+'</g><circle cx="50" cy="50" r="17" fill="var(--bg)"/></svg>';
+const AINOTE='<p class="muted">Simulasi: di prototipe ini hasil AI adalah contoh siap pakai, bukan panggilan AI sungguhan.</p>';
+const fakeAI=(btn,ms,fn)=>{btn.disabled=true;const l=document.createElement('div');l.className='load';btn.after(l);setTimeout(()=>{l.remove();btn.disabled=false;fn()},ms)};
+let view='dashboard',sel=null,busy=false;
+
+const VIEWS={dashboard:'Dashboard',tugas:'Tugas saya',lead:'Lead & brief',proyek:'Proyek',konten:'Kalender konten',laporan:'Laporan klien',ai:'Peta AI'};
+function nav(){const mine=S.tasks.filter(t=>t.u===S.user&&t.st!=='selesai').length;const lateN=S.tasks.filter(late).length;
+ $('#nav').innerHTML='<div class="brand">Narta Ops<i>.</i></div>'+Object.entries(VIEWS).map(([k,v])=>`<a href="#${k}" class="${view===k?'on':''}">${v}${k==='dashboard'&&lateN?`<span class="badge">${lateN}</span>`:''}${k==='tugas'&&mine?`<span class="badge">${mine}</span>`:''}</a>`).join('')+
+ `<div class="who"><span>Masuk sebagai</span><select id="usr" aria-label="Pengguna">${USERS.map(u=>`<option value="${u.id}" ${u.id===S.user?'selected':''}>${u.n} · ${u.a}</option>`).join('')}</select></div>`}
+
+function dashboard(){const lt=S.tasks.filter(late).sort((a,b)=>a.due<b.due?-1:1);const nodp=S.proj.filter(p=>!p.dp&&!['batal','selesai'].includes(p.st));const week=addD(TODAY,7);
+ const soon=S.tasks.filter(t=>t.st!=='selesai'&&t.due>=TODAY&&t.due<=week);const newL=S.leads.filter(l=>l.st==='baru');
+ const rev=S.content.filter(c=>['draf','review_klien'].includes(c.st)&&c.date>=TODAY&&c.date<=week);
+ const load=USERS.map(u=>{const ts=S.tasks.filter(t=>t.u===u.id&&t.st!=='selesai');return{u,l:ts.filter(late).length,o:ts.filter(t=>!late(t)).length}});const mx=Math.max(1,...load.map(x=>x.l+x.o));
+ return `<div class="hero"><div><h1>${lt.length} tugas terlambat, ${nodp.length} proyek belum DP</h1><p class="sample">Data contoh per ${fmt(TODAY)} 2026. Dashboard ini sengaja tanpa AI: hitungan pasti, cepat, gratis.</p></div>${SEAL}</div>
+ <div class="figs"><div class="fig1 late"><b>${lt.length}</b><span>Tugas terlambat</span></div><div class="fig1"><b>${soon.length}</b><span>Tenggat 7 hari ke depan</span></div><div class="fig1"><b>${nodp.length}</b><span>Proyek belum DP</span></div><div class="fig1"><b>${newL.length}</b><span>Lead belum dihubungi</span></div></div>
+ <div class="g2"><div class="panel"><h2>Beban kerja per orang</h2><div class="legend"><span><i style="background:var(--late)"></i>Terlambat</span><span><i style="background:var(--ink)"></i>Terbuka</span></div><div class="bars">${load.map(x=>`<div class="b"><span>${x.u.n} <span class="muted">${x.u.a}</span></span><div class="t"><i style="width:${x.l/mx*100}%;background:var(--late)"></i><i style="width:${x.o/mx*100}%;background:var(--ink)"></i></div><span class="n">${x.l+x.o}</span></div>`).join('')}</div></div>
+ <div class="panel"><h2>Tugas terlambat</h2>${lt.length?`<div class="scroll"><table class="stack"><thead><tr><th>Tenggat</th><th>Proyek</th><th>Tugas</th><th>PIC</th></tr></thead><tbody>${lt.map(t=>`<tr class="click" data-p="${t.p}"><td data-l="Tenggat" class="late">${fmt(t.due)}</td><td data-l="Proyek" class="code">${P(t.p).code}</td><td data-l="Tugas">${esc(t.t)}</td><td data-l="PIC">${uname(t.u)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Tidak ada. Bagus.</p>'}</div></div>
+ <div class="g2"><div class="panel"><h2>Proyek belum DP</h2>${nodp.map(p=>`<p><span class="tag ${p.ag}">${p.ag}</span> <a href="#proyek" data-open="${p.id}" class="code">${p.code}</a> ${esc(p.client)} · ${PSTAT[p.st]}</p>`).join('')||'<p class="muted">Tidak ada.</p>'}</div>
+ <div class="panel"><h2>Konten 7 hari ke depan belum disetujui</h2>${rev.map(c=>`<p>${fmt(c.date)} · ${esc(c.idea)} <span class="muted">${CSTAT[c.st]}</span></p>`).join('')||'<p class="muted">Tidak ada.</p>'}</div></div>`}
+
+function tugas(){const ts=S.tasks.filter(t=>t.u===S.user&&t.st!=='selesai').sort((a,b)=>a.due<b.due?-1:1);
+ return `<h1>Tugas ${uname(S.user)}</h1><p class="sample">Ganti orang di menu "Masuk sebagai" untuk melihat tugas tiap anggota tim (nama contoh).</p><div class="panel">${ts.length?`<div class="scroll"><table class="stack"><thead><tr><th>Selesai</th><th>Tenggat</th><th>Proyek</th><th>Tugas</th></tr></thead><tbody>${ts.map(t=>`<tr><td data-l="Selesai"><input type="checkbox" data-done="${t.id}" aria-label="Tandai selesai"></td><td data-l="Tenggat" class="${late(t)?'late':''}">${fmt(t.due)}${late(t)?' · terlambat':''}</td><td data-l="Proyek" class="code">${P(t.p).code}</td><td data-l="Tugas">${esc(t.t)} ${t.ai?'<span class="ai">AI</span>':''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Tidak ada tugas terbuka.</p>'}</div>`}
+
+const CHATS={kopi:`[09.12] Bu Laras: Halo kak, saya Laras dari Kopi Senja Ijen, Malang. Mau tanya jasa kelola Instagram.
+[09.13] Bu Laras: Kami buka cabang kedua bulan Februari, pengennya mulai Januari sudah ada konten rutin. Sekalian foto menu baru ya kak.
+[09.15] Bu Laras: Budget sekitar 5 juta per bulan. Nomor saya ini aja 0812-3456-7788`,taman:`[14.02] Pak Hendra: Siang, kami pengelola wisata edukasi di Batu. Mau bikin area playground outdoor sekitar 800 m2.
+[14.04] Pak Hendra: Butuh desain sampai render, kontraktor sudah ada. Target groundbreaking Maret 2027.
+[14.05] Pak Hendra: Bisa kirim portofolio taman bermain?`};
+const EXTRACT={kopi:{client:'Kopi Senja Ijen',contact:'Laras',phone:'0812-3456-7788',city:'Malang',ag:'NRT',svc:'Social Media Management, Photoshoot menu',sum:'Kedai kopi akan buka cabang kedua Februari. Ingin konten Instagram rutin mulai Januari dan foto menu baru.',budget:'sekitar 5 juta per bulan',dl:'mulai Januari',miss:['Berapa konten per bulan yang diharapkan (feed/reels/story)?','Apakah sudah ada logo dan panduan brand?','Jumlah menu baru yang perlu difoto?','Siapa yang menyetujui konten di pihak klien?']},
+ taman:{client:'Wisata edukasi (nama belum disebut)',contact:'Hendra',phone:null,city:'Batu',ag:'WPB',svc:'Desain playground outdoor, render 3D',sum:'Area bermain outdoor sekitar 800 m² di lokasi wisata edukasi. Lingkup desain sampai render; kontraktor dari pihak klien.',budget:null,dl:'groundbreaking Maret 2027',miss:['Nama badan usaha dan alamat lokasi?','Rentang usia anak sasaran?','Apakah ada gambar site/kontur yang sudah ada?','Budget desain dan budget pembangunan?','Perlu gambar kerja untuk kontraktor atau hanya konsep + render?']}};
+function heur(txt){const ph=(txt.match(/(\+62|0)8[\d\- ]{7,14}/)||[])[0]||null;const city=['Malang','Jakarta','Batu','Surabaya','Bandung','Bali','Singapura'].find(c=>txt.includes(c))||null;
+ const wp=/(bangun|desain (kedai|cafe|coffee|pabrik|taman)|arsitek|kebun binatang|playground|pabrik|m2|m²|interior)/i.test(txt);const nm=(txt.match(/dari ([A-Z][\w ]{2,30}?)[,.]/)||[])[1]||'Belum disebut';
+ return{client:nm,contact:null,phone:ph,city,ag:wp?'WPB':'NRT',svc:wp?'Desain bangunan':'Belum jelas',sum:txt.replace(/\[[^\]]*\]/g,'').replace(/\s+/g,' ').slice(0,180)+'…',budget:(txt.match(/(budget|anggaran)[^.\n]*/i)||[])[0]||null,dl:null,miss:['Layanan apa yang dibutuhkan secara spesifik?','Kapan target mulai dan selesai?','Berapa budget yang disiapkan?']}}
+function lead(){return `<h1>Lead dari chat WhatsApp</h1><p class="sample">Klien masuk lewat WhatsApp. Tempel chat, AI mengisi brief dan menyusun pertanyaan yang belum terjawab. Hasilnya draf yang dicek manusia.</p>
+ <div class="g2"><div class="panel zone"><h2>Tempel chat</h2><div class="row chips"><span class="muted">Contoh:</span><button class="sm" data-chat="kopi">Kedai kopi (Studio Narta)</button><button class="sm" data-chat="taman">Playground (WP Build)</button></div>
+ <label for="raw">Isi chat</label><textarea id="raw" rows="8" placeholder="[09.12] Klien: Halo kak…"></textarea><div class="row" style="margin-top:10px"><button class="aib" id="ext">Ekstrak brief dengan AI</button></div>${AINOTE}</div>
+ <div class="panel" id="brief">${sel?briefCard(sel):'<h2>Brief</h2><p class="muted">Belum ada. Pilih contoh chat atau tempel chat sendiri, lalu tekan Ekstrak.</p>'}</div></div>
+ <div class="panel"><h2>Semua lead</h2><div class="scroll"><table class="stack"><thead><tr><th>Masuk</th><th>Agency</th><th>Klien</th><th>Layanan</th><th>Status</th></tr></thead><tbody>${S.leads.slice().reverse().map(l=>`<tr><td data-l="Masuk">${fmt(l.date)}</td><td data-l="Agency"><span class="tag ${l.ag}">${l.ag}</span></td><td data-l="Klien">${esc(l.client)} ${l.ai?'<span class="ai">AI</span>':''}</td><td data-l="Layanan">${esc(l.svc)}</td><td data-l="Status"><select data-lst="${l.id}" aria-label="Status lead">${Object.entries(LSTAT).map(([k,v])=>`<option value="${k}" ${k===l.st?'selected':''}>${v}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div></div>`}
+function briefCard(b){return `<div class="fill"><div class="row" style="justify-content:space-between"><h2>Brief ${esc(b.client)}</h2><span class="ai">diisi AI · cek dulu</span></div>
+ <dl class="kv"><dt>Agency</dt><dd><span class="tag ${b.ag}">${b.ag==='NRT'?'Studio Narta':'WP Build'}</span></dd><dt>Kontak</dt><dd>${esc(b.contact||'—')} · ${esc(b.phone||'no. belum ada')}</dd><dt>Kota</dt><dd>${esc(b.city||'—')}</dd><dt>Layanan</dt><dd>${esc(b.svc)}</dd><dt>Ringkasan</dt><dd>${esc(b.sum)}</dd><dt>Budget (kata klien)</dt><dd>${esc(b.budget||'tidak disebut')}</dd><dt>Waktu</dt><dd>${esc(b.dl||'tidak disebut')}</dd></dl>
+ <h2 style="margin-top:14px">Tanyakan balik ke klien</h2><ol>${b.miss.map(m=>`<li>${esc(m)}</li>`).join('')}</ol>
+ <div class="row"><button id="cp">Salin pertanyaan</button><button class="gh" id="mkp">Simpan & jadikan proyek ${nextCode(b.ag)}</button></div><p class="muted">AI tidak mengisi harga atau syarat bayar. Penawaran disusun manusia.</p></div>`}
+
+function proyek(){if(sel&&P(sel))return detail(P(sel));const f=window._f||'';const ps=S.proj.filter(p=>!f||p.ag===f).sort((a,b)=>a.code<b.code?1:-1);
+ return `<h1>Proyek</h1><p class="sample">Kode otomatis per agency per tahun: NRT-YYYY-NNN dan WPB-YYYY-NNN. Klik baris untuk membuka.</p>
+ <div class="row" style="margin-bottom:12px">${[['','Semua'],['NRT','Studio Narta'],['WPB','WP Build']].map(([k,v])=>`<button class="sm ${f===k?'':'gh'}" data-f="${k}">${v}</button>`).join('')}</div>
+ <div class="panel"><div class="scroll"><table class="stack"><thead><tr><th>Kode</th><th>Klien</th><th>Judul</th><th>Status</th><th>DP</th><th>Tugas terbuka</th></tr></thead><tbody>${ps.map(p=>{const o=S.tasks.filter(t=>t.p===p.id&&t.st!=='selesai');return `<tr class="click" data-p="${p.id}"><td data-l="Kode"><span class="tag ${p.ag}">${p.ag}</span> <span class="code">${p.code}</span></td><td data-l="Klien">${esc(p.client)}</td><td data-l="Judul">${esc(p.title)}</td><td data-l="Status">${PSTAT[p.st]}</td><td data-l="DP">${p.dp?'Diterima':'<span class="late">Belum</span>'}</td><td data-l="Tugas terbuka">${o.length}${o.some(late)?' <span class="late">· terlambat</span>':''}</td></tr>`}).join('')}</tbody></table></div></div>
+ <form class="panel zone" id="np"><h2>Proyek baru</h2><div class="g3"><div><label for="np-ag">Agency</label><select id="np-ag"><option value="NRT">Studio Narta</option><option value="WPB">WP Build</option></select></div><div><label for="np-c">Klien</label><input id="np-c" required></div><div><label for="np-t">Judul</label><input id="np-t" required></div></div><div class="row" style="margin-top:12px"><button>Buat proyek</button></div></form>`}
+function detail(p){const ts=S.tasks.filter(t=>t.p===p.id).sort((a,b)=>(a.st==='selesai')-(b.st==='selesai')||(a.due<b.due?-1:1));
+ return `<p><a href="#proyek" id="back">← Semua proyek</a></p><h1><span class="code">${p.code}</span> · ${esc(p.client)}</h1><p class="sample">${esc(p.title)} · ${p.kind==='retainer'?'Retainer bulanan':'Proyek sekali jalan'} · tenggat ${fmt(p.due)}</p>
+ <div class="g2"><div class="panel"><h2>Status</h2><label for="pst">Status proyek</label><select id="pst">${Object.entries(PSTAT).map(([k,v])=>`<option value="${k}" ${k===p.st?'selected':''}>${v}</option>`).join('')}</select>
+ <label class="row" style="margin-top:12px;color:var(--ink);font-size:15px"><input type="checkbox" id="pdp" ${p.dp?'checked':''}> DP sudah diterima</label><div id="perr"></div><p class="muted">Aturan usulan: proyek tidak bisa "Berjalan" sebelum DP diterima. Kebijakan DP client belum dikonfirmasi.</p></div>
+ <div class="panel"><h2>Scope</h2><textarea id="psc" rows="4" placeholder="Tulis scope, AI akan memecahnya jadi tugas">${esc(p.scope)}</textarea><div class="row" style="margin-top:10px"><button class="aib" id="plan">Pecah scope jadi tugas (AI)</button></div>${AINOTE}</div></div>
+ <div class="panel"><h2>Tugas</h2><div class="scroll"><table class="stack"><thead><tr><th>Selesai</th><th>Tugas</th><th>PIC</th><th>Tenggat</th><th></th></tr></thead><tbody>${ts.map(t=>`<tr><td data-l="Selesai"><input type="checkbox" data-done="${t.id}" ${t.st==='selesai'?'checked':''} aria-label="Selesai"></td><td data-l="Tugas" class="${t.st==='selesai'?'done':''}">${esc(t.t)} ${t.ai?'<span class="ai">AI</span>':''}</td><td data-l="PIC"><select data-asg="${t.id}" aria-label="PIC">${USERS.map(u=>`<option value="${u.id}" ${u.id===t.u?'selected':''}>${u.n}</option>`).join('')}</select></td><td data-l="Tenggat" class="${late(t)?'late':''}">${fmt(t.due)}</td><td><button class="sm gh" data-del="${t.id}">Hapus</button></td></tr>`).join('')||'<tr><td colspan="5" class="muted">Belum ada tugas.</td></tr>'}</tbody></table></div>
+ <form class="row" id="nt" style="margin-top:12px"><input id="nt-t" placeholder="Tugas baru" required style="flex:2 1 220px;width:auto"><input type="date" id="nt-d" value="${addD(TODAY,7)}" style="flex:1 1 150px;width:auto" aria-label="Tenggat"><button>Tambah</button></form></div>`}
+
+const STEPS={NRT:[['Kickoff & kumpulkan aset brand dari klien',1],['Susun moodboard dan arahan visual',4],['Presentasi konsep ke klien',8],['Revisi konsep (maks. sesuai batas revisi)',12],['Produksi photoshoot',15],['Seleksi & retouch foto',19],['Serah terima file final ke Drive',22]],
+ WPB:[['Survei lokasi & ukur ulang site',2],['Studi zonasi dan alur pengunjung',7],['Presentasi konsep massa ke klien',12],['Revisi konsep',17],['Gambar kerja arsitektur',28],['Render 3D 4 sudut pandang',34],['Serah terima gambar & render',40]]};
+
+function konten(){const ps=S.proj.filter(p=>p.ag==='NRT');const pid=window._kp||1;const p=P(pid);const km=window._km||'2026-12';const[ky,kmo]=km.split('-').map(Number);const nd=new Date(ky,kmo,0).getDate();const items=S.content.filter(c=>c.p===pid&&c.date.startsWith(km));
+ const first=new Date(ky,kmo-1,1).getDay();const off=(first+6)%7;const cells=[];for(let i=0;i<off;i++)cells.push('<div class="d x"></div>');
+ for(let d=1;d<=nd;d++){const ds=km+'-'+String(d).padStart(2,'0');cells.push(`<div class="d ${ds===TODAY?'zone':''}"><span class="n">${d}</span>${items.filter(c=>c.date===ds).map(c=>`<button class="ci st-${c.st}" data-c="${c.id}" title="${esc(c.idea)}">${esc(c.idea)}</button>`).join('')}</div>`)}
+ const c=items.find(x=>x.id===window._ci);const cnt=k=>items.filter(x=>x.st===k).length;
+ const MN={'2026-12':'Desember 2026','2027-01':'Januari 2027'};
+ return `<h1>Kalender konten ${MN[km]}</h1><p class="sample">Untuk retainer Studio Narta. Klik konten untuk menyunting caption dan status.</p>
+ <div class="row" style="margin-bottom:12px"><label for="kp" style="margin:0">Klien</label><select id="kp" style="width:auto">${ps.map(x=>`<option value="${x.id}" ${x.id===pid?'selected':''}>${esc(x.client)} · ${x.code}</option>`).join('')}</select><label for="km" style="margin:0">Bulan</label><select id="km" style="width:auto">${Object.entries(MN).map(([k,v])=>`<option value="${k}" ${k===km?'selected':''}>${v}</option>`).join('')}</select>
+ <div class="legend">${Object.entries(CSTAT).map(([k,v])=>`<span><i class="st-${k}"></i>${v} ${cnt(k)}</span>`).join('')}</div></div>
+ <div class="g2" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start"><div class="panel"><div class="cal">${['Sen','Sel','Rab','Kam','Jum','Sab','Min'].map(h=>`<div class="h">${h}</div>`).join('')}${cells.join('')}</div></div>
+ <div>${c?`<div class="panel fill"><div class="row" style="justify-content:space-between"><h2>${fmt(c.date)} · ${esc(c.pf)}</h2>${c.ai?'<span class="ai">draf AI</span>':''}</div><p><b>${esc(c.idea)}</b><br><span class="muted">Pilar: ${esc(c.pil)}</span></p><label for="cap">Caption</label><textarea id="cap" rows="5">${esc(c.cap)}</textarea><label for="cst">Status</label><select id="cst">${Object.entries(CSTAT).map(([k,v])=>`<option value="${k}" ${k===c.st?'selected':''}>${v}</option>`).join('')}</select><div class="row" style="margin-top:10px"><button id="csv">Simpan</button></div></div>`:''}
+ <div class="panel zone"><h2>Buat draf bulan depan</h2><label for="kb">Arah konten Januari</label><textarea id="kb" rows="3">Persiapan buka cabang kedua bulan Februari, tone hangat, perbanyak reels.</textarea><div class="row" style="margin-top:10px"><button class="aib" id="kgen" ${p?'':'disabled'}>Buat 12 ide + caption (AI)</button></div>${AINOTE}</div></div></div>`}
+
+function laporan(){const pid=window._rp||1;const p=P(pid);const r=S.reports[pid];
+ return `<h1>Draf laporan bulanan</h1><p class="sample">AI menyusun dari tugas dan konten yang tercatat. Angka insight (reach, engagement) tidak dikarang: diberi penanda untuk diisi manual.</p>
+ <div class="panel zone"><div class="row"><label for="rp" style="margin:0">Proyek</label><select id="rp" style="width:auto">${S.proj.map(x=>`<option value="${x.id}" ${x.id===pid?'selected':''}>${x.code} · ${esc(x.client)}</option>`).join('')}</select><span class="muted">Periode Desember 2026</span><button class="aib" id="rgen">Susun draf (AI)</button></div>${AINOTE}</div>
+ ${r?`<div class="panel fill"><div class="row" style="justify-content:space-between"><h2>${p.code} · Desember 2026</h2><span class="ai">draf AI · sunting sebelum dikirim</span></div><label for="rbody">Isi laporan</label><textarea id="rbody" rows="16">${esc(r)}</textarea><div class="row" style="margin-top:10px"><button id="rcp">Salin teks</button></div></div>`:''}`}
+function mkReport(p){const ts=S.tasks.filter(t=>t.p===p.id);const dn=ts.filter(t=>t.st==='selesai'),op=ts.filter(t=>t.st!=='selesai');const cs=S.content.filter(c=>c.p===p.id&&c.date.startsWith('2026-12'));const pub=cs.filter(c=>c.st==='terbit');
+ return `Laporan Desember 2026 · ${p.code}\n${p.client} · ${p.title}\n\nRingkasan\nBulan ini ${dn.length} pekerjaan selesai dan ${op.length} masih berjalan.${p.ag==='NRT'?` Dari ${cs.length} konten terjadwal, ${pub.length} sudah terbit.`:''}\n\nYang dikerjakan\n${dn.map(t=>'- '+t.t).join('\n')||'- (belum ada yang selesai)'}\n${p.ag==='NRT'?`\nKonten terbit\n${pub.map(c=>`- ${fmt(c.date)} ${c.pf}: ${c.idea}`).join('\n')||'-'}\n\nPerforma\n[isi data insight: reach, engagement, pengikut baru]\n`:''}\nKendala\n${op.filter(late).map(t=>'- '+t.t+' (mundur dari jadwal)').join('\n')||'- Tidak ada kendala berarti.'}\n\nRencana bulan depan\n${op.map(t=>'- '+t.t).join('\n')||'- Disepakati bersama klien.'}`}
+
+function aimap(){const Y=[['Ekstrak brief dari chat WhatsApp','Klien masuk lewat WA; teks bebas jadi data rapi + daftar pertanyaan'],['Pecah scope jadi tugas','Kerja kecil berulang; hasil mudah dicek dan dihapus'],['Ide konten + draf caption','Social media management adalah layanan paling sering di portofolio'],['Draf laporan bulanan','Data sudah tercatat; manusia tinggal menyunting']];
+ const N=[['Dashboard & pengingat','Query pasti lebih cepat, gratis, tidak berhalusinasi'],['Harga, DP, syarat bayar, kontrak','Risiko uang dan hukum'],['Ubah status proyek','Keputusan manusia'],['Posting ke Instagram / kirim WA otomatis','Harus lewat review dulu'],['Gambar kerja & RAB WP Build','Di luar yang bisa dipertanggungjawabkan AI'],['Menilai kinerja staf','Sensitif; AI cukup bantu SOP & checklist']];
+ const tb=(r,h)=>`<div class="scroll"><table class="stack"><thead><tr><th>${h}</th><th>Alasan</th></tr></thead><tbody>${r.map(x=>`<tr><td data-l="${h}">${x[0]}</td><td data-l="Alasan">${x[1]}</td></tr>`).join('')}</tbody></table></div>`;
+ return `<h1>AI membuat draf, manusia memutuskan</h1><p class="sample">Ringkasan desain MVP. Semua hasil AI diberi label dan baru berlaku setelah disimpan orang.</p><div class="g2"><div class="panel"><h2>AI dipakai</h2>${tb(Y,'Fitur')}</div><div class="panel"><h2>AI sengaja tidak dipakai</h2>${tb(N,'Area')}</div></div>
+ <div class="panel zone"><h2>Belum terjawab dari client</h2><ul><li>Dokumen konteks: konvensi status proyek, status pembelian, penamaan file</li><li>Kebijakan DP, batas revisi, kill-fee</li><li>Apakah staf satu agency boleh melihat data agency lain</li></ul><button class="gh sm" id="reset">Reset data contoh</button></div>`}
+
+function render(){const h=location.hash.slice(1);view=VIEWS[h]?h:'dashboard';nav();$('#main').innerHTML=({dashboard,tugas,lead,proyek,konten,laporan,ai:aimap})[view]();}
+function go(v,s){sel=s??null;if(location.hash==='#'+v)render();else location.hash=v}
+
+document.addEventListener('click',e=>{const t=e.target.closest('button,tr.click,a[data-open],a#back');if(!t)return;const d=t.dataset;
+ if(d.open){e.preventDefault();return go('proyek',+d.open)}
+ if(t.matches('tr.click'))return go('proyek',+d.p);
+ if(t.id==='back'){e.preventDefault();return go('proyek')}
+ if(d.chat){$('#raw').value=CHATS[d.chat];$('#raw').dataset.k=d.chat;return}
+ if(t.id==='ext'){const raw=$('#raw').value.trim();if(raw.length<20){$('#brief').innerHTML='<div class="err">Tempel isi chat dulu (minimal 20 karakter).</div>';return}
+  const k=$('#raw').dataset.k;const b=k&&CHATS[k]===raw?EXTRACT[k]:heur(raw);return fakeAI(t,1300,()=>{sel=b;$('#brief').innerHTML=briefCard(b)})}
+ if(t.id==='cp'){const txt='Halo, terima kasih infonya. Supaya kami bisa siapkan penawaran, boleh dibantu jawab:\n'+sel.miss.map((m,i)=>`${i+1}. ${m}`).join('\n');navigator.clipboard?.writeText(txt).then(()=>toast('Pertanyaan disalin, siap ditempel di WhatsApp')).catch(()=>toast('Browser menolak salin; pilih teks manual'));return}
+ if(t.id==='mkp'){const b=sel;const id=S.next.pid++;S.proj.push({id,code:nextCode(b.ag),ag:b.ag,client:b.client,title:b.svc,kind:b.ag==='NRT'?'retainer':'proyek',st:'menunggu_dp',dp:false,due:addD(TODAY,45),scope:b.sum});S.leads.push({id:S.next.lid++,ag:b.ag,client:b.client,svc:b.svc,st:'deal',date:TODAY,ai:true});save();toast('Proyek '+P(id).code+' dibuat');return go('proyek',id)}
+ if(d.f!==undefined){window._f=d.f;return render()}
+ if(t.id==='plan'){const p=P(sel);p.scope=$('#psc').value.trim();if(p.scope.length<20){$('#perr').innerHTML='<div class="err">Isi scope dulu (minimal 20 karakter) agar AI punya bahan.</div>';return}
+  return fakeAI(t,1400,()=>{const us=USERS.filter(u=>u.a===p.ag);STEPS[p.ag].forEach(([x,o],i)=>S.tasks.push({id:S.next.tid++,p:p.id,t:x,u:us[i%us.length].id,due:addD(TODAY,o),st:'todo',ai:true}));save();render();toast(STEPS[p.ag].length+' tugas draf ditambahkan. Hapus yang tidak perlu.')})}
+ if(d.del){S.tasks=S.tasks.filter(x=>x.id!==+d.del);save();return render()}
+ if(d.c){window._ci=+d.c;return render()}
+ if(t.id==='csv'){const c=S.content.find(x=>x.id===window._ci);c.cap=$('#cap').value;c.st=$('#cst').value;save();render();return toast('Konten disimpan')}
+ if(t.id==='kgen'){return fakeAI(t,1600,()=>{const ideas=[['Feed','Teaser','Sesuatu sedang diseduh di tempat baru'],['Reels','Behind the scene','Renovasi cabang kedua minggu 1'],['Story','Interaksi','Tebak lokasi cabang baru'],['Feed','Produk','Menu andalan yang akan ada di cabang baru'],['Reels','Tim','Kenalan dengan barista cabang baru'],['Feed','Edukasi','Kenapa kami pilih biji lokal'],['Reels','Behind the scene','Uji coba mesin espresso baru'],['Story','Promo','Hitung mundur pembukaan'],['Feed','Komunitas','Cerita pelanggan pertama kami'],['Reels','Produk','Signature drink edisi pembukaan'],['Feed','Info','Alamat & jam buka cabang kedua'],['Story','Promo','Voucher pembukaan untuk pengikut']];
+  const pid=+$('#kp').value;ideas.forEach((x,i)=>S.content.push({id:S.next.cid++,p:pid,date:'2027-01-'+String(2+i*2.5|0).padStart(2,'0'),pf:'Instagram '+x[0],pil:x[1],idea:x[2],st:'draf',ai:true,cap:x[2]+'. Nantikan kabar selanjutnya, sampai jumpa di cabang kedua!'}));window._km='2027-01';window._ci=null;save();render();toast('12 draf konten Januari dibuat. Review sebelum dikirim ke klien.')})}
+ if(t.id==='rgen'){const p=P(+$('#rp').value);return fakeAI(t,1500,()=>{S.reports[p.id]=mkReport(p);save();render()})}
+ if(t.id==='rcp'){navigator.clipboard?.writeText($('#rbody').value).then(()=>toast('Laporan disalin')).catch(()=>toast('Browser menolak salin'));return}
+ if(t.id==='reset'){S=seed();save();sel=null;render();return toast('Data contoh dikembalikan')}
+});
+document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
+ if(t.id==='usr'){S.user=t.value;save();return render()}
+ if(d.done){const x=S.tasks.find(k=>k.id===+d.done);x.st=t.checked?'selesai':'todo';save();render();return t.checked&&toast('Tugas selesai')}
+ if(d.asg){S.tasks.find(k=>k.id===+d.asg).u=t.value;save();return}
+ if(d.lst){S.leads.find(l=>l.id===+d.lst).st=t.value;save();return}
+ if(t.id==='pst'||t.id==='pdp'){const p=P(sel);const st=$('#pst').value,dp=$('#pdp').checked;if(st==='berjalan'&&!dp){$('#perr').innerHTML='<div class="err">DP belum diterima. Tandai DP dulu, atau minta persetujuan pemilik untuk lanjut tanpa DP.</div>';$('#pst').value=p.st;return}p.st=st;p.dp=dp;save();nav();$('#perr').innerHTML='';return toast('Status disimpan')}
+ if(t.id==='km'){window._km=t.value;window._ci=null;return render()}
+ if(t.id==='kp'){window._kp=+t.value;window._ci=null;return render()}
+ if(t.id==='rp'){window._rp=+t.value;return render()}
+});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
+ if(f.id==='np'){const ag=$('#np-ag').value;const id=S.next.pid++;S.proj.push({id,code:nextCode(ag),ag,client:$('#np-c').value.trim(),title:$('#np-t').value.trim(),kind:'proyek',st:'draf',dp:false,due:addD(TODAY,30),scope:''});save();toast('Proyek '+P(id).code+' dibuat');go('proyek',id)}
+ if(f.id==='nt'){S.tasks.push({id:S.next.tid++,p:sel,t:$('#nt-t').value.trim(),u:S.user,due:$('#nt-d').value||addD(TODAY,7),st:'todo'});save();render()}
+});
+window.addEventListener('hashchange',()=>{if(location.hash.slice(1)!=='proyek')sel=null;render()});
+render();
+}
+</script>
+</body>
+</html>
