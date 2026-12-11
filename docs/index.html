@@ -174,6 +174,8 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .ck{list-style:none;padding:0;margin:0}.ck li{padding:9px 0;border-top:1px solid var(--line)}.ck li:first-child{border-top:0}
 .ck label{display:flex;gap:10px;align-items:flex-start;margin:0;font-size:15px;font-weight:400;color:var(--ink)}.ck input{width:18px;height:18px;min-height:0;margin:2px 0 0;padding:0;flex:none}
 .bast{white-space:pre-wrap;background:var(--fill);border-radius:12px;padding:14px 16px;margin-top:16px;font-size:14px}
+.lockp{display:grid;justify-items:center;gap:14px;padding:64px 24px;text-align:center}.lockp h2{margin:0}
+.lki{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:var(--fill);color:var(--mut)}.lki svg{width:28px;height:28px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .bs{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px;align-items:start}
 @media(max-width:900px){.bs{grid-template-columns:1fr}}
@@ -546,7 +548,9 @@ function aimap(){const ps=S.proj.filter(p=>p.ag===window._ag);const pid=ps.some(
  <div class="panel"><h2>Ide tersimpan</h2>${b.s.length?`<ul class="svl">${b.s.map((x,i)=>`<li><div><b>${esc(x.h)}</b><span>${esc(x.d)}</span></div><button class="ib" data-bdel="${i}" aria-label="Hapus ${esc(x.h)}" title="Hapus">×</button></li>`).join('')}</ul>`:'<p class="muted">Belum ada.</p>'}</div></div>`}
 function brainSend(q){q=q.trim();if(!q||busy)return;const pid=+$('#bp').value;const p=P(pid);const b=S.brain[pid]??={m:[],s:[]};b.m.push({r:'u',t:q});save();render();
  const m=$('#msgs');m.scrollTop=m.scrollHeight;busy=true;fakeAI($('#bf button'),1200,()=>{busy=false;b.m.push(brainAI(p,q));save();render();const m2=$('#msgs');m2.scrollTop=m2.scrollHeight;$('#bq')?.focus()})}
-function render(){const h=location.hash.slice(1);if(h.startsWith('klien-')){$('.app').classList.add('client');view='konten';window._ag='NRT';$('#main').innerHTML=klien(h.slice(6));return}$('.app').classList.remove('client');[view,window._ag]=route(h);nav();$('.app').classList.remove('open');$('#main').innerHTML=({dashboard,tugas,lead,proyek,konten,generate,performa,laporan,ai:aimap,...Object.fromEntries(SK.map(k=>[k,()=>stagePage(k)]))})[view]();const hd=$('#main h1');if(hd&&!(view==='proyek'&&sel&&P(sel)))hd.innerHTML=`<span class="pico" style="--c:${ICON[view][0]}" aria-hidden="true">${ic(view)}</span><span>${hd.innerHTML}</span>`;}
+const LOCKED={WPB:true};
+const locked=()=>`<h1>${VIEWS[view]}</h1><div class="panel lockp"><span class="lki" aria-hidden="true">${SVG(UI.lock)}</span><h2>Fitur terkunci</h2></div>`;
+function render(){const h=location.hash.slice(1);if(h.startsWith('klien-')){$('.app').classList.add('client');view='konten';window._ag='NRT';$('#main').innerHTML=klien(h.slice(6));return}$('.app').classList.remove('client');[view,window._ag]=route(h);nav();$('.app').classList.remove('open');$('#main').innerHTML=LOCKED[window._ag]?locked():({dashboard,tugas,lead,proyek,konten,generate,performa,laporan,ai:aimap,...Object.fromEntries(SK.map(k=>[k,()=>stagePage(k)]))})[view]();const hd=$('#main h1');if(hd&&!(view==='proyek'&&sel&&P(sel)))hd.innerHTML=`<span class="pico" style="--c:${ICON[view][0]}" aria-hidden="true">${ic(view)}</span><span>${hd.innerHTML}</span>`;}
 function go(v,s){sel=s??null;if(location.hash==='#'+v)render();else location.hash=v}
 
 document.addEventListener('click',e=>{
