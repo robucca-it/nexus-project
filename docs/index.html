@@ -61,8 +61,9 @@ h2{font-size:17px;font-weight:600;line-height:1.3;letter-spacing:-.015em;margin:
 .who select{width:auto;min-height:34px;padding:0 30px 0 12px;font-size:14px;border-radius:99px;background-color:var(--fill);border-color:transparent}
 .top .menu{display:none}
 .scrim{display:none}
-.pico{width:64px;height:64px;border-radius:16px;display:grid;place-items:center;background:var(--c);color:#fff;margin:0 0 20px;box-shadow:0 6px 20px color-mix(in srgb,var(--c) 35%,transparent)}
-.pico svg{width:32px;height:32px}
+.pico{width:48px;height:48px;flex:none;border-radius:13px;display:grid;place-items:center;background:var(--c);color:#fff;box-shadow:0 4px 14px color-mix(in srgb,var(--c) 35%,transparent)}
+.pico svg{width:26px;height:26px}
+h1:has(>.pico){display:flex;align-items:center;gap:14px}
 main{padding:56px max(4vw,20px) 72px;width:100%;max-width:1120px;margin:0 auto;flex:1}
 .sample{font-size:15px;color:var(--mut);margin:0 0 28px;max-width:62ch}
 .hero{display:block}
@@ -146,7 +147,7 @@ footer{--g:max(4vw,20px);border-top:1px solid var(--line);padding:20px 0 28px;wi
 pre.cap{white-space:pre-wrap;font:15px/1.5 var(--font);background:var(--well);border-radius:12px;padding:14px 16px;margin:0}
 @media(max-width:1180px){.who span{display:none}.g3{grid-template-columns:1fr}}
 @media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.side{position:fixed;left:0;top:0;bottom:0;width:min(288px,86vw);transform:translateX(-100%);transition:transform .25s var(--ease),visibility .25s;visibility:hidden}.app.open .side{transform:none;visibility:visible;box-shadow:0 0 40px rgba(0,0,0,.2)}.app.open .scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:15}.top{padding-left:8px}.top .menu{display:inline-flex}.top .pill{display:none}}
-@media(max-width:640px){main{padding-top:28px}.pico{width:52px;height:52px;border-radius:13px;margin-bottom:14px}.pico svg{width:26px;height:26px}.top .crumb .root,.top .crumb .sep{display:none}.g2{grid-template-columns:1fr}.panel{padding:18px;border-radius:16px}.figs{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.fig1{padding:16px}.cal{gap:3px}.cal .d{min-height:56px;padding:3px;border-radius:8px}.cal .ci{font-size:0;height:6px;padding:0;border-radius:99px;background:var(--c)}.bars .b{grid-template-columns:6em minmax(0,1fr) 2em}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}.stack tbody tr:last-child{border-bottom:0}.stack td{border:0;padding:3px 0;display:flex;justify-content:space-between;align-items:center;gap:12px}.stack td::before{content:attr(data-l);color:var(--mut);font-size:13px}.stack select{width:auto}dl.kv{grid-template-columns:1fr;gap:2px}dl.kv dd{margin-bottom:8px}}
+@media(max-width:640px){main{padding-top:28px}.pico{width:40px;height:40px;border-radius:11px}.pico svg{width:22px;height:22px}.top .crumb .root,.top .crumb .sep{display:none}.g2{grid-template-columns:1fr}.panel{padding:18px;border-radius:16px}.figs{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.fig1{padding:16px}.cal{gap:3px}.cal .d{min-height:56px;padding:3px;border-radius:8px}.cal .ci{font-size:0;height:6px;padding:0;border-radius:99px;background:var(--c)}.bars .b{grid-template-columns:6em minmax(0,1fr) 2em}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}.stack tbody tr:last-child{border-bottom:0}.stack td{border:0;padding:3px 0;display:flex;justify-content:space-between;align-items:center;gap:12px}.stack td::before{content:attr(data-l);color:var(--mut);font-size:13px}.stack select{width:auto}dl.kv{grid-template-columns:1fr;gap:2px}dl.kv dd{margin-bottom:8px}}
 </style>
 </head>
 <body>
@@ -364,7 +365,7 @@ function aimap(){const Y=[['Ekstrak brief dari chat WhatsApp','Klien masuk lewat
  return `<h1>AI membuat draf, manusia memutuskan</h1><p class="sample">Ringkasan desain MVP. Semua hasil AI diberi label dan baru berlaku setelah disimpan orang.</p><div class="g2"><div class="panel"><h2>AI dipakai</h2>${tb(Y,'Fitur')}</div><div class="panel"><h2>AI sengaja tidak dipakai</h2>${tb(N,'Area')}</div></div>
  <div class="panel zone"><h2>Belum terjawab dari client</h2><ul><li>Dokumen konteks: konvensi status proyek, status pembelian, penamaan file</li><li>Kebijakan DP, batas revisi, kill-fee</li><li>Apakah staf satu agency boleh melihat data agency lain</li></ul><button class="gh sm" id="reset">Reset data contoh</button></div>`}
 
-function render(){const h=location.hash.slice(1);if(h.startsWith('klien-')){$('.app').classList.add('client');view='konten';$('#main').innerHTML=klien(h.slice(6));return}$('.app').classList.remove('client');view=VIEWS[h]?h:'dashboard';nav();$('.app').classList.remove('open');$('#main').innerHTML=(view==='proyek'&&sel&&P(sel)?'':`<div class="pico" style="--c:${ICON[view][0]}">${ic(view)}</div>`)+({dashboard,tugas,lead,proyek,konten,laporan,ai:aimap})[view]();}
+function render(){const h=location.hash.slice(1);if(h.startsWith('klien-')){$('.app').classList.add('client');view='konten';$('#main').innerHTML=klien(h.slice(6));return}$('.app').classList.remove('client');view=VIEWS[h]?h:'dashboard';nav();$('.app').classList.remove('open');$('#main').innerHTML=({dashboard,tugas,lead,proyek,konten,laporan,ai:aimap})[view]();const hd=$('#main h1');if(hd&&!(view==='proyek'&&sel&&P(sel)))hd.innerHTML=`<span class="pico" style="--c:${ICON[view][0]}" aria-hidden="true">${ic(view)}</span><span>${hd.innerHTML}</span>`;}
 function go(v,s){sel=s??null;if(location.hash==='#'+v)render();else location.hash=v}
 
 document.addEventListener('click',e=>{
