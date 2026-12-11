@@ -6,7 +6,7 @@ import { login } from "../actions";
 export default async function LoginPage({ searchParams }: { searchParams: SearchParams }) {
   if (await currentUser()) redirect("/");
   return (
-    <div className="panel">
+    <div className="panel" style={{ maxWidth: 380, margin: "60px auto" }}>
       <h1>Narta Dev</h1>
       <Flash searchParams={searchParams} />
       <form action={login}>

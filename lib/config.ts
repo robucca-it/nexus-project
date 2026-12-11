@@ -48,6 +48,7 @@ export const CONTENT_STATUSES = {
   ide: "Ide",
   draf: "Draf",
   review_klien: "Review klien",
+  revisi: "Revisi diminta",
   disetujui: "Disetujui",
   terbit: "Terbit",
 } as const;
@@ -56,3 +57,10 @@ export type ContentStatus = keyof typeof CONTENT_STATUSES;
 export function isKey<T extends Record<string, string>>(obj: T, v: unknown): v is keyof T & string {
   return typeof v === "string" && Object.prototype.hasOwnProperty.call(obj, v);
 }
+
+// Link pratinjau untuk klien berlaku sekian hari. Belum ada ketentuan dari client;
+// nilai ini hanya default yang wajar.
+export const REVIEW_LINK_DAYS = 14;
+
+// Platform yang didukung rencana konten AI.
+export const CONTENT_PLATFORMS = ["Instagram Feed", "Instagram Reels", "Instagram Story", "TikTok"] as const;

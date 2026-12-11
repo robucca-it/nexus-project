@@ -18,7 +18,7 @@ Status: draf v0.1 (2026-12-11). Sumber: "Riset 1 - Profil Studio Narta dan WP Bu
 2. **Lead & brief**: input manual atau tempel chat WhatsApp → AI isi brief. Status lead, PIC.
 3. **Proyek**: kode otomatis `NRT-YYYY-NNN` / `WPB-YYYY-NNN` (urut per agency per tahun, transaksi + UNIQUE). Jenis proyek vs retainer, status, DP, batas revisi, scope.
 4. **Tugas**: per proyek, PIC, tenggat, status; halaman "Tugas saya".
-5. **Kalender konten** (khusus Studio Narta): item konten per tanggal, caption, status approval.
+5. **Alur konten** (khusus Studio Narta, `/projects/[id]/konten`): strategi & pilar dari brief klien, kalender bulanan, paket konten per post, dan approval klien lewat link pratinjau tanpa login (setujui / minta revisi, revisi dihitung per konten). Upload ke Instagram tetap manual.
 6. **Laporan ke klien**: draf laporan bulanan per proyek, bisa disunting.
 7. **Dashboard** (tanpa AI): tugas terlambat, proyek belum DP, lead baru, konten 7 hari ke depan belum disetujui.
 
@@ -28,7 +28,10 @@ Status: draf v0.1 (2026-12-11). Sumber: "Riset 1 - Profil Studio Narta dan WP Bu
 |---|---|---|---|
 | Ekstrak brief WA | Chat WhatsApp mentah | Klien, agency, layanan, budget (kata klien), deadline, **daftar pertanyaan yang belum terjawab** | Klien masuk lewat WA (fakta riset); teks bebas → data terstruktur adalah kekuatan LLM |
 | Pecah scope jadi tugas | Scope proyek + tanggal | 5–15 tugas dengan tenggat | Mengurangi kerja kecil berulang; hasil mudah dicek |
-| Kalender konten + caption | Brief bulanan + ide yang sudah dipakai | Ide, pilar, platform, draf caption | SMM adalah layanan paling sering (15 dari 23 portofolio, fakta riset) |
+| Strategi & pilar konten | Brief klien + konten lama | Audiens, tone, pilar + porsi, hal yang dihindari, pertanyaan untuk klien | Riset awal paling makan waktu; hasil berupa draf yang disetujui tim |
+| Kalender konten + caption | Arah bulan + pilar strategi + ide yang sudah dipakai | Ide, pilar, platform, draf caption | SMM adalah layanan paling sering (15 dari 23 portofolio, fakta riset) |
+| Paket konten per post | Ide, pilar, caption, strategi | 3 variasi caption, hashtag, CTA, hook + naskah (Reels/TikTok), shot list | Pekerjaan berulang tiap post |
+| Ringkas revisi klien | Komentar revisi dari link pratinjau | Daftar perbaikan per konten + hal yang ambigu | Komentar bebas jadi tugas yang bisa dikerjakan |
 | Draf laporan bulanan | Tugas & konten tercatat | Laporan teks untuk klien | Laporan rutin, data sudah ada di sistem |
 
 Semua panggilan AI: output terstruktur divalidasi skema, dicatat di tabel `ai_logs` (token, error), memakai fallback server bila ditolak, dan hasilnya ditandai label "AI".

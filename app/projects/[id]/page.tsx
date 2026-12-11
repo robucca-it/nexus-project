@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -5,8 +6,7 @@ import { CONTENT_STATUSES, PROJECT_KINDS, PROJECT_STATUSES, TASK_STATUSES } from
 import { todayWIB } from "@/lib/util";
 import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import {
-  addTask, aiDraftReport, aiPlanContent, aiPlanTasks, deleteContent, deleteTask,
-  saveReport, updateContent, updateProject, updateTask,
+  addTask, aiDraftReport, aiPlanTasks, deleteTask, saveReport, updateProject, updateTask,
 } from "../../actions";
 
 type Project = {
@@ -27,14 +27,16 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const tasks = conn
     .prepare("SELECT * FROM tasks WHERE project_id=? ORDER BY status='selesai', due_date IS NULL, due_date, id")
     .all(p.id) as { id: number; title: string; status: string; assignee_id: number | null; due_date: string | null; ai_generated: number }[];
-  const content = conn
-    .prepare("SELECT * FROM content_items WHERE project_id=? ORDER BY publish_date DESC LIMIT 120")
-    .all(p.id) as { id: number; publish_date: string; platform: string; pillar: string | null; idea: string; caption: string | null; status: string; ai_generated: number }[];
   const reports = conn
     .prepare("SELECT id, period, body FROM reports WHERE project_id=? ORDER BY period DESC")
     .all(p.id) as { id: number; period: string; body: string }[];
   const today = todayWIB();
   const thisMonth = today.slice(0, 7);
+  const contentCounts = Object.fromEntries(
+    (conn
+      .prepare("SELECT status, COUNT(*) AS n FROM content_items WHERE project_id=? AND substr(publish_date,1,7)=? GROUP BY status")
+      .all(p.id, thisMonth) as { status: string; n: number }[]).map((r) => [r.status, r.n]),
+  ) as Record<string, number>;
 
   return (
     <>
@@ -104,43 +106,15 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
 
       {p.agency === "NRT" && (
         <div className="panel" id="konten">
-          <h2>Kalender konten</h2>
-          <form action={aiPlanContent} className="panel">
-            <div className="grid3">
-              <div><label>Bulan</label><input type="month" name="month" defaultValue={thisMonth} required /></div>
-              <div><label>Jumlah konten</label><input type="number" name="count" min={1} max={31} defaultValue={12} /></div>
-            </div>
-            <label>Arah/brief bulan ini (produk, promo, momen, tone)</label>
-            <textarea name="brief" required placeholder="Mis. launching menu baru akhir bulan, tone hangat, fokus Reels behind the scene" />
-            <div style={{ marginTop: 10 }}><button className="ai">Buat draf kalender + caption (AI)</button></div>
-          </form>
-          <table>
-            <thead><tr><th>Tanggal</th><th>Platform</th><th>Ide</th><th>Caption &amp; status</th><th></th></tr></thead>
-            <tbody>
-              {content.map((c) => (
-                <tr key={c.id}>
-                  <td>{c.publish_date}</td>
-                  <td>{c.platform}<div className="muted">{c.pillar}</div></td>
-                  <td>{c.idea} {c.ai_generated ? <span className="tag ai">AI</span> : null}</td>
-                  <td style={{ minWidth: 320 }}>
-                    <form action={updateContent}>
-                      <input type="hidden" name="id" value={c.id} />
-                      <textarea name="caption" defaultValue={c.caption ?? ""} rows={4} />
-                      <div className="row" style={{ marginTop: 4 }}>
-                        <input type="date" name="publish_date" defaultValue={c.publish_date} style={{ width: 150 }} />
-                        <select name="status" defaultValue={c.status} style={{ width: 140 }}>
-                          {Object.entries(CONTENT_STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                        </select>
-                        <button className="small ghost">Simpan</button>
-                      </div>
-                    </form>
-                  </td>
-                  <td><form action={deleteContent}><input type="hidden" name="id" value={c.id} /><button className="small danger">Hapus</button></form></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {content.length === 0 && <p className="muted">Belum ada konten.</p>}
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <h2 style={{ margin: 0 }}>Konten sosial media</h2>
+            <Link href={`/projects/${p.id}/konten?m=${thisMonth}`}>Buka alur konten →</Link>
+          </div>
+          <p className="muted">Strategi &amp; pilar dari brief, kalender bulanan, paket konten per post, dan approval klien lewat link pratinjau.</p>
+          <p className="row">
+            {Object.entries(CONTENT_STATUSES).map(([k, v]) => <span key={k} className={`tag st-${k}`}>{v} {contentCounts[k] ?? 0}</span>)}
+            <span className="muted">bulan {thisMonth}</span>
+          </p>
         </div>
       )}
 

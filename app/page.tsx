@@ -38,7 +38,7 @@ export default async function Dashboard() {
   const contentReview = conn
     .prepare(
       `SELECT ci.publish_date, ci.idea, p.id AS pid, p.code FROM content_items ci JOIN projects p ON p.id=ci.project_id
-       WHERE ci.status IN ('draf','review_klien') AND ci.publish_date BETWEEN ? AND ? ORDER BY ci.publish_date LIMIT 30`,
+       WHERE ci.status IN ('draf','review_klien','revisi') AND ci.publish_date BETWEEN ? AND ? ORDER BY ci.publish_date LIMIT 30`,
     )
     .all(today, week) as { publish_date: string; idea: string; pid: number; code: string }[];
 
@@ -93,7 +93,7 @@ export default async function Dashboard() {
         <h2>Konten 7 hari ke depan yang belum disetujui</h2>
         {contentReview.length === 0 ? <p className="muted">Tidak ada.</p> : (
           <ul>{contentReview.map((c, i) => (
-            <li key={i}>{c.publish_date} · <Link href={`/projects/${c.pid}#konten`}>{c.code}</Link> · {c.idea}</li>
+            <li key={i}>{c.publish_date} · <Link href={`/projects/${c.pid}/konten?m=${c.publish_date.slice(0, 7)}`}>{c.code}</Link> · {c.idea}</li>
           ))}</ul>
         )}
       </div>

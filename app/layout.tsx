@@ -43,7 +43,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <main>{children}</main>
           </div>
         ) : (
-          <main style={{ margin: "60px auto", maxWidth: 380 }}>{children}</main>
+          <main className="bare">{children}</main>
         )}
       </body>
     </html>
