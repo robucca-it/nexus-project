@@ -270,7 +270,7 @@ ICON.performa=['#0fb5ae','<path d="M5 20v-6M12 20V5M19 20v-9"/><path d="M3 20h18
 ICON.generate=['#a2845e','<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="m14.5 6.5 3 3"/>'];
 const ic=k=>SVG(ICON[k][1],k==='ai');
 const UI={search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',plus:'<path d="M12 5v14M5 12h14"/>',chat:'<path d="M4 5h16v11H9l-5 4z"/>',panel:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9.5 4v16"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',moon:'<path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7z"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'};
-const VIEWS={dashboard:'Dashboard',tugas:'Tugas saya',lead:'Lead & brief',proyek:'Proyek',konten:'Konten sosmed',generate:'Generate Content',performa:'Performa konten',survei:'Survei lahan',konsep:'Konsep & zonasi',gambar:'Gambar kerja',render:'Render 3D',rab:'RAB',serah:'Serah terima',laporan:'Laporan klien',ai:'AI Assistance'};
+const VIEWS={dashboard:'Dashboard',tugas:'Tugas saya',lead:'Lead & brief',proyek:'Proyek',konten:'Kalender konten',generate:'Generate Content',performa:'Performa konten',survei:'Survei lahan',konsep:'Konsep & zonasi',gambar:'Gambar kerja',render:'Render 3D',rab:'RAB',serah:'Serah terima',laporan:'Laporan klien',ai:'AI Assistance'};
 const AG={NRT:['nrt','Studio Narta','#5856d6',['tugas','konten','generate','performa','ai']],WPB:['wpb','WP Build','#ff9500',['tugas','survei','konsep','gambar','render','rab','serah']]};
 const agOf=t=>P(t.p)?.ag;
 function route(h){if(h==='tahap'||h==='wpb-tahap')return['survei','WPB'];if(/^(nrt|wpb)-lead$/.test(h))return['lead',null];const m=/^(nrt|wpb)-(\w+)$/.exec(h);if(m){const a=m[1].toUpperCase();if(AG[a][3].includes(m[2]))return[m[2],a]}
@@ -373,7 +373,7 @@ function mkStrat(p,brief){const kopi=p.id===1;
   ask:kopi?['Jam buka dan alamat pasti cabang kedua','Apakah ada promo jam sore yang sudah disetujui pemilik?','Boleh menampilkan wajah barista dan pelanggan?']:['Tanggal peluncuran menu baru','Minimal waktu pre-order','Boleh menampilkan wajah tim dapur?']}}
 
 function konten(){const ps=S.proj.filter(p=>p.ag==='NRT');const pid=window._kp||1;const p=P(pid);const km=window._km||'2026-12';const kt=window._kt==='approval'?'approval':'kalender';const items=S.content.filter(c=>c.p===pid&&c.date.startsWith(km));
- return `<h1>Konten ${esc(p.client)}</h1>
+ return `<h1>Kalender konten</h1>
  <div class="row" style="margin-bottom:14px"><label for="kp" style="margin:0">Klien</label><select id="kp" style="width:auto">${ps.map(x=>`<option value="${x.id}" ${x.id===pid?'selected':''}>${esc(x.client)}</option>`).join('')}</select>${`<label for="km" style="margin:0">Bulan</label><select id="km" style="width:auto">${Object.entries(MNL).map(([k,v])=>`<option value="${k}" ${k===km?'selected':''}>${v}</option>`).join('')}</select>`}</div>
  <div class="seg" role="group" aria-label="Langkah">${Object.entries(KT).map(([k,v])=>`<button data-kt="${k}" aria-pressed="${k===kt}">${v}</button>`).join('')}</div>
  ${({kalender:kCal,approval:kAppr})[kt](p,km,items)}`}
