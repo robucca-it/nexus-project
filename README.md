@@ -1,4 +1,4 @@
-# Narta Ops
+# Narta Dev
 
 Sistem operasional internal untuk Studio Narta (NRT) dan WP Build (WPB): lead dari WhatsApp, proyek berkode `NRT/WPB-YYYY-NNN`, tugas, kalender konten, dan laporan klien, dengan AI untuk membuat draf.
 

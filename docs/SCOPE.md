@@ -1,4 +1,4 @@
-# Narta Ops: scope MVP dan peta penggunaan AI
+# Narta Dev: scope MVP dan peta penggunaan AI
 
 Status: draf v0.1 (2026-12-11). Sumber: "Riset 1 - Profil Studio Narta dan WP Build" + brief Hans/Dio.
 

@@ -24,9 +24,11 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
     <>
       <h1>Proyek</h1>
       <Flash searchParams={searchParams} />
-      <div className="row" style={{ marginBottom: 12 }}>
-        <Link href="/projects">Semua</Link> · <Link href="/projects?agency=NRT">Studio Narta</Link> · <Link href="/projects?agency=WPB">WP Build</Link>
-      </div>
+      <nav className="seg" aria-label="Filter agency">
+        <Link href="/projects" aria-current={agency === null ? "page" : undefined}>Semua</Link>
+        <Link href="/projects?agency=NRT" aria-current={agency === "NRT" ? "page" : undefined}>Studio Narta</Link>
+        <Link href="/projects?agency=WPB" aria-current={agency === "WPB" ? "page" : undefined}>WP Build</Link>
+      </nav>
       <div className="panel">
         <table>
           <thead><tr><th>Kode</th><th>Klien</th><th>Judul</th><th>Jenis</th><th>Status</th><th>DP</th><th>Tenggat</th><th>Tugas terbuka</th></tr></thead>

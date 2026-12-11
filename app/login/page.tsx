@@ -7,7 +7,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
   if (await currentUser()) redirect("/");
   return (
     <div className="panel">
-      <h1>Narta Ops</h1>
+      <h1>Narta Dev</h1>
       <Flash searchParams={searchParams} />
       <form action={login}>
         <label htmlFor="email">Email</label>
