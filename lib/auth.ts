@@ -2,7 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "./db.ts";
-import { signSession, verifySession } from "./password.ts";
+import { readSession, signSession } from "./password.ts";
 
 const COOKIE = "narta_session";
 const TTL_SEC = 60 * 60 * 24 * 7;
@@ -38,10 +38,27 @@ export async function endSession() {
 export async function currentUser(): Promise<SessionUser | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
-  const id = verifySession(token, secret());
-  if (!id) return null;
-  const row = db().prepare("SELECT id, name, email, agency, role FROM users WHERE id = ?").get(id);
-  return (row as SessionUser | undefined) ?? null;
+  const s = readSession(token, secret());
+  if (!s) return null;
+  const row = db()
+    .prepare("SELECT id, name, email, agency, role, sessions_valid_after FROM users WHERE id = ?")
+    .get(s.id) as (SessionUser & { sessions_valid_after: number }) | undefined;
+  // User dihapus, atau password diganti setelah sesi ini dibuat: sesi tidak berlaku.
+  if (!row || s.exp - TTL_SEC < row.sessions_valid_after) return null;
+  const { sessions_valid_after: _, ...user } = row;
+  return user;
+}
+
+/** Super admin: melihat semua divisi dan mengelola karyawan. */
+export function isSuperAdmin(u: SessionUser): boolean {
+  return u.agency === "ALL" && u.role === "admin";
+}
+
+/** Untuk halaman dan action khusus super admin. */
+export async function requireSuperAdmin(): Promise<SessionUser> {
+  const u = await requireUser();
+  if (!isSuperAdmin(u)) redirect("/");
+  return u;
 }
 
 /** Wajib dipanggil di setiap halaman dan server action yang dilindungi. */

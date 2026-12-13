@@ -32,6 +32,11 @@ export function signSession(userId: number, ttlSec: number, secret: string, now 
 }
 
 export function verifySession(token: string, secret: string, now = Date.now()): number | null {
+  return readSession(token, secret, now)?.id ?? null;
+}
+
+/** Isi token yang sah: id user dan waktu kedaluwarsa (detik epoch). */
+export function readSession(token: string, secret: string, now = Date.now()): { id: number; exp: number } | null {
   const parts = token.split(".");
   if (parts.length !== 3) return null;
   const [uid, exp, mac] = parts;
@@ -41,5 +46,5 @@ export function verifySession(token: string, secret: string, now = Date.now()): 
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   if (Number(exp) * 1000 < now) return null;
   const id = Number(uid);
-  return Number.isInteger(id) && id > 0 ? id : null;
+  return Number.isInteger(id) && id > 0 ? { id, exp: Number(exp) } : null;
 }

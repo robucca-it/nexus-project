@@ -28,6 +28,7 @@ nav.side .who { margin-top: auto; padding: 10px 4px 0 8px; border-top: 1px solid
 nav.side .who .logo { width: 28px; height: 28px; font-size: 13px; }
 nav.side .who b { display: block; font-size: 14px; font-weight: 600; color: var(--ink); }
 nav.side .who .ib { margin-left: auto; }
+nav.side .who a.me { display: block; min-height: 0; padding: 4px 6px; font-size: 12px; font-weight: 400; color: var(--muted); }
 main { padding: 56px 40px 72px; max-width: 1120px; width: 100%; margin: 0 auto; }
 @media (max-width: 860px) {
   .shell { grid-template-columns: 1fr; }
@@ -36,6 +37,7 @@ main { padding: 56px 40px 72px; max-width: 1120px; width: 100%; margin: 0 auto; 
   nav.side .sec, nav.side .who .logo, nav.side .who div { display: none; }
   nav.side a { flex: none; }
   nav.side .who { margin: 0 0 0 auto; padding: 0; border: 0; flex: none; }
+  nav.side .who a.me span { display: none; }
 
   main { padding: 24px 16px 48px; }
 }
