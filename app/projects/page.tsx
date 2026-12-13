@@ -4,11 +4,14 @@ import { db } from "@/lib/db";
 import { AGENCIES, PROJECT_KINDS, PROJECT_STATUSES, isKey } from "@/lib/config";
 import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { createProjectAction } from "../actions";
+import { scopeOf } from "@/lib/access";
 
 export default async function ProjectsPage({ searchParams }: { searchParams: SearchParams }) {
-  await requireUser();
+  const user = await requireUser();
   const sp = await searchParams;
-  const agency = isKey(AGENCIES, sp.agency) ? sp.agency : null;
+  const scope = scopeOf(user);
+  const agency = scope ?? (isKey(AGENCIES, sp.agency) ? sp.agency : null);
+  const agencyOptions = Object.entries(AGENCIES).filter(([k]) => !scope || k === scope);
   const rows = db()
     .prepare(
       `SELECT p.id, p.code, p.agency, p.title, p.kind, p.status, p.dp_received, p.due_date, c.name AS client,
@@ -24,11 +27,11 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
     <>
       <h1>Proyek</h1>
       <Flash searchParams={searchParams} />
-      <nav className="seg" aria-label="Filter agency">
+      {!scope && <nav className="seg" aria-label="Filter agency">
         <Link href="/projects" aria-current={agency === null ? "page" : undefined}>Semua</Link>
         <Link href="/projects?agency=NRT" aria-current={agency === "NRT" ? "page" : undefined}>Studio Narta</Link>
         <Link href="/projects?agency=WPB" aria-current={agency === "WPB" ? "page" : undefined}>WP Build</Link>
-      </nav>
+      </nav>}
       <div className="panel">
         <table>
           <thead><tr><th>Kode</th><th>Klien</th><th>Judul</th><th>Jenis</th><th>Status</th><th>DP</th><th>Tenggat</th><th>Tugas terbuka</th></tr></thead>
@@ -49,7 +52,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
       <form className="panel" action={createProjectAction}>
         <h2>Proyek baru</h2>
         <div className="grid3">
-          <div><label>Agency</label><select name="agency" required>{Object.entries(AGENCIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+          <div><label>Agency</label><select name="agency" required>{agencyOptions.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
           <div><label>Jenis</label><select name="kind">{Object.entries(PROJECT_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
           <div><label>Klien</label><input name="client_name" required /></div>
           <div><label>Judul</label><input name="title" required /></div>

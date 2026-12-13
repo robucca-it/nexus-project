@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
 import { LEAD_STATUSES, PROJECT_KINDS } from "@/lib/config";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
@@ -14,10 +15,10 @@ type Lead = {
 };
 
 export default async function LeadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
-  await requireUser();
+  const user = await requireUser();
   const { id } = await params;
   const l = db().prepare("SELECT * FROM leads WHERE id=?").get(Number(id)) as Lead | undefined;
-  if (!l) notFound();
+  if (!l || !canAccess(user, l.agency, true)) notFound();
   return (
     <>
       <h1>{l.client_name} {l.ai_extracted ? <span className="tag ai">diisi AI, perlu dicek</span> : null}</h1>

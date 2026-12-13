@@ -1,15 +1,18 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
+import { scopeOf } from "@/lib/access";
 import { db } from "@/lib/db";
 import { LEAD_STATUSES } from "@/lib/config";
 import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { createLeadFromChat, createLeadManual } from "../actions";
 
 export default async function LeadsPage({ searchParams }: { searchParams: SearchParams }) {
-  await requireUser();
+  const user = await requireUser();
+  const scope = scopeOf(user);
+  // Lead yang agency-nya belum jelas terlihat semua divisi supaya bisa dipilah.
   const leads = db()
-    .prepare("SELECT id, agency, client_name, services, status, ai_extracted, created_at FROM leads ORDER BY id DESC LIMIT 200")
-    .all() as { id: number; agency: string | null; client_name: string; services: string | null; status: keyof typeof LEAD_STATUSES; ai_extracted: number; created_at: string }[];
+    .prepare("SELECT id, agency, client_name, services, status, ai_extracted, created_at FROM leads WHERE (? IS NULL OR agency IS NULL OR agency=?) ORDER BY id DESC LIMIT 200")
+    .all(scope, scope) as { id: number; agency: string | null; client_name: string; services: string | null; status: keyof typeof LEAD_STATUSES; ai_extracted: number; created_at: string }[];
 
   return (
     <>
