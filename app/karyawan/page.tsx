@@ -3,6 +3,7 @@ import { requireSuperAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { USER_AGENCIES, USER_ROLES } from "@/lib/users";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
+import { Icon } from "@/lib/ui/Icon";
 import { createEmployee } from "./actions";
 
 export const metadata = { title: "Karyawan · Narta Dev" };
@@ -20,7 +21,7 @@ export default async function KaryawanPage({ searchParams }: { searchParams: Sea
     .all() as Row[];
   return (
     <>
-      <h1>Karyawan</h1>
+      <h1 className="ti" style={{ "--c": "#af52de" } as React.CSSProperties}><Icon name="people" />Karyawan</h1>
       <Flash searchParams={searchParams} />
       <div className="panel">
         <table>

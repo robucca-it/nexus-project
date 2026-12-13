@@ -34,7 +34,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {isSuperAdmin(user) && (
                 <>
                   <div className="sec">Admin</div>
-                  <Link href="/karyawan" style={{ "--c": "#8e8e93" } as React.CSSProperties}><Icon name="people" />Karyawan</Link>
+                  <Link href="/karyawan" style={{ "--c": "#af52de" } as React.CSSProperties}><Icon name="people" />Karyawan</Link>
                 </>
               )}
               <div className="who">
