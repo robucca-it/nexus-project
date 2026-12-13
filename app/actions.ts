@@ -2,13 +2,15 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { db, createProject } from "@/lib/db";
 import { requireUser, startSession, endSession } from "@/lib/auth";
-import { verifyPassword } from "@/lib/password";
+import { DUMMY_HASH, verifyPassword } from "@/lib/password";
+import { FailLimiter } from "@/lib/ratelimit";
 import {
   AiError, extractLead, planTasks, planContent, draftReport, planStrategy, contentPackage, summarizeRevisions,
 } from "@/lib/ai";
-import { cleanPillars, newReviewToken, normalizeHashtags, parsePillars, pillarsFromForm, toLines } from "@/lib/content";
+import { cleanPillars, newReviewToken, normalizeHashtags, parsePillars, pillarsFromForm, saveContentEdit, toLines } from "@/lib/content";
 import {
   AGENCIES,
   CONTENT_STATUSES,
@@ -36,14 +38,45 @@ function aiMessage(e: unknown): string {
 }
 
 // ---------- Auth ----------
+// Batas gagal login per 15 menit: per email (tidak bisa dipalsukan) dan per IP.
+const LOGIN_WINDOW_MS = 15 * 60_000;
+const byEmail = new FailLimiter(10, LOGIN_WINDOW_MS);
+const byIp = new FailLimiter(50, LOGIN_WINDOW_MS);
+
+/**
+ * IP klien dari reverse proxy (Railway, Fly, nginx). Diambil entri TERAKHIR
+ * X-Forwarded-For, yang ditambahkan proxy kita sendiri; entri di depannya bisa
+ * dipalsukan klien. Tanpa proxy tidak ada header ini, dan hanya batas per email yang berlaku.
+ */
+async function clientIp(): Promise<string | null> {
+  const h = await headers();
+  const fly = h.get("fly-client-ip");
+  if (fly) return fly.trim();
+  const xff = h.get("x-forwarded-for");
+  const last = xff?.split(",").pop()?.trim();
+  return last || h.get("x-real-ip")?.trim() || null;
+}
+
 export async function login(fd: FormData) {
-  const email = str(fd, "email", 200) ?? "";
-  const password = (fd.get("password") as string | null) ?? "";
+  const email = (str(fd, "email", 200) ?? "").toLowerCase();
+  const password = ((fd.get("password") as string | null) ?? "").slice(0, 1000);
+  const ip = await clientIp();
+  const emailKey = `e:${email}`;
+  const ipKey = ip ? `i:${ip}` : null;
+  if (byEmail.blocked(emailKey) || (ipKey && byIp.blocked(ipKey)))
+    fail("/login", "Terlalu banyak percobaan gagal. Coba lagi 15 menit lagi.");
   const row = db().prepare("SELECT id, password_hash FROM users WHERE email = ?").get(email) as
     | { id: number; password_hash: string }
     | undefined;
-  // Pesan sama untuk email salah dan password salah (tidak membocorkan akun mana yang ada).
-  if (!row || !verifyPassword(password, row.password_hash)) fail("/login", "Email atau password salah.");
+  // Verifikasi selalu dijalankan (hash pengganti bila email tidak ada) supaya waktu jawaban
+  // dan pesannya sama: tidak membocorkan email mana yang terdaftar.
+  const ok = await verifyPassword(password, row?.password_hash ?? DUMMY_HASH);
+  if (!row || !ok) {
+    byEmail.fail(emailKey);
+    if (ipKey) byIp.fail(ipKey);
+    fail("/login", "Email atau password salah.");
+  }
+  byEmail.reset(emailKey);
   await startSession(row.id);
   redirect("/");
 }
@@ -426,26 +459,31 @@ export async function updateContent(fd: FormData) {
   await requireUser();
   const id = intOrNull(fd, "id");
   const status = str(fd, "status", 30);
+  const seen = str(fd, "status_seen", 30);
   if (!id || !isKey(CONTENT_STATUSES, status)) return;
-  const date = dateOrNull(fd, "publish_date");
   const tags = str(fd, "hashtags", 2000);
-  db()
-    .prepare(
-      `UPDATE content_items SET status=?, caption=?, publish_date=COALESCE(?, publish_date), hook=?, script=?, hashtags=?, cta=?,
-         shot_list=?, revision_todo=? WHERE id=?`,
-    )
-    .run(
-      status,
-      str(fd, "caption", 5000),
-      date,
-      str(fd, "hook", 500),
-      str(fd, "script", 5000),
-      tags ? normalizeHashtags(tags.split(/[\s,]+/)).join(" ") || null : null,
-      str(fd, "cta", 300),
-      str(fd, "shot_list", 3000),
-      str(fd, "revision_todo", 3000),
-      id,
+  const r = saveContentEdit(db(), {
+    id,
+    // Form lama tanpa status_seen: anggap status yang dipilih adalah yang terlihat.
+    seenStatus: seen ?? status,
+    status,
+    caption: str(fd, "caption", 5000),
+    publishDate: dateOrNull(fd, "publish_date"),
+    hook: str(fd, "hook", 500),
+    script: str(fd, "script", 5000),
+    hashtags: tags ? normalizeHashtags(tags.split(/[\s,]+/)).join(" ") || null : null,
+    cta: str(fd, "cta", 300),
+    shotList: str(fd, "shot_list", 3000),
+    revisionTodo: str(fd, "revision_todo", 3000),
+  });
+  if (r.found && r.conflict) {
+    const c = db().prepare("SELECT project_id, publish_date FROM content_items WHERE id=?").get(id) as { project_id: number; publish_date: string };
+    const label = isKey(CONTENT_STATUSES, r.status) ? CONTENT_STATUSES[r.status] : r.status;
+    fail(
+      `${kontenPath(c.project_id, c.publish_date.slice(0, 7))}&open=${id}#c${id}`,
+      `Suntingan tersimpan, tetapi status tidak diubah: status sudah menjadi "${label}" (mis. keputusan klien) sejak halaman dibuka.`,
     );
+  }
   revalidatePath("/", "layout");
 }
 

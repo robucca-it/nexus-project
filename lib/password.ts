@@ -8,13 +8,20 @@ export function hashPassword(password: string): string {
   return ["scrypt", salt.toString("base64"), hash.toString("base64")].join("$");
 }
 
-export function verifyPassword(password: string, stored: string): boolean {
+// Async: scrypt jalan di threadpool, jadi login tidak menahan request lain.
+export async function verifyPassword(password: string, stored: string): Promise<boolean> {
   const [alg, saltB64, hashB64] = stored.split("$");
   if (alg !== "scrypt" || !saltB64 || !hashB64) return false;
   const expected = Buffer.from(hashB64, "base64");
-  const actual = crypto.scryptSync(password, Buffer.from(saltB64, "base64"), expected.length);
+  const actual = await new Promise<Buffer>((resolve, reject) =>
+    crypto.scrypt(password, Buffer.from(saltB64, "base64"), expected.length, (err, key) => (err ? reject(err) : resolve(key))),
+  );
   return crypto.timingSafeEqual(actual, expected);
 }
+
+// Hash pengganti untuk email yang tidak terdaftar: verifikasi tetap dijalankan
+// supaya waktu jawaban sama dan email terdaftar tidak bisa ditebak.
+export const DUMMY_HASH = hashPassword(crypto.randomBytes(16).toString("hex"));
 
 // Token sesi: "<userId>.<expiresEpochSec>.<hmac>". Stateless, ditandatangani HMAC-SHA256.
 export function signSession(userId: number, ttlSec: number, secret: string, now = Date.now()): string {

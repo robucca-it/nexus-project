@@ -155,3 +155,44 @@ export function recordClientDecision(
   });
   return tx.immediate();
 }
+
+// ---------- Simpan suntingan tim ----------
+export type ContentEdit = {
+  id: number;
+  /** Status yang terlihat di form saat halaman dibuka. */
+  seenStatus: string;
+  /** Status yang dipilih di form. */
+  status: string;
+  caption: string | null;
+  publishDate: string | null;
+  hook: string | null;
+  script: string | null;
+  hashtags: string | null;
+  cta: string | null;
+  shotList: string | null;
+  revisionTodo: string | null;
+};
+export type ContentEditResult = { found: false } | { found: true; status: string; conflict: boolean };
+
+/**
+ * Simpan suntingan tim atas satu konten. Status hanya diubah jika di database masih
+ * sama dengan status yang dilihat tim saat membuka form. Jika klien (atau anggota tim
+ * lain) sudah mengubahnya, isi tetap disimpan tetapi status di database dipertahankan,
+ * supaya persetujuan klien tidak tertimpa form lama.
+ */
+export function saveContentEdit(conn: DB, e: ContentEdit): ContentEditResult {
+  const tx = conn.transaction((): ContentEditResult => {
+    const cur = conn.prepare("SELECT status FROM content_items WHERE id=?").pluck().get(e.id) as string | undefined;
+    if (cur === undefined) return { found: false };
+    const stale = cur !== e.seenStatus;
+    const status = stale ? cur : e.status;
+    conn
+      .prepare(
+        `UPDATE content_items SET status=?, caption=?, publish_date=COALESCE(?, publish_date), hook=?, script=?, hashtags=?, cta=?,
+           shot_list=?, revision_todo=? WHERE id=?`,
+      )
+      .run(status, e.caption, e.publishDate, e.hook, e.script, e.hashtags, e.cta, e.shotList, e.revisionTodo, e.id);
+    return { found: true, status, conflict: stale && e.status !== e.seenStatus && e.status !== cur };
+  });
+  return tx.immediate();
+}

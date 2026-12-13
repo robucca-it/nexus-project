@@ -184,6 +184,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
                   {!c.revision_todo && <input type="hidden" name="revision_todo" value="" />}
                   <div className="row" style={{ marginTop: 10 }}>
                     <input type="date" name="publish_date" defaultValue={c.publish_date} style={{ width: 160 }} aria-label="Tanggal terbit" />
+                    <input type="hidden" name="status_seen" value={c.status} />
                     <select name="status" defaultValue={c.status} style={{ width: 170 }} aria-label="Status">
                       {Object.entries(CONTENT_STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                     </select>
