@@ -208,7 +208,8 @@ pre.cap{white-space:pre-wrap;font:15px/1.5 var(--font);background:var(--well);bo
 <script>
 {
 const TODAY='2026-12-11';
-const USERS=[{id:'u1',n:'Dio',a:'ALL'},{id:'u2',n:'Rani',a:'NRT'},{id:'u3',n:'Bima',a:'NRT'},{id:'u4',n:'Sekar',a:'WPB'},{id:'u5',n:'Yoga',a:'WPB'}];
+const USERS=[{id:'u1',n:'Dio',a:'ALL',r:'admin',e:'dio@contoh.id'},{id:'u2',n:'Rani',a:'NRT',r:'staff',e:'rani@contoh.id'},{id:'u3',n:'Bima',a:'NRT',r:'staff',e:'bima@contoh.id'},{id:'u4',n:'Sekar',a:'WPB',r:'staff',e:'sekar@contoh.id'},{id:'u5',n:'Yoga',a:'WPB',r:'staff',e:'yoga@contoh.id'}];
+const DEF_USERS=USERS.map(u=>({...u}));
 const PSTAT={draf:'Draf',menunggu_dp:'Menunggu DP',berjalan:'Berjalan',review_klien:'Review klien',selesai:'Selesai',batal:'Batal'};
 const CSTAT={draf:'Draf',review_klien:'Review klien',revisi:'Revisi diminta',disetujui:'Disetujui',terbit:'Terbit'};
 const LSTAT={baru:'Baru',dihubungi:'Dihubungi',penawaran:'Penawaran dikirim',deal:'Deal',batal:'Batal'};
@@ -242,7 +243,8 @@ const seed=()=>({user:'u1',proj:[
  reports:{},brain:{},stg:{},next:{tid:100,pid:10,lid:10,cid:100}});
 let S;try{S=JSON.parse(localStorage.getItem('narta-site-v2'))}catch(e){}
 if(!S||!S.proj)S=seed();S.tasks??=[];EXTRA_TASKS.forEach(t=>{if(!S.tasks.some(x=>x.id===t.id))S.tasks.push({...t})});S.fb??=[];S.links??=[];S.strat??={};S.brain??={};S.stg??={};Object.keys(S.stg).forEach(k=>{S.stg[k]=S.stg[k].filter(x=>!['Survei lahan','Gambar kerja','Serah terima'].includes(x.n));S.stg[k].forEach(x=>{if(x.n==='Konsep & zonasi'){x.n='Pembelian barang';delete x.ai;delete x.note}})});
-const save=()=>{try{localStorage.setItem('narta-site-v2',JSON.stringify(S))}catch(e){}};
+if(Array.isArray(S.users)&&S.users.length)USERS.splice(0,USERS.length,...S.users);
+const save=()=>{S.users=USERS;try{localStorage.setItem('narta-site-v2',JSON.stringify(S))}catch(e){}};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=s=>document.querySelector(s);
 const uname=id=>USERS.find(u=>u.id===id)?.n||'—';
@@ -260,13 +262,13 @@ const fakeAI=(btn,ms,fn)=>{btn.disabled=true;const l=document.createElement('div
 let view='dashboard',sel=null,busy=false;
 
 const SVG=(d,f)=>`<svg viewBox="0 0 24 24" fill="${f?'currentColor':'none'}" stroke="${f?'none':'currentColor'}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const ICON={dashboard:['#0071e3','<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>'],tugas:['#28a745','<circle cx="12" cy="12" r="9"/><path d="m8 12.2 2.8 2.8L16.2 9.5"/>'],lead:['#5856d6','<path d="M20.5 11.6a8.4 8.4 0 0 1-12.3 7.5L3.5 20.5l1.4-4.5A8.4 8.4 0 1 1 20.5 11.6z"/>'],proyek:['#ff9500','<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.8l2.2 2.2h7A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/>'],konten:['#ff2d55','<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>'],laporan:['#30b0c7','<path d="M14 3H7a2.5 2.5 0 0 0-2.5 2.5v13A2.5 2.5 0 0 0 7 21h10a2.5 2.5 0 0 0 2.5-2.5V8.5z"/><path d="M14 3v5.5h5.5M8.5 13h7M8.5 16.5h4.5"/>'],ai:['#af52de','<path d="M12 2.5c.6 5 4.5 8.9 9.5 9.5-5 .6-8.9 4.5-9.5 9.5-.6-5-4.5-8.9-9.5-9.5 5-.6 8.9-4.5 9.5-9.5z"/>']};
+const ICON={dashboard:['#0071e3','<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>'],tugas:['#28a745','<circle cx="12" cy="12" r="9"/><path d="m8 12.2 2.8 2.8L16.2 9.5"/>'],lead:['#5856d6','<path d="M20.5 11.6a8.4 8.4 0 0 1-12.3 7.5L3.5 20.5l1.4-4.5A8.4 8.4 0 1 1 20.5 11.6z"/>'],proyek:['#ff9500','<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.8l2.2 2.2h7A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/>'],konten:['#ff2d55','<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>'],laporan:['#30b0c7','<path d="M14 3H7a2.5 2.5 0 0 0-2.5 2.5v13A2.5 2.5 0 0 0 7 21h10a2.5 2.5 0 0 0 2.5-2.5V8.5z"/><path d="M14 3v5.5h5.5M8.5 13h7M8.5 16.5h4.5"/>'],ai:['#af52de','<path d="M12 2.5c.6 5 4.5 8.9 9.5 9.5-5 .6-8.9 4.5-9.5 9.5-.6-5-4.5-8.9-9.5-9.5 5-.6 8.9-4.5 9.5-9.5z"/>'],karyawan:['#af52de','<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18 14a6.5 6.5 0 0 1 3.5 6"/>']};
 Object.assign(ICON,{konsep:['#f08c00','<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h11l2-8H6"/>'],render:['#7048e8','<path d="m12 2.5 8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5z"/><path d="m3.5 7.25 8.5 4.75 8.5-4.75M12 12v9.5"/>'],rab:['#e8590c','<rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8.5 6.5h7M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 14.5h.01M12 14.5h.01M15.5 14.5h.01M8.5 18h.01M12 18h.01M15.5 18h.01"/>'],});
 ICON.performa=['#0fb5ae','<path d="M5 20v-6M12 20V5M19 20v-9"/><path d="M3 20h18"/>'];
 ICON.generate=['#a2845e','<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="m14.5 6.5 3 3"/>'];
 const ic=k=>SVG(ICON[k][1],k==='ai');
 const UI={search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',plus:'<path d="M12 5v14M5 12h14"/>',chat:'<path d="M4 5h16v11H9l-5 4z"/>',panel:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9.5 4v16"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',moon:'<path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7z"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'};
-const VIEWS={dashboard:'Dashboard',tugas:'Tugas saya',lead:'Lead & brief',proyek:'Proyek',konten:'Kalender konten',generate:'Generate Content',performa:'Performa konten',konsep:'Pembelian barang',render:'Render 3D',rab:'RAB',laporan:'Laporan klien',ai:'AI Assistance'};
+const VIEWS={dashboard:'Dashboard',tugas:'Tugas saya',lead:'Lead & brief',proyek:'Proyek',konten:'Kalender konten',generate:'Generate Content',performa:'Performa konten',konsep:'Pembelian barang',render:'Render 3D',rab:'RAB',laporan:'Laporan klien',ai:'AI Assistance',karyawan:'Karyawan'};
 const AG={NRT:['nrt','Studio Narta','#5856d6',['tugas','konten','generate','performa','ai']],WPB:['wpb','WP Build','#ff9500',['tugas','konsep','render','rab']]};
 const agOf=t=>P(t.p)?.ag;
 function route(h){if(h==='tahap'||h==='wpb-tahap')return['konsep','WPB'];if(/^(nrt|wpb)-lead$/.test(h))return['lead',null];const m=/^(nrt|wpb)-(\w+)$/.exec(h);if(m){const a=m[1].toUpperCase();if(AG[a][3].includes(m[2]))return[m[2],a]}
@@ -282,6 +284,7 @@ function nav(){const lateN=S.tasks.filter(late).length;const mine=a=>S.tasks.fil
  <div class="srch">${SVG(UI.search)}<input id="q" type="search" placeholder="Cari atau buka…" aria-label="Cari halaman" autocomplete="off"><kbd>⌘K</kbd></div>
  <div class="sec">Ringkasan</div>${['dashboard','lead','proyek','laporan'].map(k=>link(k)).join('')}
  ${Object.entries(AG).map(([a,[,n,c,vs]])=>`<div class="sec"><i class="sd" style="--c:${c}" aria-hidden="true"></i>${n}</div>${vs.map(k=>link(k,a)).join('')}`).join('')}
+ ${isSA()?`<div class="sec">Admin</div>${link('karyawan')}`:''}
  <div class="foot"><label for="usr">Masuk sebagai</label><div class="row2">${av(uname(S.user))}<select id="usr" aria-label="Pengguna">${USERS.map(u=>`<option value="${u.id}" ${u.id===S.user?'selected':''}>${u.n} · ${u.a}</option>`).join('')}</select>${themeBtn()}</div></div>`;
  $('#menu').innerHTML=SVG(UI.panel);
 }
@@ -521,8 +524,18 @@ function aimap(){const ps=S.proj.filter(p=>p.ag===window._ag);const pid=ps.some(
 function brainSend(q){q=q.trim();if(!q||busy)return;const pid=+$('#bp').value;const p=P(pid);const b=S.brain[pid]??={m:[],s:[]};b.m.push({r:'u',t:q});save();render();
  const m=$('#msgs');m.scrollTop=m.scrollHeight;busy=true;fakeAI($('#bf button'),1200,()=>{busy=false;b.m.push(brainAI(p,q));save();render();const m2=$('#msgs');m2.scrollTop=m2.scrollHeight;$('#bq')?.focus()})}
 const LOCKED={WPB:true},LOCKED_V={generate:true};
+const UAG={ALL:'Semua divisi',NRT:'Studio Narta',WPB:'WP Build'},UROLE={admin:'Admin',staff:'Staf'};
+const isSA=(id=S.user)=>{const u=USERS.find(x=>x.id===id);return!!u&&u.a==='ALL'&&u.r==='admin'};
+const otherSA=id=>USERS.some(u=>u.id!==id&&u.a==='ALL'&&u.r==='admin');
+function karyawan(){if(!isSA())return `<h1>Karyawan</h1><div class="panel lockp"><span class="lki" aria-hidden="true">${SVG(UI.lock)}</span><h2>Khusus super admin</h2><p class="muted">Masuk sebagai Dio (Semua divisi · Admin) untuk mengelola karyawan.</p></div>`;
+ const ed=USERS.find(u=>u.id===window._ue);const opt=(o,v)=>Object.entries(o).map(([k,x])=>`<option value="${k}" ${k===v?'selected':''}>${x}</option>`).join('');
+ const open=u=>S.tasks.filter(t=>t.u===u.id&&t.st!=='selesai').length;
+ return `<h1>Karyawan</h1><div class="panel"><div class="scroll"><table class="stack"><thead><tr><th>Nama</th><th>Email</th><th>Divisi</th><th>Peran</th><th>Tugas terbuka</th><th></th></tr></thead><tbody>${USERS.map(u=>`<tr><td data-l="Nama">${nm(u.n)}${u.id===S.user?' <span class="muted">(Anda)</span>':''}</td><td data-l="Email">${esc(u.e||'—')}</td><td data-l="Divisi">${UAG[u.a]||u.a}</td><td data-l="Peran">${UROLE[u.r]||u.r}</td><td data-l="Tugas terbuka">${open(u)}</td><td><div class="row"><button class="sm gh" data-ue="${u.id}">Edit</button>${u.id===S.user?'':window._ud===u.id?`<button class="sm" data-udel="${u.id}">Yakin hapus ${esc(u.n)}?</button><button class="sm gh" data-ucx="1">Batal</button>`:`<button class="sm gh" data-uask="${u.id}">Hapus</button>`}</div></td></tr>`).join('')}</tbody></table></div>
+ <p class="muted">Super admin (Semua divisi + Admin) melihat kedua divisi dan mengelola karyawan. Karyawan lain hanya melihat data divisinya.</p></div>
+ <form class="panel zone" id="emp"><h2>${ed?'Edit '+esc(ed.n):'Tambah karyawan'}</h2><div id="eerr"></div><div class="g3"><div><label for="em-n">Nama</label><input id="em-n" required maxlength="100" value="${esc(ed?.n||'')}"></div><div><label for="em-e">Email</label><input id="em-e" type="email" required maxlength="200" value="${esc(ed?.e||'')}"></div>${ed?'':'<div><label for="em-p">Password awal</label><input id="em-p" type="password" required minlength="10" autocomplete="new-password"></div>'}<div><label for="em-a">Divisi</label><select id="em-a">${opt(UAG,ed?.a||'NRT')}</select></div><div><label for="em-r">Peran</label><select id="em-r">${opt(UROLE,ed?.r||'staff')}</select></div></div>
+ <div class="row" style="margin-top:12px"><button>${ed?'Simpan':'Tambah karyawan'}</button>${ed?'<button type="button" class="gh" data-ucx="1">Batal</button>':''}</div><p class="muted">Demo: data hanya tersimpan di browser ini. Di aplikasi asli, password disimpan terenkripsi dan karyawan bisa menggantinya di menu Akun.</p></form>`}
 const locked=()=>`<h1>${VIEWS[view]}</h1><div class="panel lockp"><span class="lki" aria-hidden="true">${SVG(UI.lock)}</span><h2>Fitur terkunci</h2></div>`;
-function render(){const h=location.hash.slice(1);if(h.startsWith('klien-')){$('.app').classList.add('client');view='konten';window._ag='NRT';$('#main').innerHTML=klien(h.slice(6));return}$('.app').classList.remove('client');[view,window._ag]=route(h);nav();$('.app').classList.remove('open');$('#main').innerHTML=LOCKED[window._ag]||LOCKED_V[view]?locked():({dashboard,tugas,lead,proyek,konten,generate,performa,laporan,ai:aimap,...Object.fromEntries(SK.map(k=>[k,()=>stagePage(k)]))})[view]();const hd=$('#main h1');if(hd&&!(view==='proyek'&&sel&&P(sel)))hd.innerHTML=`<span class="pico" style="--c:${ICON[view][0]}" aria-hidden="true">${ic(view)}</span><span>${hd.innerHTML}</span>`;}
+function render(){const h=location.hash.slice(1);if(h.startsWith('klien-')){$('.app').classList.add('client');view='konten';window._ag='NRT';$('#main').innerHTML=klien(h.slice(6));return}$('.app').classList.remove('client');[view,window._ag]=route(h);nav();$('.app').classList.remove('open');$('#main').innerHTML=LOCKED[window._ag]||LOCKED_V[view]?locked():({dashboard,tugas,lead,proyek,konten,generate,performa,laporan,ai:aimap,karyawan,...Object.fromEntries(SK.map(k=>[k,()=>stagePage(k)]))})[view]();const hd=$('#main h1');if(hd&&!(view==='proyek'&&sel&&P(sel)))hd.innerHTML=`<span class="pico" style="--c:${ICON[view][0]}" aria-hidden="true">${ic(view)}</span><span>${hd.innerHTML}</span>`;}
 function go(v,s){sel=s??null;if(location.hash==='#'+v)render();else location.hash=v}
 
 document.addEventListener('click',e=>{
@@ -534,6 +547,10 @@ document.addEventListener('click',e=>{
  const t=e.target.closest('button,tr.click,a[data-open],a#back,a[data-goc],i[data-cs]');if(!t)return;const d=t.dataset;
  if(d.pf!==undefined){window._pf=d.pf;render();$('[data-pf="'+d.pf+'"]')?.focus();return}
  if(t.id==='sai'){const k=view,i=SK.indexOf(k),p=P(+$('#tp').value),x=stages(p)[i],note=$('#sin').value;return fakeAI(t,1200,()=>{x.note=note;x.ai={items:AIS[k].gen(p,note).map(([h,d])=>({h,d})),txt:AIS[k].txt?.(p)};save();render();toast('Draf AI siap')})}
+ if(d.ue){window._ue=d.ue;window._ud=null;render();return $('#em-n')?.focus()}
+ if(d.uask){window._ud=d.uask;return render()}
+ if(d.ucx){window._ud=null;window._ue=null;return render()}
+ if(d.udel){const id=d.udel;if(id===S.user)return toast('Anda tidak bisa menghapus akun sendiri');if(isSA(id)&&!otherSA(id))return toast('Harus ada minimal satu super admin');const u=USERS.find(x=>x.id===id);USERS.splice(USERS.indexOf(u),1);S.tasks.forEach(t=>{if(t.u===id)t.u=null});window._ud=null;if(window._ue===id)window._ue=null;save();render();return toast(u.n+' dihapus. Tugasnya kini tanpa PIC.')}
  if(d.bqp)return brainSend(d.bqp);
  if(d.bsv){const [i,j]=d.bsv.split(':').map(Number);const b=S.brain[+$('#bp').value];const x=b.m[i].items[j];if(!b.s.some(y=>y.h===x.h))b.s.push({h:x.h,d:x.d});save();render();return toast('Ide disimpan')}
  if(d.bdel!==undefined){S.brain[+$('#bp').value].s.splice(+d.bdel,1);save();return render()}
@@ -549,7 +566,7 @@ document.addEventListener('click',e=>{
  if(t.id==='mkp'){const b=sel;const id=S.next.pid++;S.proj.push({id,ag:b.ag,client:b.client,title:b.svc,kind:b.ag==='NRT'?'retainer':'proyek',st:'menunggu_dp',dp:false,due:addD(TODAY,45),scope:b.sum});S.leads.push({id:S.next.lid++,ag:b.ag,client:b.client,svc:b.svc,st:'deal',date:TODAY,ai:true});save();toast('Proyek dibuat');return go('proyek',id)}
  if(d.f!==undefined){window._f=d.f;return render()}
  if(t.id==='plan'){const p=P(sel);p.scope=$('#psc').value.trim();if(p.scope.length<20){$('#perr').innerHTML='<div class="err">Isi scope dulu (minimal 20 karakter) agar AI punya bahan.</div>';return}
-  return fakeAI(t,1400,()=>{const us=USERS.filter(u=>u.a===p.ag);STEPS[p.ag].forEach(([x,o],i)=>S.tasks.push({id:S.next.tid++,p:p.id,t:x,u:us[i%us.length].id,due:addD(TODAY,o),st:'todo',ai:true}));save();render();toast(STEPS[p.ag].length+' tugas draf ditambahkan. Hapus yang tidak perlu.')})}
+  return fakeAI(t,1400,()=>{const us=USERS.filter(u=>u.a===p.ag);STEPS[p.ag].forEach(([x,o],i)=>S.tasks.push({id:S.next.tid++,p:p.id,t:x,u:us.length?us[i%us.length].id:S.user,due:addD(TODAY,o),st:'todo',ai:true}));save();render();toast(STEPS[p.ag].length+' tugas draf ditambahkan. Hapus yang tidak perlu.')})}
  if(d.del){S.tasks=S.tasks.filter(x=>x.id!==+d.del);save();return render()}
  if(d.c){window._ci=+d.c;return render()}
  if(t.id==='csv'){const c=S.content.find(x=>x.id===window._ci);c.cap=$('#cap').value;c.st=$('#cst').value;if(c.pkg){c.tags=$('#ctag').value.trim();c.cta=$('#ccta').value.trim();if($('#chook')){c.hook=$('#chook').value.trim();c.scr=$('#cscr').value}c.shots=$('#cshot').value.split('\n').map(x=>x.trim()).filter(Boolean)}save();render();return toast('Konten disimpan')}
@@ -572,7 +589,7 @@ document.addEventListener('click',e=>{
   const pid=+$('#kp').value;ideas.forEach((x,i)=>S.content.push({id:S.next.cid++,p:pid,date:'2027-01-'+String(2+i*2.5|0).padStart(2,'0'),pf:'Instagram '+x[0],pil:x[1],idea:x[2],st:'draf',ai:true,cap:x[2]+'. Nantikan kabar selanjutnya, sampai jumpa di cabang kedua!'}));window._km='2027-01';window._ci=null;save();render();toast('12 draf konten Januari dibuat. Review sebelum dikirim ke klien.')})}
  if(t.id==='rgen'){const p=P(+$('#rp').value);return fakeAI(t,1500,()=>{S.reports[p.id]=mkReport(p);save();render()})}
  if(t.id==='rcp'){navigator.clipboard?.writeText($('#rbody').value).then(()=>toast('Laporan disalin')).catch(()=>toast('Browser menolak salin'));return}
- if(t.id==='reset'){S=seed();save();sel=null;render();return toast('Data contoh dikembalikan')}
+ if(t.id==='reset'){S=seed();USERS.splice(0,USERS.length,...DEF_USERS.map(u=>({...u})));save();sel=null;render();return toast('Data contoh dikembalikan')}
 });
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
  if(t.id==='usr'){S.user=t.value;save();return render()}
@@ -592,6 +609,11 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
 });
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
  if(f.id==='np'){const ag=$('#np-ag').value;const id=S.next.pid++;S.proj.push({id,ag,client:$('#np-c').value.trim(),title:$('#np-t').value.trim(),kind:'proyek',st:'draf',dp:false,due:addD(TODAY,30),scope:''});save();toast('Proyek dibuat');go('proyek',id)}
+ if(f.id==='emp'){const n=$('#em-n').value.trim(),em=$('#em-e').value.trim().toLowerCase(),a=$('#em-a').value,r=$('#em-r').value,ed=USERS.find(u=>u.id===window._ue);const er=m=>{$('#eerr').innerHTML='<div class="err">'+m+'</div>'};
+  if(!n)return er('Nama wajib diisi.');if(USERS.some(u=>u.e===em&&u!==ed))return er('Email sudah dipakai karyawan lain.');
+  if(ed){if(isSA(ed.id)&&!(a==='ALL'&&r==='admin')&&!otherSA(ed.id))return er('Harus ada minimal satu super admin (Semua divisi + Admin).');Object.assign(ed,{n,e:em,a,r});window._ue=null;save();render();return toast('Tersimpan')}
+  if($('#em-p').value.length<10)return er('Password minimal 10 karakter.');
+  USERS.push({id:'u'+Date.now().toString(36),n,e:em,a,r});save();render();return toast('Karyawan ditambahkan')}
  if(f.id==='bf')return brainSend($('#bq').value);
  if(f.id==='nt'){S.tasks.push({id:S.next.tid++,p:sel,t:$('#nt-t').value.trim(),u:S.user,due:$('#nt-d').value||addD(TODAY,7),st:'todo'});save();render()}
 });
