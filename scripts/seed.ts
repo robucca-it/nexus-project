@@ -1,5 +1,5 @@
 // Buat akun awal. Pemakaian:
-//   SEED_USERS="Dio:dio@contoh.id:ALL:admin,Devina:devina@contoh.id:NRT:staff" npm run seed
+//   SEED_USERS="Nama:email@domain:ALL:admin,Nama2:email2@domain:NRT:staff" npm run seed
 // Password acak dicetak sekali ke terminal; minta tiap orang menggantinya (fitur ganti password belum ada di MVP).
 import crypto from "node:crypto";
 import { openDb } from "../lib/db.ts";
@@ -7,7 +7,7 @@ import { hashPassword } from "../lib/password.ts";
 
 const spec = process.env.SEED_USERS;
 if (!spec) {
-  console.error('Isi SEED_USERS, mis. SEED_USERS="Dio:dio@contoh.id:ALL:admin"');
+  console.error('Isi SEED_USERS, mis. SEED_USERS="Nama:email@domain:ALL:admin"');
   process.exit(1);
 }
 const db = openDb(process.env.DATABASE_PATH ?? "./data/narta-ops.db");
