@@ -36,6 +36,8 @@ Aplikasi memakai SQLite, jadi butuh **disk persisten**: VPS kecil, Railway, atau
 npm run build && npm start   # set env yang sama dengan .env.local
 ```
 
+Jalankan di belakang reverse proxy HTTPS (Railway, Fly, atau nginx) yang mengisi `X-Forwarded-For`: batas percobaan login per IP memakai header ini. Batas per email tetap berlaku tanpa proxy.
+
 Backup harian file `DATABASE_PATH` (dan file `-wal`).
 
 ## Struktur
