@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
+import { scopeOf } from "@/lib/access";
 import { db } from "@/lib/db";
 import { addDays, todayWIB } from "@/lib/util";
 import { AgencyTag } from "@/lib/ui/Flash";
@@ -11,15 +12,16 @@ export default async function Dashboard() {
   const today = todayWIB();
   const week = addDays(today, 7);
   const conn = db();
+  const s = scopeOf(user);
 
   const overdue = conn
     .prepare(
       `SELECT t.id, t.title, t.due_date, p.id AS pid, p.code, p.agency, u.name AS assignee
        FROM tasks t JOIN projects p ON p.id=t.project_id LEFT JOIN users u ON u.id=t.assignee_id
-       WHERE t.status!='selesai' AND t.due_date < ? AND p.status NOT IN ('batal','selesai','ditahan')
+       WHERE t.status!='selesai' AND t.due_date < ? AND p.status NOT IN ('batal','selesai','ditahan') AND (? IS NULL OR p.agency=?)
        ORDER BY t.due_date LIMIT 50`,
     )
-    .all(today) as { id: number; title: string; due_date: string; pid: number; code: string; agency: string; assignee: string | null }[];
+    .all(today, s, s) as { id: number; title: string; due_date: string; pid: number; code: string; agency: string; assignee: string | null }[];
   const mineThisWeek = conn
     .prepare(
       `SELECT COUNT(*) FROM tasks WHERE assignee_id=? AND status!='selesai' AND due_date BETWEEN ? AND ?`,
@@ -29,18 +31,18 @@ export default async function Dashboard() {
   const waitingDp = conn
     .prepare(
       `SELECT p.id, p.code, p.title, p.agency, c.name AS client FROM projects p JOIN clients c ON c.id=p.client_id
-       WHERE p.dp_received=0 AND p.status IN ('draf','menunggu_dp','berjalan') ORDER BY p.created_at`,
+       WHERE p.dp_received=0 AND p.status IN ('draf','menunggu_dp','berjalan') AND (? IS NULL OR p.agency=?) ORDER BY p.created_at`,
     )
-    .all() as { id: number; code: string; title: string; agency: string; client: string }[];
+    .all(s, s) as { id: number; code: string; title: string; agency: string; client: string }[];
   const newLeads = conn
-    .prepare("SELECT id, client_name, agency, created_at FROM leads WHERE status='baru' ORDER BY created_at")
-    .all() as { id: number; client_name: string; agency: string | null; created_at: string }[];
+    .prepare("SELECT id, client_name, agency, created_at FROM leads WHERE status='baru' AND (? IS NULL OR agency IS NULL OR agency=?) ORDER BY created_at")
+    .all(s, s) as { id: number; client_name: string; agency: string | null; created_at: string }[];
   const contentReview = conn
     .prepare(
       `SELECT ci.publish_date, ci.idea, p.id AS pid, p.code FROM content_items ci JOIN projects p ON p.id=ci.project_id
-       WHERE ci.status IN ('draf','review_klien','revisi') AND ci.publish_date BETWEEN ? AND ? ORDER BY ci.publish_date LIMIT 30`,
+       WHERE ci.status IN ('draf','review_klien','revisi') AND ci.publish_date BETWEEN ? AND ? AND (? IS NULL OR p.agency=?) ORDER BY ci.publish_date LIMIT 30`,
     )
-    .all(today, week) as { publish_date: string; idea: string; pid: number; code: string }[];
+    .all(today, week, s, s) as { publish_date: string; idea: string; pid: number; code: string }[];
 
   return (
     <>

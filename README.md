@@ -4,10 +4,6 @@ Sistem operasional internal untuk Studio Narta (NRT) dan WP Build (WPB): lead da
 
 Scope, peta AI, dan pertanyaan terbuka: [docs/SCOPE.md](docs/SCOPE.md).
 
-## Dashboard demo (GitHub Pages)
-
-`docs/index.html` adalah dashboard demo statis (satu file, tanpa server) bergaya studionarta.com, dengan data contoh fiktif dan hasil AI yang disimulasikan. Untuk menayangkan: Settings → Pages → Source: *Deploy from a branch* → branch `main`, folder `/docs`. Halaman ini publik: jangan masukkan data klien asli ke dalamnya.
-
 ## Menjalankan lokal
 
 Butuh Node.js 22+.
@@ -39,6 +35,8 @@ Aplikasi memakai SQLite, jadi butuh **disk persisten**: VPS kecil, Railway, atau
 ```bash
 npm run build && npm start   # set env yang sama dengan .env.local
 ```
+
+Jalankan di belakang reverse proxy HTTPS (Railway, Fly, atau nginx) yang mengisi `X-Forwarded-For`: batas percobaan login per IP memakai header ini. Batas per email tetap berlaku tanpa proxy.
 
 Backup harian file `DATABASE_PATH` (dan file `-wal`).
 

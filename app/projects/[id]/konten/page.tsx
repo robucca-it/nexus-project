@@ -2,6 +2,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
 import { CONTENT_STATUSES, isKey } from "@/lib/config";
 import { parseCaptionAlts, parsePillars, revisionCounts, revisionState } from "@/lib/content";
@@ -25,14 +26,14 @@ type Feedback = { content_id: number; kind: string; author: string | null; body:
 const isVideo = (platform: string) => /reels|tiktok/i.test(platform);
 
 export default async function KontenPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
-  await requireUser();
+  const user = await requireUser();
   const { id } = await params;
   const sp = await searchParams;
   const conn = db();
   const p = conn
     .prepare("SELECT p.id, p.code, p.agency, p.title, p.revision_limit, c.name AS client FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.id=?")
     .get(Number(id)) as Project | undefined;
-  if (!p || p.agency !== "NRT") notFound();
+  if (!p || p.agency !== "NRT" || !canAccess(user, p.agency)) notFound();
 
   const m = typeof sp.m === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.m) ? sp.m : todayWIB().slice(0, 7);
   const openId = typeof sp.open === "string" ? Number(sp.open) : null;
@@ -184,6 +185,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
                   {!c.revision_todo && <input type="hidden" name="revision_todo" value="" />}
                   <div className="row" style={{ marginTop: 10 }}>
                     <input type="date" name="publish_date" defaultValue={c.publish_date} style={{ width: 160 }} aria-label="Tanggal terbit" />
+                    <input type="hidden" name="status_seen" value={c.status} />
                     <select name="status" defaultValue={c.status} style={{ width: 170 }} aria-label="Status">
                       {Object.entries(CONTENT_STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                     </select>

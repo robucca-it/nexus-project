@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { formatProjectCode, nextSeq, parseProjectCode } from "../lib/codes.ts";
-import { hashPassword, signSession, verifyPassword, verifySession } from "../lib/password.ts";
+import { DUMMY_HASH, hashPassword, signSession, verifyPassword, verifySession } from "../lib/password.ts";
+import { FailLimiter } from "../lib/ratelimit.ts";
 import { addDays, dateInMonth, isIsoDate, todayWIB } from "../lib/util.ts";
 import { openDb, createProject } from "../lib/db.ts";
 
@@ -27,10 +28,12 @@ test("createProject: nomor urut terpisah per agency, tidak bentrok", () => {
   assert.throws(() => db.prepare("INSERT INTO projects (code, agency, client_id, title, kind) VALUES ('NRT-2026-001','NRT',?,'x','proyek')").run(c));
 });
 
-test("password dan sesi", () => {
+test("password dan sesi", async () => {
   const h = hashPassword("rahasia-panjang");
-  assert.ok(verifyPassword("rahasia-panjang", h));
-  assert.ok(!verifyPassword("salah-password", h));
+  assert.ok(await verifyPassword("rahasia-panjang", h));
+  assert.ok(!(await verifyPassword("salah-password", h)));
+  assert.ok(!(await verifyPassword("rahasia-panjang", DUMMY_HASH)), "hash pengganti tidak cocok dengan apa pun");
+  assert.ok(!(await verifyPassword("rahasia-panjang", "rusak")));
   assert.throws(() => hashPassword("pendek"));
   const secret = "x".repeat(32);
   const now = 1_800_000_000_000;
@@ -48,4 +51,20 @@ test("tanggal", () => {
   assert.ok(isIsoDate("2026-12-11"));
   assert.ok(!isIsoDate("2026-02-30"));
   assert.equal(todayWIB(new Date("2026-12-10T18:30:00Z")), "2026-12-11");
+});
+
+test("batas gagal login: blokir setelah batas, pulih setelah jendela, reset saat berhasil, memori terbatas", () => {
+  const lim = new FailLimiter(3, 1000, 5);
+  const t = 1_000_000;
+  for (let i = 0; i < 2; i++) lim.fail("a", t);
+  assert.equal(lim.blocked("a", t), false, "belum mencapai batas");
+  lim.fail("a", t);
+  assert.equal(lim.blocked("a", t + 999), true, "diblokir dalam jendela");
+  assert.equal(lim.blocked("b", t), false, "kunci lain tidak terpengaruh");
+  assert.equal(lim.blocked("a", t + 1000), false, "pulih setelah jendela");
+  lim.fail("c", t); lim.fail("c", t); lim.fail("c", t);
+  lim.reset("c");
+  assert.equal(lim.blocked("c", t), false, "reset setelah login berhasil");
+  for (let i = 0; i < 50; i++) lim.fail(`x${i}`, t);
+  assert.ok(lim.size <= 5, "jumlah kunci dibatasi");
 });

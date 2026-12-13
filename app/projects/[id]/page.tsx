@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
 import { CONTENT_STATUSES, PROJECT_KINDS, PROJECT_STATUSES, TASK_STATUSES } from "@/lib/config";
 import { todayWIB } from "@/lib/util";
@@ -16,14 +17,15 @@ type Project = {
 };
 
 export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
-  await requireUser();
+  const user = await requireUser();
   const { id } = await params;
   const conn = db();
   const p = conn
     .prepare("SELECT p.*, c.name AS client FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.id=?")
     .get(Number(id)) as Project | undefined;
-  if (!p) notFound();
-  const users = conn.prepare("SELECT id, name FROM users ORDER BY name").all() as { id: number; name: string }[];
+  if (!p || !canAccess(user, p.agency)) notFound();
+  // PIC hanya dari divisi proyek ini atau super admin.
+  const users = conn.prepare("SELECT id, name FROM users WHERE agency IN (?, 'ALL') ORDER BY name").all(p.agency) as { id: number; name: string }[];
   const tasks = conn
     .prepare("SELECT * FROM tasks WHERE project_id=? ORDER BY status='selesai', due_date IS NULL, due_date, id")
     .all(p.id) as { id: number; title: string; status: string; assignee_id: number | null; due_date: string | null; ai_generated: number }[];

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import "./globals.css";
-import { currentUser } from "@/lib/auth";
+import { currentUser, isSuperAdmin } from "@/lib/auth";
 import { logout } from "./actions";
 import { Icon, type IconName } from "@/lib/ui/Icon";
 import { ThemeToggle, themeInitScript } from "@/lib/ui/ThemeToggle";
@@ -31,9 +31,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {NAV.map(([href, label, icon, color]) => (
                 <Link key={href} href={href} style={{ "--c": color } as React.CSSProperties}><Icon name={icon} />{label}</Link>
               ))}
+              {isSuperAdmin(user) && (
+                <>
+                  <div className="sec">Admin</div>
+                  <Link href="/karyawan" style={{ "--c": "#af52de" } as React.CSSProperties}><Icon name="people" />Karyawan</Link>
+                </>
+              )}
               <div className="who">
                 <span className="logo" aria-hidden="true">{user.name.slice(0, 1).toUpperCase()}</span>
-                <div><b>{user.name}</b><span>{user.agency === "ALL" ? "Semua agency" : user.agency}</span></div>
+                <Link href="/akun" className="me" title="Akun dan ganti password"><b>{user.name}</b><span>{user.agency === "ALL" ? "Semua agency" : user.agency}</span></Link>
                 <ThemeToggle />
                 <form action={logout}>
                   <button className="small ghost">Keluar</button>

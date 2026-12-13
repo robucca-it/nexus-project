@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
+import { scopeOf } from "@/lib/access";
 import { db } from "@/lib/db";
 import { TASK_STATUSES } from "@/lib/config";
 import { todayWIB } from "@/lib/util";
@@ -13,10 +14,10 @@ export default async function MyTasks() {
     .prepare(
       `SELECT t.id, t.title, t.status, t.due_date, t.assignee_id, p.id AS pid, p.code, p.agency
        FROM tasks t JOIN projects p ON p.id=t.project_id
-       WHERE t.assignee_id=? AND t.status!='selesai' AND p.status NOT IN ('batal','selesai')
+       WHERE t.assignee_id=? AND t.status!='selesai' AND p.status NOT IN ('batal','selesai') AND (? IS NULL OR p.agency=?)
        ORDER BY t.due_date IS NULL, t.due_date`,
     )
-    .all(user.id) as { id: number; title: string; status: string; due_date: string | null; assignee_id: number; pid: number; code: string; agency: string }[];
+    .all(user.id, scopeOf(user), scopeOf(user)) as { id: number; title: string; status: string; due_date: string | null; assignee_id: number; pid: number; code: string; agency: string }[];
   return (
     <>
       <h1>Tugas saya</h1>

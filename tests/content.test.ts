@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { openDb, createProject } from "../lib/db.ts";
 import {
   cleanPillars, findActiveLink, isTokenShape, newReviewToken, normalizeHashtags, parseCaptionAlts, parsePillars,
-  recordClientDecision, revisionCounts, revisionState,
+  recordClientDecision, revisionCounts, revisionState, saveContentEdit,
 } from "../lib/content.ts";
 
 function setup() {
@@ -93,4 +93,21 @@ test("migrasi: kolom baru ditambahkan ke DB lama, aman dijalankan ulang", async 
   const cols = (db.prepare("PRAGMA table_info(content_items)").all() as { name: string }[]).map((c) => c.name);
   for (const c of ["hook", "script", "caption_alts", "hashtags", "cta", "shot_list", "package_ai", "revision_todo"]) assert.ok(cols.includes(c), c);
   assert.equal((db.prepare("SELECT package_ai FROM content_items").get() as { package_ai: number }).package_ai, 0);
+});
+
+test("suntingan tim dari form lama tidak menimpa keputusan klien", () => {
+  const { db, p, add, token, now } = setup();
+  const id = add(p.id, "2026-12-05", "review_klien");
+  const edit = { id, caption: "caption baru", publishDate: null, hook: null, script: null, hashtags: null, cta: null, shotList: null, revisionTodo: null };
+  // Tim membuka form saat status review_klien, lalu klien menyetujui.
+  recordClientDecision(db, { token, contentId: id, decision: "setuju", author: null, body: null, now });
+  // Tim menyimpan caption tanpa mengubah status: isi tersimpan, status klien dipertahankan, bukan konflik.
+  assert.deepEqual(saveContentEdit(db, { ...edit, seenStatus: "review_klien", status: "review_klien" }), { found: true, status: "disetujui", conflict: false });
+  const row = db.prepare("SELECT status, caption FROM content_items WHERE id=?").get(id) as { status: string; caption: string };
+  assert.deepEqual(row, { status: "disetujui", caption: "caption baru" });
+  // Tim mencoba mengubah status dari form lama: ditolak sebagai konflik.
+  assert.deepEqual(saveContentEdit(db, { ...edit, seenStatus: "review_klien", status: "terbit" }), { found: true, status: "disetujui", conflict: true });
+  // Dari form terbaru, perubahan status berlaku.
+  assert.deepEqual(saveContentEdit(db, { ...edit, seenStatus: "disetujui", status: "terbit" }), { found: true, status: "terbit", conflict: false });
+  assert.deepEqual(saveContentEdit(db, { ...edit, id: 99999, seenStatus: "draf", status: "draf" }), { found: false });
 });

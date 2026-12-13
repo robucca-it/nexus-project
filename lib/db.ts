@@ -29,6 +29,8 @@ const ADDED_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["content_items", "shot_list", "TEXT"],
   ["content_items", "package_ai", "INTEGER NOT NULL DEFAULT 0"],
   ["content_items", "revision_todo", "TEXT"],
+  // Sesi yang dibuat sebelum waktu ini (detik epoch) ditolak: diisi saat password diganti.
+  ["users", "sessions_valid_after", "INTEGER NOT NULL DEFAULT 0"],
 ];
 
 function migrate(conn: DB) {
