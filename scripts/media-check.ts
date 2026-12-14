@@ -5,7 +5,7 @@
 //   Lokal : node --env-file=.env.local --experimental-strip-types scripts/media-check.ts
 //   Server: dijalankan oleh deploy/setup-media.sh, atau manual dari /opt/narta/app:
 //           runuser -u narta -- node --env-file=/etc/narta.env --experimental-strip-types scripts/media-check.ts
-import { inputFor, MEDIA_MODELS } from "../lib/media.ts";
+import { inputFor, OFFERED_MODELS } from "../lib/media.ts";
 import { createFalProvider, falConfigFromEnv } from "../lib/mediaProvider.ts";
 
 const cfg = falConfigFromEnv();
@@ -15,7 +15,7 @@ if (!cfg) {
 }
 const provider = createFalProvider(cfg);
 let ok = 0;
-for (const m of MEDIA_MODELS) {
+for (const m of OFFERED_MODELS) {
   // Gambar acuan contoh hanya untuk membentuk permintaan harga; tidak ada yang diproses.
   const input = inputFor(m, "uji harga", { ratio: m.ratios?.[0], duration: m.durations?.[0] }, m.source ? "https://example.com/acuan.png" : null);
   try {
@@ -30,5 +30,5 @@ if (ok === 0) {
   console.error("\nTidak ada jenis hasil yang bisa ditanyakan harganya. Periksa kunci dan saldo akun penyedia.");
   process.exit(1);
 }
-if (ok < MEDIA_MODELS.length) console.log("\nSebagian jenis gagal ditanyakan harganya: jenis itu akan menolak permintaan di aplikasi sampai diperbaiki.");
+if (ok < OFFERED_MODELS.length) console.log("\nSebagian jenis gagal ditanyakan harganya: jenis itu akan menolak permintaan di aplikasi sampai diperbaiki.");
 else console.log("\nSemua jenis hasil siap dipakai.");
