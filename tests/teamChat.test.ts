@@ -83,6 +83,15 @@ test("chat tim: semua proyek aktif yang boleh dilihat tampil di daftar, tanpa me
   assert.equal(keys(boss).length, 4);
 });
 
+test("chat tim: pesan membawa foto profil pengirim bila ada", () => {
+  const { db, wira, nadia, boss } = seed();
+  db.prepare("UPDATE users SET avatar='v7' WHERE id=?").run(wira.id);
+  const all = openRoom(db, boss, "all")!;
+  sendTeamMessage(db, wira.id, all, "pakai foto");
+  sendTeamMessage(db, nadia.id, all, "tanpa foto");
+  assert.deepEqual(roomMessages(db, boss.id, all).map((m) => [m.author, m.photo]), [["Wira", `/avatar/${wira.id}?v=v7`], ["Nadia", null]]);
+});
+
 test("chat tim: pesan proyek ikut terhapus bersama proyeknya; pesan akun terhapus tetap ada", () => {
   const { db, wira, boss, wpbProject } = seed();
   sendTeamMessage(db, wira.id, openRoom(db, wira, `p${wpbProject}`)!, "catatan proyek");

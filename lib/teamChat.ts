@@ -4,13 +4,14 @@
 // Tidak bergantung pada Next.js supaya bisa diuji langsung.
 import type { DB } from "./db.ts";
 import type { Viewer } from "./access.ts";
+import { avatarUrl } from "./avatars.ts";
 
 export const MAX_TEAM_MESSAGE = 4000;
 const PAGE = 100;
 
 export type RoomKey = string;
 export type Room = { key: RoomKey; label: string; sub: string; scope: "all" | "NRT" | "WPB" | "project"; projectId: number | null };
-export type TeamMessage = { id: number; author: string | null; mine: boolean; body: string; day: string; time: string };
+export type TeamMessage = { id: number; author: string | null; photo: string | null; mine: boolean; body: string; day: string; time: string };
 export type RoomSummary = Room & { unread: number; lastAt: string | null };
 
 type Who = Viewer & { id: number };
@@ -38,13 +39,13 @@ export function openRoom(conn: DB, u: Viewer, key: unknown): Room | null {
   return { key, label: p.title, sub: `Proyek ${p.code}`, scope: "project", projectId: p.id };
 }
 
-const MSG_SQL = `SELECT m.id, m.user_id, u.name AS author, m.body,
+const MSG_SQL = `SELECT m.id, m.user_id, u.name AS author, u.avatar, m.body,
     strftime('%Y-%m-%d', m.created_at, '+7 hours') AS day, strftime('%H:%M', m.created_at, '+7 hours') AS time
   FROM team_messages m LEFT JOIN users u ON u.id=m.user_id
   WHERE m.scope=? AND m.project_id IS ?`;
 
-type Row = { id: number; user_id: number | null; author: string | null; body: string; day: string; time: string };
-const shape = (me: number) => (r: Row): TeamMessage => ({ id: r.id, author: r.author, mine: r.user_id === me, body: r.body, day: r.day, time: r.time });
+type Row = { id: number; user_id: number | null; author: string | null; avatar: string | null; body: string; day: string; time: string };
+const shape = (me: number) => (r: Row): TeamMessage => ({ id: r.id, author: r.author, photo: avatarUrl(r.user_id, r.avatar), mine: r.user_id === me, body: r.body, day: r.day, time: r.time });
 
 /** Pesan terbaru (maks 100), urut lama ke baru; atau, dengan `after`, hanya yang lebih baru dari id itu. */
 export function roomMessages(conn: DB, me: number, room: Room, after?: number): TeamMessage[] {

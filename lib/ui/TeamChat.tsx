@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Avatar } from "./Avatar";
 import { Icon } from "./Icon";
 import type { TeamMessage } from "../teamChat";
 
@@ -84,9 +85,12 @@ export function TeamChat({ room, roomLabel, initial, maxChars }: { room: string;
           prevDay = m.day;
           return [
             sep,
-            <div key={m.id} className={`msg ${m.mine ? "user" : "assistant"}`}>
-              <span className="who">{m.mine ? "Anda" : m.author ?? "Akun terhapus"}<span className="num"> · {m.time}</span></span>
-              <div className="body">{m.body}</div>
+            <div key={m.id} className={`msg tmsg ${m.mine ? "user" : "assistant"}`}>
+              <Avatar name={m.author ?? "?"} photo={m.photo} />
+              <div className="mc">
+                <span className="who">{m.mine ? "Anda" : m.author ?? "Akun terhapus"}<span className="num"> · {m.time}</span></span>
+                <div className="body">{m.body}</div>
+              </div>
             </div>,
           ];
         })}
