@@ -151,6 +151,15 @@ Tombol **Anggaran** di halaman proyek WP Build membuka dua tab: RAB dan Pembelia
 
 Yang belum ada karena belum ada bahannya dari klien: pajak, jasa, dan pembulatan pada total (templat RAB belum diterima); alur dan status pembelian yang sebenarnya (empat status sekarang, di `lib/config.ts`, masih sementara). Urutan baris mengikuti urutan dibuat dan belum bisa dipindah.
 
+## Moodboard (WP Build)
+
+Tombol **Moodboard** di halaman proyek WP Build membuka papan referensi proyek itu.
+
+- **Gambar referensi** adalah berkas proyek biasa yang ditandai untuk moodboard (JPG, PNG, WebP, GIF), jadi butuh penyimpanan berkas aktif dan ikut tampil di panel Berkas. Menghapus gambar dari moodboard menghapus berkasnya.
+- **Catatan dan tautan**: judul, catatan, dan tautan opsional. Tautan hanya boleh `http://` atau `https://` (diperiksa di server; kolom URL di browser meloloskan skema lain) dan dibuka di tab baru tanpa referrer. Aplikasi tidak mengambil isi atau gambar dari tautan itu.
+- **Usulkan arah konsep** meminta AI menulis 3 arah konsep dari scope proyek (suasana, material, warna, kata kunci pencarian referensi) sebagai catatan berlabel AI. Ini bahan diskusi: AI tidak membuat gambar di sini (render AI ada di fase berikutnya) dan diminta tidak menyebut harga.
+- Akses sama dengan tugas: anggota WP Build dan super admin.
+
 ## Struktur
 
 - `lib/config.ts`: semua daftar status (placeholder sampai dokumen konteks diterima).
@@ -162,6 +171,7 @@ Yang belum ada karena belum ada bahannya dari klien: pajak, jasa, dan pembulatan
 - `lib/briefFiles.ts`, `app/leads/ekstrak`, `lib/ui/LeadAiForm.tsx`: lead dari chat, PDF, atau gambar lewat AI.
 - `lib/assistant.ts`, `app/projects/[id]/asisten`: Asisten AI per proyek (percakapan tersimpan per proyek, jawaban mengalir). Memanggil AI lewat `streamChat()` di `lib/ai.ts`, jadi ikut pagu dan tercatat di `ai_logs`.
 - `lib/budget.ts`, `app/projects/[id]/anggaran`: RAB dan pembelian WP Build (hitungan bilangan bulat, validasi angka, draf AI tanpa angka, lembar cetak).
+- `lib/moodboard.ts`, `app/projects/[id]/moodboard`: moodboard WP Build (gambar = berkas proyek bertanda `board`, catatan dan tautan, arah konsep dari AI).
 - `lib/backup.ts`, `instrumentation.ts`, `scripts/db-backup.ts`: backup harian database ke object storage dan pemulihannya.
 - `lib/content.ts`: logika alur konten (pilar, hashtag, hitung revisi, link pratinjau klien, keputusan klien).
 - `app/review/`: halaman pratinjau untuk klien, satu-satunya halaman tanpa login. Aksesnya lewat token acak 128-bit yang kedaluwarsa (14 hari) dan bisa dicabut.

@@ -29,6 +29,8 @@ const UploadInput = z.object({
   size: z.number(),
   // Diisi bila berkas dilampirkan ke satu butir konten proyek itu.
   contentId: z.number().int().positive().nullable().optional(),
+  // true bila gambar diunggah dari halaman moodboard proyek itu.
+  board: z.boolean().optional(),
 });
 const idOf = (v: unknown): number | null => (typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? v : null);
 
@@ -73,12 +75,14 @@ export async function deleteFile(fd: FormData) {
   const id = intOrNull(fd, "id");
   if (!canTouch(conn, user, "file", id)) redirect("/projects");
   const f = conn
-    .prepare("SELECT f.project_id, f.content_id, c.publish_date FROM files f LEFT JOIN content_items c ON c.id=f.content_id WHERE f.id=?")
-    .get(id) as { project_id: number; content_id: number | null; publish_date: string | null };
+    .prepare("SELECT f.project_id, f.content_id, f.board, c.publish_date FROM files f LEFT JOIN content_items c ON c.id=f.content_id WHERE f.id=?")
+    .get(id) as { project_id: number; content_id: number | null; board: number; publish_date: string | null };
   // Dihapus dari halaman konten: kembali ke butir kontennya, bukan ke panel Berkas proyek.
   const fromContent = fd.get("from") === "konten" && f.content_id !== null && f.publish_date !== null;
-  const back = fromContent ? `/projects/${f.project_id}/konten?m=${f.publish_date!.slice(0, 7)}&open=${f.content_id}` : `/projects/${f.project_id}`;
-  const hash = fromContent ? `#c${f.content_id}` : "#berkas";
+  // Dihapus dari moodboard: kembali ke moodboard.
+  const fromBoard = fd.get("from") === "moodboard" && f.board === 1;
+  const back = fromContent ? `/projects/${f.project_id}/konten?m=${f.publish_date!.slice(0, 7)}&open=${f.content_id}` : fromBoard ? `/projects/${f.project_id}/moodboard` : `/projects/${f.project_id}`;
+  const hash = fromContent ? `#c${f.content_id}` : fromBoard ? "" : "#berkas";
   const flash = (kind: "ok" | "err", msg: string) => `${back}${back.includes("?") ? "&" : "?"}${kind}=${encodeURIComponent(msg)}${hash}`;
   const store = objectStore();
   let error: string | null = store ? null : OFF;

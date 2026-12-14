@@ -552,3 +552,19 @@ details.pitem.off > summary b, details.pitem.off > summary .num { color: var(--m
   .sheet-t tr { break-inside: avoid; } .sheet-t tr.sec { break-after: avoid; }
   .sheet-t tr.sec th { background: #f0f0f2; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* Moodboard: gambar dalam kolom bertinggi bebas, catatan sebagai kartu. */
+.mb-grid { list-style: none; margin: 16px 0 0; padding: 0; columns: 4 220px; column-gap: 12px; }
+.mb-grid li { position: relative; break-inside: avoid; margin: 0 0 12px; border-radius: 12px; overflow: hidden; background: var(--fill); }
+.mb-grid img { display: block; width: 100%; height: auto; min-height: 80px; }
+.mb-grid form { position: absolute; top: 6px; right: 6px; }
+.mb-grid button.ib.danger { background: light-dark(rgba(255,255,255,.88), rgba(28,28,30,.82)); color: var(--ink); }
+.mb-add { padding-bottom: 18px; margin-bottom: 4px; border-bottom: 1px solid var(--line); } .mb-add .grid2 label { margin-top: 0; }
+.mb-add textarea { min-height: 72px; }
+.mb-notes { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.mb-notes li { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 12px; background: var(--well); font-size: 14px; min-width: 0; }
+.mb-nh { display: flex; align-items: center; gap: 8px; } .mb-nh b { flex: 1; min-width: 0; font-size: 15px; overflow-wrap: anywhere; } .mb-nh form { margin: -6px -8px -6px 0; }
+.mb-notes p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.mb-notes a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-notes .muted { font-size: 12px; }
+@media (max-width: 860px) { .mb-grid { columns: 2 140px; } .mb-grid button.ib, .mb-nh button.ib { width: 44px; min-height: 44px; } }

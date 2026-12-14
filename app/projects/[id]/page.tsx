@@ -58,6 +58,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     <>
       <PageHeader back={{ href: "/projects", label: "Proyek" }} title={p.title}
         sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>}>
+        {p.agency === "WPB" && <Link className="btn ghost small" href={`/projects/${p.id}/moodboard`}>Moodboard</Link>}
         {p.agency === "WPB" && <Link className="btn ghost small" href={`/projects/${p.id}/anggaran`}>Anggaran</Link>}
         <Link className="btn ghost small" href={`/projects/${p.id}/asisten`}><Icon name="sparkle" />Asisten AI</Link>
       </PageHeader>
@@ -154,7 +155,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
             <tbody>
               {files.rows.map((f) => (
                 <tr key={f.id}>
-                  <td className="pri fname"><a href={`/files/${f.id}`}>{f.name}</a>{f.content_id !== null && <> <span className="tag" title="Dilampirkan ke satu butir konten">lampiran konten</span></>}</td>
+                  <td className="pri fname"><a href={`/files/${f.id}`}>{f.name}</a>{f.content_id !== null && <> <span className="tag" title="Dilampirkan ke satu butir konten">lampiran konten</span></>}{f.board === 1 && <> <span className="tag" title="Tampil di moodboard proyek">moodboard</span></>}</td>
                   <td data-l="Ukuran" className="num">{fmtBytes(f.size_bytes)}</td>
                   <td data-l="Diunggah oleh">{f.uploader ?? <span className="muted">-</span>}</td>
                   <td data-l="Tanggal" className="num">{fmtDate(f.uploaded_on, true)}</td>

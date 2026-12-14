@@ -256,3 +256,17 @@ CREATE TABLE IF NOT EXISTS purchases (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS purchases_project_idx ON purchases(project_id);
+
+-- Moodboard proyek (WP Build): catatan dan tautan referensi. Gambar referensinya adalah berkas
+-- proyek dengan files.board = 1, jadi tidak ada salinan kedua di sini.
+CREATE TABLE IF NOT EXISTS moodboard_notes (
+  id INTEGER PRIMARY KEY,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  body TEXT,
+  url TEXT,
+  ai_generated INTEGER NOT NULL DEFAULT 0,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS moodboard_notes_project_idx ON moodboard_notes(project_id);

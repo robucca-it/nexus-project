@@ -412,3 +412,29 @@ Jangan menulis harga, jumlah, volume, atau nama toko, termasuk di dalam spesifik
 ${budgetInput(p)}`,
   );
 }
+
+// 6) Moodboard WP Build: beberapa arah konsep sebagai bahan diskusi (teks saja).
+export const ConceptSchema = z.object({
+  directions: z
+    .array(
+      z.object({
+        name: z.string().describe("Nama arah konsep, 2-4 kata"),
+        mood: z.string().describe("Suasana dan karakter ruang yang dituju, 2-3 kalimat"),
+        materials: z.array(z.string()).describe("3-6 material utama"),
+        colors: z.array(z.string()).describe("3-5 nama warna, mis. terakota, krem hangat"),
+        keywords: z.array(z.string()).describe("3-6 kata kunci pencarian gambar referensi, boleh bahasa Inggris"),
+      }),
+    )
+    .describe("3 arah konsep yang jelas berbeda satu sama lain"),
+});
+export function draftConcepts(p: { title: string; scope: string }, userId: number) {
+  return structured(
+    "concept_directions",
+    userId,
+    ConceptSchema,
+    `Usulkan 3 arah konsep desain yang berbeda untuk proyek WP Build (desain bangunan) berikut, sebagai bahan diskusi moodboard tim.
+Berangkat hanya dari scope. Jangan menyebut harga atau biaya, jangan menyebut merek, dan jangan mengarang fakta tentang klien atau lokasi.
+${budgetInput(p)}`,
+    "medium",
+  );
+}

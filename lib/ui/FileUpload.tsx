@@ -35,9 +35,10 @@ async function confirm(id: number) {
 // server, kirim berkas ke URL itu (dengan progres), lalu minta server memeriksa hasilnya.
 // Berkas diproses satu per satu supaya progres jelas dan koneksi lambat tidak terbagi.
 // `latestId` = id berkas terbaru di daftar dari server; saat berubah, baris "Selesai" dibersihkan.
-// `contentId` melampirkan berkas ke satu butir konten; `label` dan `hint` mengganti teks tombol dan keterangannya.
-export function FileUpload({ projectId, maxBytes, latestId, contentId, label, hint, accept }: {
-  projectId: number; maxBytes: number; latestId: number; contentId?: number; label?: string; hint?: string; accept?: string;
+// `contentId` melampirkan berkas ke satu butir konten; `board` menaruhnya di moodboard proyek;
+// `label` dan `hint` mengganti teks tombol dan keterangannya.
+export function FileUpload({ projectId, maxBytes, latestId, contentId, board, label, hint, accept }: {
+  projectId: number; maxBytes: number; latestId: number; contentId?: number; board?: boolean; label?: string; hint?: string; accept?: string;
 }) {
   const router = useRouter();
   const [items, setItems] = useState<Item[]>([]);
@@ -92,7 +93,7 @@ export function FileUpload({ projectId, maxBytes, latestId, contentId, label, hi
     if (file.size > maxBytes) throw new UploadError(`Berkas terlalu besar (maks ${fmtBytes(maxBytes)}).`);
     active.current = { key, xhr: null };
     patch(key, { state: "unggah" });
-    const r = await requestUpload({ projectId, name: file.name, mime: file.type, size: file.size, contentId: contentId ?? null });
+    const r = await requestUpload({ projectId, name: file.name, mime: file.type, size: file.size, contentId: contentId ?? null, board: board === true });
     if (!r.ok) throw new UploadError(r.error);
     if (active.current?.key !== key) throw new UploadError("Dibatalkan.");
     await put(key, r.put, file);
