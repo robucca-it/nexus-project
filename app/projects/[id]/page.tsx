@@ -51,21 +51,37 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       .all(p.id, thisMonth) as { status: string; n: number }[]).map((r) => [r.status, r.n]),
   ) as Record<string, number>;
 
+  const base = `/projects/${p.id}`;
+  const mods: { href: string; label: string; note: string; ai?: boolean }[] = [
+    ...(p.agency === "WPB" ? [
+      { href: `${base}/gambar`, label: "Review gambar", note: "Versi gambar kerja, catatan tim, dan persetujuan klien lewat link." },
+      { href: `${base}/moodboard`, label: "Moodboard", note: "Gambar referensi, catatan, tautan, dan arah konsep dari AI." },
+      { href: `${base}/model`, label: "Model 3D", note: "Model GLB yang bisa diputar di browser, dengan ringkasan ukurannya." },
+      { href: `${base}/tur`, label: "Tur 360", note: "Panorama per ruang dan satu link tur untuk klien." },
+      { href: `${base}/anggaran`, label: "Anggaran", note: "RAB dan daftar pembelian; semua angka diisi tim." },
+    ] : []),
+    ...(p.agency === "NRT" ? [{ href: `${base}/konten?m=${thisMonth}`, label: "Alur konten", note: "Strategi, kalender bulanan, paket konten, dan approval klien." }] : []),
+    { href: `${base}/presentasi`, label: "Presentasi", note: "Slide untuk klien: tayang dari aplikasi atau simpan sebagai PDF." },
+    { href: `${base}/asisten`, label: "Asisten AI", note: "Tanya jawab dan brainstorming dengan konteks proyek ini.", ai: true },
+  ];
   const doneCount = tasks.filter((t) => t.status === "selesai").length;
   const overdue = !!p.due_date && p.due_date < today && p.status !== "selesai" && p.status !== "batal";
 
   return (
     <>
       <PageHeader back={{ href: "/projects", label: "Proyek" }} title={p.title}
-        sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>}>
-        {p.agency === "WPB" && <Link className="btn ghost small" href={`/projects/${p.id}/gambar`}>Review gambar</Link>}
-        {p.agency === "WPB" && <Link className="btn ghost small" href={`/projects/${p.id}/moodboard`}>Moodboard</Link>}
-        {p.agency === "WPB" && <Link className="btn ghost small" href={`/projects/${p.id}/model`}>Model 3D</Link>}
-        {p.agency === "WPB" && <Link className="btn ghost small" href={`/projects/${p.id}/tur`}>Tur 360</Link>}
-        {p.agency === "WPB" && <Link className="btn ghost small" href={`/projects/${p.id}/anggaran`}>Anggaran</Link>}
-        <Link className="btn ghost small" href={`/projects/${p.id}/asisten`}><Icon name="sparkle" />Asisten AI</Link>
-      </PageHeader>
+        sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>} />
       <Flash searchParams={searchParams} />
+
+      {/* Pintu ke semua fitur proyek ini. Sengaja berupa kartu berketerangan, bukan tombol kecil di kepala halaman: fitur per divisi harus terlihat tanpa dicari. */}
+      <nav className="mods" aria-label="Fitur proyek">
+        {mods.map((m) => (
+          <Link key={m.href} href={m.href}>
+            <b>{m.ai && <Icon name="sparkle" />}{m.label}</b>
+            <span>{m.note}</span>
+          </Link>
+        ))}
+      </nav>
 
       <div className="panel">
         <dl className="facts">
