@@ -1,10 +1,12 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireUser, startSession } from "@/lib/auth";
 import { verifyPassword } from "@/lib/password";
 import { setPassword } from "@/lib/users";
+import { isAvatar } from "@/lib/avatars";
 
 const back = (k: "ok" | "err", m: string) => `/akun?${k}=${encodeURIComponent(m)}`;
 
@@ -21,4 +23,15 @@ export async function changeOwnPassword(fd: FormData) {
   // Sesi lain (perangkat lain) keluar; sesi ini diperbarui supaya tetap masuk.
   await startSession(user.id);
   redirect(back("ok", "Password diganti. Sesi di perangkat lain sudah keluar."));
+}
+
+export async function changeAvatar(fd: FormData) {
+  const user = await requireUser();
+  // Tombol "Pakai bawaan" mengirim reset=1 (NULL = karakter bawaan). Selain itu hanya karakter dari daftar.
+  const reset = fd.get("reset") === "1";
+  const v = fd.get("avatar");
+  if (!reset && !isAvatar(v)) redirect(back("err", "Pilih karakter dari daftar."));
+  db().prepare("UPDATE users SET avatar=? WHERE id=?").run(reset ? null : v, user.id);
+  revalidatePath("/", "layout");
+  redirect(back("ok", "Foto profil diganti."));
 }

@@ -68,3 +68,18 @@ test("ganti password memutus sesi lama", async () => {
   assert.equal(setPassword(db, u.id, "pendek").ok, false);
   assert.equal(setPassword(db, 9999, "password-baru-12").ok, false);
 });
+
+test("foto profil: hanya karakter dari daftar, bawaan stabil per nama", async () => {
+  const { AVATARS, avatarOf, defaultAvatar, isAvatar } = await import("../lib/avatars.ts");
+  assert.ok(isAvatar(AVATARS[0]));
+  assert.equal(isAvatar("<script>"), false);
+  assert.equal(isAvatar(""), false);
+  assert.equal(defaultAvatar("Rina Putri"), defaultAvatar("Rina Putri"));
+  assert.ok(isAvatar(defaultAvatar("Siapa Saja")), "bawaan selalu ada di daftar");
+  assert.equal(avatarOf("Rina", "🦊"), "🦊");
+  assert.equal(avatarOf("Rina", "bukan-avatar"), defaultAvatar("Rina"));
+  assert.equal(avatarOf("Rina", null), defaultAvatar("Rina"));
+  const db = openDb(":memory:");
+  const cols = (db.prepare("PRAGMA table_info(users)").all() as { name: string }[]).map((c) => c.name);
+  assert.ok(cols.includes("avatar"), "kolom avatar dibuat oleh migrasi");
+});

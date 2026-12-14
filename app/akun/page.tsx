@@ -3,9 +3,10 @@ import { USER_AGENCIES, USER_ROLES } from "@/lib/users";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
 import Link from "next/link";
 import { PageHeader } from "@/lib/ui/Page";
-import { Named } from "@/lib/ui/Avatar";
+import { Avatar } from "@/lib/ui/Avatar";
 import { Submit } from "@/lib/ui/Submit";
-import { changeOwnPassword } from "./actions";
+import { AVATARS, avatarOf } from "@/lib/avatars";
+import { changeAvatar, changeOwnPassword } from "./actions";
 import { logout } from "../actions";
 
 export const metadata = { title: "Akun · Narta Dev" };
@@ -19,8 +20,8 @@ export default async function AkunPage({ searchParams }: { searchParams: SearchP
       <div className="panel">
         <div className="ph2" style={{ margin: 0 }}>
           <div>
-            <div className="strong"><Named name={u.name} /></div>
-            <p className="muted" style={{ margin: "6px 0 0" }}>{u.email} · {USER_AGENCIES[u.agency]} · {USER_ROLES[u.role]}</p>
+            <div className="me-head"><Avatar name={u.name} emoji={u.avatar} size={56} /><b>{u.name}</b></div>
+            <p className="muted" style={{ margin: "8px 0 0" }}>{u.email} · {USER_AGENCIES[u.agency]} · {USER_ROLES[u.role]}</p>
           </div>
           <div className="row">
             {isSuperAdmin(u) && <Link className="btn ghost small" href="/karyawan">Kelola karyawan</Link>}
@@ -28,6 +29,23 @@ export default async function AkunPage({ searchParams }: { searchParams: SearchP
           </div>
         </div>
       </div>
+      <form className="panel" action={changeAvatar} key={u.avatar ?? ""}>
+        <h2>Foto profil</h2>
+        <fieldset className="avpick">
+          <legend className="muted">Pilih karakter. Tampil di sidebar, dashboard, dan daftar tugas.</legend>
+          {AVATARS.map((a) => (
+            <label key={a} title={a}>
+              <input type="radio" name="avatar" value={a} defaultChecked={avatarOf(u.name, u.avatar) === a} />
+              <span className="av em" aria-hidden="true">{a}</span>
+              <span className="sr">{a}</span>
+            </label>
+          ))}
+        </fieldset>
+        <div className="actions">
+          <Submit pendingText="Menyimpan">Simpan foto profil</Submit>
+          {u.avatar && <Submit className="ghost" name="reset" value="1" formNoValidate pendingText="Mengembalikan">Pakai bawaan</Submit>}
+        </div>
+      </form>
       <form className="panel" action={changeOwnPassword} style={{ maxWidth: 480 }}>
         <h2>Ganti password</h2>
         <label htmlFor="c">Password saat ini</label>

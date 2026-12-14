@@ -48,7 +48,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               )}
               <div className="who">
                 <Link href="/akun" className="me" title="Akun dan ganti password">
-                  <Avatar name={user.name} />
+                  <Avatar name={user.name} emoji={user.avatar} />
                   <span className="me-t"><b>{user.name}</b><span>{user.agency === "ALL" ? "Semua divisi" : user.agency}</span></span>
                 </Link>
                 <ThemeToggle />

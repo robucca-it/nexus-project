@@ -64,7 +64,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
         <div className="panel" id="dd">
           <div className="dt">
             <h2>Tenggat 7 hari ke depan</h2>
-            {pic && <span className="chipx"><Named name={pic.name} /><Link href={href({ pic: null })} aria-label={`Hapus filter ${pic.name}`}>×</Link></span>}
+            {pic && <span className="chipx"><Named name={pic.name} emoji={pic.avatar} /><Link href={href({ pic: null })} aria-label={`Hapus filter ${pic.name}`}>×</Link></span>}
           </div>
           {tasks.length === 0 ? <Empty title="Tidak ada tenggat minggu ini">{pic ? `${pic.name} tidak punya tugas yang jatuh tempo dalam 7 hari.` : "Tugas yang jatuh tempo dalam 7 hari atau sudah terlambat muncul di sini."}</Empty> : (
             <table className="rt">
@@ -77,7 +77,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
                       <td data-l="Tenggat" className={`num${late ? " overdue" : ""}`}>{fmt(t.due_date)}{late ? " · terlambat" : ""}</td>
                       <td data-l="Klien"><Link className="nmlink" href={`/projects/${t.pid}`}><Named name={t.client} square /></Link></td>
                       <td className="pri">{t.title}</td>
-                      <td data-l="PIC">{t.assignee ? <Named name={t.assignee} /> : <span className="muted">belum ada</span>}</td>
+                      <td data-l="PIC">{t.assignee ? <Named name={t.assignee} emoji={t.assignee_avatar} /> : <span className="muted">belum ada</span>}</td>
                     </tr>
                   );
                 })}
@@ -100,7 +100,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
               return (
                 <Link key={m.id} className="pr" href={href({ pic: pic?.id === m.id ? null : m.id })} aria-pressed={pic?.id === m.id}
                   aria-label={`${m.name}: ${m.done} selesai, ${m.ongoing} on progress, ${m.late} terlambat`}>
-                  <Named name={m.name} />{n ? bar({ d: m.done, o: m.ongoing, l: m.late }) : <div className="t" />}<span className="n">{m.done}/{n}</span>
+                  <Named name={m.name} emoji={m.avatar} />{n ? bar({ d: m.done, o: m.ongoing, l: m.late }) : <div className="t" />}<span className="n">{m.done}/{n}</span>
                 </Link>
               );
             })}

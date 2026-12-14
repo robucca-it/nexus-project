@@ -13,6 +13,7 @@ export type SessionUser = {
   email: string;
   agency: "NRT" | "WPB" | "ALL";
   role: "admin" | "staff";
+  avatar: string | null;
 };
 
 function secret(): string {
@@ -41,7 +42,7 @@ export async function currentUser(): Promise<SessionUser | null> {
   const s = readSession(token, secret());
   if (!s) return null;
   const row = db()
-    .prepare("SELECT id, name, email, agency, role, sessions_valid_after FROM users WHERE id = ?")
+    .prepare("SELECT id, name, email, agency, role, avatar, sessions_valid_after FROM users WHERE id = ?")
     .get(s.id) as (SessionUser & { sessions_valid_after: number }) | undefined;
   // User dihapus, atau password diganti setelah sesi ini dibuat: sesi tidak berlaku.
   if (!row || s.exp - TTL_SEC < row.sessions_valid_after) return null;
