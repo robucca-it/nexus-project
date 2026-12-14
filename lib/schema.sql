@@ -309,3 +309,10 @@ CREATE TABLE IF NOT EXISTS model_info (
   info TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Link klien untuk tur 360 satu proyek (lib/tour.ts): satu link aktif per proyek, bisa dicabut.
+CREATE TABLE IF NOT EXISTS tour_shares (
+  project_id INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+  token TEXT NOT NULL UNIQUE,
+  expires_at TEXT NOT NULL
+);

@@ -35,10 +35,10 @@ async function confirm(id: number) {
 // server, kirim berkas ke URL itu (dengan progres), lalu minta server memeriksa hasilnya.
 // Berkas diproses satu per satu supaya progres jelas dan koneksi lambat tidak terbagi.
 // `latestId` = id berkas terbaru di daftar dari server; saat berubah, baris "Selesai" dibersihkan.
-// `contentId` melampirkan berkas ke satu butir konten; `board` menaruhnya di moodboard proyek; `drawingId` menjadikannya versi baru satu gambar kerja; `model` hanya menerima model 3D (.glb);
+// `contentId` melampirkan berkas ke satu butir konten; `board` menaruhnya di moodboard proyek; `drawingId` menjadikannya versi baru satu gambar kerja; `model` hanya menerima model 3D (.glb); `pano` menjadikannya panorama tur 360;
 // `label` dan `hint` mengganti teks tombol dan keterangannya.
-export function FileUpload({ projectId, maxBytes, latestId, contentId, board, drawingId, model, label, hint, accept }: {
-  projectId: number; maxBytes: number; latestId: number; contentId?: number; board?: boolean; drawingId?: number; model?: boolean; label?: string; hint?: string; accept?: string;
+export function FileUpload({ projectId, maxBytes, latestId, contentId, board, drawingId, model, pano, label, hint, accept }: {
+  projectId: number; maxBytes: number; latestId: number; contentId?: number; board?: boolean; drawingId?: number; model?: boolean; pano?: boolean; label?: string; hint?: string; accept?: string;
 }) {
   const router = useRouter();
   const [items, setItems] = useState<Item[]>([]);
@@ -93,7 +93,7 @@ export function FileUpload({ projectId, maxBytes, latestId, contentId, board, dr
     if (file.size > maxBytes) throw new UploadError(`Berkas terlalu besar (maks ${fmtBytes(maxBytes)}).`);
     active.current = { key, xhr: null };
     patch(key, { state: "unggah" });
-    const r = await requestUpload({ projectId, name: file.name, mime: file.type, size: file.size, contentId: contentId ?? null, board: board === true, drawingId: drawingId ?? null, model: model === true });
+    const r = await requestUpload({ projectId, name: file.name, mime: file.type, size: file.size, contentId: contentId ?? null, board: board === true, drawingId: drawingId ?? null, model: model === true, pano: pano === true });
     if (!r.ok) throw new UploadError(r.error);
     if (active.current?.key !== key) throw new UploadError("Dibatalkan.");
     await put(key, r.put, file);
