@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { isSuperAdmin, requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
-import { CONTENT_STATUSES, MAX_FILE_BYTES, PROJECT_KINDS, PROJECT_STATUSES, TASK_STATUSES, isKey } from "@/lib/config";
+import { type Agency, CONTENT_STATUSES, MAX_FILE_BYTES, PROJECT_KINDS, PROJECT_STATUSES, TASK_STATUSES, isKey } from "@/lib/config";
 import { listFiles } from "@/lib/files";
 import { objectStore } from "@/lib/storage";
 import { fmtBytes, fmtDate, todayWIB } from "@/lib/util";
@@ -11,6 +11,7 @@ import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { Empty, PageHeader, StatusTag } from "@/lib/ui/Page";
 import { Icon } from "@/lib/ui/Icon";
 import { Submit } from "@/lib/ui/Submit";
+import { featureHref, featuresFor } from "@/lib/features";
 import { FileUpload } from "@/lib/ui/FileUpload";
 import { deleteFile } from "../../files/actions";
 import {
@@ -52,20 +53,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       .all(p.id, thisMonth) as { status: string; n: number }[]).map((r) => [r.status, r.n]),
   ) as Record<string, number>;
 
-  const base = `/projects/${p.id}`;
-  const mods: { href: string; label: string; note: string; ai?: boolean }[] = [
-    ...(p.agency === "WPB" ? [
-      { href: `${base}/gambar`, label: "Review gambar", note: "Versi gambar kerja, catatan tim, dan persetujuan klien lewat link." },
-      { href: `${base}/moodboard`, label: "Moodboard", note: "Gambar referensi, catatan, tautan, dan arah konsep dari AI." },
-      { href: `${base}/model`, label: "Model 3D", note: "Model GLB yang bisa diputar di browser, dengan ringkasan ukurannya." },
-      { href: `${base}/tur`, label: "Tur 360", note: "Panorama per ruang dan satu link tur untuk klien." },
-      { href: `${base}/anggaran`, label: "Anggaran", note: "RAB dan daftar pembelian; semua angka diisi tim." },
-    ] : []),
-    ...(p.agency === "NRT" ? [{ href: `${base}/konten?m=${thisMonth}`, label: "Alur konten", note: "Strategi, kalender bulanan, paket konten, dan approval klien." }] : []),
-    { href: `${base}/presentasi`, label: "Presentasi", note: "Slide untuk klien: tayang dari aplikasi atau simpan sebagai PDF." },
-    { href: `${base}/generate`, label: "Generate", note: "Gambar dan video dari deskripsi atau gambar acuan; hasil masuk Berkas.", ai: true },
-    { href: `${base}/asisten`, label: "Asisten AI", note: "Tanya jawab dan brainstorming dengan konteks proyek ini.", ai: true },
-  ];
+  const mods = featuresFor(p.agency as Agency).map((f) => ({ href: featureHref(p.id, f, thisMonth), label: f.label, note: f.note, ai: f.ai }));
   const canDelete = mayDeleteProject(user);
   const toDelete = canDelete ? deleteSummary(conn, p.id) : [];
   const doneCount = tasks.filter((t) => t.status === "selesai").length;

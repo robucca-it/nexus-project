@@ -29,10 +29,11 @@ nav.side .brand { padding: 4px 8px; min-width: 0; }
 nav.side .brand:hover { text-decoration: none; }
 nav.side .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 nav.side .sec { font-size: 12px; font-weight: 500; color: var(--muted); padding: 14px 10px 6px; }
-nav.side > a:not(.brand) { display: flex; align-items: center; gap: 10px; min-height: 36px; color: var(--ink); text-decoration: none; padding: 0 10px; border-radius: 9px; font-size: 14px; font-weight: 500; transition: background .15s var(--ease); }
-nav.side > a svg { width: 18px; height: 18px; flex: none; color: var(--c, var(--muted)); }
-nav.side > a:not(.brand):hover { background: var(--fill); }
-nav.side > a[aria-current=page] { background: var(--fill-h); font-weight: 600; }
+nav.side .side-grp { display: contents; }
+nav.side > a:not(.brand), nav.side .side-grp > a { display: flex; align-items: center; gap: 10px; min-height: 36px; color: var(--ink); text-decoration: none; padding: 0 10px; border-radius: 9px; font-size: 14px; font-weight: 500; transition: background .15s var(--ease); }
+nav.side > a svg, nav.side .side-grp > a svg { width: 18px; height: 18px; flex: none; color: var(--c, var(--muted)); }
+nav.side > a:not(.brand):hover, nav.side .side-grp > a:hover { background: var(--fill); }
+nav.side > a[aria-current=page], nav.side .side-grp > a[aria-current=page] { background: var(--fill-h); font-weight: 600; }
 nav.side .who { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 2px; }
 nav.side .who a.me { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 9px; color: var(--ink); }
 nav.side .who a.me:hover { background: var(--fill); text-decoration: none; }
@@ -279,8 +280,8 @@ details.disc.chev[open] > summary > svg { transform: rotate(90deg); }
   :root[data-side=mini] nav.side .side-top { flex-direction: column; gap: 6px; }
   :root[data-side=mini] nav.side .brand { padding: 4px; }
   :root[data-side=mini] nav.side .sec { height: 1px; padding: 0; margin: 12px 6px; background: var(--line); }
-  :root[data-side=mini] nav.side > a:not(.brand) { justify-content: center; padding: 0; min-height: 44px; }
-  :root[data-side=mini] nav.side > a svg { width: 20px; height: 20px; }
+  :root[data-side=mini] nav.side > a:not(.brand), :root[data-side=mini] nav.side .side-grp > a { justify-content: center; padding: 0; min-height: 44px; }
+  :root[data-side=mini] nav.side > a svg, :root[data-side=mini] nav.side .side-grp > a svg { width: 20px; height: 20px; }
   :root[data-side=mini] nav.side .who { flex-direction: column; gap: 4px; }
   :root[data-side=mini] nav.side .who a.me { flex: none; padding: 6px; }
 }

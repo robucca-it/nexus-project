@@ -21,6 +21,14 @@ const PATHS = {
   calendar: <><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>,
   check: <path d="m5.5 12.5 4.2 4.2 8.8-9.2" />,
   sparkle: <path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9zM18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" />,
+  drawing: <><path d="M14 3.5H7A2.5 2.5 0 0 0 4.5 6v12A2.5 2.5 0 0 0 7 20.5h10a2.5 2.5 0 0 0 2.5-2.5V9z" /><path d="M14 3.5V9h5.5M8.5 13h7M8.5 16.5h4.5" /></>,
+  photo: <><rect x="3" y="4.5" width="18" height="15" rx="3" /><circle cx="8.5" cy="9.5" r="1.8" /><path d="m21 15.5-5-5-9.5 9" /></>,
+  cube: <><path d="M12 2.8 20 7.3v9.4l-8 4.5-8-4.5V7.3z" /><path d="M4 7.3l8 4.5 8-4.5M12 11.8v9.4" /></>,
+  pano: <><circle cx="12" cy="12" r="9" /><ellipse cx="12" cy="12" rx="9" ry="3.5" /><path d="M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9" /></>,
+  receipt: <><path d="M6 3h12v18l-3-1.8-3 1.8-3-1.8L6 21z" /><path d="M9 8h6M9 11.5h6M9 15h3.5" /></>,
+  post: <><rect x="3.5" y="3.5" width="17" height="17" rx="4.5" /><circle cx="12" cy="12" r="3.8" /><path d="M16.8 7.2h.01" /></>,
+  slides: <><rect x="3" y="4" width="18" height="12" rx="2.5" /><path d="M12 16v4M8.5 20h7" /></>,
+  chat: <><path d="M20.5 11.6a8.4 8.4 0 0 1-12.3 7.5L3.5 20.5l1.4-4.5A8.4 8.4 0 1 1 20.5 11.6z" /><path d="M8.5 11.8h.01M12 11.8h.01M15.5 11.8h.01" /></>,
 } as const;
 
 export type IconName = keyof typeof PATHS;

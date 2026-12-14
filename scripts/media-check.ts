@@ -5,7 +5,7 @@
 //   Lokal : node --env-file=.env.local --experimental-strip-types scripts/media-check.ts
 //   Server: dijalankan oleh deploy/setup-media.sh, atau manual dari /opt/narta/app:
 //           runuser -u narta -- node --env-file=/etc/narta.env --experimental-strip-types scripts/media-check.ts
-import { inputFor, OFFERED_MODELS } from "../lib/media.ts";
+import { estimateFor, inputFor, OFFERED_MODELS } from "../lib/media.ts";
 import { createFalProvider, falConfigFromEnv } from "../lib/mediaProvider.ts";
 
 const cfg = falConfigFromEnv();
@@ -19,7 +19,7 @@ for (const m of OFFERED_MODELS) {
   // Gambar acuan contoh hanya untuk membentuk permintaan harga; tidak ada yang diproses.
   const input = inputFor(m, "uji harga", { ratio: m.ratios?.[0], duration: m.durations?.[0] }, m.source ? "https://example.com/acuan.png" : null);
   try {
-    const usd = await provider.estimate(m.endpoint, input);
+    const usd = await estimateFor(provider, m, input);
     ok++;
     console.log(`OK     ${m.label}: perkiraan US$ ${usd.toFixed(4)} per permintaan`);
   } catch (e) {

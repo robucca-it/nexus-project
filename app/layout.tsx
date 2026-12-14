@@ -10,6 +10,8 @@ import { NavLinks, type NavItem } from "@/lib/ui/Nav";
 import { ThemeToggle } from "@/lib/ui/ThemeToggle";
 import { SidebarToggle } from "@/lib/ui/SidebarToggle";
 import { initScript } from "@/lib/ui/initScript";
+import { AGENCIES, type Agency } from "@/lib/config";
+import { featuresFor } from "@/lib/features";
 
 const NAV: NavItem[] = [
   { href: "/", label: "Dashboard", icon: "dashboard", color: "#0071e3" },
@@ -22,6 +24,9 @@ const ADMIN: NavItem[] = [
   { href: "/karyawan", label: "Karyawan", icon: "people", color: "#af52de" },
   { href: "/pemakaian-ai", label: "Pemakaian AI", icon: "sparkle", color: "#30b0c7" },
 ];
+// Menu fitur per divisi: tiap tautan membuka daftar proyek divisi itu untuk dipilih.
+const DIVISIONS: Agency[] = ["WPB", "NRT"];
+const featureNav = (a: Agency): NavItem[] => featuresFor(a).map((f) => ({ href: `/fitur/${a}/${f.slug}`, label: f.label, icon: f.icon, color: f.color }));
 const ACCOUNT: NavItem = { href: "/akun", label: "Akun", icon: "account", color: "#8e8e93" };
 
 export const metadata: Metadata = { title: "Narta Dev", robots: { index: false, follow: false } };
@@ -45,6 +50,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </div>
               <div className="sec"><span className="lbl">Ruang kerja</span></div>
               <NavLinks items={NAV} />
+              {DIVISIONS.filter((a) => user.agency === "ALL" || user.agency === a).map((a) => (
+                <div key={a} className="side-grp" role="group" aria-label={AGENCIES[a]}>
+                  <div className="sec"><span className="lbl">{AGENCIES[a]}</span></div>
+                  <NavLinks items={featureNav(a)} />
+                </div>
+              ))}
               {isSuperAdmin(user) && (
                 <>
                   <div className="sec"><span className="lbl">Admin</span></div>

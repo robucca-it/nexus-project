@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openDb, createProject } from "../lib/db.ts";
 import {
-  cancelJob, createJob, DEFAULT_MEDIA_BUDGET_USD, inputFor, listJobs, MAX_ACTIVE_PER_USER, MAX_JOB_USD, MEDIA_MODELS, mediaModel, OFFERED_MODELS, mediaUsage, setMediaBudget,
+  cancelJob, createJob, DEFAULT_MEDIA_BUDGET_USD, inputFor, listJobs, MAX_ACTIVE_PER_USER, MAX_JOB_USD, MEDIA_MODELS, mediaModel, OFFERED_MODELS, estimateFor, mediaUsage, setMediaBudget,
   sniffMedia, sourceImages, syncJob, syncJobs,
 } from "../lib/media.ts";
 import { createFalProvider, falConfigFromEnv, MediaError, MediaRetry, type MediaProvider, type RemoteState } from "../lib/mediaProvider.ts";
@@ -411,4 +411,24 @@ test("fal: penolakan dan unduhan", async () => {
   await assert.rejects(fal.download("https://v3.fal.media/x", 10), MediaError);
   res = () => new Response("sibuk", { status: 503 });
   await assert.rejects(fal.download("https://v3.fal.media/x", 10), MediaRetry);
+});
+
+test("media: harga Seedance gambar ke video = perkiraan tertinggi teks ke video di semua rasio, gagal tertutup", async () => {
+  const seen: [string, Record<string, unknown>][] = [];
+  const byRatio: Record<string, number> = { "21:9": 2.31, "16:9": 2.33, "4:3": 2.2, "1:1": 2.1, "3:4": 2.2, "9:16": 2.33 };
+  let fail = false;
+  const { provider } = fakeProvider();
+  provider.estimate = async (endpoint, input) => { seen.push([endpoint, input]); if (fail && input.aspect_ratio === "1:1") throw new MediaError("tidak bisa dipastikan"); return byRatio[input.aspect_ratio as string]; };
+  const m = mediaModel("sd25-i2v")!;
+  const input = inputFor(m, "kamera maju", { duration: 5, audio: true }, "https://x/acuan.png");
+  assert.equal(await estimateFor(provider, m, input), 2.33);
+  assert.equal(seen.length, 6);
+  assert.ok(seen.every(([e, i]) => e === "bytedance/seedance-2.5/us/text-to-video" && !("image_url" in i) && i.duration === "5" && i.resolution === "720p" && i.generate_audio === true));
+  assert.deepEqual(seen.map(([, i]) => i.aspect_ratio).sort(), ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"].sort());
+  fail = true;
+  await assert.rejects(estimateFor(provider, m, input), MediaError, "satu rasio gagal = permintaan tidak dikirim");
+  seen.length = 0;
+  provider.estimate = async (endpoint, input) => { seen.push([endpoint, input]); return 0.35; };
+  await estimateFor(provider, mediaModel("kling26-i2v")!, { prompt: "a" });
+  assert.deepEqual(seen.map(([e]) => e), ["fal-ai/kling-video/v2.6/pro/image-to-video"], "model lain langsung ke endpoint-nya");
 });
