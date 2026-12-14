@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { CONTENT_STATUSES, isKey } from "@/lib/config";
 import { findActiveLink } from "@/lib/content";
+import { CLIENT_VISIBLE_STATUSES, attachmentsFor, previewKind } from "@/lib/files";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
 import { clientDecision } from "../actions";
 
@@ -41,11 +42,13 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
   const items = conn
     .prepare(
       `SELECT id, publish_date, platform, idea, caption, hook, script, hashtags, cta, status FROM content_items
-       WHERE project_id=? AND substr(publish_date,1,7)=? AND status IN ('review_klien','revisi','disetujui','terbit')
+       WHERE project_id=? AND substr(publish_date,1,7)=? AND status IN (${CLIENT_VISIBLE_STATUSES.map((s) => `'${s}'`).join(",")})
        ORDER BY publish_date, id`,
     )
     .all(link.project_id, link.month) as Item[];
   const waiting = items.filter((i) => i.status === "review_klien").length;
+  const attachments = attachmentsFor(conn, link.project_id, items.map((i) => i.id));
+  const fileUrl = (id: number) => `/review/${token}/berkas/${id}`;
 
   return (
     <div className="review">
@@ -60,6 +63,17 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
             <span className={`tag st-${c.status}`}>{isKey(CONTENT_STATUSES, c.status) ? CONTENT_STATUSES[c.status] : c.status}</span>
           </div>
           <p><b>{c.idea}</b></p>
+          {(attachments.get(c.id) ?? []).length > 0 && (
+            <div className="rv-media">
+              {(attachments.get(c.id) ?? []).map((f) => {
+                const kind = previewKind(f.mime);
+                // eslint-disable-next-line @next/next/no-img-element -- berkas di object storage lewat URL bertanda tangan; next/image tidak bisa mengambilnya
+                if (kind === "image") return <a key={f.id} href={fileUrl(f.id)} target="_blank" rel="noreferrer"><img src={fileUrl(f.id)} alt={`Visual konten: ${f.name}`} loading="lazy" /></a>;
+                if (kind === "video") return <video key={f.id} src={fileUrl(f.id)} controls preload="none" playsInline aria-label={`Video konten: ${f.name}`} />;
+                return <a key={f.id} className="btn ghost small" href={fileUrl(f.id)}>Unduh {f.name}</a>;
+              })}
+            </div>
+          )}
           {c.hook && <p><span className="muted">Pembuka video</span><br />{c.hook}</p>}
           {c.script && <details><summary>Naskah video</summary><pre className="report">{c.script}</pre></details>}
           <pre className="report caption">{c.caption ?? ""}{c.hashtags ? `\n\n${c.hashtags}` : ""}</pre>

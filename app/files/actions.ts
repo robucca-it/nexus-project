@@ -27,6 +27,8 @@ const UploadInput = z.object({
   name: z.string().max(1000),
   mime: z.string().max(200),
   size: z.number(),
+  // Diisi bila berkas dilampirkan ke satu butir konten proyek itu.
+  contentId: z.number().int().positive().nullable().optional(),
 });
 const idOf = (v: unknown): number | null => (typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? v : null);
 
@@ -70,7 +72,14 @@ export async function deleteFile(fd: FormData) {
   const conn = db();
   const id = intOrNull(fd, "id");
   if (!canTouch(conn, user, "file", id)) redirect("/projects");
-  const back = `/projects/${conn.prepare("SELECT project_id FROM files WHERE id=?").pluck().get(id)}`;
+  const f = conn
+    .prepare("SELECT f.project_id, f.content_id, c.publish_date FROM files f LEFT JOIN content_items c ON c.id=f.content_id WHERE f.id=?")
+    .get(id) as { project_id: number; content_id: number | null; publish_date: string | null };
+  // Dihapus dari halaman konten: kembali ke butir kontennya, bukan ke panel Berkas proyek.
+  const fromContent = fd.get("from") === "konten" && f.content_id !== null && f.publish_date !== null;
+  const back = fromContent ? `/projects/${f.project_id}/konten?m=${f.publish_date!.slice(0, 7)}&open=${f.content_id}` : `/projects/${f.project_id}`;
+  const hash = fromContent ? `#c${f.content_id}` : "#berkas";
+  const flash = (kind: "ok" | "err", msg: string) => `${back}${back.includes("?") ? "&" : "?"}${kind}=${encodeURIComponent(msg)}${hash}`;
   const store = objectStore();
   let error: string | null = store ? null : OFF;
   if (store) {
@@ -80,7 +89,7 @@ export async function deleteFile(fd: FormData) {
       error = storeFailure(e).error;
     }
   }
-  if (error) redirect(`${back}?err=${encodeURIComponent(error)}#berkas`);
-  revalidatePath(back);
-  redirect(`${back}?ok=${encodeURIComponent("Berkas dihapus.")}#berkas`);
+  if (error) redirect(flash("err", error));
+  revalidatePath(`/projects/${f.project_id}`, "layout");
+  redirect(flash("ok", "Berkas dihapus."));
 }

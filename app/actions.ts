@@ -9,7 +9,7 @@ import { DUMMY_HASH, verifyPassword } from "@/lib/password";
 import { FailLimiter } from "@/lib/ratelimit";
 import { canAccess, canTouch } from "@/lib/access";
 import {
-  AiError, extractLead, planTasks, planContent, draftReport, planStrategy, contentPackage, summarizeRevisions,
+  AiError, planTasks, planContent, draftReport, planStrategy, contentPackage, summarizeRevisions,
 } from "@/lib/ai";
 import { cleanPillars, newReviewToken, normalizeHashtags, parsePillars, pillarsFromForm, saveContentEdit, toLines } from "@/lib/content";
 import {
@@ -97,39 +97,6 @@ export async function logout() {
 }
 
 // ---------- Lead ----------
-export async function createLeadFromChat(fd: FormData) {
-  const user = await requireUser();
-  const raw = str(fd, "raw", 20000);
-  if (!raw || raw.length < 20) fail("/leads", "Tempel isi chat WhatsApp (minimal 20 karakter).");
-  let lead;
-  try {
-    lead = await extractLead(raw, user.id);
-  } catch (e) {
-    fail("/leads", aiMessage(e));
-  }
-  const info = db()
-    .prepare(
-      `INSERT INTO leads (agency, client_name, contact_name, phone, city, summary, services, budget_text,
-         deadline_text, missing_info, raw_text, owner_id, ai_extracted)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
-    )
-    .run(
-      lead.agency === "tidak_jelas" ? null : lead.agency,
-      lead.client_name.slice(0, 200),
-      lead.contact_name,
-      lead.phone,
-      lead.city,
-      lead.summary,
-      lead.services.join(", "),
-      lead.budget_text,
-      lead.deadline_text,
-      lead.missing_info.join("\n"),
-      raw,
-      user.id,
-    );
-  redirect(`/leads/${info.lastInsertRowid}?ok=${encodeURIComponent("Lead dibuat oleh AI. Periksa dan koreksi sebelum dipakai.")}`);
-}
-
 export async function createLeadManual(fd: FormData) {
   const user = await requireUser();
   const name = str(fd, "client_name", 200);

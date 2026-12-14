@@ -322,6 +322,8 @@ label.btn input[type=file] { position: absolute; opacity: 0; width: 1px; height:
 .upl-s { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .upl-s.overdue { font-size: 13px; }
 .upl-list li.err { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.5fr) 34px; }
+/* Daftar berkas terpilih tanpa kolom status (form lead dari berkas): nama, ukuran, tombol lepas. */
+.upl-list.pick li { grid-template-columns: minmax(0, 1fr) auto 34px; }
 progress { -webkit-appearance: none; appearance: none; flex: 1; min-width: 60px; height: 6px; border: 0; border-radius: 99px; overflow: hidden; background: var(--fill); }
 progress::-webkit-progress-bar { background: var(--fill); }
 progress::-webkit-progress-value { background: var(--accent); border-radius: 99px; }
@@ -334,6 +336,9 @@ td.act { width: 44px; text-align: right; }
   .upl-list li > .num { display: none; }
   .upl-s { grid-column: 1; grid-row: 2; }
   .upl-list li > button { grid-column: 2; grid-row: 1 / span 2; width: 44px; min-height: 44px; }
+  .upl-list.pick li { grid-template-columns: minmax(0, 1fr) auto 44px; }
+  .upl-list.pick li > .num { display: block; }
+  .upl-list.pick li > button { grid-column: 3; grid-row: 1; }
   td.act { width: auto; text-align: left; }
 }
 
@@ -477,3 +482,20 @@ label.cal-more { cursor: pointer; font-size: 12px; font-weight: 500; color: var(
   .msg { max-width: 94%; }
   .chat-form { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- Lampiran visual per butir konten ---------- */
+details.item .body.att { padding-top: 0; }
+.att h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.att-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.att-list li { display: grid; grid-template-columns: 64px minmax(0, 1fr) 34px; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.att-thumb { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 10px; overflow: hidden; background: var(--fill); color: var(--muted); font-size: 12px; font-weight: 500; }
+.att-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.att-n { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.att-n a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.att-n .num { font-size: 13px; }
+.att .upl { margin-bottom: 0; }
+@media (max-width: 860px) { .att-list li { grid-template-columns: 64px minmax(0, 1fr) 44px; } .att-list li button { width: 44px; min-height: 44px; } }
+/* Pratinjau klien: visual konten */
+.rv-media { display: flex; flex-direction: column; gap: 10px; margin: 10px 0 14px; }
+.rv-media img, .rv-media video { display: block; max-width: 100%; max-height: 80vh; border-radius: 12px; background: var(--fill); }
+.rv-media a { align-self: flex-start; }

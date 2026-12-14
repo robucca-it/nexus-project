@@ -35,7 +35,10 @@ async function confirm(id: number) {
 // server, kirim berkas ke URL itu (dengan progres), lalu minta server memeriksa hasilnya.
 // Berkas diproses satu per satu supaya progres jelas dan koneksi lambat tidak terbagi.
 // `latestId` = id berkas terbaru di daftar dari server; saat berubah, baris "Selesai" dibersihkan.
-export function FileUpload({ projectId, maxBytes, latestId }: { projectId: number; maxBytes: number; latestId: number }) {
+// `contentId` melampirkan berkas ke satu butir konten; `label` dan `hint` mengganti teks tombol dan keterangannya.
+export function FileUpload({ projectId, maxBytes, latestId, contentId, label, hint, accept }: {
+  projectId: number; maxBytes: number; latestId: number; contentId?: number; label?: string; hint?: string; accept?: string;
+}) {
   const router = useRouter();
   const [items, setItems] = useState<Item[]>([]);
   const queue = useRef<{ key: number; file: File }[]>([]);
@@ -89,7 +92,7 @@ export function FileUpload({ projectId, maxBytes, latestId }: { projectId: numbe
     if (file.size > maxBytes) throw new UploadError(`Berkas terlalu besar (maks ${fmtBytes(maxBytes)}).`);
     active.current = { key, xhr: null };
     patch(key, { state: "unggah" });
-    const r = await requestUpload({ projectId, name: file.name, mime: file.type, size: file.size });
+    const r = await requestUpload({ projectId, name: file.name, mime: file.type, size: file.size, contentId: contentId ?? null });
     if (!r.ok) throw new UploadError(r.error);
     if (active.current?.key !== key) throw new UploadError("Dibatalkan.");
     await put(key, r.put, file);
@@ -140,10 +143,10 @@ export function FileUpload({ projectId, maxBytes, latestId }: { projectId: numbe
     <div className="upl">
       <div className="row">
         <label className="btn">
-          <input type="file" multiple onChange={pick} />
-          <Icon name="upload" />Unggah berkas
+          <input type="file" multiple accept={accept} onChange={pick} />
+          <Icon name="upload" />{label ?? "Unggah berkas"}
         </label>
-        <span className="muted">Maks {fmtBytes(maxBytes)} per berkas, bisa beberapa sekaligus.</span>
+        <span className="muted">{hint ?? `Maks ${fmtBytes(maxBytes)} per berkas, bisa beberapa sekaligus.`}</span>
       </div>
       {items.length > 0 && (
         <ul className="upl-list" aria-live="polite">

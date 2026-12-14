@@ -18,7 +18,9 @@ import type { ObjectStore, PutTarget } from "./storage.ts";
 import { fmtBytes } from "./util.ts";
 
 /** uploaded_on: tanggal unggah menurut WIB (YYYY-MM-DD); created_at di tabel tersimpan dalam UTC. */
-export type FileRow = { id: number; name: string; mime: string; size_bytes: number; uploaded_on: string; uploader: string | null };
+export type FileRow = { id: number; name: string; mime: string; size_bytes: number; uploaded_on: string; uploader: string | null; content_id: number | null };
+/** Lampiran satu butir konten. */
+export type Attachment = { id: number; content_id: number; name: string; mime: string; size_bytes: number };
 
 const MAX_NAME = 200;
 // Karakter kontrol, dan penanda arah teks yang bisa menyamarkan ekstensi (mis. "gambar‮fdp.exe").
@@ -47,19 +49,22 @@ export function cleanMime(raw: unknown): string {
 export async function beginUpload(
   conn: DB,
   store: ObjectStore,
-  p: { projectId: number; userId: number; name: unknown; mime: unknown; size: unknown },
+  p: { projectId: number; userId: number; name: unknown; mime: unknown; size: unknown; contentId?: number | null },
 ): Promise<{ ok: true; id: number; put: PutTarget } | { ok: false; error: string }> {
   const name = cleanFileName(p.name);
   if (!name) return { ok: false, error: "Nama berkas tidak valid." };
   if (typeof p.size !== "number" || !Number.isSafeInteger(p.size) || p.size <= 0) return { ok: false, error: "Berkas kosong tidak bisa diunggah." };
   if (p.size > MAX_FILE_BYTES) return { ok: false, error: `Berkas terlalu besar (maks ${fmtBytes(MAX_FILE_BYTES)}).` };
   const mime = cleanMime(p.mime);
+  // Lampiran konten: kontennya harus milik proyek yang sama.
+  const contentId = p.contentId ?? null;
+  if (contentId !== null && !conn.prepare("SELECT 1 FROM content_items WHERE id=? AND project_id=?").get(contentId, p.projectId)) return { ok: false, error: "Konten tidak ditemukan." };
   // Kunci acak 128-bit: tidak bisa ditebak dan tidak memuat nama asli (nama bisa berisi nama klien).
   const key = `projects/${p.projectId}/${randomBytes(16).toString("hex")}`;
   const put = await store.presignPut(key, { mime, filename: name });
   const info = conn
-    .prepare("INSERT INTO files (project_id, name, object_key, mime, size_bytes, uploaded_by) VALUES (?,?,?,?,?,?)")
-    .run(p.projectId, name, key, mime, p.size, p.userId);
+    .prepare("INSERT INTO files (project_id, name, object_key, mime, size_bytes, uploaded_by, content_id) VALUES (?,?,?,?,?,?,?)")
+    .run(p.projectId, name, key, mime, p.size, p.userId, contentId);
   return { ok: true, id: Number(info.lastInsertRowid), put };
 }
 
@@ -124,7 +129,7 @@ export async function sweepStaleUploads(conn: DB, store: ObjectStore, limit = 20
 export function listFiles(conn: DB, projectId: number, limit = 200): { rows: FileRow[]; count: number; bytes: number } {
   const rows = conn
     .prepare(
-      `SELECT f.id, f.name, f.mime, f.size_bytes, date(f.created_at, '+7 hours') AS uploaded_on, u.name AS uploader
+      `SELECT f.id, f.name, f.mime, f.size_bytes, date(f.created_at, '+7 hours') AS uploaded_on, u.name AS uploader, f.content_id
        FROM files f LEFT JOIN users u ON u.id=f.uploaded_by
        WHERE f.project_id=? AND f.status='ready' ORDER BY f.id DESC LIMIT ?`,
     )
@@ -140,4 +145,43 @@ export function readyFile(conn: DB, id: number): { object_key: string; agency: s
   return conn
     .prepare("SELECT f.object_key, p.agency FROM files f JOIN projects p ON p.id=f.project_id WHERE f.id=? AND f.status='ready'")
     .get(id) as { object_key: string; agency: string } | undefined;
+}
+
+/** Lampiran siap pakai untuk sekumpulan butir konten satu proyek, dikelompokkan per konten (urut unggah). */
+export function attachmentsFor(conn: DB, projectId: number, contentIds: number[]): Map<number, Attachment[]> {
+  const out = new Map<number, Attachment[]>();
+  if (contentIds.length === 0) return out;
+  const rows = conn
+    .prepare(
+      `SELECT id, content_id, name, mime, size_bytes FROM files
+       WHERE project_id=? AND status='ready' AND content_id IN (SELECT value FROM json_each(?)) ORDER BY id`,
+    )
+    .all(projectId, JSON.stringify(contentIds)) as Attachment[];
+  for (const r of rows) out.set(r.content_id, [...(out.get(r.content_id) ?? []), r]);
+  return out;
+}
+
+/** Status konten yang tampil di halaman pratinjau klien. Lampiran hanya terbuka untuk konten berstatus ini. */
+export const CLIENT_VISIBLE_STATUSES = ["review_klien", "revisi", "disetujui", "terbit"] as const;
+
+/**
+ * Lampiran yang boleh dibuka lewat link pratinjau klien: berkas siap pakai, milik proyek dan bulan
+ * link itu, dan kontennya memang sedang tampil untuk klien. Berkas proyek lain atau berkas yang
+ * tidak dilampirkan ke konten tidak pernah terbuka lewat jalur ini.
+ */
+export function reviewFile(conn: DB, link: { project_id: number; month: string }, fileId: number): { object_key: string; mime: string } | undefined {
+  return conn
+    .prepare(
+      `SELECT f.object_key, f.mime FROM files f JOIN content_items c ON c.id=f.content_id
+       WHERE f.id=? AND f.status='ready' AND f.project_id=? AND c.project_id=? AND substr(c.publish_date,1,7)=?
+         AND c.status IN (${CLIENT_VISIBLE_STATUSES.map((s) => `'${s}'`).join(",")})`,
+    )
+    .get(fileId, link.project_id, link.project_id, link.month) as { object_key: string; mime: string } | undefined;
+}
+
+/** Cara menampilkan lampiran di halaman: gambar dan video umum ditampilkan langsung, lainnya sebagai tautan. */
+export function previewKind(mime: string): "image" | "video" | "file" {
+  if (/^image\/(jpeg|png|webp|gif)$/.test(mime)) return "image";
+  if (/^video\/(mp4|webm)$/.test(mime)) return "video";
+  return "file";
 }

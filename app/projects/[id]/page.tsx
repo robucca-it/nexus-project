@@ -153,7 +153,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
             <tbody>
               {files.rows.map((f) => (
                 <tr key={f.id}>
-                  <td className="pri fname"><a href={`/files/${f.id}`}>{f.name}</a></td>
+                  <td className="pri fname"><a href={`/files/${f.id}`}>{f.name}</a>{f.content_id !== null && <> <span className="tag" title="Dilampirkan ke satu butir konten">lampiran konten</span></>}</td>
                   <td data-l="Ukuran" className="num">{fmtBytes(f.size_bytes)}</td>
                   <td data-l="Diunggah oleh">{f.uploader ?? <span className="muted">-</span>}</td>
                   <td data-l="Tanggal" className="num">{fmtDate(f.uploaded_on, true)}</td>

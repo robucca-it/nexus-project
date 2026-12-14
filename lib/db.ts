@@ -33,6 +33,9 @@ const ADDED_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["users", "sessions_valid_after", "INTEGER NOT NULL DEFAULT 0"],
   // Versi foto profil yang diunggah (lihat tabel avatars); NULL = inisial.
   ["users", "avatar", "TEXT"],
+  // Berkas proyek yang dilampirkan ke satu butir konten (visual untuk review klien). Bila kontennya
+  // dihapus, berkasnya tetap ada sebagai berkas proyek biasa (objek di bucket tidak ikut hilang diam-diam).
+  ["files", "content_id", "INTEGER REFERENCES content_items(id) ON DELETE SET NULL"],
 ];
 
 function migrate(conn: DB) {

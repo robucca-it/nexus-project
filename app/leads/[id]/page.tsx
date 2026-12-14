@@ -63,7 +63,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
           </div>
           {l.raw_text && (
             <div className="panel">
-              <h2>Chat asli</h2>
+              <h2>Sumber brief</h2>
               <pre className="report muted">{l.raw_text}</pre>
             </div>
           )}

@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { openDb, createProject, type DB } from "../lib/db.ts";
 import { canTouch } from "../lib/access.ts";
 import { MAX_FILE_BYTES } from "../lib/config.ts";
-import { beginUpload, cleanFileName, cleanMime, finishUpload, listFiles, readyFile, removeFile, sweepStaleUploads } from "../lib/files.ts";
+import { attachmentsFor, beginUpload, cleanFileName, cleanMime, finishUpload, listFiles, previewKind, readyFile, removeFile, reviewFile, sweepStaleUploads } from "../lib/files.ts";
 import { contentDisposition, createStore, storeConfigFromEnv, StoreError, type ObjectStore } from "../lib/storage.ts";
 import { fmtBytes } from "../lib/util.ts";
 
@@ -279,4 +279,63 @@ test("akses berkas mengikuti divisi proyeknya", async () => {
   assert.ok(canTouch(db, { agency: "WPB" }, "file", b.id));
   assert.ok(canTouch(db, { agency: "ALL" }, "file", a.id));
   assert.ok(!canTouch(db, { agency: "ALL" }, "file", 9999));
+});
+
+test("lampiran konten: terikat pada konten proyek yang sama, terbuka untuk klien hanya saat kontennya tampil", async () => {
+  const { db, nrt, wpb, user } = seed();
+  const { store, objects } = fakeStore();
+  const content = (pid: number, date: string, status: string) =>
+    Number(db.prepare("INSERT INTO content_items (project_id, publish_date, platform, idea, status) VALUES (?, ?, 'Instagram Feed', 'x', ?)").run(pid, date, status).lastInsertRowid);
+  const upload = async (projectId: number, contentId: number | null, name: string, mime = "image/jpeg") => {
+    const r = await beginUpload(db, store, { projectId, userId: user, name, mime, size: 10, contentId });
+    assert.ok(r.ok, name);
+    objects.set(keyOf(db, r.id), 10);
+    assert.deepEqual(await finishUpload(db, store, r.id), { ok: true });
+    return r.id;
+  };
+  const draft = content(nrt, "2026-12-03", "draf");
+  const sent = content(nrt, "2026-12-05", "review_klien");
+  const january = content(nrt, "2027-01-02", "review_klien");
+
+  // Konten proyek lain atau yang tidak ada ditolak sebelum ada baris maupun URL unggah.
+  const otherProject = await beginUpload(db, store, { projectId: wpb, userId: user, name: "a.jpg", mime: "image/jpeg", size: 10, contentId: sent });
+  assert.deepEqual(otherProject, { ok: false, error: "Konten tidak ditemukan." });
+  assert.equal((await beginUpload(db, store, { projectId: nrt, userId: user, name: "a.jpg", mime: "image/jpeg", size: 10, contentId: 999 })).ok, false);
+  assert.equal(db.prepare("SELECT COUNT(*) FROM files").pluck().get(), 0);
+
+  const fDraft = await upload(nrt, draft, "draf.jpg");
+  const fSent = await upload(nrt, sent, "feed.jpg");
+  const fSentVideo = await upload(nrt, sent, "reel.mp4", "video/mp4");
+  const fJan = await upload(nrt, january, "januari.jpg");
+  const fPlain = await upload(nrt, null, "kontrak.pdf", "application/pdf");
+  const pending = await beginUpload(db, store, { projectId: nrt, userId: user, name: "belum.jpg", mime: "image/jpeg", size: 10, contentId: sent });
+  assert.ok(pending.ok);
+
+  // Halaman tim: semua lampiran siap pakai per konten, urut unggah; yang pending tidak ikut.
+  const att = attachmentsFor(db, nrt, [draft, sent, january]);
+  assert.deepEqual(att.get(sent)?.map((f) => f.name), ["feed.jpg", "reel.mp4"]);
+  assert.deepEqual(att.get(draft)?.map((f) => f.name), ["draf.jpg"]);
+  assert.equal(attachmentsFor(db, wpb, [sent]).size, 0, "proyek lain tidak mendapat lampiran ini");
+  assert.equal(attachmentsFor(db, nrt, []).size, 0);
+  assert.equal(listFiles(db, nrt).rows.find((f) => f.id === fSent)?.content_id, sent, "lampiran tetap tampil sebagai berkas proyek");
+
+  // Link pratinjau Desember: hanya lampiran konten yang sudah dikirim ke klien di bulan itu.
+  const link = { project_id: nrt, month: "2026-12" };
+  assert.equal(reviewFile(db, link, fSent)?.mime, "image/jpeg");
+  assert.equal(reviewFile(db, link, fSentVideo)?.mime, "video/mp4");
+  assert.equal(reviewFile(db, link, fDraft), undefined, "konten masih draf");
+  assert.equal(reviewFile(db, link, fJan), undefined, "bulan lain");
+  assert.equal(reviewFile(db, link, fPlain), undefined, "berkas proyek biasa tidak pernah terbuka lewat link klien");
+  assert.equal(reviewFile(db, link, pending.id), undefined, "unggahan belum selesai");
+  assert.equal(reviewFile(db, { project_id: wpb, month: "2026-12" }, fSent), undefined, "link proyek lain");
+  db.prepare("UPDATE content_items SET status='draf' WHERE id=?").run(sent);
+  assert.equal(reviewFile(db, link, fSent), undefined, "konten ditarik kembali ke draf: lampiran tertutup lagi");
+
+  // Konten dihapus: berkasnya tetap ada sebagai berkas proyek biasa (objeknya tidak menjadi yatim).
+  db.prepare("DELETE FROM content_items WHERE id=?").run(sent);
+  assert.equal(db.prepare("SELECT content_id FROM files WHERE id=?").pluck().get(fSent), null);
+  assert.equal(statusOf(db, fSent), "ready");
+  assert.equal(objects.has(keyOf(db, fSent)), true);
+
+  assert.deepEqual(["image/png", "image/gif", "video/mp4", "video/quicktime", "application/pdf", "image/svg+xml"].map(previewKind), ["image", "image", "video", "file", "file", "file"]);
 });

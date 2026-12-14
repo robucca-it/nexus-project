@@ -80,6 +80,15 @@ Yang perlu diketahui:
 - Unggahan yang gagal atau dibatalkan dibersihkan otomatis setelah sehari.
 - Backup database tidak memuat isi berkas proyek. Database yang dipulihkan dari backup lama bisa menunjuk berkas yang sudah dihapus.
 
+### Lampiran konten
+
+Di halaman **Alur konten** (Studio Narta), tiap butir konten punya bagian **Lampiran visual**: gambar atau video konten itu, diunggah dengan mesin Berkas yang sama (jadi baru tampil setelah penyimpanan diatur).
+
+- Lampiran adalah berkas proyek biasa yang ditautkan ke satu butir konten (`files.content_id`); ia juga tampil di panel Berkas proyek dengan tanda "lampiran konten".
+- Klien melihatnya di link pratinjau (`/review/[token]`) tanpa login: gambar dan video MP4/WebM tampil langsung, berkas lain sebagai tautan unduh. Jalur klien (`/review/[token]/berkas/[id]`) hanya membuka lampiran dari konten yang sedang tampil di link itu; link yang dicabut atau kedaluwarsa menutup semuanya, dan berkas proyek yang tidak dilampirkan ke konten tidak pernah terbuka lewat jalur ini.
+- Menghapus butir konten tidak menghapus berkasnya: berkas tetap ada di panel Berkas proyek tanpa tautan konten.
+- Gambar ditampilkan dalam ukuran aslinya (belum ada pembuatan thumbnail), jadi unggah versi yang wajar untuk ditinjau di HP.
+
 ## Backup database ke luar server
 
 Backup harian di server (`/var/backups/narta`, 14 salinan) ikut hilang bila Droplet rusak atau terhapus. Setelah `S3_*` diisi, app juga menyimpan satu salinan per hari (gzip) ke bucket yang sama, di awalan `backups/`, selama 30 hari. Tidak ada langkah tambahan di server.
@@ -109,6 +118,15 @@ Halaman `/pemakaian-ai` (hanya super admin, juga ada di halaman Akun) menampilka
 - Angkanya perkiraan: token di `ai_logs` dikali harga daftar per model di `lib/aiUsage.ts` (`PRICES`, perbarui bila harga berubah). Model yang tidak dikenal dihitung dengan harga termahal. Tagihan resmi tetap di Claude Console.
 - Pagu ini pagar lunak di dalam app: beberapa panggilan yang berjalan bersamaan bisa melewatinya sedikit. Batas keras tetap batas belanja di Claude Console.
 
+## Brief dari chat, PDF, atau gambar
+
+Di **Lead & brief**, form "Dari chat atau berkas" membuat draf lead dari chat WhatsApp yang ditempel, dari berkas (PDF brief, tangkapan layar chat, foto catatan), atau keduanya.
+
+- Jenis berkas: PDF, JPG, PNG, WebP, dikenali dari isinya. Maks 5 berkas, 7 MB per berkas, 10 MB sekali kirim, PDF maks 50 halaman (`lib/briefFiles.ts`). Batas halaman hanya bisa diperiksa bila jumlah halaman terbaca dari PDF-nya; pagar kerasnya tetap batas ukuran dan pagu biaya AI.
+- Berkas diteruskan ke layanan AI saat itu juga dan **tidak disimpan** di aplikasi. Yang tercatat di lead hanya nama berkasnya. Simpan berkas aslinya sendiri, atau unggah ke panel Berkas setelah lead menjadi proyek.
+- Kiriman masuk lewat `/leads/ekstrak` (route handler): login dan ukuran diperiksa sebelum isi kiriman dibaca ke memori.
+- PDF berpassword tidak bisa dibaca layanan AI. Biaya membaca PDF kira-kira beberapa ribu token per halaman, tercatat di Pemakaian AI sebagai "Brief dari PDF/gambar".
+
 ## Asisten AI per proyek
 
 Tombol **Asisten AI** di halaman proyek membuka ruang diskusi untuk proyek itu: ide konsep, sudut pandang lain untuk brief, daftar pertanyaan ke klien, urutan langkah kerja.
@@ -127,6 +145,7 @@ Tombol **Asisten AI** di halaman proyek membuka ruang diskusi untuk proyek itu: 
 - `lib/calendar.ts`, `app/kalender`: kalender gabungan per bulan (tenggat tugas, konten terbit, tenggat proyek, to-do pribadi), dibatasi per divisi.
 - `lib/todos.ts`: to-do pribadi di halaman Tugas saya; hanya pemiliknya yang bisa melihat.
 - `lib/aiUsage.ts`: perkiraan biaya AI per bulan dan pagu bulanan.
+- `lib/briefFiles.ts`, `app/leads/ekstrak`, `lib/ui/LeadAiForm.tsx`: lead dari chat, PDF, atau gambar lewat AI.
 - `lib/assistant.ts`, `app/projects/[id]/asisten`: Asisten AI per proyek (percakapan tersimpan per proyek, jawaban mengalir). Memanggil AI lewat `streamChat()` di `lib/ai.ts`, jadi ikut pagu dan tercatat di `ai_logs`.
 - `lib/backup.ts`, `instrumentation.ts`, `scripts/db-backup.ts`: backup harian database ke object storage dan pemulihannya.
 - `lib/content.ts`: logika alur konten (pilar, hashtag, hitung revisi, link pratinjau klien, keputusan klien).
