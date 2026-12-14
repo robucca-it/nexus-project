@@ -6,7 +6,9 @@ import { logout } from "./actions";
 import { Icon } from "@/lib/ui/Icon";
 import { Avatar } from "@/lib/ui/Avatar";
 import { NavLinks, type NavItem } from "@/lib/ui/Nav";
-import { ThemeToggle, themeInitScript } from "@/lib/ui/ThemeToggle";
+import { ThemeToggle } from "@/lib/ui/ThemeToggle";
+import { SidebarToggle } from "@/lib/ui/SidebarToggle";
+import { initScript } from "@/lib/ui/initScript";
 
 const NAV: NavItem[] = [
   { href: "/", label: "Dashboard", icon: "dashboard", color: "#0071e3" },
@@ -25,19 +27,22 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="id" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script dangerouslySetInnerHTML={{ __html: initScript }} />
       </head>
       <body>
         {user ? (
           <div className="shell">
             <a className="skip" href="#main">Lewati ke konten</a>
             <nav className="side" aria-label="Navigasi utama">
-              <Link href="/" className="brand"><span className="logo" aria-hidden="true">N</span>Narta Dev</Link>
-              <div className="sec">Ruang kerja</div>
+              <div className="side-top">
+                <Link href="/" className="brand" title="Narta Dev"><span className="logo" aria-hidden="true">N</span><span className="lbl">Narta Dev</span></Link>
+                <SidebarToggle />
+              </div>
+              <div className="sec"><span className="lbl">Ruang kerja</span></div>
               <NavLinks items={NAV} />
               {isSuperAdmin(user) && (
                 <>
-                  <div className="sec">Admin</div>
+                  <div className="sec"><span className="lbl">Admin</span></div>
                   <NavLinks items={ADMIN} />
                 </>
               )}

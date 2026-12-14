@@ -1,8 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { THEME_KEY as KEY } from "./initScript";
 
-const KEY = "narta-theme";
 const MQ = "(prefers-color-scheme: dark)";
 
 function isDark() {
@@ -43,6 +43,3 @@ export function ThemeToggle() {
     </button>
   );
 }
-
-// Dipasang di <head> agar tema tersimpan diterapkan sebelum halaman tampil (tanpa kedip).
-export const themeInitScript = `try{var t=localStorage.getItem("${KEY}");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;

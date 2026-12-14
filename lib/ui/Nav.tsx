@@ -14,9 +14,9 @@ function isActive(path: string, href: string) {
 export function NavLinks({ items, compact }: { items: NavItem[]; compact?: boolean }) {
   const path = usePathname();
   return items.map((it) => (
-    <Link key={it.href} href={it.href} aria-current={isActive(path, it.href) ? "page" : undefined} style={{ "--c": it.color } as React.CSSProperties}>
+    <Link key={it.href} href={it.href} aria-current={isActive(path, it.href) ? "page" : undefined} title={it.label} style={{ "--c": it.color } as React.CSSProperties}>
       <Icon name={it.icon} />
-      <span>{compact ? (it.short ?? it.label) : it.label}</span>
+      <span className="lbl">{compact ? (it.short ?? it.label) : it.label}</span>
     </Link>
   ));
 }
