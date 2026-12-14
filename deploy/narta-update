@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Update produksi: tarik kode terbaru, build, restart layanan.
+# Dipasang oleh deploy/setup-autodeploy.sh ke /usr/local/bin/narta-update (milik root).
+# Dipanggil lewat SSH (kunci deploy dengan forced command) atau manual: narta-update
+# Jika pull atau build gagal, layanan TIDAK di-restart.
+set -euo pipefail
+
+APP_DIR=/opt/narta/app
+SERVICE=narta
+
+exec 9>/var/run/narta-update.lock
+flock -n 9 || { echo "Update lain sedang berjalan, coba lagi nanti."; exit 1; }
+
+as_app() { runuser -u narta -- "$@"; }
+
+before=$(as_app git -C "$APP_DIR" rev-parse --short HEAD)
+as_app git -C "$APP_DIR" pull --ff-only
+after=$(as_app git -C "$APP_DIR" rev-parse --short HEAD)
+echo "Versi: $before -> $after"
+
+as_app bash -c "cd '$APP_DIR' && npm ci && npm run build"
+
+systemctl restart "$SERVICE"
+
+# Tunggu sampai app menjawab (kode HTTP apa pun di bawah 500 dianggap hidup).
+for _ in $(seq 1 20); do
+  code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/ || true)
+  if [ "$code" != "000" ] && [ "$code" -lt 500 ]; then
+    echo "OK: $SERVICE berjalan (HTTP $code), versi $after"
+    exit 0
+  fi
+  sleep 1
+done
+
+echo "GAGAL: $SERVICE tidak menjawab setelah restart. Cek: journalctl -u $SERVICE -n 50" >&2
+exit 1
