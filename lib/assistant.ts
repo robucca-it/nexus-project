@@ -1,5 +1,6 @@
 // Asisten AI per proyek: penyimpanan percakapan dan konteks proyek yang dikirim ke AI.
 // Pemanggilan AI-nya sendiri ada di lib/ai.ts (streamChat). Tidak bergantung pada Next.js.
+import { modelContext } from "./model3d.ts";
 import type { DB } from "./db.ts";
 import { AGENCIES, PROJECT_KINDS, PROJECT_STATUSES, TASK_STATUSES } from "./config.ts";
 import type { ChatTurn } from "./ai.ts";
@@ -114,6 +115,8 @@ export function projectContext(conn: DB, projectId: number): string | null {
   const tasks = conn
     .prepare("SELECT title, status, due_date FROM tasks WHERE project_id=? AND status!='selesai' ORDER BY due_date IS NULL, due_date, id LIMIT 30")
     .all(projectId) as { title: string; status: keyof typeof TASK_STATUSES; due_date: string | null }[];
+  const models = modelContext(conn, projectId);
+  if (models) lines.push(models);
   lines.push(tasks.length ? `Tugas terbuka:\n${tasks.map((t) => `- ${clip(t.title, 200)} [${TASK_STATUSES[t.status] ?? t.status}${t.due_date ? `, tenggat ${t.due_date}` : ""}]`).join("\n")}` : "Tugas terbuka: tidak ada.");
   return lines.join("\n");
 }

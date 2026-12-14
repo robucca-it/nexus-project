@@ -301,3 +301,11 @@ CREATE TABLE IF NOT EXISTS drawing_notes (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS drawing_notes_drawing_idx ON drawing_notes(drawing_id);
+
+-- Ringkasan model 3D (berkas .glb) hasil membaca bagian JSON berkasnya: JSON ModelInfo di lib/model3d.ts.
+-- Hanya simpanan; boleh dihapus kapan saja dan akan dibuat ulang saat model dibuka.
+CREATE TABLE IF NOT EXISTS model_info (
+  file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+  info TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);

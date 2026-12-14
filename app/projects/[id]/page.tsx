@@ -60,6 +60,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>}>
         {p.agency === "WPB" && <Link className="btn ghost small" href={`/projects/${p.id}/gambar`}>Review gambar</Link>}
         {p.agency === "WPB" && <Link className="btn ghost small" href={`/projects/${p.id}/moodboard`}>Moodboard</Link>}
+        {p.agency === "WPB" && <Link className="btn ghost small" href={`/projects/${p.id}/model`}>Model 3D</Link>}
         {p.agency === "WPB" && <Link className="btn ghost small" href={`/projects/${p.id}/anggaran`}>Anggaran</Link>}
         <Link className="btn ghost small" href={`/projects/${p.id}/asisten`}><Icon name="sparkle" />Asisten AI</Link>
       </PageHeader>
