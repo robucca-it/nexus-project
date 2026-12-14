@@ -31,7 +31,7 @@ const ADDED_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["content_items", "revision_todo", "TEXT"],
   // Sesi yang dibuat sebelum waktu ini (detik epoch) ditolak: diisi saat password diganti.
   ["users", "sessions_valid_after", "INTEGER NOT NULL DEFAULT 0"],
-  // Karakter foto profil (emoji dari lib/avatars.ts); NULL = karakter bawaan.
+  // Versi foto profil yang diunggah (lihat tabel avatars); NULL = inisial.
   ["users", "avatar", "TEXT"],
 ];
 

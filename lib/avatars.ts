@@ -1,46 +1,50 @@
-// Foto profil: set ikon folder dari file Sketch yang diberikan Hans (2026-12-14), dikonversi ke SVG
-// di public/avatars/<warna>-<nn>.svg. Lisensi set ikon belum dikonfirmasi.
-// Hanya id dari daftar ini yang boleh disimpan (divalidasi di server).
-export const AVATAR_COLORS = { pink: "Pink", hijau: "Hijau", kuning: "Kuning", ungu: "Ungu" } as const;
-export type AvatarColor = keyof typeof AVATAR_COLORS;
+// Foto profil yang diunggah sendiri (mis. Memoji dari iPhone). Gambar disimpan di tabel `avatars`;
+// users.avatar berisi versi supaya URL berubah tiap ganti foto (cache browser aman).
+import type { DB } from "./db.ts";
 
-// Urutan sama dengan file Sketch (5 x 5 per warna).
-export const AVATAR_GLYPHS = [
-  "kosong", "tambah", "kurang", "silang", "unggah",
-  "unduh", "centang", "kiri", "kanan", "bintang",
-  "mata", "gembok", "pensil", "teks", "huruf T",
-  "grafik", "batang", "kode", "musik", "gambar",
-  "putar", "orang", "daftar", "suara", "lokasi",
-] as const;
+/** Batas ukuran file. Browser sudah memperkecil ke 256 px PNG (biasanya < 100 KB). */
+export const MAX_AVATAR_BYTES = 512 * 1024;
 
-const PERSON = 22; // ikon "orang": dipakai sebagai bawaan
+const MIMES = ["image/png", "image/jpeg", "image/webp"] as const;
+export type AvatarMime = (typeof MIMES)[number];
 
-export const AVATARS: string[] = (Object.keys(AVATAR_COLORS) as AvatarColor[]).flatMap((c) =>
-  AVATAR_GLYPHS.map((_, i) => `${c}-${String(i + 1).padStart(2, "0")}`),
-);
-const SET = new Set(AVATARS);
-
-export function isAvatar(v: unknown): v is string {
-  return typeof v === "string" && SET.has(v);
+/** Jenis gambar dari byte awal (bukan dari nama file atau header klien). SVG/HTML ditolak. */
+export function sniffImage(b: Uint8Array): AvatarMime | null {
+  const at = (i: number, ...xs: number[]) => xs.every((x, k) => b[i + k] === x);
+  if (b.length < 12) return null;
+  if (at(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return "image/png";
+  if (at(0, 0xff, 0xd8, 0xff)) return "image/jpeg";
+  if (at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50)) return "image/webp";
+  return null;
 }
 
-/** Label untuk pembaca layar, mis. "ungu-22" -> "Ungu, orang". */
-export function avatarLabel(id: string): string {
-  const [c, n] = id.split("-");
-  return `${AVATAR_COLORS[c as AvatarColor] ?? c}, ${AVATAR_GLYPHS[Number(n) - 1] ?? n}`;
+export function saveAvatar(conn: DB, userId: number, data: Uint8Array, now = Date.now()): { ok: true } | { ok: false; error: string } {
+  if (data.length === 0) return { ok: false, error: "Pilih gambar dulu." };
+  if (data.length > MAX_AVATAR_BYTES) return { ok: false, error: "Gambar terlalu besar (maks 512 KB)." };
+  const mime = sniffImage(data);
+  if (!mime) return { ok: false, error: "Format tidak didukung. Pakai PNG, JPG, atau WebP." };
+  const tx = conn.transaction(() => {
+    const u = conn.prepare("UPDATE users SET avatar=? WHERE id=?").run(now.toString(36), userId);
+    if (u.changes === 0) return false;
+    conn.prepare("INSERT INTO avatars (user_id, mime, data) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET mime=excluded.mime, data=excluded.data")
+      .run(userId, mime, Buffer.from(data));
+    return true;
+  });
+  return tx() ? { ok: true } : { ok: false, error: "Akun tidak ditemukan." };
 }
 
-/** Bawaan untuk akun yang belum memilih: ikon "orang", warnanya stabil per nama. */
-export function defaultAvatar(name: string): string {
-  let h = 0;
-  for (const ch of name) h = (h * 31 + ch.codePointAt(0)!) >>> 0;
-  const colors = Object.keys(AVATAR_COLORS);
-  return `${colors[h % colors.length]}-${PERSON}`;
+export function removeAvatar(conn: DB, userId: number) {
+  conn.transaction(() => {
+    conn.prepare("DELETE FROM avatars WHERE user_id=?").run(userId);
+    conn.prepare("UPDATE users SET avatar=NULL WHERE id=?").run(userId);
+  })();
 }
 
-/** Id yang ditampilkan: pilihan user jika valid, selain itu bawaan. */
-export function avatarOf(name: string, chosen: string | null | undefined): string {
-  return isAvatar(chosen) ? chosen : defaultAvatar(name);
+export function getAvatar(conn: DB, userId: number): { mime: AvatarMime; data: Buffer } | undefined {
+  return conn.prepare("SELECT mime, data FROM avatars WHERE user_id=?").get(userId) as { mime: AvatarMime; data: Buffer } | undefined;
 }
 
-export const avatarSrc = (id: string) => `/avatars/${id}.svg`;
+/** URL foto profil, atau null bila belum mengunggah (tampil inisial). */
+export function avatarUrl(userId: number | null | undefined, version: string | null | undefined): string | null {
+  return userId && version ? `/avatar/${userId}?v=${encodeURIComponent(version)}` : null;
+}

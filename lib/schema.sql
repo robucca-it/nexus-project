@@ -148,3 +148,10 @@ CREATE TABLE IF NOT EXISTS content_feedback (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS content_feedback_content_idx ON content_feedback(content_id, kind);
+
+-- Foto profil yang diunggah (mis. Memoji dari iPhone). users.avatar berisi versi (untuk cache), NULL = inisial.
+CREATE TABLE IF NOT EXISTS avatars (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  mime TEXT NOT NULL,
+  data BLOB NOT NULL
+);

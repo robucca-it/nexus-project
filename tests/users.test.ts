@@ -69,19 +69,68 @@ test("ganti password memutus sesi lama", async () => {
   assert.equal(setPassword(db, 9999, "password-baru-12").ok, false);
 });
 
-test("foto profil: hanya id ikon dari daftar, bawaan stabil per nama, file SVG ada", async () => {
-  const fs = await import("node:fs");
-  const { AVATARS, avatarOf, avatarSrc, defaultAvatar, isAvatar } = await import("../lib/avatars.ts");
-  assert.equal(AVATARS.length, 100);
-  assert.ok(isAvatar("ungu-22"));
-  for (const bad of ["<script>", "", "ungu-26", "merah-01", "../etc/passwd", "pink-1"]) assert.equal(isAvatar(bad), false, bad);
-  assert.equal(defaultAvatar("Rina Putri"), defaultAvatar("Rina Putri"));
-  assert.match(defaultAvatar("Siapa Saja"), /^(pink|hijau|kuning|ungu)-22$/);
-  assert.equal(avatarOf("Rina", "hijau-10"), "hijau-10");
-  assert.equal(avatarOf("Rina", "bukan-avatar"), defaultAvatar("Rina"));
-  assert.equal(avatarOf("Rina", null), defaultAvatar("Rina"));
-  for (const a of AVATARS) assert.ok(fs.existsSync(`public${avatarSrc(a)}`), `file ${a}`);
+test("foto profil: hanya PNG/JPG/WebP asli, ukuran dibatasi, versi berubah, hapus bersih", async () => {
+  const { MAX_AVATAR_BYTES, avatarUrl, getAvatar, removeAvatar, saveAvatar, sniffImage } = await import("../lib/avatars.ts");
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 1, 2]);
+  const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
+  const webp = new Uint8Array([0x52, 0x49, 0x46, 0x46, 4, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]);
+  assert.equal(sniffImage(png), "image/png");
+  assert.equal(sniffImage(jpg), "image/jpeg");
+  assert.equal(sniffImage(webp), "image/webp");
+  const enc = new TextEncoder();
+  for (const bad of ['<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>', "<html><body>x</body></html>", "GIF89a......"]) {
+    assert.equal(sniffImage(enc.encode(bad)), null, bad);
+  }
+
   const db = openDb(":memory:");
-  const cols = (db.prepare("PRAGMA table_info(users)").all() as { name: string }[]).map((c) => c.name);
-  assert.ok(cols.includes("avatar"), "kolom avatar dibuat oleh migrasi");
+  const u = createUser(db, { name: "Rina", email: "rina@x.id", agency: "NRT", role: "staff" }, PW);
+  assert.ok(u.ok);
+  const ver = () => (db.prepare("SELECT avatar FROM users WHERE id=?").get(u.id) as { avatar: string | null }).avatar;
+  assert.equal(avatarUrl(u.id, ver()), null, "belum ada foto: inisial");
+
+  assert.equal(saveAvatar(db, u.id, enc.encode("<svg></svg>          ")).ok, false);
+  assert.equal(saveAvatar(db, u.id, new Uint8Array(0)).ok, false);
+  const big = new Uint8Array(MAX_AVATAR_BYTES + 1); big.set(png);
+  assert.equal(saveAvatar(db, u.id, big).ok, false, "terlalu besar");
+  assert.equal(saveAvatar(db, 9999, png).ok, false, "user tidak ada");
+  assert.equal(ver(), null, "penolakan tidak mengubah apa pun");
+
+  assert.ok(saveAvatar(db, u.id, png, 1000).ok);
+  const v1 = ver();
+  assert.equal(getAvatar(db, u.id)?.mime, "image/png");
+  assert.ok(saveAvatar(db, u.id, jpg, 2000).ok, "ganti foto");
+  assert.notEqual(ver(), v1, "versi berubah supaya cache browser diperbarui");
+  assert.equal(getAvatar(db, u.id)?.mime, "image/jpeg");
+  assert.equal(avatarUrl(u.id, ver()), `/avatar/${u.id}?v=${ver()}`);
+
+  removeAvatar(db, u.id);
+  assert.equal(ver(), null);
+  assert.equal(getAvatar(db, u.id), undefined);
+
+  assert.ok(saveAvatar(db, u.id, png).ok);
+  db.prepare("DELETE FROM users WHERE id=?").run(u.id);
+  assert.equal(getAvatar(db, u.id), undefined, "foto ikut terhapus bersama user");
+});
+
+test("foto profil: latar polos yang tersambung ke tepi jadi transparan, isi di dalam tetap", async () => {
+  const { cutout } = await import("../lib/avatarCutout.ts");
+  // 20x20 putih, kotak gelap 8x8 di (6,6) dengan satu titik putih di tengahnya (seperti putih mata).
+  const w = 20, h = 20, px = new Uint8ClampedArray(w * h * 4).fill(255);
+  const set = (x: number, y: number, v: number) => { const i = (y * w + x) * 4; px[i] = px[i + 1] = px[i + 2] = v; };
+  for (let y = 6; y < 14; y++) for (let x = 6; x < 14; x++) set(x, y, 40);
+  set(9, 9, 255);
+  const box = cutout(px, w, h)!;
+  const alpha = (x: number, y: number) => px[(y * w + x) * 4 + 3];
+  assert.equal(alpha(0, 0), 0, "latar dihapus");
+  assert.equal(alpha(9, 9), 255, "putih di dalam karakter tetap");
+  assert.equal(alpha(7, 7), 255);
+  assert.ok(box.side >= 8 && box.side <= 10, `kotak pas di karakter (${box.side})`);
+  assert.ok(box.x <= 6 && box.x + box.side >= 14 && box.y <= 6 && box.y + box.side >= 14);
+
+  // Foto biasa (tanpa latar polos luas) tidak diubah.
+  const photo = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) { photo[i * 4] = (i * 37) % 256; photo[i * 4 + 1] = (i * 91) % 256; photo[i * 4 + 2] = (i * 13) % 256; photo[i * 4 + 3] = 255; }
+  const before = photo.slice();
+  cutout(photo, w, h);
+  assert.deepEqual(photo, before);
 });

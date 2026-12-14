@@ -5,6 +5,7 @@ import { currentUser, isSuperAdmin } from "@/lib/auth";
 import { logout } from "./actions";
 import { Icon } from "@/lib/ui/Icon";
 import { Avatar } from "@/lib/ui/Avatar";
+import { avatarUrl } from "@/lib/avatars";
 import { NavLinks, type NavItem } from "@/lib/ui/Nav";
 import { ThemeToggle } from "@/lib/ui/ThemeToggle";
 import { SidebarToggle } from "@/lib/ui/SidebarToggle";
@@ -48,7 +49,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               )}
               <div className="who">
                 <Link href="/akun" className="me" title="Akun dan ganti password">
-                  <Avatar name={user.name} emoji={user.avatar} />
+                  <Avatar name={user.name} photo={avatarUrl(user.id, user.avatar)} />
                   <span className="me-t"><b>{user.name}</b><span>{user.agency === "ALL" ? "Semua divisi" : user.agency}</span></span>
                 </Link>
                 <ThemeToggle />

@@ -292,19 +292,21 @@ details.disc.chev[open] > summary > svg { transform: rotate(90deg); }
   :root[data-side=mini] nav.side .who a.me { flex: none; padding: 6px; }
 }
 
-/* Foto profil: ikon SVG di lingkaran gelap (ikon dirancang untuk latar gelap, jadi sama di tema terang dan gelap) */
-.av { width: var(--s, 28px); height: var(--s, 28px); }
-.av.ic { background: radial-gradient(circle at 50% 35%, #1a1b20, #07080b 70%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); overflow: hidden; }
-.av.ic img { width: 94%; height: auto; display: block; transform: translateY(3%); }
-.nm .av.ic { --s: 32px; }
+/* Foto profil: unggahan sendiri (mis. Memoji, latar transparan) di lingkaran berwarna lembut; tanpa foto tampil inisial */
+.av { width: var(--s, 28px); height: var(--s, 28px); font-size: calc(var(--s, 28px) * .39); }
+.av.pic { overflow: hidden; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 26%, var(--panel)), color-mix(in srgb, var(--c) 10%, var(--panel))); }
+.av.pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nm .av { --s: 30px; }
 nav.side .who .av { --s: 32px; }
 .me-head { display: flex; align-items: center; gap: 14px; font-size: 17px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-fieldset.avpick { border: 0; padding: 0; margin: 0 0 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 8px; }
-fieldset.avpick legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
-fieldset.avpick label { position: relative; display: grid; place-items: center; height: 56px; margin: 0; border-radius: 14px; cursor: pointer; transition: background .15s var(--ease); }
-fieldset.avpick label:hover { background: var(--fill); }
-fieldset.avpick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-fieldset.avpick .av { --s: 44px; }
-fieldset.avpick input:checked + .av { box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--accent); }
-fieldset.avpick input:focus-visible + .av { outline: 2px solid var(--accent); outline-offset: 4px; }
+.avup { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.avup .av { --s: 96px; }
+.avup .hint { flex: 1 1 260px; margin: 0; }
+.avup input[type=file] { position: absolute; opacity: 0; width: 1px; height: 1px; }
+label.btn { position: relative; display: inline-flex; align-items: center; min-height: 34px; margin: 0; padding: 0 14px; border-radius: 99px; font: 500 14px/1.2 var(--font); background: var(--accent); color: #fff; cursor: pointer; transition: background .15s var(--ease); }
+label.btn:hover { background: var(--accent-h); }
+label.btn.ghost { background: var(--fill); color: var(--link); } label.btn.ghost:hover { background: var(--fill-h); }
+label.btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+label.btn[aria-disabled=true] { opacity: .5; pointer-events: none; }
+@media (max-width: 860px) { label.btn { min-height: 44px; } }

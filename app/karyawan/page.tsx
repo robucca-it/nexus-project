@@ -5,6 +5,7 @@ import { USER_AGENCIES, USER_ROLES } from "@/lib/users";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
 import { PageHeader } from "@/lib/ui/Page";
 import { Named } from "@/lib/ui/Avatar";
+import { avatarUrl } from "@/lib/avatars";
 import { Icon } from "@/lib/ui/Icon";
 import { Submit } from "@/lib/ui/Submit";
 import { createEmployee } from "./actions";
@@ -47,7 +48,7 @@ export default async function KaryawanPage({ searchParams }: { searchParams: Sea
           <tbody>
             {rows.map((u) => (
               <tr key={u.id}>
-                <td className="pri"><Named name={u.name} emoji={u.avatar} />{u.id === me.id ? <span className="muted" style={{ fontWeight: 400 }}> (Anda)</span> : null}</td>
+                <td className="pri"><Named name={u.name} photo={avatarUrl(u.id, u.avatar)} />{u.id === me.id ? <span className="muted" style={{ fontWeight: 400 }}> (Anda)</span> : null}</td>
                 <td data-l="Email">{u.email}</td>
                 <td data-l="Divisi">{USER_AGENCIES[u.agency] ?? u.agency}</td>
                 <td data-l="Peran">{USER_ROLES[u.role] ?? u.role}</td>

@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { requireUser, startSession } from "@/lib/auth";
 import { verifyPassword } from "@/lib/password";
 import { setPassword } from "@/lib/users";
-import { isAvatar } from "@/lib/avatars";
+import { removeAvatar, saveAvatar } from "@/lib/avatars";
 
 const back = (k: "ok" | "err", m: string) => `/akun?${k}=${encodeURIComponent(m)}`;
 
@@ -25,13 +25,19 @@ export async function changeOwnPassword(fd: FormData) {
   redirect(back("ok", "Password diganti. Sesi di perangkat lain sudah keluar."));
 }
 
-export async function changeAvatar(fd: FormData) {
+export async function uploadAvatar(fd: FormData) {
   const user = await requireUser();
-  // Tombol "Pakai bawaan" mengirim reset=1 (NULL = karakter bawaan). Selain itu hanya karakter dari daftar.
-  const reset = fd.get("reset") === "1";
-  const v = fd.get("avatar");
-  if (!reset && !isAvatar(v)) redirect(back("err", "Pilih ikon dari daftar."));
-  db().prepare("UPDATE users SET avatar=? WHERE id=?").run(reset ? null : v, user.id);
+  const f = fd.get("photo");
+  if (!(f instanceof File)) redirect(back("err", "Pilih gambar dulu."));
+  const r = saveAvatar(db(), user.id, new Uint8Array(await f.arrayBuffer()));
+  if (!r.ok) redirect(back("err", r.error));
   revalidatePath("/", "layout");
   redirect(back("ok", "Foto profil diganti."));
+}
+
+export async function deleteAvatar() {
+  const user = await requireUser();
+  removeAvatar(db(), user.id);
+  revalidatePath("/", "layout");
+  redirect(back("ok", "Foto profil dihapus."));
 }
