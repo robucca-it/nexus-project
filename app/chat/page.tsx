@@ -47,7 +47,6 @@ export default async function ChatPage({ searchParams }: { searchParams: SearchP
             {room.projectId && <Link className="btn ghost small" href={`/projects/${room.projectId}`}>Buka proyek</Link>}
           </div>
           <TeamChat key={room.key} room={room.key} roomLabel={room.label} initial={messages} maxChars={MAX_TEAM_MESSAGE} />
-          <p className="muted chat-note">{room.scope === "all" ? "Terlihat oleh semua akun." : room.scope === "project" ? "Terlihat oleh anggota divisi proyek ini dan super admin." : `Terlihat oleh tim ${room.label} dan super admin.`} Pesan baru muncul sendiri dalam beberapa detik. Enter untuk kirim, Shift+Enter untuk baris baru.</p>
         </section>
       </div>
     </>
