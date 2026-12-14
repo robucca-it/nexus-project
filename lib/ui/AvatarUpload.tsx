@@ -33,8 +33,9 @@ async function prepare(file: File): Promise<Blob> {
   return new Promise((res, rej) => out.toBlob((b) => (b ? res(b) : rej(new Error("Gagal memproses gambar."))), "image/png"));
 }
 
-export function AvatarUpload({ name, photo, upload, remove }: {
+export function AvatarUpload({ name, photo, upload, remove, children }: {
   name: string;
+  children?: React.ReactNode;
   photo: string | null;
   upload: (fd: FormData) => Promise<void>;
   remove: () => Promise<void>;
@@ -69,8 +70,9 @@ export function AvatarUpload({ name, photo, upload, remove }: {
   return (
     <div className="avup">
       <Avatar name={name} photo={draft?.url ?? photo} />
+      {children}
       <div className="hint">
-        <p className="muted" style={{ margin: "0 0 12px" }}>
+        <p className="muted">
           Bisa pakai Memoji dari iPhone: simpan stikernya sebagai gambar (misalnya kirim ke diri sendiri lalu simpan), lalu pilih di sini. Latar polos seperti putih otomatis dihapus dan gambar dipotong ke wajah.
         </p>
         <div className="row">

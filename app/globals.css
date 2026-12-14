@@ -298,11 +298,19 @@ details.disc.chev[open] > summary > svg { transform: rotate(90deg); }
 .av.pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .nm .av { --s: 30px; }
 nav.side .who .av { --s: 32px; }
-.me-head { display: flex; align-items: center; gap: 14px; font-size: 17px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.avup { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
-.avup .av { --s: 96px; }
-.avup .hint { flex: 1 1 260px; margin: 0; }
+/* Halaman Akun: dua kartu (profil kiri, password kanan); di mobile bertumpuk */
+.akun { margin-bottom: var(--gap); } .akun > .panel { margin-bottom: 0; }
+.akun .me { display: flex; flex-direction: column; }
+.avup { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.avup .av { --s: 112px; margin-bottom: 14px; }
+.avup h2 { margin: 0; font-size: 22px; }
+.avup > p { margin: 4px 0 0; }
+.avup .hint { margin-top: 18px; max-width: 420px; }
+.avup .hint p { margin: 0 0 14px; font-size: 13px; }
+.avup .hint .row { justify-content: center; }
+.akun .me dl.facts { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.me-foot { display: flex; gap: 10px; flex-wrap: wrap; margin-top: auto; padding-top: 22px; }
 .avup input[type=file] { position: absolute; opacity: 0; width: 1px; height: 1px; }
 label.btn { position: relative; display: inline-flex; align-items: center; min-height: 34px; margin: 0; padding: 0 14px; border-radius: 99px; font: 500 14px/1.2 var(--font); background: var(--accent); color: #fff; cursor: pointer; transition: background .15s var(--ease); }
 label.btn:hover { background: var(--accent-h); }
