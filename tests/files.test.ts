@@ -32,6 +32,12 @@ function fakeStore() {
       if (state.down) throw new StoreError("down");
       objects.delete(key);
     },
+    async put(key, body) {
+      objects.set(key, body.length);
+    },
+    async get() {
+      return null;
+    },
   };
   return { store, objects, state };
 }

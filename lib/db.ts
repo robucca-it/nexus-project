@@ -50,6 +50,21 @@ function migrate(conn: DB) {
   }
 }
 
+/** Nilai pengaturan aplikasi (tabel settings), atau undefined bila belum pernah diisi. */
+export function getSetting(conn: DB, key: string): string | undefined {
+  return conn.prepare("SELECT value FROM settings WHERE key=?").pluck().get(key) as string | undefined;
+}
+
+/** Simpan pengaturan. userId null = diisi sistem (mis. status backup), bukan orang. */
+export function setSetting(conn: DB, key: string, value: string, userId: number | null = null) {
+  conn
+    .prepare(
+      `INSERT INTO settings (key, value, updated_by) VALUES (?, ?, ?)
+       ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_by=excluded.updated_by, updated_at=datetime('now')`,
+    )
+    .run(key, value, userId);
+}
+
 const g = globalThis as unknown as { __nartaDb?: DB };
 
 /** Satu koneksi per proses server (aman untuk hot-reload dev). */

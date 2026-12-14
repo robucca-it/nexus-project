@@ -22,6 +22,13 @@ export type ObjectStore = {
   head(key: string): Promise<{ size: number } | null>;
   /** Hapus objek. Kunci yang sudah tidak ada dianggap berhasil (aman diulang). */
   remove(key: string): Promise<void>;
+  /**
+   * Unggah dari server (bukan browser), menimpa objek lama dengan kunci yang sama. Hanya untuk
+   * data kecil buatan app sendiri seperti backup database; berkas pengguna tetap lewat presignPut.
+   */
+  put(key: string, body: Uint8Array, o: { mime: string; filename: string }): Promise<void>;
+  /** Isi objek, atau null bila tidak ada. Seluruh isi dimuat ke memori: hanya untuk objek kecil. */
+  get(key: string): Promise<Uint8Array | null>;
 };
 
 /** Gagal bicara dengan object storage (jaringan, kredensial, atau status tak terduga). */
@@ -31,6 +38,8 @@ export class StoreError extends Error {}
 const PUT_EXPIRES_SEC = 60 * 60;
 const GET_EXPIRES_SEC = 5 * 60;
 const TIMEOUT_MS = 15_000;
+// Unggah/unduh isi dari server (backup database): beri waktu lebih panjang daripada HEAD/DELETE.
+const TRANSFER_TIMEOUT_MS = 120_000;
 // Kunci dibuat server (lib/files.ts): hanya karakter yang aman di path URL tanpa encoding.
 // Titik tidak diizinkan supaya segmen ".." tidak bisa keluar dari bucket saat URL dinormalkan.
 const KEY_RE = /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*$/;
@@ -76,9 +85,11 @@ export function createStore(cfg: StoreConfig): ObjectStore {
     return signed.url;
   }
 
-  async function call(method: "HEAD" | "DELETE", key: string): Promise<Response> {
+  async function call(method: "HEAD" | "DELETE" | "PUT" | "GET", key: string, init: { body?: Uint8Array; headers?: Record<string, string> } = {}): Promise<Response> {
+    const timeout = method === "PUT" || method === "GET" ? TRANSFER_TIMEOUT_MS : TIMEOUT_MS;
     try {
-      return await client.fetch(urlOf(key), { method, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      // Cast: tipe DOM menuntut Uint8Array<ArrayBuffer>, sedangkan Buffer Node bertipe ArrayBufferLike. Saat jalan keduanya diterima fetch.
+      return await client.fetch(urlOf(key), { method, headers: init.headers, body: init.body as BodyInit | undefined, signal: AbortSignal.timeout(timeout) });
     } catch (e) {
       if (e instanceof StoreError) throw e;
       throw new StoreError(`Penyimpanan berkas tidak bisa dihubungi (${method}).`, { cause: e });
@@ -102,6 +113,20 @@ export function createStore(cfg: StoreConfig): ObjectStore {
     async remove(key) {
       const r = await call("DELETE", key);
       if (!r.ok && r.status !== 404) throw new StoreError(`Penyimpanan berkas menolak permintaan (DELETE ${r.status}).`);
+    },
+    async put(key, body, o) {
+      const r = await call("PUT", key, { body, headers: { "content-type": o.mime, "content-disposition": contentDisposition(o.filename) } });
+      if (!r.ok) throw new StoreError(`Penyimpanan berkas menolak permintaan (PUT ${r.status}).`);
+    },
+    async get(key) {
+      const r = await call("GET", key);
+      if (r.status === 404) return null;
+      if (!r.ok) throw new StoreError(`Penyimpanan berkas menolak permintaan (GET ${r.status}).`);
+      try {
+        return new Uint8Array(await r.arrayBuffer());
+      } catch (e) {
+        throw new StoreError("Unduhan dari penyimpanan berkas terputus.", { cause: e });
+      }
     },
   };
 }

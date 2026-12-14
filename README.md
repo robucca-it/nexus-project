@@ -78,7 +78,28 @@ Yang perlu diketahui:
 - URL unggah hanya bisa membuat objek baru (tidak bisa menimpa) dan terikat pada jenis serta nama berkasnya. URL unduh berlaku 5 menit dan hanya dibuat untuk user yang login di divisi proyek itu.
 - Menghapus berkas di aplikasi langsung menghapus objeknya di bucket. Tidak ada tempat sampah.
 - Unggahan yang gagal atau dibatalkan dibersihkan otomatis setelah sehari.
-- Backup database tidak memuat isi bucket, dan sebaliknya. Database yang dipulihkan dari backup lama bisa menunjuk berkas yang sudah dihapus.
+- Backup database tidak memuat isi berkas proyek. Database yang dipulihkan dari backup lama bisa menunjuk berkas yang sudah dihapus.
+
+## Backup database ke luar server
+
+Backup harian di server (`/var/backups/narta`, 14 salinan) ikut hilang bila Droplet rusak atau terhapus. Setelah `S3_*` diisi, app juga menyimpan satu salinan per hari (gzip) ke bucket yang sama, di awalan `backups/`, selama 30 hari. Tidak ada langkah tambahan di server.
+
+- Berjalan di dalam proses app (`instrumentation.ts`): diperiksa tiap jam, bekerja bila hari itu (WIB) belum ada backup yang berhasil, jadi sekali sehari tak lama setelah tengah malam. Gagal = dicoba lagi tiap jam.
+- Statusnya (terakhir berhasil, atau pesan gagal) tampil untuk super admin di halaman **Akun**.
+- Backup sekarang juga, dari `/opt/narta/app` di server:
+  `runuser -u narta -- node --env-file=/etc/narta.env --experimental-strip-types scripts/db-backup.ts sekarang`
+- Memulihkan: ambil dulu ke file baru (diperiksa otomatis, tidak menyentuh database yang sedang dipakai), baru tukar saat layanan berhenti:
+
+```sh
+cd /opt/narta/app
+runuser -u narta -- node --env-file=/etc/narta.env --experimental-strip-types scripts/db-backup.ts ambil 2026-12-14 /opt/narta/data/pulih.db
+systemctl stop narta
+cd /opt/narta/data && mv narta-ops.db narta-ops.db.lama && rm -f narta-ops.db-wal narta-ops.db-shm && mv pulih.db narta-ops.db
+systemctl start narta
+```
+
+- Isi backup: seluruh database (termasuk hash password dan data klien) tanpa enkripsi tambahan, jadi keamanannya sama dengan bucket privat dan token R2-nya. Isi berkas proyek tidak ikut (sudah ada di bucket).
+- Bila app mati lebih dari dua minggu berturut-turut, beberapa salinan yang lebih tua dari 30 hari bisa tertinggal di bucket; hapus manual dari dashboard bila perlu.
 
 ## Pemakaian AI dan pagu biaya
 
@@ -94,6 +115,7 @@ Halaman `/pemakaian-ai` (hanya super admin, juga ada di halaman Akun) menampilka
 - `lib/db.ts`, `lib/schema.sql`: database dan pembuatan kode proyek.
 - `lib/ai.ts`: semua panggilan AI (output terstruktur, log ke `ai_logs`).
 - `lib/aiUsage.ts`: perkiraan biaya AI per bulan dan pagu bulanan.
+- `lib/backup.ts`, `instrumentation.ts`, `scripts/db-backup.ts`: backup harian database ke object storage dan pemulihannya.
 - `lib/content.ts`: logika alur konten (pilar, hashtag, hitung revisi, link pratinjau klien, keputusan klien).
 - `app/review/`: halaman pratinjau untuk klien, satu-satunya halaman tanpa login. Aksesnya lewat token acak 128-bit yang kedaluwarsa (14 hari) dan bisa dicabut.
 - `app/actions.ts`: semua mutasi; setiap action memanggil `requireUser()`.

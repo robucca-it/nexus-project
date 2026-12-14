@@ -3,7 +3,7 @@
 // di Claude Console; selisih kecil mungkin terjadi (mis. percobaan yang ditolak lalu dialihkan
 // ke model cadangan hanya tercatat untuk model yang akhirnya menjawab).
 // Tidak bergantung pada Next.js supaya bisa diuji langsung.
-import type { DB } from "./db.ts";
+import { getSetting, setSetting, type DB } from "./db.ts";
 import { todayWIB } from "./util.ts";
 
 /** Harga daftar USD per 1 juta token (input, output), Claude API, dicatat 2026-11-03. Perbarui bila harga berubah. */
@@ -36,7 +36,7 @@ const MAX_BUDGET_USD = 10_000;
 const BUDGET_KEY = "ai_budget_usd";
 
 export function getBudget(conn: DB): number {
-  const raw = conn.prepare("SELECT value FROM settings WHERE key=?").pluck().get(BUDGET_KEY) as string | undefined;
+  const raw = getSetting(conn, BUDGET_KEY);
   const n = Number(raw);
   return raw !== undefined && Number.isFinite(n) && n > 0 ? n : DEFAULT_BUDGET_USD;
 }
@@ -44,12 +44,7 @@ export function getBudget(conn: DB): number {
 export function setBudget(conn: DB, raw: unknown, userId: number): { ok: true } | { ok: false; error: string } {
   const n = typeof raw === "string" && /^\d{1,5}([.,]\d{1,2})?$/.test(raw.trim()) ? Number(raw.trim().replace(",", ".")) : NaN;
   if (!Number.isFinite(n) || n < 1 || n > MAX_BUDGET_USD) return { ok: false, error: `Pagu harus angka antara 1 dan ${MAX_BUDGET_USD.toLocaleString("id-ID")} (USD).` };
-  conn
-    .prepare(
-      `INSERT INTO settings (key, value, updated_by) VALUES (?, ?, ?)
-       ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_by=excluded.updated_by, updated_at=datetime('now')`,
-    )
-    .run(BUDGET_KEY, String(n), userId);
+  setSetting(conn, BUDGET_KEY, String(n), userId);
   return { ok: true };
 }
 
