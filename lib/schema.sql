@@ -370,3 +370,13 @@ CREATE INDEX IF NOT EXISTS media_jobs_project_idx ON media_jobs(project_id, id);
 CREATE INDEX IF NOT EXISTS media_jobs_status_idx ON media_jobs(status);
 CREATE INDEX IF NOT EXISTS media_jobs_file_idx ON media_jobs(file_id);
 CREATE INDEX IF NOT EXISTS media_jobs_source_idx ON media_jobs(source_file_id);
+
+-- Biaya generate media dari proyek yang sudah dihapus (lib/projectDelete.ts). media_jobs ikut terhapus
+-- bersama proyeknya, jadi jumlahnya dipindah ke sini supaya pagu media bulan itu tidak "kembali".
+CREATE TABLE IF NOT EXISTS media_spend_carry (
+  month TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('image','video')),
+  jobs INTEGER NOT NULL,
+  est_usd REAL NOT NULL,
+  PRIMARY KEY (month, kind)
+);

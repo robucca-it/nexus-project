@@ -8,6 +8,8 @@ import { requireUser, startSession, endSession, type SessionUser } from "@/lib/a
 import { DUMMY_HASH, verifyPassword } from "@/lib/password";
 import { FailLimiter } from "@/lib/ratelimit";
 import { canAccess, canTouch } from "@/lib/access";
+import { deleteProject, mayDeleteProject } from "@/lib/projectDelete";
+import { objectStore, StoreError } from "@/lib/storage";
 import {
   AiError, planTasks, planContent, draftReport, planStrategy, contentPackage, summarizeRevisions,
 } from "@/lib/ai";
@@ -223,6 +225,31 @@ export async function updateProject(fd: FormData) {
       id,
     );
   redirect(`${back}?ok=Tersimpan`);
+}
+
+/**
+ * Hapus proyek permanen. Hanya admin divisi proyek itu (atau super admin), dan hanya bila kode
+ * proyek diketik ulang. Detail urutan dan pengamannya di lib/projectDelete.ts.
+ */
+export async function deleteProjectAction(fd: FormData) {
+  const user = await requireUser();
+  const id = intOrNull(fd, "id");
+  const conn = db();
+  if (!canTouch(conn, user, "project", id)) fail("/projects", "Proyek tidak ditemukan.");
+  const back = `/projects/${id}`;
+  if (!mayDeleteProject(user)) fail(back, "Hanya admin yang bisa menghapus proyek.");
+  let r;
+  try {
+    r = await deleteProject(conn, objectStore(), id!, fd.get("confirm_code"));
+  } catch (e) {
+    if (!(e instanceof StoreError)) throw e;
+    console.error("[hapus proyek]", e);
+    fail(back, "Penyimpanan berkas sedang tidak bisa dihubungi, jadi sebagian berkas belum terhapus. Link klien sudah dicabut. Coba hapus lagi sebentar lagi.");
+  }
+  if (!r.ok) fail(back, r.error);
+  console.info(`[hapus proyek] ${r.code} (id ${id}) dihapus oleh user ${user.id} (${user.email})`);
+  revalidatePath("/", "layout");
+  redirect(`/projects?ok=${encodeURIComponent(`Proyek ${r.code} dihapus.`)}`);
 }
 
 // ---------- Tugas ----------

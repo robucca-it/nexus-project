@@ -95,8 +95,8 @@ export function inputFor(m: MediaModel, prompt: string, p: MediaParams, sourceUr
 export const DEFAULT_MEDIA_BUDGET_USD = 30;
 const MAX_BUDGET_USD = 10_000;
 const BUDGET_KEY = "media_budget_usd";
-const COUNTED = "('queued','running','saving','done')";
-const ACTIVE = "('queued','running','saving')";
+export const COUNTED = "('queued','running','saving','done')";
+export const ACTIVE = "('queued','running','saving')";
 
 export function getMediaBudget(conn: DB): number {
   const raw = getSetting(conn, BUDGET_KEY);
@@ -124,6 +124,12 @@ export function mediaUsage(conn: DB, month = todayWIB().slice(0, 7)): MediaUsage
        FROM media_jobs WHERE strftime('%Y-%m', created_at, '+7 hours') = ?`,
     )
     .get(month) as { spent: number; images: number; videos: number; failed: number };
+  // Biaya dari proyek yang sudah dihapus tetap dihitung (lib/projectDelete.ts).
+  for (const c of conn.prepare("SELECT kind, jobs, est_usd FROM media_spend_carry WHERE month=?").all(month) as { kind: string; jobs: number; est_usd: number }[]) {
+    r.spent += c.est_usd;
+    if (c.kind === "image") r.images += c.jobs;
+    else r.videos += c.jobs;
+  }
   const budgetUsd = getMediaBudget(conn);
   return { month, spentUsd: r.spent, budgetUsd, over: r.spent >= budgetUsd, images: r.images, videos: r.videos, failed: r.failed };
 }
