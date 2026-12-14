@@ -137,6 +137,20 @@ Tombol **Asisten AI** di halaman proyek membuka ruang diskusi untuk proyek itu: 
 - Satu percakapan dibatasi 30 pesan dan satu pesan 4.000 karakter, supaya biaya per jawaban tetap kecil (seluruh riwayat dikirim ulang tiap giliran). Setelah itu mulai percakapan baru.
 - Jawaban dialirkan lewat Server-Sent Events dari `/projects/[id]/asisten/kirim`. Bila browser ditutup di tengah jawaban, jawaban tetap diselesaikan dan disimpan. Bila gagal, pertanyaan tidak disimpan dan dikembalikan ke kolom tulis.
 
+## Anggaran: RAB dan pembelian (WP Build)
+
+Tombol **Anggaran** di halaman proyek WP Build membuka dua tab: RAB dan Pembelian. Proyek Studio Narta tidak punya halaman ini.
+
+- **Angka hanya dari tim.** Volume dan harga satuan diketik manusia. Jumlah per baris, subtotal kelompok, dan total dihitung kode setiap kali halaman dibuka dan tidak pernah disimpan, jadi tidak bisa berbeda dari isinya.
+- **AI hanya menulis kerangka.** "Draf kerangka dari scope" mengisi kelompok pekerjaan, uraian, dan satuan; "Draf daftar dari scope" mengisi nama barang, spesifikasi, dan satuan. Skema jawaban AI tidak punya kolom angka dan fungsi penyimpan drafnya tidak menerima angka, jadi volume, harga, dan vendor selalu kosong setelah draf. Draf hanya untuk daftar yang masih kosong, dan barisnya berlabel AI. Yang tidak bisa dicegah kode: AI menulis angka di dalam teks uraian. Instruksinya melarang itu, tetapi tetap periksa drafnya.
+- **Hitungan persis.** Uang disimpan sebagai Rupiah bulat dan volume sebagai seperseribu (3 desimal), dihitung dengan bilangan bulat, dibulatkan ke Rupiah terdekat per baris. Batas: harga satuan Rp 99,9 miliar, satu baris Rp 1 triliun, 1.000 baris RAB dan 1.000 pembelian per proyek.
+- **Baris belum lengkap** (volume atau harga kosong) tidak ikut dijumlahkan dan dihitung terpisah di kepala halaman dan di lembar cetak. Pembelian berstatus batal tidak dihitung.
+- **Simpan per kelompok.** Satu tombol menyimpan semua baris kelompok itu. Baris yang tidak valid ditolak dan disebut di pesan, baris lain tetap tersimpan. Baris yang tidak disentuh tidak ditulis ulang, jadi dua orang yang mengisi baris berbeda tidak saling menimpa; bila mengubah baris yang sama, yang menyimpan terakhir menang.
+- **Cetak RAB** membuka lembar baca; "Cetak atau simpan PDF" memakai dialog cetak browser.
+- Akses sama dengan tugas: semua anggota WP Build dan super admin boleh melihat, mengubah, dan menghapus. Hapus bersifat permanen.
+
+Yang belum ada karena belum ada bahannya dari klien: pajak, jasa, dan pembulatan pada total (templat RAB belum diterima); alur dan status pembelian yang sebenarnya (empat status sekarang, di `lib/config.ts`, masih sementara). Urutan baris mengikuti urutan dibuat dan belum bisa dipindah.
+
 ## Struktur
 
 - `lib/config.ts`: semua daftar status (placeholder sampai dokumen konteks diterima).
@@ -147,6 +161,7 @@ Tombol **Asisten AI** di halaman proyek membuka ruang diskusi untuk proyek itu: 
 - `lib/aiUsage.ts`: perkiraan biaya AI per bulan dan pagu bulanan.
 - `lib/briefFiles.ts`, `app/leads/ekstrak`, `lib/ui/LeadAiForm.tsx`: lead dari chat, PDF, atau gambar lewat AI.
 - `lib/assistant.ts`, `app/projects/[id]/asisten`: Asisten AI per proyek (percakapan tersimpan per proyek, jawaban mengalir). Memanggil AI lewat `streamChat()` di `lib/ai.ts`, jadi ikut pagu dan tercatat di `ai_logs`.
+- `lib/budget.ts`, `app/projects/[id]/anggaran`: RAB dan pembelian WP Build (hitungan bilangan bulat, validasi angka, draf AI tanpa angka, lembar cetak).
 - `lib/backup.ts`, `instrumentation.ts`, `scripts/db-backup.ts`: backup harian database ke object storage dan pemulihannya.
 - `lib/content.ts`: logika alur konten (pilar, hashtag, hitung revisi, link pratinjau klien, keputusan klien).
 - `app/review/`: halaman pratinjau untuk klien, satu-satunya halaman tanpa login. Aksesnya lewat token acak 128-bit yang kedaluwarsa (14 hari) dan bisa dicabut.

@@ -58,6 +58,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     <>
       <PageHeader back={{ href: "/projects", label: "Proyek" }} title={p.title}
         sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>}>
+        {p.agency === "WPB" && <Link className="btn ghost small" href={`/projects/${p.id}/anggaran`}>Anggaran</Link>}
         <Link className="btn ghost small" href={`/projects/${p.id}/asisten`}><Icon name="sparkle" />Asisten AI</Link>
       </PageHeader>
       <Flash searchParams={searchParams} />

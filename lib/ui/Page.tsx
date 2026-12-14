@@ -22,10 +22,10 @@ export function PageHeader({ title, sub, back, icon, color, children }: {
 // Warna status dipetakan sekali di sini supaya arti warna sama di semua halaman:
 // abu = belum mulai/berhenti, biru = berjalan, oranye = menunggu orang lain, hijau = selesai, merah = perlu tindakan.
 const TONE: Record<string, string> = {
-  draf: "gray", ide: "gray", todo: "gray", ditahan: "gray", batal: "gray",
+  draf: "gray", ide: "gray", todo: "gray", ditahan: "gray", batal: "gray", rencana: "gray",
   berjalan: "blue", dikerjakan: "blue", baru: "blue", disetujui: "blue",
-  menunggu_dp: "orange", review_klien: "orange", review: "orange", penawaran: "orange", dihubungi: "orange",
-  selesai: "green", deal: "green", terbit: "green",
+  menunggu_dp: "orange", review_klien: "orange", review: "orange", penawaran: "orange", dihubungi: "orange", dipesan: "orange",
+  selesai: "green", deal: "green", terbit: "green", diterima: "green",
   revisi: "red",
 };
 
