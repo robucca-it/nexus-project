@@ -1,14 +1,18 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireUser } from "@/lib/auth";
+import { isSuperAdmin, requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
-import { CONTENT_STATUSES, PROJECT_KINDS, PROJECT_STATUSES, TASK_STATUSES, isKey } from "@/lib/config";
-import { fmtDate, todayWIB } from "@/lib/util";
+import { CONTENT_STATUSES, MAX_FILE_BYTES, PROJECT_KINDS, PROJECT_STATUSES, TASK_STATUSES, isKey } from "@/lib/config";
+import { listFiles } from "@/lib/files";
+import { objectStore } from "@/lib/storage";
+import { fmtBytes, fmtDate, todayWIB } from "@/lib/util";
 import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { Empty, PageHeader, StatusTag } from "@/lib/ui/Page";
 import { Icon } from "@/lib/ui/Icon";
 import { Submit } from "@/lib/ui/Submit";
+import { FileUpload } from "@/lib/ui/FileUpload";
+import { deleteFile } from "../../files/actions";
 import {
   addTask, aiDraftReport, aiPlanTasks, deleteTask, saveReport, updateProject, updateTask,
 } from "../../actions";
@@ -35,6 +39,10 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const reports = conn
     .prepare("SELECT id, period, body FROM reports WHERE project_id=? ORDER BY period DESC")
     .all(p.id) as { id: number; period: string; body: string }[];
+  const files = listFiles(conn, p.id);
+  const storageOn = objectStore() !== null;
+  // Sebelum penyimpanan diatur, panel Berkas hanya terlihat super admin (berisi petunjuk pengaturan).
+  const showFiles = storageOn || files.count > 0 || isSuperAdmin(user);
   const today = todayWIB();
   const thisMonth = today.slice(0, 7);
   const contentCounts = Object.fromEntries(
@@ -49,7 +57,9 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   return (
     <>
       <PageHeader back={{ href: "/projects", label: "Proyek" }} title={p.title}
-        sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>} />
+        sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>}>
+        <Link className="btn ghost small" href={`/projects/${p.id}/asisten`}><Icon name="sparkle" />Asisten AI</Link>
+      </PageHeader>
       <Flash searchParams={searchParams} />
 
       <div className="panel">
@@ -126,6 +136,40 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           <Submit className="small" pendingText="Menambah"><Icon name="plus" />Tambah</Submit>
         </form>
       </div>
+
+      {showFiles && <div className="panel" id="berkas">
+        <div className="ph2">
+          <h2>Berkas</h2>
+          {files.count > 0 && <span className="muted num">{files.count} berkas · {fmtBytes(files.bytes)}</span>}
+        </div>
+        {storageOn
+          ? <FileUpload projectId={p.id} maxBytes={MAX_FILE_BYTES} latestId={files.rows[0]?.id ?? 0} />
+          : <p className="muted">{isSuperAdmin(user)
+            ? "Penyimpanan berkas belum aktif: isi S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, dan S3_SECRET_ACCESS_KEY di server (lihat README, bagian Berkas proyek)."
+            : "Penyimpanan berkas sedang tidak aktif. Hubungi admin."}</p>}
+        {files.count === 0 ? (storageOn && <Empty title="Belum ada berkas">Unggah gambar, PDF, model 3D, atau video proyek ini. Berkas hanya bisa dibuka anggota divisi yang sama.</Empty>) : (
+          <table className="rt">
+            <thead><tr><th>Berkas</th><th>Ukuran</th><th>Diunggah oleh</th><th>Tanggal</th><th><span className="sr">Hapus</span></th></tr></thead>
+            <tbody>
+              {files.rows.map((f) => (
+                <tr key={f.id}>
+                  <td className="pri fname"><a href={`/files/${f.id}`}>{f.name}</a></td>
+                  <td data-l="Ukuran" className="num">{fmtBytes(f.size_bytes)}</td>
+                  <td data-l="Diunggah oleh">{f.uploader ?? <span className="muted">-</span>}</td>
+                  <td data-l="Tanggal" className="num">{fmtDate(f.uploaded_on, true)}</td>
+                  <td className="act">
+                    <form action={deleteFile}>
+                      <input type="hidden" name="id" value={f.id} />
+                      <Submit className="ib danger" aria-label={`Hapus berkas: ${f.name}`} title="Hapus berkas" confirmText={`Hapus berkas "${f.name}"? Tindakan ini tidak bisa dibatalkan.`}><Icon name="trash" /></Submit>
+                    </form>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {files.count > files.rows.length && <p className="muted">Menampilkan {files.rows.length} berkas terbaru dari {files.count}.</p>}
+      </div>}
 
       {p.agency === "NRT" && (
         <div className="panel" id="konten">

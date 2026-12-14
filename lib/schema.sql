@@ -155,3 +155,62 @@ CREATE TABLE IF NOT EXISTS avatars (
   mime TEXT NOT NULL,
   data BLOB NOT NULL
 );
+
+-- Berkas proyek (gambar, PDF, model 3D, video). Isinya ada di object storage (bucket privat);
+-- tabel ini hanya metadata. object_key acak dan tidak memuat nama asli.
+-- status 'pending' = URL unggah sudah diberikan tetapi unggahan belum dikonfirmasi.
+-- Tanpa ON DELETE CASCADE dari projects: objek di bucket harus dihapus dulu (lib/files.ts),
+-- supaya tidak ada objek yatim yang tetap ditagih.
+CREATE TABLE IF NOT EXISTS files (
+  id INTEGER PRIMARY KEY,
+  project_id INTEGER NOT NULL REFERENCES projects(id),
+  name TEXT NOT NULL,
+  object_key TEXT NOT NULL UNIQUE,
+  mime TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL CHECK (size_bytes > 0),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','ready')),
+  uploaded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS files_project_idx ON files(project_id, status);
+
+-- Pengaturan aplikasi yang diubah super admin dari halaman (bukan dari env), mis. pagu biaya AI.
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- To-do pribadi: catatan kerja milik satu orang, di luar tugas proyek. Hanya pemiliknya yang
+-- bisa melihat dan mengubah (admin pun tidak).
+CREATE TABLE IF NOT EXISTS todos (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  due_date TEXT,
+  done_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS todos_user_idx ON todos(user_id, done_at);
+
+-- Asisten AI per proyek: ruang diskusi bersama anggota divisi proyek itu. Satu proyek bisa
+-- punya banyak percakapan; tiap percakapan dibatasi panjangnya (lib/assistant.ts).
+CREATE TABLE IF NOT EXISTS assistant_chats (
+  id INTEGER PRIMARY KEY,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS assistant_chats_project_idx ON assistant_chats(project_id);
+
+CREATE TABLE IF NOT EXISTS assistant_messages (
+  id INTEGER PRIMARY KEY,
+  chat_id INTEGER NOT NULL REFERENCES assistant_chats(id) ON DELETE CASCADE,
+  role TEXT NOT NULL CHECK (role IN ('user','assistant')),
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS assistant_messages_chat_idx ON assistant_messages(chat_id);

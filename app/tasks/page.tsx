@@ -7,7 +7,10 @@ import { fmtDate, todayWIB } from "@/lib/util";
 import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { Empty, PageHeader } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
+import { Icon } from "@/lib/ui/Icon";
+import { listTodos } from "@/lib/todos";
 import { updateTask } from "../actions";
+import { addTodoAction, deleteTodoAction, toggleTodoAction } from "./actions";
 
 export default async function MyTasks({ searchParams }: { searchParams: SearchParams }) {
   const user = await requireUser();
@@ -20,13 +23,18 @@ export default async function MyTasks({ searchParams }: { searchParams: SearchPa
        ORDER BY t.due_date IS NULL, t.due_date`,
     )
     .all(user.id, scopeOf(user), scopeOf(user)) as { id: number; title: string; status: string; due_date: string | null; assignee_id: number; pid: number; code: string; agency: string }[];
-  const late = tasks.filter((t) => t.due_date && t.due_date < today).length;
+  const todos = listTodos(db(), user.id);
+  const late = tasks.filter((t) => t.due_date && t.due_date < today).length + todos.open.filter((t) => t.due_date && t.due_date < today).length;
+  const openCount = tasks.length + todos.open.length;
   return (
     <>
-      <PageHeader title="Tugas saya" icon="tasks" color="#28a745" sub={tasks.length ? `${tasks.length} tugas terbuka${late ? `, ${late} terlambat` : ""}` : undefined} />
+      <PageHeader title="Tugas saya" icon="tasks" color="#28a745" sub={openCount ? `${tasks.length} tugas proyek, ${todos.open.length} to-do pribadi${late ? `, ${late} terlambat` : ""}` : undefined}>
+        <Link className="btn ghost small" href="/kalender?saya=1">Lihat di kalender<Icon name="chevron" /></Link>
+      </PageHeader>
       <Flash searchParams={searchParams} />
       <div className="panel">
-        {tasks.length === 0 ? <Empty title="Semua tugas selesai">Tugas yang ditugaskan kepada Anda muncul di sini.</Empty> : (
+        <div className="ph2"><h2>Tugas proyek</h2></div>
+        {tasks.length === 0 ? <Empty title="Tidak ada tugas proyek terbuka">Tugas proyek yang ditugaskan kepada Anda muncul di sini.</Empty> : (
           <table className="rt">
             <thead><tr><th>Tenggat</th><th>Tugas</th><th>Proyek</th><th>Status</th></tr></thead>
             <tbody>
@@ -53,6 +61,39 @@ export default async function MyTasks({ searchParams }: { searchParams: SearchPa
               })}
             </tbody>
           </table>
+        )}
+      </div>
+
+      <div className="panel" id="todo">
+        <div className="ph2"><h2>To-do pribadi</h2><span className="muted">Hanya Anda yang melihat daftar ini.</span></div>
+        <form action={addTodoAction} className="todo-add">
+          <label className="sr" htmlFor="todo-title">To-do baru</label>
+          <input id="todo-title" name="title" required maxLength={300} placeholder="Mis. telepon vendor kaca, kirim invoice" autoComplete="off" />
+          <label className="sr" htmlFor="todo-due">Tanggal (opsional)</label>
+          <input id="todo-due" name="due_date" type="date" />
+          <Submit className="small" pendingText="Menambah"><Icon name="plus" />Tambah</Submit>
+        </form>
+        {todos.open.length === 0 && todos.done.length === 0 ? <Empty title="Belum ada to-do">Catat hal kecil di luar tugas proyek, dengan atau tanpa tanggal.</Empty> : (
+          <ul className="todos">
+            {[...todos.open, ...todos.done].map((t) => {
+              const done = t.done_at !== null;
+              const over = !done && !!t.due_date && t.due_date < today;
+              return (
+                <li key={t.id} className={done ? "done" : undefined}>
+                  <form action={toggleTodoAction}>
+                    <input type="hidden" name="id" value={t.id} />
+                    <button className="check" role="checkbox" aria-checked={done} aria-label={done ? `Batalkan selesai: ${t.title}` : `Tandai selesai: ${t.title}`}>{done && <Icon name="check" />}</button>
+                  </form>
+                  <span className="t">{t.title}</span>
+                  {t.due_date && <span className={`num${over ? " overdue" : " muted"}`}>{fmtDate(t.due_date)}{over ? " · terlambat" : ""}</span>}
+                  <form action={deleteTodoAction}>
+                    <input type="hidden" name="id" value={t.id} />
+                    <Submit className="ib danger" confirmText={`Hapus to-do "${t.title}"?`} pendingText=""><Icon name="trash" /><span className="sr">Hapus: {t.title}</span></Submit>
+                  </form>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </div>
     </>

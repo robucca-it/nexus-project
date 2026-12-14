@@ -14,10 +14,14 @@ import { initScript } from "@/lib/ui/initScript";
 const NAV: NavItem[] = [
   { href: "/", label: "Dashboard", icon: "dashboard", color: "#0071e3" },
   { href: "/tasks", label: "Tugas saya", short: "Tugas", icon: "tasks", color: "#28a745" },
+  { href: "/kalender", label: "Kalender", icon: "calendar", color: "#ff3b30" },
   { href: "/leads", label: "Lead & brief", short: "Lead", icon: "leads", color: "#5856d6" },
   { href: "/projects", label: "Proyek", icon: "projects", color: "#ff9500" },
 ];
-const ADMIN: NavItem[] = [{ href: "/karyawan", label: "Karyawan", icon: "people", color: "#af52de" }];
+const ADMIN: NavItem[] = [
+  { href: "/karyawan", label: "Karyawan", icon: "people", color: "#af52de" },
+  { href: "/pemakaian-ai", label: "Pemakaian AI", icon: "sparkle", color: "#30b0c7" },
+];
 const ACCOUNT: NavItem = { href: "/akun", label: "Akun", icon: "account", color: "#8e8e93" };
 
 export const metadata: Metadata = { title: "Narta Dev", robots: { index: false, follow: false } };

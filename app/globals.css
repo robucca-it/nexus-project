@@ -311,6 +311,32 @@ label.btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; 
 label.btn[aria-disabled=true] { opacity: .5; pointer-events: none; }
 @media (max-width: 860px) { label.btn { min-height: 44px; } }
 
+/* Berkas proyek: tombol unggah (label + input tersembunyi), antrean unggahan dengan progres */
+label.btn { gap: 7px; }
+label.btn svg { width: 16px; height: 16px; flex: none; }
+label.btn input[type=file] { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.upl { margin-bottom: 14px; }
+.upl-list { list-style: none; margin: 14px 0 0; padding: 0; }
+.upl-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 220px) 34px; gap: 12px; align-items: center; min-height: 48px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.upl-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.upl-s { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.upl-s.overdue { font-size: 13px; }
+.upl-list li.err { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.5fr) 34px; }
+progress { -webkit-appearance: none; appearance: none; flex: 1; min-width: 60px; height: 6px; border: 0; border-radius: 99px; overflow: hidden; background: var(--fill); }
+progress::-webkit-progress-bar { background: var(--fill); }
+progress::-webkit-progress-value { background: var(--accent); border-radius: 99px; }
+progress::-moz-progress-bar { background: var(--accent); border-radius: 99px; }
+progress.wide { display: block; width: 100%; margin-top: 10px; }
+td.fname a { font-weight: 500; overflow-wrap: anywhere; }
+td.act { width: 44px; text-align: right; }
+@media (max-width: 860px) {
+  .upl-list li, .upl-list li.err { grid-template-columns: minmax(0, 1fr) 44px; }
+  .upl-list li > .num { display: none; }
+  .upl-s { grid-column: 1; grid-row: 2; }
+  .upl-list li > button { grid-column: 2; grid-row: 1 / span 2; width: 44px; min-height: 44px; }
+  td.act { width: auto; text-align: left; }
+}
+
 /* Login: scene 3D (Three.js) di kiri, form di kanan; di mobile scene di atas form */
 main.bare:has(> .auth) { padding: 0; max-width: none; }
 .auth { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(400px, 1fr); min-height: 100vh; min-height: 100dvh; }
@@ -343,3 +369,111 @@ main.bare:has(> .auth) { padding: 0; max-width: none; }
 }
 .auth-canvas:not([data-ready]) + .auth-hint { display: none; }
 @media (prefers-reduced-motion: reduce) { .auth-hint { display: none; } .auth-canvas { cursor: default; } }
+
+/* To-do pribadi (halaman Tugas saya) */
+.todo-add { display: grid; grid-template-columns: minmax(0, 1fr) 170px auto; gap: 10px; align-items: center; margin-bottom: 6px; }
+.todo-add input { margin: 0; }
+ul.todos { list-style: none; margin: 8px 0 0; padding: 0; }
+ul.todos li { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 0; border-top: 1px solid var(--line); }
+ul.todos li .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+ul.todos li.done .t { color: var(--muted); text-decoration: line-through; }
+ul.todos li form { display: flex; }
+button.check { width: 24px; min-height: 24px; height: 24px; padding: 0; flex: none; border-radius: 50%; background: transparent; border: 1.5px solid var(--field); color: #fff; }
+button.check:hover { border-color: var(--accent); background: transparent; }
+button.check[aria-checked=true] { background: var(--ok); border-color: var(--ok); color: light-dark(#fff, #000); }
+button.check svg { width: 14px; height: 14px; }
+@media (max-width: 860px) {
+  .todo-add { grid-template-columns: minmax(0, 1fr) auto; }
+  .todo-add input[type=text], .todo-add input:not([type]) { grid-column: 1 / -1; }
+  /* Tanggal turun ke baris sendiri di bawah judul supaya judul tidak terjepit. */
+  ul.todos li { flex-wrap: wrap; row-gap: 0; }
+  ul.todos li > .num { order: 3; flex-basis: 100%; padding-left: 36px; font-size: 14px; }
+  /* Target sentuh 44px tanpa memperbesar lingkarannya. */
+  button.check { position: relative; }
+  button.check::after { content: ""; position: absolute; inset: -10px; }
+}
+
+/* Kalender gabungan: kisi bulan di layar lebar, daftar per hari di HP */
+.cal-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; margin-bottom: var(--gap); }
+.cal-bar .seg { margin-bottom: 0; }
+.chipx a.now { width: auto; padding: 0 12px; border-radius: 99px; font-size: 13px; font-weight: 500; color: var(--ink); }
+.chipx a svg { width: 16px; height: 16px; }
+.cal-legend { display: flex; gap: 6px 16px; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; font-size: 13px; color: var(--muted); }
+.cal-legend li { display: flex; align-items: center; gap: 6px; }
+.cal-legend li::before { content: ""; width: 9px; height: 9px; border-radius: 3px; background: var(--k); }
+.k-task { --k: light-dark(#248a3d, #30d158); } .k-content { --k: var(--ai); } .k-deadline { --k: var(--orange); } .k-todo { --k: light-dark(#8e8e93, #98989d); }
+.cal-wrap { padding: 0; overflow: hidden; }
+.cal-head, .cal-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.cal-head span { padding: 10px 10px 8px; font-size: 12px; font-weight: 500; color: var(--muted); }
+.cal-day { min-height: 118px; padding: 6px; border-top: 1px solid var(--line); border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cal-day:first-child { border-left: 0; }
+.cal-day.out { background: light-dark(rgba(0,0,0,.02), rgba(255,255,255,.03)); }
+.cal-day .d { display: flex; justify-content: flex-end; }
+.cal-day .d b { display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 4px; border-radius: 99px; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.cal-day .d i { display: none; }
+.cal-day.out .d b { color: var(--muted); opacity: .6; }
+.cal-day.today .d b { background: var(--warn); color: #fff; font-weight: 600; }
+a.cal-it { display: block; padding: 3px 6px 3px 8px; border-radius: 6px; border-left: 3px solid var(--k); background: color-mix(in srgb, var(--k) 12%, transparent); color: var(--ink); font-size: 12px; line-height: 1.3; min-width: 0; }
+a.cal-it:hover { text-decoration: none; background: color-mix(in srgb, var(--k) 22%, transparent); }
+a.cal-it span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+a.cal-it .t { font-weight: 500; }
+a.cal-it .s { color: var(--muted); font-size: 11px; }
+a.cal-it.done { opacity: .55; } a.cal-it.done .t { text-decoration: line-through; }
+a.cal-it.late .s { color: var(--warn); font-weight: 500; }
+label.cal-more { cursor: pointer; font-size: 12px; font-weight: 500; color: var(--link); padding: 2px 6px; margin: 0; }
+.cal-extra { display: none; flex-direction: column; gap: 3px; }
+.cal-toggle:checked ~ .cal-extra { display: flex; }
+.cal-toggle:checked + label.cal-more { display: none; }
+.cal-toggle:focus-visible + label.cal-more { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.cal-none + .cal { border-top: 1px solid var(--line); }
+@media (max-width: 860px) {
+  .cal-head, .cal-day.none, .cal-day.out, .cal-none + .cal { display: none; }
+  .cal-week { display: block; }
+  .cal-day { min-height: 0; padding: 12px 16px 14px; border-left: 0; gap: 6px; }
+  .cal > .cal-week:nth-child(2) > .cal-day:not(.none):first-of-type { border-top: 0; }
+  .cal-day .d { justify-content: flex-start; }
+  .cal-day .d b { display: none; }
+  .cal-day .d i { display: block; font-style: normal; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .cal-day.today .d i { color: var(--warn); }
+  a.cal-it { padding: 8px 10px 8px 12px; font-size: 15px; border-radius: 10px; }
+  a.cal-it span { white-space: normal; }
+  a.cal-it .s { font-size: 13px; }
+  label.cal-more, .cal-toggle { display: none; }
+  .cal-extra { display: flex; gap: 6px; }
+}
+
+/* Asisten AI per proyek: daftar percakapan di kiri, percakapan di kanan (bertumpuk di HP) */
+.chat-wrap { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: var(--gap); align-items: start; }
+.chat-wrap > .panel { margin-bottom: 0; }
+.chat-list ul { list-style: none; margin: 0 -8px; padding: 0; max-height: 60vh; overflow-y: auto; }
+.chat-list a { display: grid; gap: 2px; padding: 8px; border-radius: 10px; color: var(--ink); }
+.chat-list a:hover { background: var(--fill); text-decoration: none; }
+.chat-list a[aria-current=page] { background: var(--fill-h); }
+.chat-list a b { font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-list a span { font-size: 12px; }
+.chat-main .ph2 h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.chat-log { display: flex; flex-direction: column; gap: 14px; max-height: 62vh; min-height: 220px; overflow-y: auto; padding: 4px 2px 8px; }
+.chat-log .empty { margin: auto; }
+.msg { display: grid; gap: 4px; max-width: min(78ch, 88%); }
+.msg .who { font-size: 12px; font-weight: 500; color: var(--muted); }
+.msg .body { padding: 10px 14px; border-radius: 16px; background: var(--well); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.msg.user { justify-self: end; align-self: flex-end; } .msg.user .who { text-align: right; }
+.msg.user .body { background: var(--accent); color: #fff; border-bottom-right-radius: 6px; }
+.msg.assistant .body { border-bottom-left-radius: 6px; }
+.typing { color: var(--muted); } .typing i { display: inline-block; width: 4px; height: 4px; margin-left: 3px; border-radius: 50%; background: currentColor; animation: blink 1.2s infinite; }
+.typing i:nth-child(2) { animation-delay: .2s; } .typing i:nth-child(3) { animation-delay: .4s; }
+@keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .typing i { animation: none; } }
+.chat .alert { margin: 10px 0 0; }
+.chat-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; margin-top: 12px; }
+.chat-form textarea { min-height: 52px; max-height: 40vh; margin: 0; }
+.chat-full { margin: 12px 0 0; }
+.chat-note { margin: 12px 0 0; font-size: 13px; }
+@media (max-width: 860px) {
+  .chat-wrap { grid-template-columns: minmax(0, 1fr); }
+  .chat-wrap .chat-main { order: -1; }
+  .chat-list ul { max-height: 240px; }
+  .chat-log { max-height: 56vh; }
+  .msg { max-width: 94%; }
+  .chat-form { grid-template-columns: minmax(0, 1fr); }
+}

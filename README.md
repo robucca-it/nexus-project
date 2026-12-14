@@ -44,11 +44,92 @@ Droplet Ubuntu 24.04 (DigitalOcean): `deploy/setup-droplet.sh` memasang Node 22,
 
 Update otomatis: setiap merge ke `main` menjalankan `.github/workflows/ci-deploy.yml` (typecheck, lint, test, build), lalu memperbarui server lewat SSH ke `narta-update`. Pemasangan sekali jalan: `deploy/setup-autodeploy.sh`; secret GitHub yang dibutuhkan: `DEPLOY_HOST`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`. Update manual di server: `narta-update`.
 
+## Berkas proyek
+
+Berkas proyek (gambar, PDF, model 3D, video) disimpan di object storage S3-compatible dengan bucket privat, bukan di disk server. Browser mengunggah dan mengunduh langsung ke bucket lewat URL bertanda tangan berumur pendek; server hanya mencatat metadata (tabel `files`), memeriksa akses per divisi, dan menandatangani URL. Tanpa `S3_*`, aplikasi tetap jalan dan panel Berkas hanya terlihat super admin sebagai petunjuk pengaturan.
+
+Mengaktifkan dengan Cloudflare R2 (sekali, di [dashboard Cloudflare](https://dash.cloudflare.com/)):
+
+1. **Storage & databases > R2 > Overview**. Bila R2 belum aktif, selesaikan alur checkout untuk menambah langganan R2 (ada jatah gratis bulanan; butuh metode pembayaran).
+2. **Create bucket**: nama mis. `narta-berkas` (huruf kecil, angka, tanda hubung). Di **Location** pilih Asia-Pacific bila tersedia, atau biarkan otomatis. Jangan aktifkan akses publik.
+3. Di halaman Overview R2, bagian **Account Details**: **Manage** di sebelah **API Tokens** > **Create Account API token**. Izin **Object Read & Write**, **Apply to specific buckets only**, pilih bucket tadi. Salin **Access Key ID** dan **Secret Access Key** (secret hanya tampil sekali) serta endpoint S3 `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`.
+4. Buka bucket > **Settings** > **CORS Policy** > **Add CORS policy**, tab **JSON**, isi lalu **Save**:
+
+   ```json
+   [
+     {
+       "AllowedOrigins": ["https://afifnashan.site"],
+       "AllowedMethods": ["PUT", "GET"],
+       "AllowedHeaders": ["Content-Type", "Content-Disposition", "If-None-Match"],
+       "ExposeHeaders": ["ETag"],
+       "MaxAgeSeconds": 3600
+     }
+   ]
+   ```
+
+   `AllowedOrigins` harus persis alamat situs, tanpa garis miring di akhir. Tanpa aturan ini browser menolak unggahan.
+5. Di server sebagai root: `bash /opt/narta/app/deploy/setup-storage.sh`. Skrip meminta endpoint, nama bucket, dan kedua kunci, lalu menguji bucket (unggah, unduh, sekali tulis, hapus, CORS). Hanya bila semua lulus, `S3_*` disimpan ke `/etc/narta.env` dan layanan di-restart.
+
+Lokal: isi `S3_*` di `.env.local` (tambahkan `http://localhost:3000` ke `AllowedOrigins`), lalu `node --env-file=.env.local --experimental-strip-types scripts/storage-check.ts http://localhost:3000`.
+
+Yang perlu diketahui:
+
+- Maks 500 MB per berkas (`MAX_FILE_BYTES` di `lib/config.ts`), dikirim sekali jalan: unggahan yang putus diulang dari awal.
+- URL unggah hanya bisa membuat objek baru (tidak bisa menimpa) dan terikat pada jenis serta nama berkasnya. URL unduh berlaku 5 menit dan hanya dibuat untuk user yang login di divisi proyek itu.
+- Menghapus berkas di aplikasi langsung menghapus objeknya di bucket. Tidak ada tempat sampah.
+- Unggahan yang gagal atau dibatalkan dibersihkan otomatis setelah sehari.
+- Backup database tidak memuat isi berkas proyek. Database yang dipulihkan dari backup lama bisa menunjuk berkas yang sudah dihapus.
+
+## Backup database ke luar server
+
+Backup harian di server (`/var/backups/narta`, 14 salinan) ikut hilang bila Droplet rusak atau terhapus. Setelah `S3_*` diisi, app juga menyimpan satu salinan per hari (gzip) ke bucket yang sama, di awalan `backups/`, selama 30 hari. Tidak ada langkah tambahan di server.
+
+- Berjalan di dalam proses app (`instrumentation.ts`): diperiksa tiap jam, bekerja bila hari itu (WIB) belum ada backup yang berhasil, jadi sekali sehari tak lama setelah tengah malam. Gagal = dicoba lagi tiap jam.
+- Statusnya (terakhir berhasil, atau pesan gagal) tampil untuk super admin di halaman **Akun**.
+- Backup sekarang juga, dari `/opt/narta/app` di server:
+  `runuser -u narta -- node --env-file=/etc/narta.env --experimental-strip-types scripts/db-backup.ts sekarang`
+- Memulihkan: ambil dulu ke file baru (diperiksa otomatis, tidak menyentuh database yang sedang dipakai), baru tukar saat layanan berhenti:
+
+```sh
+cd /opt/narta/app
+runuser -u narta -- node --env-file=/etc/narta.env --experimental-strip-types scripts/db-backup.ts ambil 2026-12-14 /opt/narta/data/pulih.db
+systemctl stop narta
+cd /opt/narta/data && mv narta-ops.db narta-ops.db.lama && rm -f narta-ops.db-wal narta-ops.db-shm && mv pulih.db narta-ops.db
+systemctl start narta
+```
+
+- Isi backup: seluruh database (termasuk hash password dan data klien) tanpa enkripsi tambahan, jadi keamanannya sama dengan bucket privat dan token R2-nya. Isi berkas proyek tidak ikut (sudah ada di bucket).
+- Bila app mati lebih dari dua minggu berturut-turut, beberapa salinan yang lebih tua dari 30 hari bisa tertinggal di bucket; hapus manual dari dashboard bila perlu.
+
+## Pemakaian AI dan pagu biaya
+
+Halaman `/pemakaian-ai` (hanya super admin, juga ada di halaman Akun) menampilkan pemakaian AI per bulan kalender WIB: jumlah panggilan, token, perkiraan biaya per fitur dan per orang, serta kegagalan terbaru.
+
+- Pagu bulanan bawaan US$ 50, diubah dari halaman itu (tersimpan di tabel `settings`). Bila perkiraan biaya bulan berjalan mencapai pagu, semua tombol AI menolak dengan pesan yang jelas sampai pagu dinaikkan atau bulan berganti.
+- Angkanya perkiraan: token di `ai_logs` dikali harga daftar per model di `lib/aiUsage.ts` (`PRICES`, perbarui bila harga berubah). Model yang tidak dikenal dihitung dengan harga termahal. Tagihan resmi tetap di Claude Console.
+- Pagu ini pagar lunak di dalam app: beberapa panggilan yang berjalan bersamaan bisa melewatinya sedikit. Batas keras tetap batas belanja di Claude Console.
+
+## Asisten AI per proyek
+
+Tombol **Asisten AI** di halaman proyek membuka ruang diskusi untuk proyek itu: ide konsep, sudut pandang lain untuk brief, daftar pertanyaan ke klien, urutan langkah kerja.
+
+- Yang dikirim ke layanan AI: judul, kode, divisi, jenis, status, nama dan kota klien, tanggal, scope, strategi konten, dan tugas terbuka proyek itu, ditambah isi percakapan. Tidak dikirim: status DP dan angka uang, kontak klien, isi chat mentah dari lead.
+- Percakapan disimpan per proyek dan terlihat oleh semua anggota divisi proyek itu (bukan catatan pribadi). Siapa pun yang punya akses ke proyek boleh menghapusnya; hapus bersifat permanen.
+- Jawaban adalah bahan diskusi. Asisten diminta tidak memberi angka harga, volume, atau RAB.
+- Satu percakapan dibatasi 30 pesan dan satu pesan 4.000 karakter, supaya biaya per jawaban tetap kecil (seluruh riwayat dikirim ulang tiap giliran). Setelah itu mulai percakapan baru.
+- Jawaban dialirkan lewat Server-Sent Events dari `/projects/[id]/asisten/kirim`. Bila browser ditutup di tengah jawaban, jawaban tetap diselesaikan dan disimpan. Bila gagal, pertanyaan tidak disimpan dan dikembalikan ke kolom tulis.
+
 ## Struktur
 
 - `lib/config.ts`: semua daftar status (placeholder sampai dokumen konteks diterima).
 - `lib/db.ts`, `lib/schema.sql`: database dan pembuatan kode proyek.
 - `lib/ai.ts`: semua panggilan AI (output terstruktur, log ke `ai_logs`).
+- `lib/calendar.ts`, `app/kalender`: kalender gabungan per bulan (tenggat tugas, konten terbit, tenggat proyek, to-do pribadi), dibatasi per divisi.
+- `lib/todos.ts`: to-do pribadi di halaman Tugas saya; hanya pemiliknya yang bisa melihat.
+- `lib/aiUsage.ts`: perkiraan biaya AI per bulan dan pagu bulanan.
+- `lib/assistant.ts`, `app/projects/[id]/asisten`: Asisten AI per proyek (percakapan tersimpan per proyek, jawaban mengalir). Memanggil AI lewat `streamChat()` di `lib/ai.ts`, jadi ikut pagu dan tercatat di `ai_logs`.
+- `lib/backup.ts`, `instrumentation.ts`, `scripts/db-backup.ts`: backup harian database ke object storage dan pemulihannya.
 - `lib/content.ts`: logika alur konten (pilar, hashtag, hitung revisi, link pratinjau klien, keputusan klien).
 - `app/review/`: halaman pratinjau untuk klien, satu-satunya halaman tanpa login. Aksesnya lewat token acak 128-bit yang kedaluwarsa (14 hari) dan bisa dicabut.
 - `app/actions.ts`: semua mutasi; setiap action memanggil `requireUser()`.
+- `lib/storage.ts`, `lib/files.ts`, `app/files/`: berkas proyek. Tanda tangan URL object storage, catatan berkas dan pembersihan unggahan gagal, action unggah/hapus, dan rute unduh `/files/[id]`.
