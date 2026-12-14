@@ -49,7 +49,7 @@ export function cleanMime(raw: unknown): string {
 export async function beginUpload(
   conn: DB,
   store: ObjectStore,
-  p: { projectId: number; userId: number; name: unknown; mime: unknown; size: unknown; contentId?: number | null; board?: boolean; drawingId?: number | null },
+  p: { projectId: number; userId: number; name: unknown; mime: unknown; size: unknown; contentId?: number | null; board?: boolean; drawingId?: number | null; model?: boolean },
 ): Promise<{ ok: true; id: number; put: PutTarget } | { ok: false; error: string }> {
   const name = cleanFileName(p.name);
   if (!name) return { ok: false, error: "Nama berkas tidak valid." };
@@ -68,6 +68,8 @@ export async function beginUpload(
     if (contentId !== null || board || !conn.prepare("SELECT 1 FROM drawings WHERE id=? AND project_id=?").get(drawingId, p.projectId)) return { ok: false, error: "Gambar kerja tidak ditemukan." };
     if (mime !== "application/pdf" && previewKind(mime) !== "image") return { ok: false, error: "Versi gambar kerja harus PDF atau gambar (JPG, PNG, WebP)." };
   }
+  // Halaman Model 3D hanya bisa menampilkan GLB; isi berkasnya diperiksa saat ringkasan dibuat.
+  if (p.model && (contentId !== null || board || drawingId !== null || !/\.glb$/i.test(name))) return { ok: false, error: "Model 3D harus berkas .glb (glTF biner). Ekspor model dari SketchUp sebagai GLB dulu; berkas .skp tidak bisa dibuka di browser." };
   // Kunci acak 128-bit: tidak bisa ditebak dan tidak memuat nama asli (nama bisa berisi nama klien).
   const key = `projects/${p.projectId}/${randomBytes(16).toString("hex")}`;
   const put = await store.presignPut(key, { mime, filename: name });

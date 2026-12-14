@@ -20,6 +20,7 @@ function seed() {
     async remove(key) { objects.delete(key); },
     async put(key, body) { objects.set(key, body.length); },
     async get() { return null; },
+    async getRange() { return null; },
   };
   const upload = async (projectId: number, drawingId: number, name: string, mime = "application/pdf") => {
     const r = await beginUpload(db, store, { projectId, userId: wira, name, mime, size: 10, drawingId });

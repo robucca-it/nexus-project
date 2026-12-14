@@ -38,6 +38,9 @@ function fakeStore() {
     async get() {
       return null;
     },
+    async getRange() {
+      return null;
+    },
   };
   return { store, objects, state };
 }

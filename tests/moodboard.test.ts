@@ -19,6 +19,7 @@ function seed() {
     async remove(key) { objects.delete(key); },
     async put(key, body) { objects.set(key, body.length); },
     async get() { return null; },
+    async getRange() { return null; },
   };
   return { db, wira, p1, p2, store, objects };
 }

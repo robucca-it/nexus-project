@@ -32,6 +32,11 @@ export type ObjectStore = {
   put(key: string, body: Uint8Array, o: { mime: string; filename: string }): Promise<void>;
   /** Isi objek, atau null bila tidak ada. Seluruh isi dimuat ke memori: hanya untuk objek kecil. */
   get(key: string): Promise<Uint8Array | null>;
+  /**
+   * Sepotong objek (`length` byte mulai `start`), atau null bila objeknya tidak ada. Untuk membaca
+   * kepala berkas besar tanpa mengunduh semuanya; hasil bisa lebih pendek bila objeknya lebih pendek.
+   */
+  getRange(key: string, start: number, length: number): Promise<Uint8Array | null>;
 };
 
 /** Gagal bicara dengan object storage (jaringan, kredensial, atau status tak terduga). */
@@ -125,6 +130,21 @@ export function createStore(cfg: StoreConfig): ObjectStore {
       const r = await call("GET", key);
       if (r.status === 404) return null;
       if (!r.ok) throw new StoreError(`Penyimpanan berkas menolak permintaan (GET ${r.status}).`);
+      try {
+        return new Uint8Array(await r.arrayBuffer());
+      } catch (e) {
+        throw new StoreError("Unduhan dari penyimpanan berkas terputus.", { cause: e });
+      }
+    },
+    async getRange(key, start, length) {
+      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(length) || start < 0 || length <= 0) throw new StoreError("Rentang baca tidak valid.");
+      const r = await call("GET", key, { headers: { range: `bytes=${start}-${start + length - 1}` } });
+      if (r.status === 404) return null;
+      // Hanya 206 yang diterima: jawaban 200 berarti Range diabaikan dan seluruh objek (bisa ratusan MB) sedang dikirim.
+      if (r.status !== 206) {
+        await r.body?.cancel().catch(() => {});
+        throw new StoreError(`Penyimpanan berkas menolak permintaan (GET sebagian ${r.status}).`);
+      }
       try {
         return new Uint8Array(await r.arrayBuffer());
       } catch (e) {

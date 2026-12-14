@@ -492,7 +492,7 @@ details.item .body.att { padding-top: 0; }
 .att-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .att-n { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .att-n a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-.att-n .num { font-size: 13px; }
+.att-n .num { font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
 .att .upl { margin-bottom: 0; }
 @media (max-width: 860px) { .att-list li { grid-template-columns: 64px minmax(0, 1fr) 44px; } .att-list li button { width: 44px; min-height: 44px; } }
 /* Pratinjau klien: visual konten */
@@ -580,3 +580,13 @@ details.pitem.off > summary b, details.pitem.off > summary .num { color: var(--m
 .dw-nh { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .dw-nh .muted { margin-left: auto; font-size: 12px; }
 .dw-notes p { margin: 4px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
 .dw-del { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--line); }
+
+/* Model 3D */
+.m3d-stage { position: relative; aspect-ratio: 16 / 10; max-height: 70vh; width: 100%; border-radius: 14px; overflow: hidden; background: var(--fill); }
+.m3d-stage canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.m3d-stage canvas:active { cursor: grabbing; }
+.m3d-over { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; text-align: center; background: var(--fill); }
+.m3d-over p { margin: 0; max-width: 46ch; } .m3d-err { color: var(--warn); }
+.m3d-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; }
+.m3d-facts { margin-top: 16px; } .m3d-note { font-size: 13px; margin: 10px 0 0; } .m3d-names { margin: 8px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+@media (max-width: 860px) { .m3d-stage { aspect-ratio: 1 / 1; } }

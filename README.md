@@ -171,6 +171,16 @@ Tombol **Review gambar** di halaman proyek WP Build membuka daftar gambar kerja 
 - Menghapus versi yang sedang direview atau sudah disetujui mengembalikan gambar ke Draf (catatannya tetap). Menghapus gambar menghapus catatannya; berkas versinya tetap ada di panel Berkas.
 - Akses sama dengan tugas: anggota WP Build dan super admin. Belum ada: anotasi di atas gambar, perbandingan dua versi, pemberitahuan saat klien memutuskan. Empat status (`DRAWING_STATUSES` di `lib/config.ts`) masih sementara.
 
+## Model 3D (WP Build)
+
+Tombol **Model 3D** di halaman proyek WP Build menampilkan model proyek yang bisa diputar langsung di browser, juga di HP.
+
+- Format yang diterima hanya **GLB** (glTF biner). Aplikasi tidak membaca `.skp`: mengurai berkas SketchUp di server butuh memori jauh di atas server ini, jadi tim mengekspor model sebagai GLB dulu. Model adalah berkas proyek biasa (butuh penyimpanan berkas aktif, ikut tampil di panel Berkas; berkas `.glb` yang diunggah lewat panel Berkas juga muncul di sini).
+- Penampil (Three.js) hanya dimuat di halaman ini. Model sampai 40 MB dimuat otomatis; di atas itu menunggu tombol karena seluruh berkas diunduh ke perangkat. Kompresi Meshopt didukung; **kompresi Draco belum**, modelnya harus diekspor ulang tanpa Draco.
+- **Ringkasan model** (kotak pembatas, jumlah objek dan segitiga, nama komponen tingkat atas, nama material) dibuat server saat unggah dengan membaca bagian JSON di awal berkas lewat dua permintaan kecil ke storage; geometrinya tidak pernah dimuat di server. Hasilnya disimpan di tabel `model_info`. Ukuran dihitung dengan anggapan satuan meter (standar glTF) dan merupakan kotak pembatas seluruh model, bukan luas atau volume ruang.
+- **Tanya jawab**: ringkasan maksimal 5 model terbaru ikut dalam konteks Asisten AI proyek, jadi tim bisa bertanya soal ukuran, komponen, dan material. AI tidak melihat bentuk model dan tidak bisa mengukur jarak antarbagian. Nama komponen dan material berasal dari berkas, jadi dikirim ke AI dengan tanda bahwa itu data, bukan instruksi.
+- Akses sama dengan berkas proyek: anggota WP Build dan super admin. Belum ada: pengukuran di penampil, potongan, anotasi, dan tautan model untuk klien.
+
 ## Struktur
 
 - `lib/config.ts`: semua daftar status (placeholder sampai dokumen konteks diterima).
@@ -184,6 +194,7 @@ Tombol **Review gambar** di halaman proyek WP Build membuka daftar gambar kerja 
 - `lib/budget.ts`, `app/projects/[id]/anggaran`: RAB dan pembelian WP Build (hitungan bilangan bulat, validasi angka, draf AI tanpa angka, lembar cetak).
 - `lib/moodboard.ts`, `app/projects/[id]/moodboard`: moodboard WP Build (gambar = berkas proyek bertanda `board`, catatan dan tautan, arah konsep dari AI).
 - `lib/drawings.ts`, `app/projects/[id]/gambar`, `app/review/gambar`: review gambar kerja WP Build (versi = berkas proyek bertanda `drawing_id`, catatan, keputusan tim atau klien lewat link bertoken).
+- `lib/model3d.ts`, `app/projects/[id]/model`, `lib/ui/ModelViewer.tsx`, `lib/ui/modelScene3d.ts`: model 3D WP Build (penampil GLB di browser, ringkasan model dari bagian JSON berkas, konteks untuk Asisten AI).
 - `lib/backup.ts`, `instrumentation.ts`, `scripts/db-backup.ts`: backup harian database ke object storage dan pemulihannya.
 - `lib/content.ts`: logika alur konten (pilar, hashtag, hitung revisi, link pratinjau klien, keputusan klien).
 - `app/review/`: halaman pratinjau untuk klien, satu-satunya halaman tanpa login. Aksesnya lewat token acak 128-bit yang kedaluwarsa (14 hari) dan bisa dicabut.
