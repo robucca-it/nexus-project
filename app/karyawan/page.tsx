@@ -5,19 +5,20 @@ import { USER_AGENCIES, USER_ROLES } from "@/lib/users";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
 import { PageHeader } from "@/lib/ui/Page";
 import { Named } from "@/lib/ui/Avatar";
+import { avatarUrl } from "@/lib/avatars";
 import { Icon } from "@/lib/ui/Icon";
 import { Submit } from "@/lib/ui/Submit";
 import { createEmployee } from "./actions";
 
 export const metadata = { title: "Karyawan · Narta Dev" };
 
-type Row = { id: number; name: string; email: string; agency: keyof typeof USER_AGENCIES; role: keyof typeof USER_ROLES; open_tasks: number };
+type Row = { id: number; name: string; avatar: string | null; email: string; agency: keyof typeof USER_AGENCIES; role: keyof typeof USER_ROLES; open_tasks: number };
 
 export default async function KaryawanPage({ searchParams }: { searchParams: SearchParams }) {
   const me = await requireSuperAdmin();
   const rows = db()
     .prepare(
-      `SELECT u.id, u.name, u.email, u.agency, u.role,
+      `SELECT u.id, u.name, u.avatar, u.email, u.agency, u.role,
          (SELECT COUNT(*) FROM tasks t WHERE t.assignee_id=u.id AND t.status!='selesai') AS open_tasks
        FROM users u ORDER BY u.agency, u.name`,
     )
@@ -47,7 +48,7 @@ export default async function KaryawanPage({ searchParams }: { searchParams: Sea
           <tbody>
             {rows.map((u) => (
               <tr key={u.id}>
-                <td className="pri"><Named name={u.name} />{u.id === me.id ? <span className="muted" style={{ fontWeight: 400 }}> (Anda)</span> : null}</td>
+                <td className="pri"><Named name={u.name} photo={avatarUrl(u.id, u.avatar)} />{u.id === me.id ? <span className="muted" style={{ fontWeight: 400 }}> (Anda)</span> : null}</td>
                 <td data-l="Email">{u.email}</td>
                 <td data-l="Divisi">{USER_AGENCIES[u.agency] ?? u.agency}</td>
                 <td data-l="Peran">{USER_ROLES[u.role] ?? u.role}</td>

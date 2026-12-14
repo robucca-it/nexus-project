@@ -1,10 +1,12 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireUser, startSession } from "@/lib/auth";
 import { verifyPassword } from "@/lib/password";
 import { setPassword } from "@/lib/users";
+import { removeAvatar, saveAvatar } from "@/lib/avatars";
 
 const back = (k: "ok" | "err", m: string) => `/akun?${k}=${encodeURIComponent(m)}`;
 
@@ -21,4 +23,21 @@ export async function changeOwnPassword(fd: FormData) {
   // Sesi lain (perangkat lain) keluar; sesi ini diperbarui supaya tetap masuk.
   await startSession(user.id);
   redirect(back("ok", "Password diganti. Sesi di perangkat lain sudah keluar."));
+}
+
+export async function uploadAvatar(fd: FormData) {
+  const user = await requireUser();
+  const f = fd.get("photo");
+  if (!(f instanceof File)) redirect(back("err", "Pilih gambar dulu."));
+  const r = saveAvatar(db(), user.id, new Uint8Array(await f.arrayBuffer()));
+  if (!r.ok) redirect(back("err", r.error));
+  revalidatePath("/", "layout");
+  redirect(back("ok", "Foto profil diganti."));
+}
+
+export async function deleteAvatar() {
+  const user = await requireUser();
+  removeAvatar(db(), user.id);
+  revalidatePath("/", "layout");
+  redirect(back("ok", "Foto profil dihapus."));
 }

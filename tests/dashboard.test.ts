@@ -39,7 +39,7 @@ test("progress tim: hitung selesai, jalan, terlambat per orang; proyek batal dia
   db.prepare("UPDATE projects SET status='batal' WHERE id=?").run(w.id);
   t(w.id, "e", rani, "2026-12-01", "todo");
   const p = teamProgress(db, "NRT", "2026-12-14");
-  assert.deepEqual(p, [{ id: rani, name: "Rani", done: 1, ongoing: 2, late: 1 }]);
+  assert.deepEqual(p, [{ id: rani, name: "Rani", avatar: null, done: 1, ongoing: 2, late: 1 }]);
   assert.equal(teamProgress(db, null, "2026-12-14").length, 2);
 });
 

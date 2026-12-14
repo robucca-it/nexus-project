@@ -6,14 +6,14 @@ const ACTIVE = "p.status NOT IN ('batal','selesai','ditahan')";
 
 export type UpcomingTask = {
   id: number; title: string; due_date: string; pid: number; code: string; agency: string;
-  client: string; assignee_id: number | null; assignee: string | null;
+  client: string; assignee_id: number | null; assignee: string | null; assignee_avatar: string | null;
 };
 
 /** Tugas belum selesai dengan tenggat sampai `until`. Yang sudah lewat tenggat (terlambat) ikut, diurutkan paling awal. */
 export function upcomingTasks(conn: DB, scope: string | null, until: string, picId: number | null): UpcomingTask[] {
   return conn
     .prepare(
-      `SELECT t.id, t.title, t.due_date, p.id AS pid, p.code, p.agency, c.name AS client, t.assignee_id, u.name AS assignee
+      `SELECT t.id, t.title, t.due_date, p.id AS pid, p.code, p.agency, c.name AS client, t.assignee_id, u.name AS assignee, u.avatar AS assignee_avatar
        FROM tasks t JOIN projects p ON p.id=t.project_id JOIN clients c ON c.id=p.client_id LEFT JOIN users u ON u.id=t.assignee_id
        WHERE t.status!='selesai' AND t.due_date IS NOT NULL AND t.due_date <= ? AND ${ACTIVE}
          AND (? IS NULL OR p.agency=?) AND (? IS NULL OR t.assignee_id=?)
@@ -22,13 +22,13 @@ export function upcomingTasks(conn: DB, scope: string | null, until: string, pic
     .all(until, scope, scope, picId, picId) as UpcomingTask[];
 }
 
-export type MemberProgress = { id: number; name: string; done: number; ongoing: number; late: number };
+export type MemberProgress = { id: number; name: string; avatar: string | null; done: number; ongoing: number; late: number };
 
 /** Progress per anggota tim: selesai, sedang jalan (belum lewat tenggat), dan terlambat. */
 export function teamProgress(conn: DB, scope: string | null, today: string): MemberProgress[] {
   const users = conn
-    .prepare("SELECT id, name FROM users WHERE (? IS NULL OR agency IN (?, 'ALL')) ORDER BY name COLLATE NOCASE")
-    .all(scope, scope) as { id: number; name: string }[];
+    .prepare("SELECT id, name, avatar FROM users WHERE (? IS NULL OR agency IN (?, 'ALL')) ORDER BY name COLLATE NOCASE")
+    .all(scope, scope) as { id: number; name: string; avatar: string | null }[];
   const rows = conn
     .prepare(
       `SELECT t.assignee_id AS id,
@@ -43,7 +43,7 @@ export function teamProgress(conn: DB, scope: string | null, today: string): Mem
   const by = new Map(rows.map((r) => [r.id, r]));
   return users.map((u) => {
     const r = by.get(u.id);
-    return { id: u.id, name: u.name, done: r?.done ?? 0, ongoing: r?.ongoing ?? 0, late: r?.late ?? 0 };
+    return { id: u.id, name: u.name, avatar: u.avatar, done: r?.done ?? 0, ongoing: r?.ongoing ?? 0, late: r?.late ?? 0 };
   });
 }
 

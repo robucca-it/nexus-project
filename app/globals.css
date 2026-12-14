@@ -291,3 +291,29 @@ details.disc.chev[open] > summary > svg { transform: rotate(90deg); }
   :root[data-side=mini] nav.side .who { flex-direction: column; gap: 4px; }
   :root[data-side=mini] nav.side .who a.me { flex: none; padding: 6px; }
 }
+
+/* Foto profil: unggahan sendiri (mis. Memoji, latar transparan) di lingkaran berwarna lembut; tanpa foto tampil inisial */
+.av { width: var(--s, 28px); height: var(--s, 28px); font-size: calc(var(--s, 28px) * .39); }
+.av.pic { overflow: hidden; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 26%, var(--panel)), color-mix(in srgb, var(--c) 10%, var(--panel))); }
+.av.pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nm .av { --s: 30px; }
+nav.side .who .av { --s: 32px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Halaman Akun: dua kartu (profil kiri, password kanan); di mobile bertumpuk */
+.akun { margin-bottom: var(--gap); } .akun > .panel { margin-bottom: 0; }
+.akun .me { display: flex; flex-direction: column; }
+.avup { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.avup .av { --s: 112px; margin-bottom: 14px; }
+.avup h2 { margin: 0; font-size: 22px; }
+.avup > p { margin: 4px 0 0; }
+.avup .hint { margin-top: 18px; max-width: 420px; }
+.avup .hint .row { justify-content: center; }
+.akun .me dl.facts { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.me-foot { display: flex; gap: 10px; flex-wrap: wrap; margin-top: auto; padding-top: 22px; }
+.avup input[type=file] { position: absolute; opacity: 0; width: 1px; height: 1px; }
+label.btn { position: relative; display: inline-flex; align-items: center; min-height: 34px; margin: 0; padding: 0 14px; border-radius: 99px; font: 500 14px/1.2 var(--font); background: var(--accent); color: #fff; cursor: pointer; transition: background .15s var(--ease); }
+label.btn:hover { background: var(--accent-h); }
+label.btn.ghost { background: var(--fill); color: var(--link); } label.btn.ghost:hover { background: var(--fill-h); }
+label.btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+label.btn[aria-disabled=true] { opacity: .5; pointer-events: none; }
+@media (max-width: 860px) { label.btn { min-height: 44px; } }
