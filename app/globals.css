@@ -129,3 +129,35 @@ main.bare { max-width: 760px; }
 .review pre.caption { background: var(--well); border-radius: var(--r2); padding: 14px 16px; }
 .review form.decide { border-top: 1px solid var(--line); margin-top: 14px; }
 @media (max-width: 860px) { details.item .body { padding-left: 0; } }
+
+/* Dashboard: avatar, progress tim, pipeline konten (mengikuti desain demo) */
+.av { --c: #8e8e93; display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; font-size: 11px; font-weight: 600; letter-spacing: 0; line-height: 1;
+  background: color-mix(in srgb, var(--c) 18%, var(--panel)); color: color-mix(in srgb, var(--c) 62%, var(--ink)); }
+.av.sq { border-radius: 8px; }
+.nm { display: inline-flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+.nm > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+a.nmlink { color: var(--ink); } a.nmlink:hover { text-decoration: none; }
+.grid2.eq { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: stretch; margin-bottom: 20px; } .grid2.eq > .panel { margin-bottom: 0; }
+.dt { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; } .dt h2 { margin: 0; }
+.chipx { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 99px; background: var(--fill); font-size: 13px; font-weight: 500; }
+.chipx a { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--muted); font-size: 16px; text-decoration: none; }
+.chipx a:hover { background: var(--fill-h); color: var(--ink); }
+.legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); flex-wrap: wrap; align-items: center; }
+.legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.pr { display: grid; grid-template-columns: minmax(0, 8.5em) minmax(0, 1fr) 2.5em; gap: 12px; align-items: center; min-height: 48px; padding: 6px 10px; margin: 2px -10px; border-radius: 12px; color: var(--ink); font-size: 15px; text-decoration: none; }
+a.pr:hover { background: var(--fill); text-decoration: none; } a.pr[aria-pressed=true] { background: var(--fill-h); }
+.pr.tot { min-height: 44px; font-weight: 600; }
+.pr .t { height: 10px; border-radius: 99px; background: var(--fill); display: flex; overflow: hidden; gap: 2px; }
+.pr .t i { display: block; height: 100%; border-radius: 99px; }
+.pr .n { text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
+i.hat { background: repeating-linear-gradient(135deg, var(--warn) 0 4px, color-mix(in srgb, var(--warn) 55%, var(--panel)) 4px 8px) !important; }
+.pipe { display: flex; gap: 3px; height: 16px; margin: 4px 0 14px; }
+.pipe a { display: block; min-width: 14px; border-radius: 99px; background: var(--c); transition: opacity .15s, transform .15s; }
+.pipe.sel a { opacity: .35; } .pipe.sel a.on { opacity: 1; transform: scaleY(1.25); }
+.chips2 { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+a.cs { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px 0 10px; border-radius: 99px; background: var(--fill); color: var(--ink); font-size: 14px; font-weight: 500; text-decoration: none; }
+a.cs:hover { background: var(--fill-h); }
+a.cs::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+a.cs[aria-pressed=true] { background: var(--panel); box-shadow: 0 0 0 2px var(--c); }
+a.cs b { font-variant-numeric: tabular-nums; }
+@media (max-width: 860px) { .grid2.eq { grid-template-columns: 1fr; } .pr { grid-template-columns: minmax(0, 7em) minmax(0, 1fr) 2.5em; } }
