@@ -1,0 +1,155 @@
+.art {
+  --scene: url("./villa.webp");
+  --x: 56%;
+  --y: 40%;
+  grid-column: 2;
+  grid-row: 1 / -1;
+  border-radius: 24px;
+  container-type: size;
+  position: relative;
+  overflow: clip;
+  background: light-dark(#f4ddb4, #002c2d) var(--scene) var(--x) var(--y) / cover;
+}
+
+:global([data-theme="dark"]) .art { --scene: url("./villa-night.webp"); }
+@media (prefers-color-scheme: dark) {
+  :global(html:not([data-theme])) .art { --scene: url("./villa-night.webp"); }
+}
+
+.art .sky {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  transform: none;
+  opacity: 1;
+}
+
+.art:has(.sky:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* Bidang persegi mengikuti ukuran dan posisi gambar cover pada semua rasio layar. */
+.frame {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  translate: calc(-1 * var(--x)) calc(-1 * var(--y));
+  width: max(100cqw, 100cqh);
+  height: max(100cqw, 100cqh);
+  pointer-events: none;
+}
+
+/* Tutupi burung cetak dengan sepotong langit di sebelah kirinya. */
+.frame::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--scene) center / cover;
+  mask-image: radial-gradient(ellipse 8% 5% at 18.8% 30.2%, black 75%, transparent);
+  translate: 15% 0;
+}
+
+.sky svg {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.clouds, .birds {
+  transition: transform 850ms ease-out;
+}
+
+.clouds {
+  fill: light-dark(#fff6dac7, #90b7ae6b);
+  transform: translate(calc(var(--wind, 0) * 8%), calc(var(--lift, 0) * 2%));
+}
+
+.birds {
+  fill: light-dark(#192b25, #ffdc94);
+  transform: translate(calc(var(--wind, 0) * 4%), calc(var(--lift, 0) * 6%));
+}
+
+.high { animation: high 33s ease-in-out infinite alternate -12s; }
+.low { animation: low 24s ease-in-out infinite alternate -15s; }
+.wisp { animation: wisp 18s ease-in-out infinite alternate -9s; }
+
+@keyframes high {
+  from { transform: translate(-10%, 15%); }
+  to { transform: translate(32%, 14%); }
+}
+
+@keyframes low {
+  from { transform: translate(-8%, 37%); }
+  to { transform: translate(22%, 36%); }
+}
+
+@keyframes wisp {
+  from { transform: translate(24%, 25%); }
+  to { transform: translate(48%, 26%); }
+}
+
+.flock { animation: flight 18s linear infinite -9s; }
+.distant { animation: flight 18s linear infinite; translate: 5% -3%; scale: .8; }
+.flyby { animation: flight 5s ease-out -.6s forwards; translate: 5% 5%; }
+.swift { animation: glide 3.6s ease-in-out alternate infinite; }
+.wings { animation: flap 2.4s ease-in-out infinite; }
+
+@keyframes flight {
+  0% { transform: translate(-2%, 32%) scale(.8); opacity: 0; }
+  12% { opacity: 1; }
+  45% { transform: translate(34%, 31%) scale(1.12); }
+  70% { transform: translate(50%, 22%) scale(.88); }
+  85% { opacity: 1; }
+  100% { transform: translate(67%, 18%) scale(.5); opacity: 0; }
+}
+
+@keyframes glide {
+  from { transform: translateY(-.8%) rotate(-12deg); }
+  to { transform: translateY(.8%) rotate(7deg); }
+}
+
+@keyframes flap {
+  0%, 16%, 32%, 48%, 100% { transform: scaleY(1); }
+  8%, 24%, 40% { transform: scaleY(.18) skewX(-12deg); }
+}
+
+.art .pause {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  width: 44px;
+  padding: 0;
+  color: white;
+  background: #102521a8;
+  outline-color: white;
+}
+
+.art .pause:hover { background: #102521e0; }
+.art[data-paused="true"] .sky * { animation-play-state: paused; }
+
+@media (max-width: 800px), (max-aspect-ratio: 4/5) {
+  .art {
+    --x: 50%;
+    --y: 24%;
+    grid-area: 2 / 1;
+    width: min(100%, 460px);
+    margin-inline: auto;
+    height: min(26svh, 340px);
+    border-radius: 18px;
+  }
+  .art .pause { bottom: 6px; right: 6px; }
+}
+
+@media (max-width: 800px) and (max-height: 700px) {
+  .art { height: 19svh; --y: 18%; }
+}
+
+@media (max-width: 800px) and (max-height: 480px) {
+  .art { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .art .sky, .art .pause { display: none; }
+}

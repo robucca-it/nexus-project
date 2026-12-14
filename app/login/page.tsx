@@ -5,6 +5,7 @@ import { Icon } from "@/lib/ui/Icon";
 import { Submit } from "@/lib/ui/Submit";
 import { ThemeToggle } from "@/lib/ui/ThemeToggle";
 import { login } from "../actions";
+import { LoginSky } from "./LoginSky";
 import { PasswordField } from "./PasswordField";
 import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/source-serif-4";
@@ -24,7 +25,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
         </div>
         <ThemeToggle />
       </header>
-      <div className={styles.art} aria-hidden="true" />
       <section className={styles.content}>
         <h1>Selamat datang<span>.</span></h1>
         <p>Masuk ke ruang kerja Studio Narta dan WP Build.</p>
@@ -43,6 +43,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
           </Submit>
         </form>
       </section>
+      <LoginSky />
       <footer className={styles.footer}>© {new Date().getFullYear()} Narta Dev</footer>
     </div>
   );
