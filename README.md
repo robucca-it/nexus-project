@@ -44,6 +44,8 @@ Jalankan di belakang reverse proxy HTTPS (Railway, Fly, atau nginx) yang mengisi
 
 Backup harian file `DATABASE_PATH` (dan file `-wal`).
 
+Droplet Ubuntu 24.04 (DigitalOcean): `deploy/setup-droplet.sh` memasang Node 22, Caddy (HTTPS otomatis), systemd, firewall, dan backup harian. Jalankan sebagai root: `ADMIN_NAME="Nama" ADMIN_EMAIL="email@domain" bash setup-droplet.sh`.
+
 ## Struktur
 
 - `lib/config.ts`: semua daftar status (placeholder sampai dokumen konteks diterima).
