@@ -181,3 +181,15 @@ CREATE TABLE IF NOT EXISTS settings (
   updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- To-do pribadi: catatan kerja milik satu orang, di luar tugas proyek. Hanya pemiliknya yang
+-- bisa melihat dan mengubah (admin pun tidak).
+CREATE TABLE IF NOT EXISTS todos (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  due_date TEXT,
+  done_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS todos_user_idx ON todos(user_id, done_at);
