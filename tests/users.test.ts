@@ -69,16 +69,18 @@ test("ganti password memutus sesi lama", async () => {
   assert.equal(setPassword(db, 9999, "password-baru-12").ok, false);
 });
 
-test("foto profil: hanya karakter dari daftar, bawaan stabil per nama", async () => {
-  const { AVATARS, avatarOf, defaultAvatar, isAvatar } = await import("../lib/avatars.ts");
-  assert.ok(isAvatar(AVATARS[0]));
-  assert.equal(isAvatar("<script>"), false);
-  assert.equal(isAvatar(""), false);
+test("foto profil: hanya id ikon dari daftar, bawaan stabil per nama, file SVG ada", async () => {
+  const fs = await import("node:fs");
+  const { AVATARS, avatarOf, avatarSrc, defaultAvatar, isAvatar } = await import("../lib/avatars.ts");
+  assert.equal(AVATARS.length, 100);
+  assert.ok(isAvatar("ungu-22"));
+  for (const bad of ["<script>", "", "ungu-26", "merah-01", "../etc/passwd", "pink-1"]) assert.equal(isAvatar(bad), false, bad);
   assert.equal(defaultAvatar("Rina Putri"), defaultAvatar("Rina Putri"));
-  assert.ok(isAvatar(defaultAvatar("Siapa Saja")), "bawaan selalu ada di daftar");
-  assert.equal(avatarOf("Rina", "🦊"), "🦊");
+  assert.match(defaultAvatar("Siapa Saja"), /^(pink|hijau|kuning|ungu)-22$/);
+  assert.equal(avatarOf("Rina", "hijau-10"), "hijau-10");
   assert.equal(avatarOf("Rina", "bukan-avatar"), defaultAvatar("Rina"));
   assert.equal(avatarOf("Rina", null), defaultAvatar("Rina"));
+  for (const a of AVATARS) assert.ok(fs.existsSync(`public${avatarSrc(a)}`), `file ${a}`);
   const db = openDb(":memory:");
   const cols = (db.prepare("PRAGMA table_info(users)").all() as { name: string }[]).map((c) => c.name);
   assert.ok(cols.includes("avatar"), "kolom avatar dibuat oleh migrasi");

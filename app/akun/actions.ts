@@ -30,7 +30,7 @@ export async function changeAvatar(fd: FormData) {
   // Tombol "Pakai bawaan" mengirim reset=1 (NULL = karakter bawaan). Selain itu hanya karakter dari daftar.
   const reset = fd.get("reset") === "1";
   const v = fd.get("avatar");
-  if (!reset && !isAvatar(v)) redirect(back("err", "Pilih karakter dari daftar."));
+  if (!reset && !isAvatar(v)) redirect(back("err", "Pilih ikon dari daftar."));
   db().prepare("UPDATE users SET avatar=? WHERE id=?").run(reset ? null : v, user.id);
   revalidatePath("/", "layout");
   redirect(back("ok", "Foto profil diganti."));

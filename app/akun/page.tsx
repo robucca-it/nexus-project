@@ -5,7 +5,7 @@ import Link from "next/link";
 import { PageHeader } from "@/lib/ui/Page";
 import { Avatar } from "@/lib/ui/Avatar";
 import { Submit } from "@/lib/ui/Submit";
-import { AVATARS, avatarOf } from "@/lib/avatars";
+import { AVATAR_COLORS, AVATARS, avatarLabel, avatarOf, avatarSrc } from "@/lib/avatars";
 import { changeAvatar, changeOwnPassword } from "./actions";
 import { logout } from "../actions";
 
@@ -31,16 +31,20 @@ export default async function AkunPage({ searchParams }: { searchParams: SearchP
       </div>
       <form className="panel" action={changeAvatar} key={u.avatar ?? ""}>
         <h2>Foto profil</h2>
-        <fieldset className="avpick">
-          <legend className="muted">Pilih karakter. Tampil di sidebar, dashboard, dan daftar tugas.</legend>
-          {AVATARS.map((a) => (
-            <label key={a} title={a}>
-              <input type="radio" name="avatar" value={a} defaultChecked={avatarOf(u.name, u.avatar) === a} />
-              <span className="av em" aria-hidden="true">{a}</span>
-              <span className="sr">{a}</span>
-            </label>
-          ))}
-        </fieldset>
+        <p className="muted">Pilih ikon. Tampil di sidebar, dashboard, dan daftar karyawan.</p>
+        {Object.entries(AVATAR_COLORS).map(([c, label]) => (
+          <fieldset className="avpick" key={c}>
+            <legend>{label}</legend>
+            {AVATARS.filter((a) => a.startsWith(`${c}-`)).map((a) => (
+              <label key={a} title={avatarLabel(a)}>
+                <input type="radio" name="avatar" value={a} defaultChecked={avatarOf(u.name, u.avatar) === a} />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <span className="av ic" aria-hidden="true"><img src={avatarSrc(a)} alt="" loading="lazy" /></span>
+                <span className="sr">{avatarLabel(a)}</span>
+              </label>
+            ))}
+          </fieldset>
+        ))}
         <div className="actions">
           <Submit pendingText="Menyimpan">Simpan foto profil</Submit>
           {u.avatar && <Submit className="ghost" name="reset" value="1" formNoValidate pendingText="Mengembalikan">Pakai bawaan</Submit>}
