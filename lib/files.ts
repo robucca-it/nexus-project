@@ -11,6 +11,7 @@
 // masih memegang URL unggah yang berlaku dan, bila sengaja memakainya lagi, bisa menaruh objek tanpa
 // catatan (tidak bisa diunduh siapa pun, hanya memakan tempat).
 // Tidak bergantung pada Next.js supaya bisa diuji langsung.
+import { MAX_PANO_BYTES, MAX_TOUR_SCENES } from "./tour.ts";
 import { randomBytes } from "node:crypto";
 import type { DB } from "./db.ts";
 import { MAX_FILE_BYTES } from "./config.ts";
@@ -18,7 +19,7 @@ import type { ObjectStore, PutTarget } from "./storage.ts";
 import { fmtBytes } from "./util.ts";
 
 /** uploaded_on: tanggal unggah menurut WIB (YYYY-MM-DD); created_at di tabel tersimpan dalam UTC. */
-export type FileRow = { id: number; name: string; mime: string; size_bytes: number; uploaded_on: string; uploader: string | null; content_id: number | null; board: number; drawing_id: number | null };
+export type FileRow = { id: number; name: string; mime: string; size_bytes: number; uploaded_on: string; uploader: string | null; content_id: number | null; board: number; drawing_id: number | null; pano: number };
 /** Lampiran satu butir konten. */
 export type Attachment = { id: number; content_id: number; name: string; mime: string; size_bytes: number };
 
@@ -49,7 +50,7 @@ export function cleanMime(raw: unknown): string {
 export async function beginUpload(
   conn: DB,
   store: ObjectStore,
-  p: { projectId: number; userId: number; name: unknown; mime: unknown; size: unknown; contentId?: number | null; board?: boolean; drawingId?: number | null; model?: boolean },
+  p: { projectId: number; userId: number; name: unknown; mime: unknown; size: unknown; contentId?: number | null; board?: boolean; drawingId?: number | null; model?: boolean; pano?: boolean },
 ): Promise<{ ok: true; id: number; put: PutTarget } | { ok: false; error: string }> {
   const name = cleanFileName(p.name);
   if (!name) return { ok: false, error: "Nama berkas tidak valid." };
@@ -70,12 +71,20 @@ export async function beginUpload(
   }
   // Halaman Model 3D hanya bisa menampilkan GLB; isi berkasnya diperiksa saat ringkasan dibuat.
   if (p.model && (contentId !== null || board || drawingId !== null || !/\.glb$/i.test(name))) return { ok: false, error: "Model 3D harus berkas .glb (glTF biner). Ekspor model dari SketchUp sebagai GLB dulu; berkas .skp tidak bisa dibuka di browser." };
+  // Panorama tur 360: gambar yang bisa dijadikan tekstur di browser, dengan batas ukuran sendiri.
+  const pano = p.pano === true;
+  if (pano) {
+    if (contentId !== null || board || drawingId !== null || p.model || !/^image\/(jpeg|png|webp)$/.test(mime)) return { ok: false, error: "Panorama harus gambar JPG, PNG, atau WebP." };
+    if (p.size > MAX_PANO_BYTES) return { ok: false, error: `Panorama terlalu besar (maks ${fmtBytes(MAX_PANO_BYTES)}). Perkecil resolusi atau mutu saat ekspor.` };
+    const count = conn.prepare("SELECT COUNT(*) FROM files WHERE project_id=? AND pano=1").pluck().get(p.projectId) as number;
+    if (count >= MAX_TOUR_SCENES) return { ok: false, error: `Tur sudah berisi ${MAX_TOUR_SCENES} panorama.` };
+  }
   // Kunci acak 128-bit: tidak bisa ditebak dan tidak memuat nama asli (nama bisa berisi nama klien).
   const key = `projects/${p.projectId}/${randomBytes(16).toString("hex")}`;
   const put = await store.presignPut(key, { mime, filename: name });
   const info = conn
-    .prepare("INSERT INTO files (project_id, name, object_key, mime, size_bytes, uploaded_by, content_id, board, drawing_id) VALUES (?,?,?,?,?,?,?,?,?)")
-    .run(p.projectId, name, key, mime, p.size, p.userId, contentId, board ? 1 : 0, drawingId);
+    .prepare("INSERT INTO files (project_id, name, object_key, mime, size_bytes, uploaded_by, content_id, board, drawing_id, pano) VALUES (?,?,?,?,?,?,?,?,?,?)")
+    .run(p.projectId, name, key, mime, p.size, p.userId, contentId, board ? 1 : 0, drawingId, pano ? 1 : 0);
   return { ok: true, id: Number(info.lastInsertRowid), put };
 }
 
@@ -145,7 +154,7 @@ export async function sweepStaleUploads(conn: DB, store: ObjectStore, limit = 20
 export function listFiles(conn: DB, projectId: number, limit = 200): { rows: FileRow[]; count: number; bytes: number } {
   const rows = conn
     .prepare(
-      `SELECT f.id, f.name, f.mime, f.size_bytes, date(f.created_at, '+7 hours') AS uploaded_on, u.name AS uploader, f.content_id, f.board, f.drawing_id
+      `SELECT f.id, f.name, f.mime, f.size_bytes, date(f.created_at, '+7 hours') AS uploaded_on, u.name AS uploader, f.content_id, f.board, f.drawing_id, f.pano
        FROM files f LEFT JOIN users u ON u.id=f.uploaded_by
        WHERE f.project_id=? AND f.status='ready' ORDER BY f.id DESC LIMIT ?`,
     )

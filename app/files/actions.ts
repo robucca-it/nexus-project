@@ -36,6 +36,8 @@ const UploadInput = z.object({
   drawingId: z.number().int().positive().nullable().optional(),
   // true bila diunggah dari halaman Model 3D: hanya berkas .glb yang diterima.
   model: z.boolean().optional(),
+  // true bila diunggah dari halaman Tur 360: panorama (gambar) untuk tur proyek itu.
+  pano: z.boolean().optional(),
 });
 const idOf = (v: unknown): number | null => (typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? v : null);
 
@@ -94,11 +96,13 @@ export async function deleteFile(fd: FormData) {
   const fromDrawing = fd.get("from") === "gambar" && f.drawing_id !== null;
   // Dihapus dari halaman Model 3D: kembali ke sana.
   const fromModel = fd.get("from") === "model";
+  // Dihapus dari halaman Tur 360: kembali ke sana.
+  const fromTour = fd.get("from") === "tur";
   const back = fromContent ? `/projects/${f.project_id}/konten?m=${f.publish_date!.slice(0, 7)}&open=${f.content_id}`
     : fromBoard ? `/projects/${f.project_id}/moodboard`
     : fromDrawing ? `/projects/${f.project_id}/gambar?open=${f.drawing_id}`
-    : fromModel ? `/projects/${f.project_id}/model` : `/projects/${f.project_id}`;
-  const hash = fromContent ? `#c${f.content_id}` : fromBoard || fromModel ? "" : fromDrawing ? `#g${f.drawing_id}` : "#berkas";
+    : fromModel ? `/projects/${f.project_id}/model` : fromTour ? `/projects/${f.project_id}/tur` : `/projects/${f.project_id}`;
+  const hash = fromContent ? `#c${f.content_id}` : fromBoard || fromModel || fromTour ? "" : fromDrawing ? `#g${f.drawing_id}` : "#berkas";
   const flash = (kind: "ok" | "err", msg: string) => `${back}${back.includes("?") ? "&" : "?"}${kind}=${encodeURIComponent(msg)}${hash}`;
   // Versi yang sedang direview atau sudah disetujui: removeFile mengembalikan gambarnya ke draf.
   const resets = !!conn.prepare("SELECT 1 FROM drawings WHERE review_file_id=? AND status IN ('review','disetujui')").get(id);

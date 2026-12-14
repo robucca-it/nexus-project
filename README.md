@@ -181,6 +181,17 @@ Tombol **Model 3D** di halaman proyek WP Build menampilkan model proyek yang bis
 - **Tanya jawab**: ringkasan maksimal 5 model terbaru ikut dalam konteks Asisten AI proyek, jadi tim bisa bertanya soal ukuran, komponen, dan material. AI tidak melihat bentuk model dan tidak bisa mengukur jarak antarbagian. Nama komponen dan material berasal dari berkas, jadi dikirim ke AI dengan tanda bahwa itu data, bukan instruksi.
 - Akses sama dengan berkas proyek: anggota WP Build dan super admin. Belum ada: pengukuran di penampil, potongan, anotasi, dan tautan model untuk klien.
 
+## Tur 360 (WP Build)
+
+Tombol **Tur 360** di halaman proyek WP Build menampilkan panorama proyek yang bisa dilihat berkeliling di browser, juga di HP, dan bisa dibagikan ke klien lewat satu link.
+
+- Satu **panorama** per ruang: gambar 360 equirectangular (rasio 2:1) dalam JPG, PNG, atau WebP, maks 40 MB, maks 60 ruang per proyek. Aplikasi tidak membuat panorama; tim mengekspornya dari mesin render. Gambar yang tidak berasio 2:1 tetap tampil, dengan catatan bahwa hasilnya akan melar.
+- Panorama adalah berkas proyek biasa bertanda `pano` (butuh penyimpanan berkas aktif, ikut tampil di panel Berkas dengan tanda "tur 360"). Urutan unggah menjadi urutan ruang; nama ruang diambil dari nama berkas dan bisa diganti.
+- Penampil (Three.js, tanpa dependensi baru) hanya dimuat di halaman tur: seret untuk melihat sekeliling, gulir atau cubit untuk memperbesar, tombol panah di papan ketik, tombol ruang untuk pindah. Tombol layar penuh hanya muncul di browser yang mendukungnya. Seluruh gambar didekode di perangkat; gambar yang lebih besar dari batas tekstur perangkat diperkecil otomatis oleh penampil, jadi resolusi sangat tinggi tidak menambah ketajaman di HP.
+- **Link klien** (`/review/tur/[token]`): tanpa login, berlaku 14 hari, satu per proyek, bisa dicabut, dan link baru mematikan yang lama. Pemegang link melihat semua panorama tur proyek itu dan hanya itu: berkas proyek lain tidak terbuka lewat jalur ini (`/review/tur/[token]/berkas/[id]` hanya melayani berkas bertanda `pano` milik proyek di balik token).
+- Akses tim sama dengan berkas proyek: anggota WP Build dan super admin. Menghapus panorama menghapus berkasnya. Tanpa AI.
+- Belum ada: titik pindah (hotspot) di dalam gambar, mengubah urutan ruang, arah pandang awal per ruang, denah, dan pemberitahuan saat klien membuka link.
+
 ## Struktur
 
 - `lib/config.ts`: semua daftar status (placeholder sampai dokumen konteks diterima).
@@ -195,6 +206,7 @@ Tombol **Model 3D** di halaman proyek WP Build menampilkan model proyek yang bis
 - `lib/moodboard.ts`, `app/projects/[id]/moodboard`: moodboard WP Build (gambar = berkas proyek bertanda `board`, catatan dan tautan, arah konsep dari AI).
 - `lib/drawings.ts`, `app/projects/[id]/gambar`, `app/review/gambar`: review gambar kerja WP Build (versi = berkas proyek bertanda `drawing_id`, catatan, keputusan tim atau klien lewat link bertoken).
 - `lib/model3d.ts`, `app/projects/[id]/model`, `lib/ui/ModelViewer.tsx`, `lib/ui/modelScene3d.ts`: model 3D WP Build (penampil GLB di browser, ringkasan model dari bagian JSON berkas, konteks untuk Asisten AI).
+- `lib/tour.ts`, `app/projects/[id]/tur`, `app/review/tur`, `lib/ui/PanoViewer.tsx`, `lib/ui/panoScene3d.ts`: tur 360 WP Build (panorama = berkas proyek bertanda `pano`, penampil di browser, link klien bertoken).
 - `lib/backup.ts`, `instrumentation.ts`, `scripts/db-backup.ts`: backup harian database ke object storage dan pemulihannya.
 - `lib/content.ts`: logika alur konten (pilar, hashtag, hitung revisi, link pratinjau klien, keputusan klien).
 - `app/review/`: halaman pratinjau untuk klien, satu-satunya halaman tanpa login. Aksesnya lewat token acak 128-bit yang kedaluwarsa (14 hari) dan bisa dicabut.

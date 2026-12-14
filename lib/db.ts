@@ -41,6 +41,9 @@ const ADDED_COLUMNS: [table: string, column: string, ddl: string][] = [
   // Berkas ini adalah satu versi dari gambar kerja (lib/drawings.ts). Bila gambarnya dihapus,
   // berkasnya tetap ada sebagai berkas proyek biasa.
   ["files", "drawing_id", "INTEGER REFERENCES drawings(id) ON DELETE SET NULL"],
+  // 1 = panorama 360 yang tampil di tur proyek (lib/tour.ts); pano_title = nama ruangnya (NULL = dari nama berkas).
+  ["files", "pano", "INTEGER NOT NULL DEFAULT 0"],
+  ["files", "pano_title", "TEXT"],
 ];
 
 function migrate(conn: DB) {
