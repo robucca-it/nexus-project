@@ -304,6 +304,33 @@ test("fal: perkiraan harga gagal tertutup", async () => {
   }
 });
 
+test("fal: endpoint tanpa perkiraan memakai harga daftar per gambar, tetap gagal tertutup", async () => {
+  const notSupported = { currency: "USD", status: "partial", confidence: "unavailable", cost_subtotal: null, items: [{ index: 0, endpoint_id: "fal-ai/nano-banana-2", status: "unavailable", error: { type: "not_supported", message: "The endpoint does not support request estimates yet." }, per_request: null }] };
+  let prices: unknown = { prices: [{ endpoint_id: "fal-ai/nano-banana-2", unit_price: 0.08, unit: "image", currency: "USD" }], next_cursor: null, has_more: false };
+  let priceCode = 200;
+  const { fal, seen } = falWith((url) => (url.includes("/pricing/estimate") ? jsonRes(notSupported) : jsonRes(prices, priceCode)));
+  assert.equal(await fal.estimate("fal-ai/nano-banana-2", { prompt: "a", num_images: 1 }), 0.08);
+  assert.deepEqual([seen[1].url, seen[1].method, seen[1].auth], ["https://api.fal.ai/v1/models/pricing?endpoint_id=fal-ai%2Fnano-banana-2", "GET", "Key kunci-uji"]);
+  assert.ok(Math.abs((await fal.estimate("fal-ai/nano-banana-2", { prompt: "a", num_images: 3 })) - 0.24) < 1e-9, "dikali jumlah gambar");
+  assert.equal(await fal.estimate("fal-ai/nano-banana-2", { prompt: "a" }), 0.08, "bawaan satu gambar");
+  for (const [bad, input] of [
+    [{ prices: [{ endpoint_id: "fal-ai/nano-banana-2", unit_price: 0.02, unit: "megapixel", currency: "USD" }] }, {}],
+    [{ prices: [{ endpoint_id: "fal-ai/nano-banana-2", unit_price: 0.08, unit: "image", currency: "EUR" }] }, {}],
+    [{ prices: [{ endpoint_id: "lain/model", unit_price: 0.08, unit: "image", currency: "USD" }] }, {}],
+    [{ prices: [{ endpoint_id: "fal-ai/nano-banana-2", unit_price: 0, unit: "image", currency: "USD" }] }, {}],
+    [{ prices: [] }, {}],
+    [null, {}],
+    [{ prices: [{ endpoint_id: "fal-ai/nano-banana-2", unit_price: 0.08, unit: "image", currency: "USD" }] }, { num_images: 1.5 }],
+    [{ prices: [{ endpoint_id: "fal-ai/nano-banana-2", unit_price: 0.08, unit: "image", currency: "USD" }] }, { num_images: 9 }],
+  ] as [unknown, Record<string, unknown>][]) {
+    prices = bad;
+    await assert.rejects(fal.estimate("fal-ai/nano-banana-2", { prompt: "a", ...input }), (e) => e instanceof MediaError && /tidak bisa dipastikan/.test(e.message), JSON.stringify(bad));
+  }
+  prices = {};
+  priceCode = 503;
+  await assert.rejects(fal.estimate("fal-ai/nano-banana-2", { prompt: "a" }), (e) => e instanceof MediaRetry);
+});
+
 test("fal: kirim, status, hasil, batal; kunci tidak pernah keluar dari host antrean", async () => {
   const Q = "https://queue.fal.run/fal-ai/nano-banana-2/requests/abc";
   let submitBody: unknown = { request_id: "abc", status_url: `${Q}/status`, response_url: Q, cancel_url: `${Q}/cancel` };
