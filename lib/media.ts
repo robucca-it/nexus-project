@@ -42,6 +42,11 @@ export type MediaModel = {
   note: string;
   /** Tidak ditawarkan lagi; tetap di daftar supaya riwayat lama masih berlabel. */
   retired?: true;
+  /**
+   * Bila penyedia tidak bisa memperkirakan harga endpoint ini (mis. butuh ukuran gambar acuan),
+   * harga = perkiraan TERTINGGI dari endpoint lain bertarif sama untuk tiap rasio yang bisa terpilih.
+   */
+  priceVia?: { endpoint: string; ratios: readonly string[] };
 };
 
 const RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4", "4:5"] as const;
@@ -59,7 +64,10 @@ export const MEDIA_MODELS: readonly MediaModel[] = [
   { key: "kling26-t2v", label: "Video dari teks (Kling 2.6 Pro)", kind: "video", endpoint: "fal-ai/kling-video/v2.6/pro/text-to-video", source: false, ratios: ["16:9", "9:16", "1:1"], durations: [5, 10], audio: true, note: "Video 5 atau 10 detik dari deskripsi." },
   { key: "kling26-i2v", label: "Video dari gambar (Kling 2.6 Pro)", kind: "video", endpoint: "fal-ai/kling-video/v2.6/pro/image-to-video", source: true, ratios: null, durations: [5, 10], audio: true, note: "Menggerakkan satu gambar dari Berkas proyek; rasio ikut gambar." },
   { key: "sd25-t2v", label: "Video dari teks (Seedance 2.5)", kind: "video", endpoint: "bytedance/seedance-2.5/us/text-to-video", source: false, ratios: ["16:9", "9:16", "1:1"], durations: [5, 10], audio: true, note: "Video 720p 5 atau 10 detik dari deskripsi. Jauh lebih mahal dari Kling: kira-kira US$ 0,47 per detik." },
-  { key: "sd25-i2v", label: "Video dari gambar (Seedance 2.5)", kind: "video", endpoint: "bytedance/seedance-2.5/us/image-to-video", source: true, ratios: null, durations: [5, 10], audio: true, note: "Menggerakkan satu gambar dari Berkas proyek, 720p; rasio ikut gambar. Kira-kira US$ 0,47 per detik." },
+  { key: "sd25-i2v", label: "Video dari gambar (Seedance 2.5)", kind: "video", endpoint: "bytedance/seedance-2.5/us/image-to-video", source: true, ratios: null, durations: [5, 10], audio: true, note: "Menggerakkan satu gambar dari Berkas proyek, 720p; rasio ikut gambar. Kira-kira US$ 0,47 per detik.",
+    // fal: "quantity_unavailable" untuk endpoint ini (14 Des 2026). Tarif token sama dengan teks ke video
+    // menurut halaman model fal; rasio otomatis dipilih dari 6 rasio ini.
+    priceVia: { endpoint: "bytedance/seedance-2.5/us/text-to-video", ratios: ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"] } },
 ];
 
 export const mediaModel = (key: unknown): MediaModel | undefined => MEDIA_MODELS.find((m) => m.key === key);
@@ -88,6 +96,17 @@ export function inputFor(m: MediaModel, prompt: string, p: MediaParams, sourceUr
     default:
       throw new MediaError("Model tidak dikenal.");
   }
+}
+
+/** Perkiraan biaya satu permintaan (USD). Gagal tertutup: galat penyedia diteruskan. */
+export async function estimateFor(provider: MediaProvider, m: MediaModel, input: Record<string, unknown>): Promise<number> {
+  if (!m.priceVia) return provider.estimate(m.endpoint, input);
+  const { endpoint, ratios } = m.priceVia;
+  const base: Record<string, unknown> = { ...input };
+  delete base.image_url;
+  delete base.end_image_url;
+  const prices = await Promise.all(ratios.map((aspect_ratio) => provider.estimate(endpoint, { ...base, aspect_ratio })));
+  return Math.max(...prices);
 }
 
 // ---- Pagu
@@ -219,7 +238,7 @@ export async function createJob(
   const input = inputFor(m, prompt, params, sourceUrl);
   let est: number;
   try {
-    est = await provider.estimate(m.endpoint, input);
+    est = await estimateFor(provider, m, input);
   } catch (e) {
     if (e instanceof MediaError || e instanceof MediaRetry) return fail(e.message);
     throw e;
