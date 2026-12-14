@@ -1,0 +1,106 @@
+"use client";
+
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Icon } from "./Icon";
+import type { TeamMessage } from "../teamChat";
+
+const FAST = 3000; // tab terlihat
+const SLOW = 20000; // tab di latar belakang
+
+function dayLabel(day: string): string {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+// Ruang chat tim: pesan baru diambil dengan polling singkat; kirim lewat POST /chat/pesan.
+export function TeamChat({ room, roomLabel, initial, maxChars }: { room: string; roomLabel: string; initial: TeamMessage[]; maxChars: number }) {
+  const [messages, setMessages] = useState(initial);
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const log = useRef<HTMLDivElement>(null);
+  const lastId = useRef(initial.length ? initial[initial.length - 1].id : 0);
+  const stick = useRef(true); // ikut turun hanya bila pembaca memang di dasar log
+
+  const merge = useCallback((incoming: TeamMessage[]) => {
+    if (!incoming.length) return;
+    setMessages((cur) => {
+      const seen = new Set(cur.map((m) => m.id));
+      const add = incoming.filter((m) => !seen.has(m.id));
+      return add.length ? [...cur, ...add].sort((a, b) => a.id - b.id) : cur;
+    });
+    lastId.current = Math.max(lastId.current, ...incoming.map((m) => m.id));
+  }, []);
+
+  useLayoutEffect(() => {
+    const el = log.current;
+    if (el && stick.current) el.scrollTop = el.scrollHeight;
+  }, [messages]);
+
+  useEffect(() => {
+    let stop = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = async () => {
+      try {
+        const r = await fetch(`/chat/pesan?r=${encodeURIComponent(room)}&after=${lastId.current}`, { cache: "no-store" });
+        if (r.ok) merge(((await r.json()) as { messages: TeamMessage[] }).messages);
+      } catch {
+        // Jaringan putus sesaat: coba lagi di putaran berikutnya.
+      }
+      if (!stop) timer = setTimeout(tick, document.visibilityState === "visible" ? FAST : SLOW);
+    };
+    const wake = () => { if (document.visibilityState === "visible") { clearTimeout(timer); void tick(); } };
+    timer = setTimeout(tick, FAST);
+    document.addEventListener("visibilitychange", wake);
+    return () => { stop = true; clearTimeout(timer); document.removeEventListener("visibilitychange", wake); };
+  }, [room, merge]);
+
+  const send = async () => {
+    const body = text.trim();
+    if (!body || sending) return;
+    setSending(true);
+    setError(null);
+    try {
+      const r = await fetch("/chat/pesan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ r: room, text: body }) });
+      const j = (await r.json().catch(() => null)) as { message?: TeamMessage; error?: string } | null;
+      if (!r.ok || !j?.message) throw new Error(j?.error ?? "Pesan gagal dikirim. Coba lagi.");
+      stick.current = true;
+      merge([j.message]);
+      setText("");
+    } catch (e) {
+      setError(e instanceof Error && e.message !== "Failed to fetch" ? e.message : "Tidak bisa terhubung ke server. Coba lagi.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  let prevDay = "";
+  return (
+    <div className="chat">
+      <div className="chat-log" ref={log} role="log" aria-live="polite" aria-label={`Pesan di ${roomLabel}`}
+        onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}>
+        {messages.length === 0 ? <div className="empty muted">Belum ada pesan. Mulai obrolan di sini.</div> : messages.map((m) => {
+          const sep = m.day !== prevDay ? <div className="chat-day" key={`d${m.day}`}><span>{dayLabel(m.day)}</span></div> : null;
+          prevDay = m.day;
+          return [
+            sep,
+            <div key={m.id} className={`msg ${m.mine ? "user" : "assistant"}`}>
+              <span className="who">{m.mine ? "Anda" : m.author ?? "Akun terhapus"}<span className="num"> · {m.time}</span></span>
+              <div className="body">{m.body}</div>
+            </div>,
+          ];
+        })}
+      </div>
+      {error && <div className="alert err" role="alert">{error}</div>}
+      <form className="chat-form" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+        <label className="sr" htmlFor="team-text">Pesan untuk {roomLabel}</label>
+        <textarea id="team-text" value={text} maxLength={maxChars} placeholder={`Tulis pesan untuk ${roomLabel}`}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} />
+        <button disabled={sending || !text.trim()} aria-busy={sending || undefined}>
+          {sending ? <span className="spin" aria-hidden="true" /> : <Icon name="chats" />}Kirim
+        </button>
+      </form>
+    </div>
+  );
+}

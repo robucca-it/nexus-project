@@ -11,6 +11,8 @@ export type Feature = {
   icon: IconName;
   color: string;
   ai?: boolean;
+  /** Tidak dimunculkan di menu divisi di sidebar (sudah punya menu sendiri). */
+  noSidebar?: true;
 };
 
 const BOTH: readonly Agency[] = ["WPB", "NRT"];
@@ -24,6 +26,7 @@ export const FEATURES: readonly Feature[] = [
   { slug: "konten", label: "Alur konten", note: "Strategi, kalender bulanan, paket konten, dan approval klien.", agencies: ["NRT"], icon: "post", color: "#ff2d55" },
   { slug: "presentasi", label: "Presentasi", note: "Slide untuk klien: tayang dari aplikasi atau simpan sebagai PDF.", agencies: BOTH, icon: "slides", color: "#007aff" },
   { slug: "generate", label: "Generate", note: "Gambar dan video dari deskripsi atau gambar acuan; hasil masuk Berkas.", agencies: BOTH, icon: "sparkle", color: "#af52de", ai: true },
+  { slug: "chat", label: "Chat tim", note: "Obrolan tim untuk proyek ini; pesan baru muncul sendiri.", agencies: BOTH, icon: "chats", color: "#34c759", noSidebar: true },
   { slug: "asisten", label: "Asisten AI", note: "Tanya jawab dan brainstorming dengan konteks proyek ini.", agencies: BOTH, icon: "chat", color: "#30b0c7", ai: true },
 ];
 

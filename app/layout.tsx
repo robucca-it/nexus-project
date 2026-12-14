@@ -12,6 +12,8 @@ import { SidebarToggle } from "@/lib/ui/SidebarToggle";
 import { initScript } from "@/lib/ui/initScript";
 import { AGENCIES, type Agency } from "@/lib/config";
 import { featuresFor } from "@/lib/features";
+import { db } from "@/lib/db";
+import { unreadTotal } from "@/lib/teamChat";
 
 const NAV: NavItem[] = [
   { href: "/", label: "Dashboard", icon: "dashboard", color: "#0071e3" },
@@ -19,6 +21,7 @@ const NAV: NavItem[] = [
   { href: "/kalender", label: "Kalender", icon: "calendar", color: "#ff3b30" },
   { href: "/leads", label: "Lead & brief", short: "Lead", icon: "leads", color: "#5856d6" },
   { href: "/projects", label: "Proyek", icon: "projects", color: "#ff9500" },
+  { href: "/chat", label: "Chat", icon: "chats", color: "#34c759" },
 ];
 const ADMIN: NavItem[] = [
   { href: "/karyawan", label: "Karyawan", icon: "people", color: "#af52de" },
@@ -26,7 +29,7 @@ const ADMIN: NavItem[] = [
 ];
 // Menu fitur per divisi: tiap tautan membuka daftar proyek divisi itu untuk dipilih.
 const DIVISIONS: Agency[] = ["WPB", "NRT"];
-const featureNav = (a: Agency): NavItem[] => featuresFor(a).map((f) => ({ href: `/fitur/${a}/${f.slug}`, label: f.label, icon: f.icon, color: f.color }));
+const featureNav = (a: Agency): NavItem[] => featuresFor(a).filter((f) => !f.noSidebar).map((f) => ({ href: `/fitur/${a}/${f.slug}`, label: f.label, icon: f.icon, color: f.color }));
 const ACCOUNT: NavItem = { href: "/akun", label: "Akun", icon: "account", color: "#8e8e93" };
 
 export const metadata: Metadata = { title: "Narta Dev", robots: { index: false, follow: false } };
@@ -34,6 +37,8 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await currentUser();
+  // Tanda pesan chat belum dibaca; diperbarui setiap pindah halaman.
+  const nav = user ? NAV.map((it) => (it.href === "/chat" ? { ...it, badge: unreadTotal(db(), user) } : it)) : NAV;
   return (
     <html lang="id" suppressHydrationWarning>
       <head>
@@ -49,7 +54,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <SidebarToggle />
               </div>
               <div className="sec"><span className="lbl">Ruang kerja</span></div>
-              <NavLinks items={NAV} />
+              <NavLinks items={nav} />
               {DIVISIONS.filter((a) => user.agency === "ALL" || user.agency === a).map((a) => (
                 <div key={a} className="side-grp" role="group" aria-label={AGENCIES[a]}>
                   <div className="sec"><span className="lbl">{AGENCIES[a]}</span></div>
@@ -79,7 +84,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </header>
             <main id="main">{children}</main>
             <nav className="tabs" aria-label="Navigasi utama">
-              <NavLinks items={[...NAV, ACCOUNT]} compact />
+              <NavLinks items={[...nav, ACCOUNT]} compact />
             </nav>
           </div>
         ) : (
