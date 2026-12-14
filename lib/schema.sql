@@ -193,3 +193,24 @@ CREATE TABLE IF NOT EXISTS todos (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS todos_user_idx ON todos(user_id, done_at);
+
+-- Asisten AI per proyek: ruang diskusi bersama anggota divisi proyek itu. Satu proyek bisa
+-- punya banyak percakapan; tiap percakapan dibatasi panjangnya (lib/assistant.ts).
+CREATE TABLE IF NOT EXISTS assistant_chats (
+  id INTEGER PRIMARY KEY,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS assistant_chats_project_idx ON assistant_chats(project_id);
+
+CREATE TABLE IF NOT EXISTS assistant_messages (
+  id INTEGER PRIMARY KEY,
+  chat_id INTEGER NOT NULL REFERENCES assistant_chats(id) ON DELETE CASCADE,
+  role TEXT NOT NULL CHECK (role IN ('user','assistant')),
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS assistant_messages_chat_idx ON assistant_messages(chat_id);
