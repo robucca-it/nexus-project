@@ -11,7 +11,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
     <div className="auth">
       <div className="auth-stage">
         <LoginScene />
-        <p className="auth-hint" aria-hidden="true">Seret untuk memutar</p>
+        <p className="auth-hint" aria-hidden="true">Seret untuk memutar · ketuk gedung untuk membangun ulang</p>
       </div>
       <div className="auth-side">
         <div className="auth-card">

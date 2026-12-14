@@ -335,7 +335,7 @@ main.bare:has(> .auth) { padding: 0; max-width: none; }
 @media (max-width: 860px) {
   .auth { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .auth-stage { height: 42vh; height: 42dvh; min-height: 260px; }
-  .auth-hint { bottom: 12px; }
+  .auth-hint { bottom: 36px; }
   .auth-side { place-items: start center; padding: 28px var(--gap) calc(32px + env(safe-area-inset-bottom)); border-left: 0; border-top: 1px solid var(--line); border-radius: 24px 24px 0 0; margin-top: -24px; position: relative; }
   .auth-card .brand { margin-bottom: 20px; }
   .auth-card h1 { font-size: 28px; }
