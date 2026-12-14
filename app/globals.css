@@ -342,38 +342,8 @@ td.act { width: 44px; text-align: right; }
   td.act { width: auto; text-align: left; }
 }
 
-/* Login: scene 3D (Three.js) di kiri, form di kanan; di mobile scene di atas form */
 main.bare:has(> .auth) { padding: 0; max-width: none; }
-.auth { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(400px, 1fr); min-height: 100vh; min-height: 100dvh; }
-.auth-stage { position: relative; overflow: hidden;
-  background: radial-gradient(60% 55% at 50% 48%, light-dark(#fff, #1c1c1e), transparent 72%),
-    radial-gradient(40% 35% at 22% 28%, light-dark(rgba(0,113,227,.10), rgba(10,132,255,.16)), transparent 70%),
-    radial-gradient(38% 32% at 78% 74%, light-dark(rgba(255,149,0,.10), rgba(255,159,10,.12)), transparent 70%), var(--bg); }
-.auth-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .8s var(--ease); cursor: grab; touch-action: pan-y; }
-.auth-canvas[data-ready] { opacity: 1; }
-.auth-canvas[data-hover="1"] { cursor: pointer; }
-.auth-canvas[data-drag] { cursor: grabbing; }
-.auth-hint { position: absolute; left: 0; right: 0; bottom: 28px; margin: 0; text-align: center; font-size: 12px; color: var(--muted); pointer-events: none; }
-.auth-side { display: grid; place-items: center; padding: 48px var(--gap); background: var(--panel); border-left: 1px solid var(--line); }
-.auth-card { width: 100%; max-width: 380px; }
-.auth-card .brand { font-size: 17px; margin-bottom: 36px; }
-.auth-card .logo { width: 32px; height: 32px; border-radius: 9px; font-size: 15px; }
-.auth-card h1 { margin: 0; font-size: 34px; line-height: 1.12; font-weight: 600; letter-spacing: -.03em; }
-.auth-sub { margin: 8px 0 28px; color: var(--muted); font-size: 17px; letter-spacing: -.015em; }
-.auth-card .alert { margin: 0 0 8px; }
-.auth-card input { background: var(--panel); }
-.auth-card button { width: 100%; margin-top: 24px; min-height: 48px; font-size: 16px; }
-@media (max-width: 860px) {
-  .auth { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-  .auth-stage { height: 42vh; height: 42dvh; min-height: 260px; }
-  .auth-hint { bottom: 36px; }
-  .auth-side { place-items: start center; padding: 28px var(--gap) calc(32px + env(safe-area-inset-bottom)); border-left: 0; border-top: 1px solid var(--line); border-radius: 24px 24px 0 0; margin-top: -24px; position: relative; }
-  .auth-card .brand { margin-bottom: 20px; }
-  .auth-card h1 { font-size: 28px; }
-  .auth-sub { margin-bottom: 16px; font-size: 16px; }
-}
-.auth-canvas:not([data-ready]) + .auth-hint { display: none; }
-@media (prefers-reduced-motion: reduce) { .auth-hint { display: none; } .auth-canvas { cursor: default; } }
+
 
 /* To-do pribadi (halaman Tugas saya) */
 .todo-add { display: grid; grid-template-columns: minmax(0, 1fr) 170px auto; gap: 10px; align-items: center; margin-bottom: 6px; }
