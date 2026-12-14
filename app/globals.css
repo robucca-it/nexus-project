@@ -696,3 +696,8 @@ main:has(> .team) { display: flex; flex-direction: column; height: 100vh; height
 .msg.tmsg .av { --s: 32px; margin-bottom: 2px; }
 .msg.tmsg .mc { display: grid; gap: 4px; min-width: 0; }
 .msg.tmsg.user .mc { justify-items: end; }
+/* Jam di dalam bubble, pojok kanan bawah (gaya aplikasi pesan) */
+.msg.tmsg .body { position: relative; }
+.msg.tmsg .tm-gap { display: inline-block; width: 40px; height: 1em; vertical-align: bottom; }
+.msg.tmsg .tm { position: absolute; right: 12px; bottom: 6px; font-size: 11px; line-height: 1; opacity: .7; white-space: nowrap; }
+.msg.tmsg.user .tm { opacity: .85; }

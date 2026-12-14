@@ -88,8 +88,12 @@ export function TeamChat({ room, roomLabel, initial, maxChars }: { room: string;
             <div key={m.id} className={`msg tmsg ${m.mine ? "user" : "assistant"}`}>
               <Avatar name={m.author ?? "?"} photo={m.photo} />
               <div className="mc">
-                <span className="who">{m.mine ? "Anda" : m.author ?? "Akun terhapus"}<span className="num"> · {m.time}</span></span>
-                <div className="body">{m.body}</div>
+                {!m.mine && <span className="who">{m.author ?? "Akun terhapus"}</span>}
+                <div className="body">
+                  <span className="txt">{m.body}</span>
+                  <span className="tm-gap" aria-hidden="true" />
+                  <time className="tm num" dateTime={`${m.day}T${m.time}`}>{m.time}</time>
+                </div>
               </div>
             </div>,
           ];
