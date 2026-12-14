@@ -105,6 +105,7 @@ export function recentErrors(conn: DB, limit = 10): AiErrorRow[] {
 /** Nama fitur AI untuk ditampilkan; kunci yang belum terdaftar ditampilkan apa adanya. */
 export const AI_FEATURE_LABELS: Record<string, string> = {
   lead_extract: "Brief dari chat",
+  lead_extract_file: "Brief dari PDF/gambar",
   task_plan: "Pecah scope jadi tugas",
   content_strategy: "Strategi konten",
   content_plan: "Rencana konten bulanan",

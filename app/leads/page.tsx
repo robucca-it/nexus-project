@@ -8,7 +8,9 @@ import { Empty, PageHeader, StatusTag } from "@/lib/ui/Page";
 import { Icon } from "@/lib/ui/Icon";
 import { Submit } from "@/lib/ui/Submit";
 import { fmtDate } from "@/lib/util";
-import { createLeadFromChat, createLeadManual } from "../actions";
+import { BRIEF_ACCEPT, MAX_BRIEF_FILES, MAX_BRIEF_FILE_BYTES, MAX_BRIEF_TOTAL_BYTES } from "@/lib/briefFiles";
+import { LeadAiForm } from "@/lib/ui/LeadAiForm";
+import { createLeadManual } from "../actions";
 
 export default async function LeadsPage({ searchParams }: { searchParams: SearchParams }) {
   const user = await requireUser();
@@ -23,15 +25,9 @@ export default async function LeadsPage({ searchParams }: { searchParams: Search
       <PageHeader title="Lead & brief" icon="leads" color="#5856d6" sub="Calon klien dari kedua agency, sebelum menjadi proyek." />
       <Flash searchParams={searchParams} />
       <details className="disc" open={leads.length === 0}>
-        <summary><Icon name="plus" />Lead baru<span className="muted">Tempel chat WhatsApp atau isi manual</span></summary>
+        <summary><Icon name="plus" />Lead baru<span className="muted">Tempel chat, lampirkan PDF atau gambar, atau isi manual</span></summary>
         <div className="disc-b grid2">
-          <form action={createLeadFromChat}>
-            <h2>Dari chat WhatsApp <span className="tag ai">AI</span></h2>
-            <label htmlFor="raw">Percakapan dengan calon klien</label>
-            <textarea id="raw" name="raw" required minLength={20} rows={8} placeholder="[10.12 09:14] Bu Sari: Halo kak, saya mau tanya paket sosmed untuk coffee shop saya di Malang..." />
-            <p className="muted">AI mengisi brief dan daftar pertanyaan yang belum terjawab. Hasilnya draf, periksa sebelum dipakai.</p>
-            <div className="actions"><Submit className="ai" pendingText="AI membaca chat"><Icon name="sparkle" />Ekstrak brief dengan AI</Submit></div>
-          </form>
+          <LeadAiForm accept={BRIEF_ACCEPT} maxFiles={MAX_BRIEF_FILES} maxFileBytes={MAX_BRIEF_FILE_BYTES} maxTotalBytes={MAX_BRIEF_TOTAL_BYTES} />
           <form action={createLeadManual}>
             <h2>Input manual</h2>
             <label htmlFor="cn">Nama klien / brand</label><input id="cn" name="client_name" required />
@@ -44,7 +40,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Search
         </div>
       </details>
       <div className="panel">
-        {leads.length === 0 ? <Empty title="Belum ada lead">Tambahkan lead pertama dari chat WhatsApp atau isi manual di atas.</Empty> : (
+        {leads.length === 0 ? <Empty title="Belum ada lead">Tambahkan lead pertama dari chat WhatsApp, berkas brief, atau isi manual di atas.</Empty> : (
           <table className="rt">
             <thead><tr><th>Klien</th><th>Agency</th><th>Layanan</th><th>Status</th><th>Masuk</th></tr></thead>
             <tbody>
