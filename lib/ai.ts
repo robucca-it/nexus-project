@@ -358,3 +358,57 @@ ${wrap(`Tugas selesai:\n${p.doneTasks.join("\n") || "-"}\n\nTugas belum selesai:
     "medium",
   );
 }
+
+// 5) Anggaran WP Build: AI hanya menyusun kerangka teks. Kedua skema di bawah sengaja tidak punya
+// kolom angka, jadi AI tidak punya tempat untuk mengisi volume atau harga; itu diisi estimator.
+const budgetInput = (p: { title: string; scope: string }) => wrap(`Judul: ${p.title}\nScope: ${p.scope}`);
+
+export const RabDraftSchema = z.object({
+  sections: z
+    .array(
+      z.object({
+        name: z.string().describe("Nama kelompok pekerjaan, mis. Pekerjaan persiapan"),
+        items: z
+          .array(
+            z.object({
+              description: z.string().describe("Uraian pekerjaan singkat. Tanpa harga, tanpa volume, tanpa merek"),
+              unit: z.string().describe("Satuan yang lazim: m2, m3, m', unit, titik, bh, kg, ls"),
+            }),
+          )
+          .describe("2-12 baris pekerjaan"),
+      }),
+    )
+    .describe("3-10 kelompok pekerjaan, urut sesuai tahapan pelaksanaan"),
+});
+export function draftRabStructure(p: { title: string; scope: string }, userId: number) {
+  return structured(
+    "rab_structure",
+    userId,
+    RabDraftSchema,
+    `Susun KERANGKA rencana anggaran biaya (RAB) untuk proyek WP Build (desain bangunan) berikut: kelompok pekerjaan dan baris uraian pekerjaan beserta satuannya.
+Jangan menulis harga, volume, luas, atau jumlah apa pun, termasuk di dalam uraian: angka diisi estimator. Hanya pekerjaan yang masuk akal dari scope; jangan mengarang lingkup yang tidak disebut.
+${budgetInput(p)}`,
+  );
+}
+
+export const PurchaseDraftSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        item: z.string().describe("Nama barang atau jasa yang perlu dibeli, tanpa merek"),
+        spec: z.string().describe("Spesifikasi singkat yang perlu dipastikan sebelum membeli; kosongkan bila tidak ada"),
+        unit: z.string().describe("Satuan beli yang lazim: sak, m2, m3, batang, dus, bh, unit, roll, ls"),
+      }),
+    )
+    .describe("5-30 barang atau jasa"),
+});
+export function draftPurchaseList(p: { title: string; scope: string }, userId: number) {
+  return structured(
+    "purchase_list",
+    userId,
+    PurchaseDraftSchema,
+    `Susun daftar periksa barang dan jasa yang perlu dibeli untuk proyek WP Build (desain bangunan) berikut.
+Jangan menulis harga, jumlah, volume, atau nama toko, termasuk di dalam spesifikasi: itu diisi tim. Hanya yang masuk akal dari scope.
+${budgetInput(p)}`,
+  );
+}

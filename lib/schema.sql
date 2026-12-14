@@ -214,3 +214,45 @@ CREATE TABLE IF NOT EXISTS assistant_messages (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS assistant_messages_chat_idx ON assistant_messages(chat_id);
+
+-- Anggaran proyek WP Build: RAB (rencana anggaran biaya) dan daftar pembelian.
+-- Uang disimpan sebagai Rupiah bulat, volume sebagai bilangan bulat seperseribu (qty_milli),
+-- supaya tidak ada pecahan biner. Semua angka diisi manusia; jumlah dan total selalu dihitung
+-- kode saat ditampilkan (lib/budget.ts) dan tidak pernah disimpan. Batas atas ada di lib/budget.ts.
+CREATE TABLE IF NOT EXISTS rab_sections (
+  id INTEGER PRIMARY KEY,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS rab_sections_project_idx ON rab_sections(project_id);
+
+CREATE TABLE IF NOT EXISTS rab_items (
+  id INTEGER PRIMARY KEY,
+  section_id INTEGER NOT NULL REFERENCES rab_sections(id) ON DELETE CASCADE,
+  description TEXT NOT NULL,
+  unit TEXT,
+  qty_milli INTEGER CHECK (qty_milli IS NULL OR qty_milli >= 0),
+  unit_price INTEGER CHECK (unit_price IS NULL OR unit_price >= 0),
+  ai_generated INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS rab_items_section_idx ON rab_items(section_id);
+
+-- status tanpa CHECK: daftar status masih placeholder (lib/config.ts) dan divalidasi di kode.
+CREATE TABLE IF NOT EXISTS purchases (
+  id INTEGER PRIMARY KEY,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  item TEXT NOT NULL,
+  spec TEXT,
+  unit TEXT,
+  qty_milli INTEGER CHECK (qty_milli IS NULL OR qty_milli >= 0),
+  unit_price INTEGER CHECK (unit_price IS NULL OR unit_price >= 0),
+  vendor TEXT,
+  needed_by TEXT,
+  status TEXT NOT NULL DEFAULT 'rencana',
+  pic_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  ai_generated INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS purchases_project_idx ON purchases(project_id);

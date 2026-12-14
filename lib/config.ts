@@ -69,3 +69,13 @@ export const CONTENT_PLATFORMS = ["Instagram Feed", "Instagram Reels", "Instagra
 // dan video belum dijawab); 500 MB cukup untuk gambar, PDF, panorama, dan model 3D umumnya.
 // Unggahan satu kali jalan (tidak bisa dilanjutkan bila putus); batas R2 untuk cara ini 5 GiB.
 export const MAX_FILE_BYTES = 500 * 1024 * 1024;
+
+// Status pembelian (WP Build). PLACEHOLDER: alur dan status pembelian dari client belum
+// diterima. Empat status ini hanya titik awal yang umum dan harus dicocokkan dulu.
+export const PURCHASE_STATUSES = {
+  rencana: "Direncanakan",
+  dipesan: "Dipesan",
+  diterima: "Diterima",
+  batal: "Batal",
+} as const;
+export type PurchaseStatus = keyof typeof PURCHASE_STATUSES;

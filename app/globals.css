@@ -499,3 +499,56 @@ details.item .body.att { padding-top: 0; }
 .rv-media { display: flex; flex-direction: column; gap: 10px; margin: 10px 0 14px; }
 .rv-media img, .rv-media video { display: block; max-width: 100%; max-height: 80vh; border-radius: 12px; background: var(--fill); }
 .rv-media a { align-self: flex-start; }
+
+/* Anggaran (RAB dan pembelian). Baris RAB = kisi 6 kolom; di HP uraian satu baris penuh, angka di bawahnya. */
+.bnote { margin: 14px 0 0; font-size: 13px; }
+.bhead { gap: 16px; flex-wrap: nowrap; }
+input.bname { flex: 1 1 auto; min-width: 0; font-size: 17px; font-weight: 600; letter-spacing: -.015em; border-color: transparent; background: transparent; padding-left: 0; }
+input.bname:hover { border-color: var(--field); padding-left: 14px; } input.bname:focus { padding-left: 14px; background: var(--panel); }
+.bsub { font-weight: 600; flex: none; } .bsub .muted { font-weight: 400; font-size: 13px; margin-right: 6px; }
+.brow { display: grid; grid-template-columns: minmax(0, 1fr) 92px 124px 156px 150px 34px; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.brow.head { border-top: 0; padding: 0 0 8px; font-size: 12px; font-weight: 500; color: var(--muted); }
+.brow.head span:nth-child(5), .brow .bt { text-align: right; }
+.brow input { min-height: 40px; padding: 7px 10px; font-size: 15px; }
+.brow input[type=number] { text-align: right; font-variant-numeric: tabular-nums; }
+.brow .bd { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.brow.add { border-top-style: dashed; }
+.btotal { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid var(--line); font-size: 17px; font-weight: 600; }
+details.item .body.flat { padding-left: 0; }
+details.pitem > summary .pmeta { display: block; font-size: 13px; }
+details.pitem > summary .ptotal { min-width: 130px; text-align: right; font-weight: 500; }
+details.pitem.off > summary b, details.pitem.off > summary .num { color: var(--muted); text-decoration: line-through; font-weight: 500; }
+@media (max-width: 860px) {
+  .bhead { flex-wrap: wrap; }
+  .brow { grid-template-columns: minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.3fr); padding: 12px 0; }
+  .brow.head { display: none; }
+  .brow .bd { grid-column: 1 / -1; }
+  .brow input { min-height: 44px; font-size: 16px; }
+  .brow .bt { grid-column: 1 / 3; text-align: left; font-weight: 500; }
+  .brow .del { justify-self: end; width: 44px; min-height: 44px; }
+  .brow.add > span:empty { display: none; }
+  details.pitem > summary .grow { flex-basis: 100%; }
+  details.pitem > summary .ptotal { min-width: 0; text-align: left; }
+}
+
+/* Lembar cetak RAB. Di layar tampil seperti kertas; saat dicetak hanya lembar ini yang keluar. */
+.sheet { max-width: 900px; }
+.sheet-h h2 { font-size: 20px; margin-bottom: 6px; } .sheet-h p { margin: 0 0 18px; color: var(--muted); } .sheet-h p b { color: var(--ink); }
+.sheet-t th, .sheet-t td { padding: 7px 8px; font-size: 13.5px; vertical-align: top; }
+.sheet-t thead th { padding-top: 7px; border-bottom: 1.5px solid var(--ink); color: var(--ink); }
+.sheet-t .no { width: 44px; } .sheet-t .r { text-align: right; }
+.sheet-t tr.sec th { font-size: 13.5px; font-weight: 600; color: var(--ink); background: var(--well); }
+.sheet-t tr.sub td { font-weight: 600; }
+.sheet-t tfoot td { font-weight: 700; font-size: 15px; border-top: 1.5px solid var(--ink); border-bottom: 0; }
+.sheet-n { margin: 12px 0 0; font-size: 12.5px; color: var(--muted); }
+@media print {
+  :root { color-scheme: light; }
+  @page { size: A4; margin: 16mm 14mm; }
+  body { background: #fff; font-size: 12px; }
+  nav.side, .topbar, nav.tabs, .skip, .noprint { display: none !important; }
+  .shell { display: block; min-height: 0; }
+  main { padding: 0; max-width: none; }
+  .sheet { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
+  .sheet-t tr { break-inside: avoid; } .sheet-t tr.sec { break-after: avoid; }
+  .sheet-t tr.sec th { background: #f0f0f2; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
