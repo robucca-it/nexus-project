@@ -18,7 +18,7 @@ import type { ObjectStore, PutTarget } from "./storage.ts";
 import { fmtBytes } from "./util.ts";
 
 /** uploaded_on: tanggal unggah menurut WIB (YYYY-MM-DD); created_at di tabel tersimpan dalam UTC. */
-export type FileRow = { id: number; name: string; mime: string; size_bytes: number; uploaded_on: string; uploader: string | null; content_id: number | null; board: number };
+export type FileRow = { id: number; name: string; mime: string; size_bytes: number; uploaded_on: string; uploader: string | null; content_id: number | null; board: number; drawing_id: number | null };
 /** Lampiran satu butir konten. */
 export type Attachment = { id: number; content_id: number; name: string; mime: string; size_bytes: number };
 
@@ -49,7 +49,7 @@ export function cleanMime(raw: unknown): string {
 export async function beginUpload(
   conn: DB,
   store: ObjectStore,
-  p: { projectId: number; userId: number; name: unknown; mime: unknown; size: unknown; contentId?: number | null; board?: boolean },
+  p: { projectId: number; userId: number; name: unknown; mime: unknown; size: unknown; contentId?: number | null; board?: boolean; drawingId?: number | null },
 ): Promise<{ ok: true; id: number; put: PutTarget } | { ok: false; error: string }> {
   const name = cleanFileName(p.name);
   if (!name) return { ok: false, error: "Nama berkas tidak valid." };
@@ -62,12 +62,18 @@ export async function beginUpload(
   // Moodboard menampilkan berkas sebagai gambar, jadi hanya jenis gambar yang umum.
   const board = p.board === true;
   if (board && (contentId !== null || previewKind(mime) !== "image")) return { ok: false, error: "Moodboard hanya menerima gambar JPG, PNG, WebP, atau GIF." };
+  // Versi gambar kerja: gambarnya harus milik proyek yang sama, dan jenisnya harus bisa dibuka di browser.
+  const drawingId = p.drawingId ?? null;
+  if (drawingId !== null) {
+    if (contentId !== null || board || !conn.prepare("SELECT 1 FROM drawings WHERE id=? AND project_id=?").get(drawingId, p.projectId)) return { ok: false, error: "Gambar kerja tidak ditemukan." };
+    if (mime !== "application/pdf" && previewKind(mime) !== "image") return { ok: false, error: "Versi gambar kerja harus PDF atau gambar (JPG, PNG, WebP)." };
+  }
   // Kunci acak 128-bit: tidak bisa ditebak dan tidak memuat nama asli (nama bisa berisi nama klien).
   const key = `projects/${p.projectId}/${randomBytes(16).toString("hex")}`;
   const put = await store.presignPut(key, { mime, filename: name });
   const info = conn
-    .prepare("INSERT INTO files (project_id, name, object_key, mime, size_bytes, uploaded_by, content_id, board) VALUES (?,?,?,?,?,?,?,?)")
-    .run(p.projectId, name, key, mime, p.size, p.userId, contentId, board ? 1 : 0);
+    .prepare("INSERT INTO files (project_id, name, object_key, mime, size_bytes, uploaded_by, content_id, board, drawing_id) VALUES (?,?,?,?,?,?,?,?,?)")
+    .run(p.projectId, name, key, mime, p.size, p.userId, contentId, board ? 1 : 0, drawingId);
   return { ok: true, id: Number(info.lastInsertRowid), put };
 }
 
@@ -102,7 +108,12 @@ export async function removeFile(conn: DB, store: ObjectStore, id: number): Prom
   const key = conn.prepare("SELECT object_key FROM files WHERE id=?").pluck().get(id) as string | undefined;
   if (!key) return false;
   await store.remove(key);
-  conn.prepare("DELETE FROM files WHERE id=?").run(id);
+  conn.transaction(() => {
+    // Versi gambar kerja yang sedang direview atau sudah disetujui dihapus: review atau
+    // persetujuan itu tidak punya objek lagi, jadi gambarnya kembali ke draf (catatannya tetap).
+    conn.prepare("UPDATE drawings SET status='draf' WHERE review_file_id=? AND status IN ('review','disetujui')").run(id);
+    conn.prepare("DELETE FROM files WHERE id=?").run(id);
+  })();
   return true;
 }
 
@@ -132,7 +143,7 @@ export async function sweepStaleUploads(conn: DB, store: ObjectStore, limit = 20
 export function listFiles(conn: DB, projectId: number, limit = 200): { rows: FileRow[]; count: number; bytes: number } {
   const rows = conn
     .prepare(
-      `SELECT f.id, f.name, f.mime, f.size_bytes, date(f.created_at, '+7 hours') AS uploaded_on, u.name AS uploader, f.content_id, f.board
+      `SELECT f.id, f.name, f.mime, f.size_bytes, date(f.created_at, '+7 hours') AS uploaded_on, u.name AS uploader, f.content_id, f.board, f.drawing_id
        FROM files f LEFT JOIN users u ON u.id=f.uploaded_by
        WHERE f.project_id=? AND f.status='ready' ORDER BY f.id DESC LIMIT ?`,
     )

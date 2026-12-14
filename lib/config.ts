@@ -79,3 +79,12 @@ export const PURCHASE_STATUSES = {
   batal: "Batal",
 } as const;
 export type PurchaseStatus = keyof typeof PURCHASE_STATUSES;
+
+// Status review gambar kerja (WP Build). Alur buatan aplikasi ini, bukan dari dokumen konteks.
+export const DRAWING_STATUSES = {
+  draf: "Draf",
+  review: "Menunggu review",
+  revisi: "Revisi diminta",
+  disetujui: "Disetujui",
+} as const;
+export type DrawingStatus = keyof typeof DRAWING_STATUSES;

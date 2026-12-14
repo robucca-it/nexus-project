@@ -568,3 +568,15 @@ details.pitem.off > summary b, details.pitem.off > summary .num { color: var(--m
 .mb-notes a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mb-notes .muted { font-size: 12px; }
 @media (max-width: 860px) { .mb-grid { columns: 2 140px; } .mb-grid button.ib, .mb-nh button.ib { width: 44px; min-height: 44px; } }
+
+/* Review gambar kerja. */
+.dw-new { padding-bottom: 16px; }
+.dw h3 { margin: 18px 0 8px; font-size: 14px; font-weight: 600; } .dw > h3:first-of-type, .dw > .alert + h3 { margin-top: 12px; }
+.dw-v .att-thumb { font-weight: 600; font-size: 14px; } .dw-v .att-n .tag { align-self: flex-start; margin-top: 4px; }
+.dw-link { margin: 12px 0 0; } .dw-link label { margin-top: 0; } .dw-link input { font-size: 14px; }
+.dw-notes { list-style: none; margin: 0 0 4px; padding: 0; }
+.dw-notes li { padding: 10px 0 10px 12px; border-left: 3px solid var(--line); margin-bottom: 8px; font-size: 14px; }
+.dw-notes li.k-setuju { border-left-color: var(--ok); } .dw-notes li.k-revisi { border-left-color: var(--warn); }
+.dw-nh { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .dw-nh .muted { margin-left: auto; font-size: 12px; }
+.dw-notes p { margin: 4px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+.dw-del { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--line); }

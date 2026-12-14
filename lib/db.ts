@@ -38,6 +38,9 @@ const ADDED_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["files", "content_id", "INTEGER REFERENCES content_items(id) ON DELETE SET NULL"],
   // 1 = gambar referensi yang tampil di moodboard proyek (lib/moodboard.ts).
   ["files", "board", "INTEGER NOT NULL DEFAULT 0"],
+  // Berkas ini adalah satu versi dari gambar kerja (lib/drawings.ts). Bila gambarnya dihapus,
+  // berkasnya tetap ada sebagai berkas proyek biasa.
+  ["files", "drawing_id", "INTEGER REFERENCES drawings(id) ON DELETE SET NULL"],
 ];
 
 function migrate(conn: DB) {

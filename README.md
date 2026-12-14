@@ -160,6 +160,17 @@ Tombol **Moodboard** di halaman proyek WP Build membuka papan referensi proyek i
 - **Usulkan arah konsep** meminta AI menulis 3 arah konsep dari scope proyek (suasana, material, warna, kata kunci pencarian referensi) sebagai catatan berlabel AI. Ini bahan diskusi: AI tidak membuat gambar di sini (render AI ada di fase berikutnya) dan diminta tidak menyebut harga.
 - Akses sama dengan tugas: anggota WP Build dan super admin.
 
+## Review gambar (WP Build)
+
+Tombol **Review gambar** di halaman proyek WP Build membuka daftar gambar kerja proyek itu. Tanpa AI.
+
+- Satu entri per gambar (denah, tampak, potongan). Tiap revisi diunggah sebagai **versi** baru (PDF, JPG, PNG, atau WebP; berkas CAD ditolak karena tidak bisa dibuka di browser). Versi adalah berkas proyek biasa, jadi butuh penyimpanan berkas aktif dan ikut tampil di panel Berkas.
+- **Status selalu tentang satu versi**, yaitu versi yang dikirim lewat tombol "Minta review", bukan versi terbaru. Versi yang diunggah belakangan tetap draf: tidak ikut disetujui dan tidak terlihat klien sampai tim meminta review untuk versi itu.
+- Keputusan (setuju atau minta revisi, revisi wajib bercatatan) hanya bisa diberikan saat menunggu review, satu kali, dan hanya untuk versi yang tampil di halaman pemutus. Bila versi yang direview berganti setelah halaman dibuka, keputusan ditolak dan pemutus diminta memuat ulang. Komentar boleh kapan saja.
+- **Link klien** (`/review/gambar/<token>`, tanpa login, berlaku 14 hari, bisa dicabut, membuat link baru mematikan yang lama) hanya menampilkan versi yang direview dan keputusan yang ditulis lewat link. Komentar tim dan versi lain tidak pernah ikut. Siapa pun yang memegang link bisa memutuskan atas nama klien: nama pemutus diketik sendiri dan tidak diverifikasi.
+- Menghapus versi yang sedang direview atau sudah disetujui mengembalikan gambar ke Draf (catatannya tetap). Menghapus gambar menghapus catatannya; berkas versinya tetap ada di panel Berkas.
+- Akses sama dengan tugas: anggota WP Build dan super admin. Belum ada: anotasi di atas gambar, perbandingan dua versi, pemberitahuan saat klien memutuskan. Empat status (`DRAWING_STATUSES` di `lib/config.ts`) masih sementara.
+
 ## Struktur
 
 - `lib/config.ts`: semua daftar status (placeholder sampai dokumen konteks diterima).
@@ -172,6 +183,7 @@ Tombol **Moodboard** di halaman proyek WP Build membuka papan referensi proyek i
 - `lib/assistant.ts`, `app/projects/[id]/asisten`: Asisten AI per proyek (percakapan tersimpan per proyek, jawaban mengalir). Memanggil AI lewat `streamChat()` di `lib/ai.ts`, jadi ikut pagu dan tercatat di `ai_logs`.
 - `lib/budget.ts`, `app/projects/[id]/anggaran`: RAB dan pembelian WP Build (hitungan bilangan bulat, validasi angka, draf AI tanpa angka, lembar cetak).
 - `lib/moodboard.ts`, `app/projects/[id]/moodboard`: moodboard WP Build (gambar = berkas proyek bertanda `board`, catatan dan tautan, arah konsep dari AI).
+- `lib/drawings.ts`, `app/projects/[id]/gambar`, `app/review/gambar`: review gambar kerja WP Build (versi = berkas proyek bertanda `drawing_id`, catatan, keputusan tim atau klien lewat link bertoken).
 - `lib/backup.ts`, `instrumentation.ts`, `scripts/db-backup.ts`: backup harian database ke object storage dan pemulihannya.
 - `lib/content.ts`: logika alur konten (pilar, hashtag, hitung revisi, link pratinjau klien, keputusan klien).
 - `app/review/`: halaman pratinjau untuk klien, satu-satunya halaman tanpa login. Aksesnya lewat token acak 128-bit yang kedaluwarsa (14 hari) dan bisa dicabut.
