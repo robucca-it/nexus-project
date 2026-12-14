@@ -46,7 +46,7 @@ Update otomatis: setiap merge ke `main` menjalankan `.github/workflows/ci-deploy
 
 ## Fitur proyek
 
-Semua fitur per proyek dibuka dari panel **Fitur proyek** di bagian atas halaman proyek: kartu berlabel dengan satu baris keterangan. Isi panel mengikuti divisi proyeknya. Proyek WP Build: Review gambar, Moodboard, Model 3D, Tur 360, Anggaran. Proyek Studio Narta: Alur konten. Keduanya: Presentasi dan Asisten AI. Fitur WP Build tidak muncul di proyek Studio Narta, dan sebaliknya.
+Semua fitur per proyek dibuka dari panel **Fitur proyek** di bagian atas halaman proyek: kartu berlabel dengan satu baris keterangan. Isi panel mengikuti divisi proyeknya. Proyek WP Build: Review gambar, Moodboard, Model 3D, Tur 360, Anggaran. Proyek Studio Narta: Alur konten. Keduanya: Presentasi, Generate, dan Asisten AI. Fitur WP Build tidak muncul di proyek Studio Narta, dan sebaliknya.
 
 ## Berkas proyek
 
@@ -208,6 +208,32 @@ Kartu **Presentasi** di panel "Fitur proyek" halaman proyek (kedua divisi) beris
 - **Kerangka dari AI** (tombol "Susun kerangka dengan AI"): AI menyusun judul dan butir 6 sampai 10 slide dari catatan proyek yang sama dengan Asisten AI (scope, strategi konten, tugas terbuka, ringkasan model). Hasilnya presentasi baru bertanda "draf AI": hanya teks, tanpa gambar, dan tim wajib memeriksanya. AI diminta tidak menyebut harga atau biaya dan menandai bagian yang belum punya bahan dengan `[isi oleh tim: ...]`; angka di dalam teks tidak bisa dicegah sepenuhnya, jadi tetap diperiksa. Ikut pagu AI dan tercatat di `ai_logs` (fitur `deck_outline`).
 - Akses: anggota divisi proyek dan super admin; semua boleh mengubah dan menghapus. Belum ada: link klien untuk presentasi (bagikan lewat PDF), catatan pembicara, beberapa gambar per slide, templat merek, dan riwayat perubahan.
 
+## Generate gambar dan video
+
+Kartu **Generate** di panel "Fitur proyek" (kedua divisi) membuat gambar atau video lewat penyedia [fal.ai](https://fal.ai/) dan menyimpan hasilnya sebagai berkas proyek, jadi hasilnya langsung bisa dipakai di moodboard, presentasi, atau lampiran konten.
+
+- **Mode** (daftar `MEDIA_MODELS` di `lib/media.ts`): gambar dari teks dan ubah gambar (Nano Banana 2), video dari teks dan video dari gambar (Kling 2.6 Pro, 5 atau 10 detik). Gambar acuan dipilih dari berkas gambar proyek (JPG, PNG, WebP).
+- **Alur**: server menanyakan perkiraan biaya ke penyedia, memeriksa pagu, lalu mengirim permintaan ke antrean penyedia. Tidak ada proses pekerja sendiri di server: status diperiksa selama ada halaman Generate yang terbuka (tiap 5 detik) dan saat halaman dibuka. Bila semua orang menutup halaman, hasil diambil saat halaman berikutnya dibuka; permintaan yang tidak selesai dalam 24 jam ditandai gagal.
+- **Hasil** diunduh server dari penyedia (maks 100 MB), diperiksa bahwa isinya memang gambar atau video, lalu ditulis ke bucket berkas dan muncul di panel Berkas. Hanya hasil yang tersimpan yang berstatus "Selesai".
+- **Pagu media** terpisah dari pagu AI teks: bawaan US$ 30 per bulan kalender WIB, diubah super admin di `/pemakaian-ai` (bagian "Generate gambar dan video"). Batas lain: US$ 5 per permintaan, 3 permintaan aktif per orang, 8 untuk seluruh aplikasi, deskripsi maks 2000 karakter. Permintaan yang perkiraan biayanya tidak bisa dipastikan penyedia ditolak, bukan dikirim.
+- **Angka biaya adalah perkiraan** dari harga daftar penyedia saat permintaan dibuat. Permintaan yang gagal atau dibatalkan tidak dihitung ke pagu; apakah penyedia tetap menagihnya mengikuti aturan mereka. Tagihan resmi dan batas keras tetap di dasbor fal.ai (saldo prabayar: bila saldo habis, permintaan ditolak penyedia).
+- **Privasi**: deskripsi dan gambar acuan dikirim ke fal.ai. Gambar acuan dikirim sebagai URL bertanda tangan yang berlaku 1 jam. Jangan memakai bahan klien yang tidak boleh keluar dari tim.
+- Akses: anggota divisi proyek dan super admin. Semua anggota bisa membatalkan permintaan yang masih antre dan menghapus hasil (lewat panel Berkas).
+- Belum ada: beberapa hasil per permintaan, pilihan resolusi, lebih dari satu gambar acuan, pemberitahuan saat selesai, dan pembatasan per orang selain jumlah permintaan aktif.
+
+Mengaktifkan (sekali; butuh penyimpanan berkas yang sudah aktif):
+
+1. Buat akun di fal.ai, isi saldo, dan buat kunci API di dasbornya. Kunci hanya dimasukkan di server, jangan dikirim lewat chat atau disimpan di repo.
+2. Di server sebagai root: `bash /opt/narta/app/deploy/setup-media.sh`. Skrip meminta kunci (tidak ditampilkan), mengujinya dengan menanyakan harga tiap mode (tidak ditagih), dan hanya bila lulus menulis `FAL_KEY` ke `/etc/narta.env` lalu me-restart layanan.
+
+Tanpa `FAL_KEY` atau tanpa `S3_*`, halaman Generate hanya menampilkan keterangan "belum aktif" dan tidak ada permintaan yang keluar dari server.
+
+Batas yang diketahui:
+
+- Integrasi ditulis dari dokumentasi fal.ai dan diuji dengan penyedia tiruan; belum pernah dijalankan dengan akun fal.ai asli. Uji pertama di produksi: satu gambar (biaya terkecil), lalu cek halaman `/pemakaian-ai` dan dasbor fal.ai.
+- Penyedia dibungkus satu antarmuka (`MediaProvider` di `lib/mediaProvider.ts`: perkiraan, kirim, status, hasil, batal, unduh), jadi pindah penyedia berarti menulis satu adaptor baru dan daftar modenya.
+- `FAL_TEST_ORIGIN` hanya untuk uji lokal dengan penyedia tiruan. Jangan dipasang di server: semua permintaan, termasuk kunci, akan dikirim ke alamat itu.
+
 ## Struktur
 
 - `lib/config.ts`: semua daftar status (placeholder sampai dokumen konteks diterima).
@@ -224,6 +250,7 @@ Kartu **Presentasi** di panel "Fitur proyek" halaman proyek (kedua divisi) beris
 - `lib/model3d.ts`, `app/projects/[id]/model`, `lib/ui/ModelViewer.tsx`, `lib/ui/modelScene3d.ts`: model 3D WP Build (penampil GLB di browser, ringkasan model dari bagian JSON berkas, konteks untuk Asisten AI).
 - `lib/tour.ts`, `app/projects/[id]/tur`, `app/review/tur`, `lib/ui/PanoViewer.tsx`, `lib/ui/panoScene3d.ts`: tur 360 WP Build (panorama = berkas proyek bertanda `pano`, penampil di browser, link klien bertoken).
 - `lib/decks.ts`, `app/projects/[id]/presentasi`, `lib/ui/SlideView.tsx`, `lib/ui/DeckPlayer.tsx`: presentasi proyek (slide 16:9, mode tayang, cetak PDF, kerangka dari AI lewat `draftDeck()` di `lib/ai.ts`).
+- `lib/media.ts`, `lib/mediaProvider.ts`, `app/projects/[id]/generate`, `lib/ui/MediaForm.tsx`, `scripts/media-check.ts`: generate gambar dan video (job di tabel `media_jobs`, adaptor fal.ai, pagu media, hasil disimpan sebagai berkas proyek).
 - `lib/backup.ts`, `instrumentation.ts`, `scripts/db-backup.ts`: backup harian database ke object storage dan pemulihannya.
 - `lib/content.ts`: logika alur konten (pilar, hashtag, hitung revisi, link pratinjau klien, keputusan klien).
 - `app/review/`: halaman pratinjau untuk klien, satu-satunya halaman tanpa login. Aksesnya lewat token acak 128-bit yang kedaluwarsa (14 hari) dan bisa dicabut.

@@ -62,6 +62,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     ] : []),
     ...(p.agency === "NRT" ? [{ href: `${base}/konten?m=${thisMonth}`, label: "Alur konten", note: "Strategi, kalender bulanan, paket konten, dan approval klien." }] : []),
     { href: `${base}/presentasi`, label: "Presentasi", note: "Slide untuk klien: tayang dari aplikasi atau simpan sebagai PDF." },
+    { href: `${base}/generate`, label: "Generate", note: "Gambar dan video dari deskripsi atau gambar acuan; hasil masuk Berkas.", ai: true },
     { href: `${base}/asisten`, label: "Asisten AI", note: "Tanya jawab dan brainstorming dengan konteks proyek ini.", ai: true },
   ];
   const doneCount = tasks.filter((t) => t.status === "selesai").length;

@@ -5,7 +5,9 @@ import { AI_FEATURE_LABELS, budgetState, fmtUsd, monthUsage, recentErrors, type 
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
 import { Empty, PageHeader } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
-import { saveAiBudget } from "./actions";
+import { mediaUsage } from "@/lib/media";
+import { mediaProvider } from "@/lib/mediaProvider";
+import { saveAiBudget, saveMediaBudget } from "./actions";
 
 export const metadata = { title: "Pemakaian AI · Narta Dev" };
 
@@ -42,6 +44,7 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Sear
   const current = asked === budget.month;
   const errors = recentErrors(conn);
   const status = aiStatus();
+  const media = mediaUsage(conn, asked);
   return (
     <>
       <PageHeader title="Pemakaian AI" icon="sparkle" color="#30b0c7" sub={`Model ${status.model} · kunci API ${status.keySet ? "terpasang" : "belum diisi"}`}>
@@ -72,6 +75,27 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Sear
           </>
         )}
         <p className="muted" style={{ marginTop: 14 }}>Angka ini perkiraan: token yang tercatat dikali harga daftar per model. Tagihan resmi ada di Claude Console.</p>
+      </div>
+
+      <div className="panel" id="media">
+        <div className="ph2">
+          <h2>Generate gambar dan video</h2>
+          <span className="muted num">{num(media.images)} gambar · {num(media.videos)} video · {num(media.failed)} gagal · kunci penyedia {mediaProvider() ? "terpasang" : "belum diisi"}</span>
+        </div>
+        <div className={current && media.over ? "stat overdue" : "stat"}>{fmtUsd(media.spentUsd)}</div>
+        {current && (
+          <>
+            <p className="muted">dari pagu {fmtUsd(media.budgetUsd)} per bulan, terpisah dari pagu AI teks di atas</p>
+            <progress className="wide" max={media.budgetUsd} value={Math.min(media.spentUsd, media.budgetUsd)} aria-label="Pemakaian generate terhadap pagu bulan ini" />
+            {media.over && <div className="alert err" style={{ marginTop: 14 }}>Pagu generate bulan ini sudah tercapai. Permintaan baru ditolak sampai pagu dinaikkan atau bulan berganti.</div>}
+            <form action={saveMediaBudget} className="row" style={{ marginTop: 18 }}>
+              <label htmlFor="media-budget" style={{ margin: 0 }}>Pagu generate per bulan (USD)</label>
+              <input id="media-budget" name="budget" inputMode="decimal" required maxLength={8} defaultValue={String(media.budgetUsd)} style={{ width: 120 }} />
+              <Submit className="small" pendingText="Menyimpan">Simpan pagu generate</Submit>
+            </form>
+          </>
+        )}
+        <p className="muted" style={{ marginTop: 14 }}>Angka ini jumlah perkiraan harga yang diberikan penyedia saat tiap permintaan dikirim; permintaan yang gagal atau dibatalkan tidak dihitung. Tagihan resmi dan sisa saldo ada di dasbor penyedia (fal.ai).</p>
       </div>
 
       {usage.calls === 0 ? (

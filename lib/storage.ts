@@ -93,11 +93,10 @@ export function createStore(cfg: StoreConfig): ObjectStore {
     return signed.url;
   }
 
-  async function call(method: "HEAD" | "DELETE" | "PUT" | "GET", key: string, init: { body?: Uint8Array; headers?: Record<string, string> } = {}): Promise<Response> {
-    const timeout = method === "PUT" || method === "GET" ? TRANSFER_TIMEOUT_MS : TIMEOUT_MS;
+  async function call(method: "HEAD" | "DELETE" | "GET", key: string, init: { headers?: Record<string, string> } = {}): Promise<Response> {
+    const timeout = method === "GET" ? TRANSFER_TIMEOUT_MS : TIMEOUT_MS;
     try {
-      // Cast: tipe DOM menuntut Uint8Array<ArrayBuffer>, sedangkan Buffer Node bertipe ArrayBufferLike. Saat jalan keduanya diterima fetch.
-      return await client.fetch(urlOf(key), { method, headers: init.headers, body: init.body as BodyInit | undefined, signal: AbortSignal.timeout(timeout) });
+      return await client.fetch(urlOf(key), { method, headers: init.headers, signal: AbortSignal.timeout(timeout) });
     } catch (e) {
       if (e instanceof StoreError) throw e;
       throw new StoreError(`Penyimpanan berkas tidak bisa dihubungi (${method}).`, { cause: e });
@@ -123,7 +122,17 @@ export function createStore(cfg: StoreConfig): ObjectStore {
       if (!r.ok && r.status !== 404) throw new StoreError(`Penyimpanan berkas menolak permintaan (DELETE ${r.status}).`);
     },
     async put(key, body, o) {
-      const r = await call("PUT", key, { body, headers: { "content-type": o.mime, "content-disposition": contentDisposition(o.filename) } });
+      // Ditandatangani dulu (tanpa isi: untuk S3 isi tidak ikut ditandatangani), lalu dikirim dengan isi
+      // berupa byte, bukan lewat objek Request. Di dalam server Next.js, Request berisi dikirim sebagai
+      // aliran tanpa Content-Length, dan PutObject menolak isi yang panjangnya tidak diketahui.
+      let r: Response;
+      try {
+        const signed = await client.sign(urlOf(key), { method: "PUT", headers: { "content-type": o.mime, "content-disposition": contentDisposition(o.filename) } });
+        r = await fetch(signed.url, { method: "PUT", headers: signed.headers, body: body as BodyInit, signal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS) });
+      } catch (e) {
+        if (e instanceof StoreError) throw e;
+        throw new StoreError("Penyimpanan berkas tidak bisa dihubungi (PUT).", { cause: e });
+      }
       if (!r.ok) throw new StoreError(`Penyimpanan berkas menolak permintaan (PUT ${r.status}).`);
     },
     async get(key) {

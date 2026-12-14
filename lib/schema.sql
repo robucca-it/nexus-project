@@ -339,3 +339,34 @@ CREATE TABLE IF NOT EXISTS deck_slides (
 );
 CREATE INDEX IF NOT EXISTS deck_slides_deck_idx ON deck_slides(deck_id, position);
 CREATE INDEX IF NOT EXISTS deck_slides_file_idx ON deck_slides(file_id);
+
+-- Generate gambar dan video (lib/media.ts): satu baris per permintaan ke penyedia (fal.ai).
+-- est_usd = perkiraan biaya dari penyedia saat dikirim; dihitung ke pagu media selama statusnya
+-- bukan failed/cancelled. Hasil disimpan sebagai berkas proyek (file_id); bila berkasnya dihapus,
+-- baris ini tetap ada sebagai riwayat biaya.
+CREATE TABLE IF NOT EXISTS media_jobs (
+  id INTEGER PRIMARY KEY,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('image','video')),
+  model TEXT NOT NULL,
+  prompt TEXT NOT NULL,
+  params TEXT NOT NULL DEFAULT '{}',
+  source_file_id INTEGER REFERENCES files(id) ON DELETE SET NULL,
+  status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','running','saving','done','failed','cancelled')),
+  est_usd REAL NOT NULL,
+  request_id TEXT,
+  status_url TEXT,
+  response_url TEXT,
+  cancel_url TEXT,
+  file_id INTEGER REFERENCES files(id) ON DELETE SET NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  error TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  polled_at TEXT NOT NULL DEFAULT (datetime('now')),
+  finished_at TEXT
+);
+CREATE INDEX IF NOT EXISTS media_jobs_project_idx ON media_jobs(project_id, id);
+CREATE INDEX IF NOT EXISTS media_jobs_status_idx ON media_jobs(status);
+CREATE INDEX IF NOT EXISTS media_jobs_file_idx ON media_jobs(file_id);
+CREATE INDEX IF NOT EXISTS media_jobs_source_idx ON media_jobs(source_file_id);
