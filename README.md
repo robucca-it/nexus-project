@@ -42,6 +42,8 @@ Backup harian file `DATABASE_PATH` (dan file `-wal`).
 
 Droplet Ubuntu 24.04 (DigitalOcean): `deploy/setup-droplet.sh` memasang Node 22, Caddy (HTTPS otomatis), systemd, firewall, dan backup harian. Jalankan sebagai root: `ADMIN_NAME="Nama" ADMIN_EMAIL="email@domain" bash setup-droplet.sh`.
 
+Update otomatis: setiap merge ke `main` menjalankan `.github/workflows/ci-deploy.yml` (typecheck, lint, test, build), lalu memperbarui server lewat SSH ke `narta-update`. Pemasangan sekali jalan: `deploy/setup-autodeploy.sh`; secret GitHub yang dibutuhkan: `DEPLOY_HOST`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`. Update manual di server: `narta-update`.
+
 ## Struktur
 
 - `lib/config.ts`: semua daftar status (placeholder sampai dokumen konteks diterima).
