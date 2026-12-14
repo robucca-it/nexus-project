@@ -14,8 +14,9 @@ import { Submit } from "@/lib/ui/Submit";
 import { FileUpload } from "@/lib/ui/FileUpload";
 import { deleteFile } from "../../files/actions";
 import {
-  addTask, aiDraftReport, aiPlanTasks, deleteTask, saveReport, updateProject, updateTask,
+  addTask, aiDraftReport, aiPlanTasks, deleteProjectAction, deleteTask, saveReport, updateProject, updateTask,
 } from "../../actions";
+import { deleteSummary, mayDeleteProject } from "@/lib/projectDelete";
 
 type Project = {
   id: number; code: string; agency: string; title: string; kind: keyof typeof PROJECT_KINDS; status: string;
@@ -65,6 +66,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     { href: `${base}/generate`, label: "Generate", note: "Gambar dan video dari deskripsi atau gambar acuan; hasil masuk Berkas.", ai: true },
     { href: `${base}/asisten`, label: "Asisten AI", note: "Tanya jawab dan brainstorming dengan konteks proyek ini.", ai: true },
   ];
+  const canDelete = mayDeleteProject(user);
+  const toDelete = canDelete ? deleteSummary(conn, p.id) : [];
   const doneCount = tasks.filter((t) => t.status === "selesai").length;
   const overdue = !!p.due_date && p.due_date < today && p.status !== "selesai" && p.status !== "batal";
 
@@ -224,6 +227,21 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           </form>
         ))}
       </div>
+
+      {canDelete && (
+        <details className="disc chev" id="hapus">
+          <summary><Icon name="chevron" />Hapus proyek<span className="muted">Permanen, hanya admin</span></summary>
+          <form className="disc-b" action={deleteProjectAction}>
+            <input type="hidden" name="id" value={p.id} />
+            <p>Proyek <b className="num">{p.code}</b> dan semua isinya akan dihapus permanen{toDelete.length > 0 ? <>: {toDelete.map((r) => `${r.n} ${r.label}`).join(", ")}</> : null}. Berkas di penyimpanan ikut dihapus dan semua link klien berhenti berfungsi. Klien dan lead-nya tetap ada.</p>
+            <p className="muted">Untuk proyek yang hanya berhenti atau tidak jadi, ubah statusnya ke <b>Batal</b> atau <b>Ditahan</b> saja: datanya tetap tersimpan.</p>
+            <label htmlFor="f-del">Ketik <b className="num">{p.code}</b> untuk mengonfirmasi</label>
+            <input id="f-del" name="confirm_code" required autoComplete="off" spellCheck={false} placeholder={p.code}
+              pattern={`\\s*${p.code}\\s*`} title={`Ketik ${p.code}`} style={{ maxWidth: 260 }} />
+            <div className="actions"><Submit className="danger" pendingText="Menghapus"><Icon name="trash" />Hapus proyek permanen</Submit></div>
+          </form>
+        </details>
+      )}
     </>
   );
 }
