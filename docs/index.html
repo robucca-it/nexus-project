@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script>try{const t=localStorage.getItem('narta-theme');if(t=='light'||t=='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <title>Dashboard Narta Dev</title>
-<meta name="claude:search" content="Prototipe klik aplikasi operasional internal untuk sebuah creative studio dan sebuah biro desain bangunan. Berisi dashboard tugas terlambat, lead dari chat WhatsApp yang diringkas AI, proyek berkode, daftar tugas, kalender konten media sosial dan draf laporan klien. Tampilan bersih dan minimalis bergaya sistem Apple: latar abu terang, kartu putih membulat, biru untuk aksi, merah hanya untuk yang terlambat; data contoh dan hasil AI simulasi.">
+<meta name="claude:search" content="Aplikasi operasional internal Narta Dev untuk Studio Narta dan WP Build: dashboard tugas, lead, proyek, kalender konten, dan laporan klien.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -201,48 +201,30 @@ pre.cap{white-space:pre-wrap;font:15px/1.5 var(--font);background:var(--well);bo
   <button class="ib menu" id="menu" aria-label="Buka menu"></button>
   <div class="col">
     <main id="main"><p>Memuat dashboard…</p></main>
-    <footer><span>Narta Dev · alat internal Studio Narta &amp; WP Build</span><span>Prototipe dengan data contoh fiktif. Hasil AI disimulasikan. <button class="gh sm" id="reset">Reset data contoh</button></span></footer>
+    <footer><span>Narta Dev · alat internal Studio Narta &amp; WP Build</span><span>Data tersimpan di browser ini saja. Fitur AI masih simulasi. <button class="gh sm" id="reset">Hapus semua data</button></span></footer>
   </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 {
-const TODAY='2026-12-11';
-const USERS=[{id:'u1',n:'Dio',a:'ALL'},{id:'u2',n:'Rani',a:'NRT'},{id:'u3',n:'Bima',a:'NRT'},{id:'u4',n:'Sekar',a:'WPB'},{id:'u5',n:'Yoga',a:'WPB'}];
+const TODAY=(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
 const PSTAT={draf:'Draf',menunggu_dp:'Menunggu DP',berjalan:'Berjalan',review_klien:'Review klien',selesai:'Selesai',batal:'Batal'};
 const CSTAT={draf:'Draf',review_klien:'Review klien',revisi:'Revisi diminta',disetujui:'Disetujui',terbit:'Terbit'};
 const LSTAT={baru:'Baru',dihubungi:'Dihubungi',penawaran:'Penawaran dikirim',deal:'Deal',batal:'Batal'};
 // Paket konten simulasi (di aplikasi asli: AI, lihat lib/ai.ts contentPackage).
-function mkPkg(c,p){const v=/Reels|TikTok/.test(c.pf);const kopi=p.id===1;const b=c.idea;const l=b.charAt(0).toLowerCase()+b.slice(1);
- const cta={Promo:'Pesan lewat link di bio',Edukasi:'Simpan post ini untuk nanti',Komunitas:kopi?'Tag teman ngopimu':'Tag teman yang harus coba'}[c.pil]||(kopi?'Mampir ke kedai minggu ini':'Mampir ke toko minggu ini');
- const pt={Produk:['menubaru'],Edukasi:kopi?['edukasikopi','tipskopi']:['tipsbaking'],'Behind the scene':['behindthescene',kopi?'baristalife':'bakerylife'],Promo:['promoakhirtahun'],Komunitas:[kopi?'ngopibareng':'dessertlovers']}[c.pil]||[];
- const base=kopi?['kopilokal','kopimalang','kedaikopi','ngopisore','KedaiSeduhArunika']:['pastryjakarta','dessertjakarta','patisserie','LumenPatisserie'];
+function mkPkg(c,p){const v=/Reels|TikTok/.test(c.pf);const b=c.idea;const l=b.charAt(0).toLowerCase()+b.slice(1);
+ const cta={Promo:'Pesan lewat link di bio',Edukasi:'Simpan post ini untuk nanti',Komunitas:'Tag teman yang harus coba'}[c.pil]||'Hubungi kami hari ini';
+ const pt={Edukasi:['tips'],'Behind the scene':['behindthescene'],Promo:['promo']}[c.pil]||[];
+ const base=[String(p.client||'').replace(/[^A-Za-z0-9]/g,'')].filter(Boolean);
  return{pkg:true,alts:[`${b}. ${cta}.`,`Pernah coba ${l}? Ceritakan pengalamanmu di kolom komentar.`,`Ada yang baru minggu ini: ${l}. ${cta}, ya.`],tags:[...pt,...base].map(x=>'#'+x).join(' '),cta,
   hook:v?`Close-up tanpa suara, lalu teks layar: "${b}, dalam 15 detik."`:'',scr:v?`0-3 dtk: hook, close-up detail\n3-8 dtk: proses utama, potongan cepat\n8-12 dtk: hasil akhir dan reaksi\n12-15 dtk: teks layar "${cta}"`:'',
   shots:v?['Close-up tangan dan proses, slow-mo 60fps','Wide shot suasana tempat, cahaya alami sore','Detail hasil akhir, angle 45 derajat','B-roll pelanggan (dengan izin)']:['Foto utama, angle 45 derajat, latar kayu','Flat lay dengan properti pendukung','Detail tekstur, close-up','Versi 4:5 untuk feed dan 9:16 untuk story']}}
-const EXTRA_TASKS=[{id:9,p:1,t:'Kirim laporan mingguan ke klien',u:'u2',due:'2026-12-12',st:'todo'},{id:10,p:3,t:'Gambar kerja wahana balita',u:'u4',due:'2026-12-15',st:'todo'},{id:11,p:2,t:'Tagih DP branding',u:'u1',due:'2026-12-17',st:'todo'}];
-const seed=()=>({user:'u1',proj:[
- {id:1,ag:'NRT',client:'Kedai Seduh Arunika',title:'Social media management Desember',kind:'retainer',st:'berjalan',dp:true,due:'2026-12-31',scope:'12 feed + 8 reels per bulan, 1 photoshoot produk, laporan bulanan.'},
- {id:2,ag:'NRT',client:'Lumen Patisserie',title:'Branding & photoshoot menu baru',kind:'proyek',st:'menunggu_dp',dp:false,due:'2027-01-20',scope:'Logo refresh, foto 20 menu, template feed.'},
- {id:3,ag:'WPB',client:'Taman Main Kenari',title:'Desain area bermain anak 1.200 m²',kind:'proyek',st:'berjalan',dp:true,due:'2027-02-28',scope:'Konsep zonasi, gambar kerja wahana, render 3D, RAB disusun terpisah.'},
- {id:4,ag:'WPB',client:'Kopi Tepi Rel',title:'Desain coffee shop 2 lantai',kind:'proyek',st:'draf',dp:false,due:'2027-03-15',scope:''}],
- tasks:[
- {id:1,p:1,t:'Shooting produk minuman musim hujan',u:'u3',due:'2026-12-08',st:'todo'},
- {id:2,p:1,t:'Kirim draf caption minggu 3 ke klien',u:'u2',due:'2026-12-10',st:'todo'},
- {id:3,p:1,t:'Edit 4 reels behind the scene',u:'u3',due:'2026-12-14',st:'dikerjakan'},
- {id:4,p:3,t:'Revisi zonasi area balita',u:'u4',due:'2026-12-09',st:'dikerjakan'},
- {id:5,p:3,t:'Render 3D gerbang utama',u:'u5',due:'2026-12-16',st:'todo'},
- {id:6,p:3,t:'Survei ulang kontur lahan',u:'u5',due:'2026-12-05',st:'selesai'},
- {id:7,p:2,t:'Moodboard branding',u:'u2',due:'2026-12-18',st:'todo'},
- {id:8,p:1,t:'Laporan November ke klien',u:'u1',due:'2026-12-05',st:'selesai'},...EXTRA_TASKS],
- leads:[{id:1,ag:'WPB',client:'CV Satwa Lestari',svc:'Desain kandang & jalur pengunjung',st:'dihubungi',date:'2026-12-09'},{id:2,ag:'NRT',client:'Rumah Batik Sinar',svc:'Photoshoot katalog',st:'baru',date:'2026-12-10'}],
- content:[[2,'Instagram Feed','Produk','Kopi gula aren versi hujan','terbit'],[4,'Instagram Reels','Behind the scene','Barista menyiapkan V60 pagi','terbit'],[6,'Instagram Feed','Edukasi','Beda arabika & robusta dalam 3 slide','terbit'],[9,'Instagram Story','Promo','Polling menu baru','terbit'],[11,'Instagram Reels','Produk','Slow-mo es kopi susu','disetujui'],[13,'Instagram Feed','Komunitas','Repost foto pelanggan','review_klien'],[16,'Instagram Reels','Behind the scene','Roasting batch Desember','revisi'],[18,'Instagram Feed','Promo','Paket ngopi akhir tahun','review_klien'],[20,'Instagram Feed','Edukasi','Cara simpan biji kopi','review_klien'],[23,'Instagram Reels','Produk','Menu Natal: kopi kayu manis','draf'],[27,'Instagram Feed','Komunitas','Rekap 2026 bersama pelanggan','draf'],[30,'Instagram Story','Promo','Jam buka malam tahun baru','draf']].map((c,i)=>({id:i+1,p:1,date:'2026-12-'+String(c[0]).padStart(2,'0'),pf:c[1],pil:c[2],idea:c[3],st:c[4],cap:c[3]+'. Mampir ke kedai atau pesan lewat link di bio.',ai:i>5})).map(c=>[7,8,9].includes(c.id)?Object.assign(c,mkPkg(c,{id:1})):c),
- fb:[{c:5,k:'setuju',who:'Nadia',body:'',at:'2026-12-08'},{c:7,k:'revisi',who:'Nadia',body:'Videonya terlalu gelap di awal. Tolong sebut juga jam buka sore, dan jangan pakai lagu yang ramai.',at:'2026-12-10'}],
- links:[{tok:'d3mo7k2qx',p:1,m:'2026-12',exp:'2026-12-25',rev:false}],strat:{},
- reports:{},brain:{},stg:{},next:{tid:100,pid:10,lid:10,cid:100}});
-let S;try{S=JSON.parse(localStorage.getItem('narta-site-v2'))}catch(e){}
-if(!S||!S.proj)S=seed();S.tasks??=[];EXTRA_TASKS.forEach(t=>{if(!S.tasks.some(x=>x.id===t.id))S.tasks.push({...t})});S.fb??=[];S.links??=[];S.strat??={};S.brain??={};S.stg??={};Object.keys(S.stg).forEach(k=>{S.stg[k]=S.stg[k].filter(x=>!['Survei lahan','Gambar kerja','Serah terima'].includes(x.n));S.stg[k].forEach(x=>{if(x.n==='Konsep & zonasi'){x.n='Pembelian barang';delete x.ai;delete x.note}})});
-const save=()=>{try{localStorage.setItem('narta-site-v2',JSON.stringify(S))}catch(e){}};
+const seed=()=>({user:'u1',users:[{id:'u1',n:'Admin',a:'ALL'}],proj:[],tasks:[],leads:[],content:[],fb:[],links:[],strat:{},reports:{},brain:{},stg:{},next:{tid:1,pid:1,lid:1,cid:1}});
+let S;try{S=JSON.parse(localStorage.getItem('narta-site-v3'))}catch(e){}
+try{localStorage.removeItem('narta-site-v2')}catch(e){}
+if(!S||!S.proj)S=seed();S.users??=[{id:'u1',n:'Admin',a:'ALL'}];S.user??='u1';['tasks','leads','content','fb','links'].forEach(k=>S[k]??=[]);['strat','reports','brain','stg'].forEach(k=>S[k]??={});S.next??={tid:1,pid:1,lid:1,cid:1};
+const USERS=S.users;
+const save=()=>{try{localStorage.setItem('narta-site-v3',JSON.stringify(S))}catch(e){}};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=s=>document.querySelector(s);
 const uname=id=>USERS.find(u=>u.id===id)?.n||'—';
@@ -301,25 +283,19 @@ function dashboard(){
  return `<div class="hero"><h1>Dashboard</h1></div>
  <div class="g2 calg eq"><div class="panel" id="dd"><div class="dt"><h2>Tenggat 7 hari ke depan</h2>${du?`<span class="chipx">${nm(du.n)}<button data-clr="1" aria-label="Hapus filter ${esc(du.n)}">×</button></span>`:''}</div>${body}</div>
  <div class="panel"><h2>Progress tim</h2><div class="legend"><span><i style="background:#34c759"></i>Selesai ${tm.d}</span><span><i style="background:var(--accent)"></i>On progress ${tm.o}</span><span><i class="hat" style="width:14px;height:8px;border-radius:99px"></i>Terlambat ${tm.l}</span></div><div style="margin-top:8px"><div class="pr"><span>Seluruh tim</span><div class="t">${tm.d?`<i style="width:${tm.d/(tm.d+tm.o+tm.l)*100}%;background:#34c759"></i>`:''}${tm.o?`<i style="width:${tm.o/(tm.d+tm.o+tm.l)*100}%;background:var(--accent)"></i>`:''}${tm.l?`<i class="hat" style="width:${tm.l/(tm.d+tm.o+tm.l)*100}%"></i>`:''}</div><span class="n" title="${tm.d} dari ${tm.d+tm.o+tm.l} tugas selesai">${tm.d}/${tm.d+tm.o+tm.l}</span></div>${load.map(x=>`<button class="pr" data-pp="${x.u.id}" aria-pressed="${dp===x.u.id}" aria-label="${x.u.n}: ${x.d} selesai, ${x.o} on progress, ${x.l} terlambat. Filter tenggat" title="${x.u.n}: ${x.d} selesai, ${x.o} on progress, ${x.l} terlambat">${nm(x.u.n)}<div class="t">${x.d?`<i style="width:${x.d/(x.d+x.o+x.l)*100}%;background:#34c759"></i>`:''}${x.o?`<i style="width:${x.o/(x.d+x.o+x.l)*100}%;background:var(--accent)"></i>`:''}${x.l?`<i class="hat" style="width:${x.l/(x.d+x.o+x.l)*100}%"></i>`:''}</div><span class="n" title="${x.d} dari ${x.d+x.o+x.l} tugas selesai">${x.d}/${x.d+x.o+x.l}</span></button>`).join('')}</div></div></div>
- <div class="panel"><h2>Konten ${MNL[cm]||cm}</h2><div class="pipe ${cs.length?'sel':''}" aria-hidden="true">${CK.filter(k=>cnt(k)).map(k=>`<i class="st-${k}${k===cc?' on':''}" data-cs="${k}" style="flex:${cnt(k)}" title="${CSTAT[k]}: ${cnt(k)}"></i>`).join('')}</div>
+ <div class="panel"><h2>Konten ${mnl(cm)}</h2><div class="pipe ${cs.length?'sel':''}" aria-hidden="true">${CK.filter(k=>cnt(k)).map(k=>`<i class="st-${k}${k===cc?' on':''}" data-cs="${k}" style="flex:${cnt(k)}" title="${CSTAT[k]}: ${cnt(k)}"></i>`).join('')}</div>
  <div class="chips2">${CK.map(k=>`<button class="cs st-${k}" data-cs="${k}" aria-pressed="${cc===k}"><span>${CSTAT[k]}</span> <b>${cnt(k)}</b></button>`).join('')}</div>
- ${clist.length?`<div class="scroll"><table class="stack"><thead><tr><th>Tanggal</th><th>Klien</th><th>Konten</th><th>Platform</th></tr></thead><tbody>${clist.map(c=>`<tr><td data-l="Tanggal">${fmt(c.date)}</td><td data-l="Klien">${nm(P(c.p).client,'c')}</td><td data-l="Konten">${esc(c.idea)}</td><td data-l="Platform">${esc(c.pf)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Tidak ada.</p>'}</div>`}
+ ${clist.length?`<div class="scroll"><table class="stack"><thead><tr><th>Tanggal</th><th>Klien</th><th>Konten</th><th>Platform</th></tr></thead><tbody>${clist.map(c=>`<tr><td data-l="Tanggal">${fmt(c.date)}</td><td data-l="Klien">${nm(P(c.p).client,'c')}</td><td data-l="Konten">${esc(c.idea)}</td><td data-l="Platform">${esc(c.pf)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Tidak ada.</p>'}</div>${teamPanel()}`}
 
+function teamPanel(){return `<div class="panel"><h2>Anggota tim</h2>${USERS.map(u=>`<div class="row" style="margin-bottom:8px"><input data-un="${u.id}" value="${esc(u.n)}" aria-label="Nama anggota" style="flex:2 1 160px;width:auto"><span class="tag ${u.a}">${u.a==='ALL'?'Semua':u.a}</span></div>`).join('')}<form class="row" id="nu" style="margin-top:12px"><input id="nu-n" placeholder="Nama anggota baru" required style="flex:2 1 160px;width:auto"><select id="nu-a" aria-label="Agency" style="flex:1 1 140px;width:auto"><option value="NRT">Studio Narta</option><option value="WPB">WP Build</option><option value="ALL">Semua (admin)</option></select><button>Tambah</button></form></div>`}
 function tugas(){const ts=S.tasks.filter(t=>t.u===S.user&&t.st!=='selesai'&&agOf(t)===window._ag).sort((a,b)=>a.due<b.due?-1:1);
  return `<h1>Tugas ${uname(S.user)}</h1><div class="panel">${ts.length?`<div class="scroll"><table class="stack"><thead><tr><th>Selesai</th><th>Tenggat</th><th>Proyek</th><th>Tugas</th></tr></thead><tbody>${ts.map(t=>`<tr><td data-l="Selesai"><input type="checkbox" data-done="${t.id}" aria-label="Tandai selesai"></td><td data-l="Tenggat" class="${late(t)?'late':''}">${fmt(t.due)}${late(t)?' · terlambat':''}</td><td data-l="Proyek">${esc(P(t.p).client)}</td><td data-l="Tugas">${esc(t.t)} ${t.ai?'<span class="ai">AI</span>':''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Tidak ada tugas terbuka.</p>'}</div>`}
 
-const CHATS={kopi:`[09.12] Bu Laras: Halo kak, saya Laras dari Kopi Senja Ijen, Malang. Mau tanya jasa kelola Instagram.
-[09.13] Bu Laras: Kami buka cabang kedua bulan Februari, pengennya mulai Januari sudah ada konten rutin. Sekalian foto menu baru ya kak.
-[09.15] Bu Laras: Budget sekitar 5 juta per bulan. Nomor saya ini aja 0812-3456-7788`,taman:`[14.02] Pak Hendra: Siang, kami pengelola wisata edukasi di Batu. Mau bikin area playground outdoor sekitar 800 m2.
-[14.04] Pak Hendra: Butuh desain sampai render, kontraktor sudah ada. Target groundbreaking Maret 2027.
-[14.05] Pak Hendra: Bisa kirim portofolio taman bermain?`};
-const EXTRACT={kopi:{client:'Kopi Senja Ijen',contact:'Laras',phone:'0812-3456-7788',city:'Malang',ag:'NRT',svc:'Social Media Management, Photoshoot menu',sum:'Kedai kopi akan buka cabang kedua Februari. Ingin konten Instagram rutin mulai Januari dan foto menu baru.',budget:'sekitar 5 juta per bulan',dl:'mulai Januari',miss:['Berapa konten per bulan yang diharapkan (feed/reels/story)?','Apakah sudah ada logo dan panduan brand?','Jumlah menu baru yang perlu difoto?','Siapa yang menyetujui konten di pihak klien?']},
- taman:{client:'Wisata edukasi (nama belum disebut)',contact:'Hendra',phone:null,city:'Batu',ag:'WPB',svc:'Desain playground outdoor, render 3D',sum:'Area bermain outdoor sekitar 800 m² di lokasi wisata edukasi. Lingkup desain sampai render; kontraktor dari pihak klien.',budget:null,dl:'groundbreaking Maret 2027',miss:['Nama badan usaha dan alamat lokasi?','Rentang usia anak sasaran?','Apakah ada gambar site/kontur yang sudah ada?','Budget desain dan budget pembangunan?','Perlu gambar kerja untuk kontraktor atau hanya konsep + render?']}};
 function heur(txt){const ph=(txt.match(/(\+62|0)8[\d\- ]{7,14}/)||[])[0]||null;const city=['Malang','Jakarta','Batu','Surabaya','Bandung','Bali','Singapura'].find(c=>txt.includes(c))||null;
  const wp=/(bangun|desain (kedai|cafe|coffee|pabrik|taman)|arsitek|kebun binatang|playground|pabrik|m2|m²|interior)/i.test(txt);const nm=(txt.match(/dari ([A-Z][\w ]{2,30}?)[,.]/)||[])[1]||'Belum disebut';
  return{client:nm,contact:null,phone:ph,city,ag:wp?'WPB':'NRT',svc:wp?'Desain bangunan':'Belum jelas',sum:txt.replace(/\[[^\]]*\]/g,'').replace(/\s+/g,' ').slice(0,180)+'…',budget:(txt.match(/(budget|anggaran)[^.\n]*/i)||[])[0]||null,dl:null,miss:['Layanan apa yang dibutuhkan secara spesifik?','Kapan target mulai dan selesai?','Berapa budget yang disiapkan?']}}
 function lead(){return `<h1>Lead dari chat WhatsApp</h1>
- <div class="g2"><div class="panel zone"><h2>Tempel chat</h2><div class="row chips"><span class="muted">Contoh:</span><button class="sm" data-chat="kopi">Kedai kopi (Studio Narta)</button><button class="sm" data-chat="taman">Playground (WP Build)</button></div>
+ <div class="g2"><div class="panel zone"><h2>Tempel chat</h2>
  <label for="raw">Isi chat</label><textarea id="raw" rows="8" placeholder="[09.12] Klien: Halo kak…"></textarea><div class="row" style="margin-top:10px"><button class="aib" id="ext">Ekstrak brief dengan AI</button></div></div>
  <div class="panel" id="brief">${sel?briefCard(sel):'<h2>Brief</h2><p class="muted">Belum ada.</p>'}</div></div>
  <div class="panel"><h2>Semua lead</h2><div class="scroll"><table class="stack"><thead><tr><th>Masuk</th><th>Agency</th><th>Klien</th><th>Layanan</th><th>Status</th></tr></thead><tbody>${S.leads.slice().reverse().map(l=>`<tr><td data-l="Masuk">${fmt(l.date)}</td><td data-l="Agency"><span class="tag ${l.ag}">${l.ag}</span></td><td data-l="Klien">${esc(l.client)} ${l.ai?'<span class="ai">AI</span>':''}</td><td data-l="Layanan">${esc(l.svc)}</td><td data-l="Status"><select data-lst="${l.id}" aria-label="Status lead">${Object.entries(LSTAT).map(([k,v])=>`<option value="${k}" ${k===l.st?'selected':''}>${v}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div></div>`}
@@ -345,32 +321,30 @@ const STEPS={NRT:[['Kickoff & kumpulkan aset brand dari klien',1],['Susun moodbo
  WPB:[['Survei lokasi & ukur ulang site',2],['Studi zonasi dan alur pengunjung',7],['Presentasi konsep massa ke klien',12],['Revisi konsep',17],['Gambar kerja arsitektur',28],['Render 3D 4 sudut pandang',34],['Serah terima gambar & render',40]]};
 
 const KT={kalender:'1 · Kalender & paket',approval:'2 · Approval klien'};
-const MNL={'2026-12':'Desember 2026','2027-01':'Januari 2027'};
-const BRIEF={1:'Kedai kopi lokal di Malang. Pelanggan utama mahasiswa dan pekerja muda. Tone hangat dan santai, pakai "kamu". Tujuan 3 bulan: ramaikan jam sore (15.00-18.00) dan persiapan buka cabang kedua Februari 2027. Konten lama yang paling ramai: reels proses seduh dan repost foto pelanggan. Hindari membandingkan dengan kedai lain.',
- 2:'Patisserie di Jakarta yang sedang refresh branding dan meluncurkan 20 menu baru. Pembeli utama pekerja kantoran dan pemesan kue ulang tahun. Tone elegan tapi ramah. Tujuan: kenalkan menu baru dan naikkan pre-order.'};
+const mnl=m=>{const[y,mo]=m.split('-').map(Number);return new Date(y,mo-1,1).toLocaleDateString('id-ID',{month:'long',year:'numeric'})};
+const mlist=cur=>{const[y,m]=TODAY.split('-').map(Number);const a=[];for(let i=-1;i<=6;i++){const d=new Date(y,m-1+i,1);a.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}if(cur&&!a.includes(cur))a.push(cur);return a.sort().map(k=>[k,mnl(k)])};
 const isVid=c=>/Reels|TikTok/.test(c.pf);
 const revN=id=>S.fb.filter(f=>f.c===id&&f.k==='revisi').length;
 const revTag=(c,p)=>{const n=revN(c.id);if(!n)return'';const over=p.rl!=null&&n>p.rl;return `<span class="rv ${over?'over':''}" title="Jumlah revisi dari klien">${p.rl==null?n+'x revisi':n+' dari '+p.rl+' revisi'}</span>`};
-function mkStrat(p,brief){const kopi=p.id===1;
- return{brief,ai:true,ok:false,aud:kopi?'Mahasiswa dan pekerja muda di Malang yang mencari tempat ngopi sore untuk nugas dan nongkrong.':'Pekerja kantoran di Jakarta dan pemesan kue ulang tahun.',
-  tone:kopi?'Hangat dan santai, menyapa dengan "kamu".':'Elegan tapi ramah.',
-  pil:kopi?[{n:'Produk',s:30,g:'Tunjukkan menu andalan dan menu musiman agar orang datang mencoba'},{n:'Behind the scene',s:25,g:'Bangun kepercayaan lewat proses roasting dan seduh, format yang paling ramai'},{n:'Edukasi',s:20,g:'Posisikan kedai sebagai tempat yang paham kopi'},{n:'Komunitas',s:15,g:'Ajak pelanggan ikut bercerita (repost foto pelanggan)'},{n:'Promo',s:10,g:'Dorong kunjungan jam sore dan cabang kedua'}]
-   :[{n:'Produk',s:35,g:'Kenalkan 20 menu baru satu per satu'},{n:'Proses',s:25,g:'Tunjukkan keahlian di dapur'},{n:'Edukasi',s:15,g:'Cara memilih kue untuk acara'},{n:'Komunitas',s:15,g:'Momen pelanggan merayakan dengan kue Lumen'},{n:'Promo',s:10,g:'Dorong pre-order'}],
-  avoid:kopi?['Membandingkan dengan kedai lain','Klaim kesehatan tentang kopi','Menyebut harga atau promo yang belum dikonfirmasi klien']:['Menyebut harga yang belum dikonfirmasi','Klaim bahan "paling" tanpa bukti'],
-  ask:kopi?['Jam buka dan alamat pasti cabang kedua','Apakah ada promo jam sore yang sudah disetujui pemilik?','Boleh menampilkan wajah barista dan pelanggan?']:['Tanggal peluncuran menu baru','Minimal waktu pre-order','Boleh menampilkan wajah tim dapur?']}}
+function mkStrat(p,brief){
+ return{brief,ai:true,ok:false,aud:'Audiens utama dari brief klien. Lengkapi bersama klien.',tone:'Ikuti gaya bahasa klien; sesuaikan setelah dibahas.',
+  pil:[{n:'Produk',s:30,g:'Tampilkan produk atau layanan utama'},{n:'Behind the scene',s:25,g:'Tunjukkan proses kerja'},{n:'Edukasi',s:20,g:'Bagikan pengetahuan yang relevan'},{n:'Komunitas',s:15,g:'Libatkan pelanggan'},{n:'Promo',s:10,g:'Dorong tindakan'}],
+  avoid:['Menyebut harga atau promo yang belum dikonfirmasi klien','Klaim tanpa bukti'],
+  ask:['Siapa yang menyetujui konten di pihak klien?','Apakah ada promo yang sudah disetujui?','Boleh menampilkan wajah tim dan pelanggan?']}}
 
-function konten(){const ps=S.proj.filter(p=>p.ag==='NRT');const pid=window._kp||1;const p=P(pid);const km=window._km||'2026-12';const kt=window._kt==='approval'?'approval':'kalender';const items=S.content.filter(c=>c.p===pid&&c.date.startsWith(km));
+const noProj=t=>`<h1>${t}</h1><div class="panel"><p class="muted">Belum ada proyek. Buat proyek lebih dulu di menu Proyek.</p></div>`;
+function konten(){const ps=S.proj.filter(p=>p.ag==='NRT');if(!ps.length)return noProj('Kalender konten');const pid=ps.some(x=>x.id===window._kp)?window._kp:ps[0]?.id;window._kp=pid;const p=P(pid);const km=window._km||TODAY.slice(0,7);const kt=window._kt==='approval'?'approval':'kalender';const items=S.content.filter(c=>c.p===pid&&c.date.startsWith(km));
  return `<h1>Kalender konten</h1>
- <div class="row" style="margin-bottom:14px"><label for="kp" style="margin:0">Klien</label><select id="kp" style="width:auto">${ps.map(x=>`<option value="${x.id}" ${x.id===pid?'selected':''}>${esc(x.client)}</option>`).join('')}</select>${`<label for="km" style="margin:0">Bulan</label><select id="km" style="width:auto">${Object.entries(MNL).map(([k,v])=>`<option value="${k}" ${k===km?'selected':''}>${v}</option>`).join('')}</select>`}</div>
+ <div class="row" style="margin-bottom:14px"><label for="kp" style="margin:0">Klien</label><select id="kp" style="width:auto">${ps.map(x=>`<option value="${x.id}" ${x.id===pid?'selected':''}>${esc(x.client)}</option>`).join('')}</select>${`<label for="km" style="margin:0">Bulan</label><select id="km" style="width:auto">${mlist(km).map(([k,v])=>`<option value="${k}" ${k===km?'selected':''}>${v}</option>`).join('')}</select>`}</div>
  <div class="seg" role="group" aria-label="Langkah">${Object.entries(KT).map(([k,v])=>`<button data-kt="${k}" aria-pressed="${k===kt}">${v}</button>`).join('')}</div>
  ${({kalender:kCal,approval:kAppr})[kt](p,km,items)}`}
-function generate(){const ps=S.proj.filter(p=>p.ag==='NRT');const pid=window._kp||1;const p=P(pid);
+function generate(){const ps=S.proj.filter(p=>p.ag==='NRT');if(!ps.length)return noProj('Generate Content');const pid=ps.some(x=>x.id===window._kp)?window._kp:ps[0].id;window._kp=pid;const p=P(pid);
  return `<h1>Generate Content</h1>
  <div class="row" style="margin-bottom:14px"><label for="kp" style="margin:0">Klien</label><select id="kp" style="width:auto">${ps.map(x=>`<option value="${x.id}" ${x.id===pid?'selected':''}>${esc(x.client)}</option>`).join('')}</select></div>
  ${kStrat(p)}`}
 
 function kStrat(p){const s=S.strat[p.id];
- return `<div class="g2 calg"><div class="panel zone"><h2>Brief klien</h2><label for="sbr">Brand, produk, audiens, tujuan, konten lama yang berhasil</label><textarea id="sbr" rows="9">${esc(s?s.brief:BRIEF[p.id]||'')}</textarea><div id="serr"></div><div class="row" style="margin-top:10px"><button class="aib" id="sgen">${s?'Susun ulang dari brief (AI)':'Susun strategi &amp; pilar (AI)'}</button></div></div>
+ return `<div class="g2 calg"><div class="panel zone"><h2>Brief klien</h2><label for="sbr">Brand, produk, audiens, tujuan, konten lama yang berhasil</label><textarea id="sbr" rows="9">${esc(s?s.brief:'')}</textarea><div id="serr"></div><div class="row" style="margin-top:10px"><button class="aib" id="sgen">${s?'Susun ulang dari brief (AI)':'Susun strategi &amp; pilar (AI)'}</button></div></div>
  <div>${s?stratCard(s):'<div class="panel"><h2>Strategi</h2><p class="muted">Belum ada.</p></div>'}</div></div>`}
 function stratCard(s){const C=['#0071e3','#5856d6','#ff9500','#34c759','#ff2d55','#8e8e93'];
  return `<div class="panel fill"><div class="row" style="justify-content:space-between"><h2>Strategi</h2><span class="ai">${s.ok?'draf AI · disetujui tim':'draf AI · cek sebelum dipakai'}</span></div><dl class="kv"><dt>Audiens</dt><dd>${esc(s.aud)}</dd><dt>Tone</dt><dd>${esc(s.tone)}</dd></dl>
@@ -410,54 +384,39 @@ function kAppr(p,km,items){const cnt=k=>items.filter(x=>x.st===k).length;const n
 function klien(tok){const l=S.links.find(x=>x.tok===tok);const top='<p><a href="#nrt-konten">← Kembali ke tampilan tim</a></p>';
  if(!l||l.rev||l.exp<TODAY)return top+'<h1>Link tidak berlaku</h1><p>Link pratinjau ini sudah kedaluwarsa atau dicabut. Minta link baru ke tim Studio Narta.</p>';
  const p=P(l.p);const its=S.content.filter(c=>c.p===l.p&&c.date.startsWith(l.m)&&['review_klien','revisi','disetujui','terbit'].includes(c.st)).sort((a,b)=>a.date<b.date?-1:1);const w=its.filter(c=>c.st==='review_klien').length;
- return top+`<div class="cl"><p class="muted" style="margin:24px 0 4px">Studio Narta · pratinjau konten</p><h1>${esc(p.client)} · ${MNL[l.m]||l.m}</h1><p class="sample">${w?w+' konten menunggu persetujuan Anda.':'Tidak ada konten yang menunggu persetujuan.'}</p>
+ return top+`<div class="cl"><p class="muted" style="margin:24px 0 4px">Studio Narta · pratinjau konten</p><h1>${esc(p.client)} · ${mnl(l.m)}</h1><p class="sample">${w?w+' konten menunggu persetujuan Anda.':'Tidak ada konten yang menunggu persetujuan.'}</p>
  ${its.map(c=>`<div class="panel" id="k${c.id}"><div class="row" style="justify-content:space-between"><h2 style="margin:0">${fmt(c.date)} · ${esc(c.pf)}</h2><span class="stt st-${c.st}">${CSTAT[c.st]}</span></div><p><b>${esc(c.idea)}</b></p>${c.hook&&isVid(c)?`<p><span class="muted">Pembuka video</span><br>${esc(c.hook)}</p>`:''}<pre class="cap">${esc(c.cap)}${c.tags?'\n\n'+esc(c.tags):''}</pre>
  ${c.st==='review_klien'?`<label for="kb${c.id}">Catatan revisi (isi jika minta revisi)</label><textarea id="kb${c.id}" rows="3" placeholder="Mis. ganti foto pembuka, caption terlalu panjang"></textarea><div id="ke${c.id}"></div><div class="row" style="margin-top:10px"><input id="kw${c.id}" placeholder="Nama Anda" style="width:auto;flex:1 1 160px" aria-label="Nama Anda"><button data-apv="${c.id}" data-tok="${tok}">Setujui</button><button class="gh" data-rvs="${c.id}" data-tok="${tok}">Minta revisi</button></div>`:''}</div>`).join('')||'<p class="muted">Belum ada konten yang dikirim untuk bulan ini.</p>'}</div>`}
 // Ringkasan revisi simulasi (di aplikasi asli: AI, lihat lib/ai.ts summarizeRevisions).
-function mkTodo(id){if(id===7)return['Cerahkan 3 detik pertama video (koreksi exposure atau ganti klip pembuka)','Tambahkan jam buka sore di caption dan teks layar','Ganti musik latar dengan yang lebih tenang'];
+function mkTodo(id){
  const b=S.fb.filter(f=>f.c===id&&f.k==='revisi').slice(-1)[0]?.body||'';return b.split(/[.;\n]+|,\s*|\s+dan\s+/).map(x=>x.trim()).filter(x=>x.length>3).map(x=>'Sesuaikan: '+x.charAt(0).toLowerCase()+x.slice(1))}
 
-function laporan(){const pid=window._rp||1;const p=P(pid);const r=S.reports[pid];
+function laporan(){if(!S.proj.length)return noProj('Laporan klien');const pid=S.proj.some(x=>x.id===window._rp)?window._rp:S.proj[0].id;window._rp=pid;const p=P(pid);const r=S.reports[pid];
  return `<h1>Draf laporan bulanan</h1>
- <div class="panel zone"><div class="row"><label for="rp" style="margin:0">Proyek</label><select id="rp" style="width:auto">${S.proj.map(x=>`<option value="${x.id}" ${x.id===pid?'selected':''}>${esc(x.client)} · ${esc(x.title)}</option>`).join('')}</select><span class="muted">Periode Desember 2026</span><button class="aib" id="rgen">Susun draf (AI)</button></div></div>
- ${r?`<div class="panel fill"><div class="row" style="justify-content:space-between"><h2>${esc(p.client)} · Desember 2026</h2><span class="ai">draf AI · sunting sebelum dikirim</span></div><label for="rbody">Isi laporan</label><textarea id="rbody" rows="16">${esc(r)}</textarea><div class="row" style="margin-top:10px"><button id="rcp">Salin teks</button></div></div>`:''}`}
-function mkReport(p){const ts=S.tasks.filter(t=>t.p===p.id);const dn=ts.filter(t=>t.st==='selesai'),op=ts.filter(t=>t.st!=='selesai');const cs=S.content.filter(c=>c.p===p.id&&c.date.startsWith('2026-12'));const pub=cs.filter(c=>c.st==='terbit');
- return `Laporan Desember 2026\n${p.client} · ${p.title}\n\nRingkasan\nBulan ini ${dn.length} pekerjaan selesai dan ${op.length} masih berjalan.${p.ag==='NRT'?` Dari ${cs.length} konten terjadwal, ${pub.length} sudah terbit.`:''}\n\nYang dikerjakan\n${dn.map(t=>'- '+t.t).join('\n')||'- (belum ada yang selesai)'}\n${p.ag==='NRT'?`\nKonten terbit\n${pub.map(c=>`- ${fmt(c.date)} ${c.pf}: ${c.idea}`).join('\n')||'-'}\n\nPerforma\n[isi data insight: reach, engagement, pengikut baru]\n`:''}\nKendala\n${op.filter(late).map(t=>'- '+t.t+' (mundur dari jadwal)').join('\n')||'- Tidak ada kendala berarti.'}\n\nRencana bulan depan\n${op.map(t=>'- '+t.t).join('\n')||'- Disepakati bersama klien.'}`}
+ <div class="panel zone"><div class="row"><label for="rp" style="margin:0">Proyek</label><select id="rp" style="width:auto">${S.proj.map(x=>`<option value="${x.id}" ${x.id===pid?'selected':''}>${esc(x.client)} · ${esc(x.title)}</option>`).join('')}</select><span class="muted">Periode ${mnl(TODAY.slice(0,7))}</span><button class="aib" id="rgen">Susun draf (AI)</button></div></div>
+ ${r?`<div class="panel fill"><div class="row" style="justify-content:space-between"><h2>${esc(p.client)} · ${mnl(TODAY.slice(0,7))}</h2><span class="ai">draf AI · sunting sebelum dikirim</span></div><label for="rbody">Isi laporan</label><textarea id="rbody" rows="16">${esc(r)}</textarea><div class="row" style="margin-top:10px"><button id="rcp">Salin teks</button></div></div>`:''}`}
+function mkReport(p){const ts=S.tasks.filter(t=>t.p===p.id);const dn=ts.filter(t=>t.st==='selesai'),op=ts.filter(t=>t.st!=='selesai');const cs=S.content.filter(c=>c.p===p.id&&c.date.startsWith(TODAY.slice(0,7)));const pub=cs.filter(c=>c.st==='terbit');
+ return `Laporan ${mnl(TODAY.slice(0,7))}\n${p.client} · ${p.title}\n\nRingkasan\nBulan ini ${dn.length} pekerjaan selesai dan ${op.length} masih berjalan.${p.ag==='NRT'?` Dari ${cs.length} konten terjadwal, ${pub.length} sudah terbit.`:''}\n\nYang dikerjakan\n${dn.map(t=>'- '+t.t).join('\n')||'- (belum ada yang selesai)'}\n${p.ag==='NRT'?`\nKonten terbit\n${pub.map(c=>`- ${fmt(c.date)} ${c.pf}: ${c.idea}`).join('\n')||'-'}\n\nPerforma\n[isi data insight: reach, engagement, pengikut baru]\n`:''}\nKendala\n${op.filter(late).map(t=>'- '+t.t+' (mundur dari jadwal)').join('\n')||'- Tidak ada kendala berarti.'}\n\nRencana bulan depan\n${op.map(t=>'- '+t.t).join('\n')||'- Disepakati bersama klien.'}`}
 
 const BQP=['Ide konten bulan depan','Referensi visual','Angle kampanye','Hook pembuka reels'];
-function brainAI(p,q){const st=S.strat[p.id];const kopi=p.id===1,pat=p.id===2;const Q=q.toLowerCase();
+function brainAI(p,q){const st=S.strat[p.id];const Q=q.toLowerCase();
  const mode=/referensi|visual|moodboard|gaya|warna|foto/.test(Q)?'ref':/kampanye|campaign|angle|tema/.test(Q)?'camp':/hook|pembuka|judul|headline/.test(Q)?'hook':'ide';
  const B={
-  ide:kopi?[['Seri "Sore di Arunika"','Reels 15 detik tiap Kamis: suasana kedai jam 15.00-18.00, untuk dorong kunjungan sore.'],['Barista menjawab komentar','Pilih satu pertanyaan pelanggan, jawab sambil menyeduh.'],['Menu musim hujan dalam 3 slide','Carousel: rasa, cara pesan, jam tersedia.'],['Hitung mundur cabang kedua','Story mingguan menuju Februari: proses, lokasi, kru baru.'],['Repost pelanggan bertema','Ajak pelanggan unggah foto dengan satu tema per bulan.']]
-   :pat?[['Satu menu, satu cerita','Feed per menu baru: asal ide dan bahan utamanya.'],['Proses dari adonan ke etalase','Reels time-lapse 20 detik di dapur.'],['Panduan pilih kue ulang tahun','Carousel: ukuran, porsi, waktu pre-order.'],['Sebelum dan sesudah branding','Perbandingan logo dan kemasan lama vs baru.'],['Pesanan minggu ini','Story rutin berisi kue pre-order (dengan izin pemesan).']]
-   :[['Perkenalan tim',`Siapa di balik ${p.client}, satu orang per post.`],['Proses kerja','Behind the scene dari awal sampai hasil jadi.'],['Pertanyaan yang sering masuk','Jawab satu pertanyaan klien per post.'],['Hasil kerja terbaik','Satu proyek, satu cerita singkat.'],['Promo terbatas','Penawaran dengan tenggat jelas.']],
-  ref:kopi?[['Foto cahaya sore','Matahari rendah dari jendela, bayangan panjang, tone hangat oranye-cokelat.'],['Flat lay meja kayu','Kopi, buku, laptop: kesan tempat nugas yang nyaman.'],['Close-up tekstur','Crema, es mencair, uap: detail yang terasa di layar kecil.'],['Palet','Cokelat kopi, krem susu, hijau daun sebagai aksen.']]
-   :pat?[['Latar polos terang','Putih tulang atau pastel, satu kue per frame, banyak ruang kosong.'],['Makro tekstur','Lapisan, remah, kilau glaze dari dekat.'],['Tangan dan proses','Piping, menabur, memotong: memberi rasa buatan tangan.'],['Palet','Krem, merah muda pudar, emas tipis sesuai branding baru.']]
-   :[['Dokumentasi apa adanya','Foto proses tanpa pose, cahaya alami.'],['Grid rapi','Tiga warna utama dipakai konsisten di feed.'],['Detail produk','Close-up bahan dan hasil akhir.'],['Palet','Ambil dari logo klien, tambah satu warna netral.']],
-  camp:kopi?[['"Sore Itu Milik Kamu"','Kampanye 4 minggu jam sore: diskon kecil 15.00-18.00 dan konten suasana.'],['"Rumah Kedua"','Menuju cabang kedua: cerita pelanggan setia dan ajakan menebak lokasi.'],['"Seduh Bareng Barista"','Kelas seduh kecil di kedai, direkam jadi konten.']]
-   :pat?[['"Rasa Baru, Wajah Baru"','Peluncuran branding dan 20 menu dalam satu narasi.'],['"Pre-order Tanpa Drama"','Edukasi cara pesan kue ulang tahun, dorong pre-order.'],['"Dari Dapur Lumen"','Seri behind the scene untuk membangun kepercayaan.']]
-   :[[`"Kenali ${p.client}"`,'Perkenalan nilai dan layanan selama 2 minggu.'],['"Cerita Klien"','Testimoni dan hasil kerja.'],['"Musim Ini"','Tema musiman dengan penawaran terbatas.']],
-  hook:kopi?[['"Jam 3 sore, kedai ini berubah."','Buka dengan pintu terbuka dan cahaya masuk.'],['"Kopi ini cuma ada kalau hujan."','Langsung ke shot hujan di kaca.'],['"Tebak berapa gelas kami seduh hari ini?"','Ajak komentar sejak detik pertama.']]
-   :pat?[['"20 kue baru. Mana yang kamu pilih?"','Grid cepat semua menu dalam 3 detik.'],['"Kue ini butuh 2 hari dibuat."','Mulai dari adonan, akhiri potongan pertama.'],['"Logo lama kami pensiun hari ini."','Transisi logo lama ke baru.']]
-   :[['"Yang tidak terlihat dari hasil akhir kami."','Mulai dari proses yang berantakan.'],['"3 kesalahan yang sering kami lihat."','Format daftar cepat.'],['"Sebelum dan sesudah."','Potongan tajam di detik pertama.']]};
+  ide:[['Perkenalan tim',`Siapa di balik ${p.client}, satu orang per post.`],['Proses kerja','Behind the scene dari awal sampai hasil jadi.'],['Pertanyaan yang sering masuk','Jawab satu pertanyaan klien per post.'],['Hasil kerja terbaik','Satu proyek, satu cerita singkat.'],['Promo terbatas','Penawaran dengan tenggat jelas.']],
+  ref:[['Dokumentasi apa adanya','Foto proses tanpa pose, cahaya alami.'],['Grid rapi','Tiga warna utama dipakai konsisten di feed.'],['Detail produk','Close-up bahan dan hasil akhir.'],['Palet','Ambil dari logo klien, tambah satu warna netral.']],
+  camp:[[`"Kenali ${p.client}"`,'Perkenalan nilai dan layanan selama 2 minggu.'],['"Cerita Klien"','Testimoni dan hasil kerja.'],['"Musim Ini"','Tema musiman dengan penawaran terbatas.']],
+  hook:[['"Yang tidak terlihat dari hasil akhir kami."','Mulai dari proses yang berantakan.'],['"3 kesalahan yang sering kami lihat."','Format daftar cepat.'],['"Sebelum dan sesudah."','Potongan tajam di detik pertama.']]};
  let items=B[mode];if(mode==='ide'&&st?.pil?.length)items=items.map((x,i)=>[x[0],x[1]+` Pilar: ${st.pil[i%st.pil.length].n}.`]);
  const T={ide:'Ide konten',ref:'Arah referensi visual',camp:'Angle kampanye',hook:'Hook pembuka'}[mode];
  return{r:'a',t:`${T} untuk ${p.client}`,items:items.map(([h,d])=>({h,d}))}}
 const pp=(p,pf,f,d,t,v,rc,l,c,sv,sh)=>({p,pf,f,d,t,v,r:rc,l,c,s:sv,sh});
-// Data contoh fiktif; di aplikasi sungguhan diambil dari insight Instagram dan TikTok.
-const PERF=[
- pp(1,'Instagram','Feed','2026-11-03','Rekomendasi kopi untuk nugas',2140,1650,188,14,61,22),pp(1,'Instagram','Feed','2026-11-07','Beda V60 dan Kalita',2480,1910,203,17,96,31),pp(1,'Instagram','Feed','2026-11-12','Menu baru: kopi pandan',1980,1520,171,22,38,12),pp(1,'Instagram','Feed','2026-11-18','Jam buka dan lokasi',1320,1010,97,6,18,9),pp(1,'Instagram','Feed','2026-11-26','Promo gajian',2210,1740,214,31,52,19),
- pp(1,'Instagram','Reels','2026-11-05','Proses seduh latte art',7420,5380,412,38,87,64),pp(1,'Instagram','Reels','2026-11-14','Tur kedai jam 5 sore',5260,3910,305,27,52,41),pp(1,'Instagram','Reels','2026-11-21','Roasting batch November',8960,6240,503,52,121,98),pp(1,'Instagram','Reels','2026-11-28','Es kopi susu 3 bahan',6180,4470,348,29,74,55),
- pp(1,'Instagram','Story','2026-11-10','Polling rasa favorit',612,498,14,21,0,6),pp(1,'Instagram','Story','2026-11-24','Countdown promo',534,441,9,7,0,4),
- pp(1,'TikTok','Video','2026-11-04','Proses seduh latte art',12480,9870,612,41,58,73),pp(1,'TikTok','Video','2026-11-11','POV barista jam sibuk',48210,36540,2870,312,460,905),pp(1,'TikTok','Video','2026-11-19','Roasting batch November',9320,7360,438,29,44,61),pp(1,'TikTok','Video','2026-11-27','Es kopi susu 3 bahan',15640,12090,701,55,83,142),
- pp(1,'Instagram','Feed','2026-12-02','Kopi gula aren versi hujan',2380,1840,221,19,64,28),pp(1,'Instagram','Reels','2026-12-04','Barista menyiapkan V60 pagi',6840,4960,389,33,79,58),pp(1,'Instagram','Feed','2026-12-06','Beda arabika & robusta dalam 3 slide',2910,2260,267,24,138,47),pp(1,'Instagram','Story','2026-12-09','Polling menu baru',586,471,11,18,0,5),
- pp(1,'TikTok','Video','2026-12-03','Barista menyiapkan V60 pagi',11230,8870,529,36,51,66),pp(1,'TikTok','Video','2026-12-07','Slow-mo es kopi susu',18970,14820,982,74,127,196),pp(1,'TikTok','Video','2026-12-10','Tur kedai jam 5 sore',7640,6020,351,22,39,48),
- pp(2,'Instagram','Feed','2026-11-06','Teaser menu baru',1740,1330,156,12,41,17),pp(2,'Instagram','Feed','2026-11-13','Behind the scene dapur',1520,1180,131,9,28,11),pp(2,'Instagram','Reels','2026-11-20','Proses lapis kue coklat',4380,3250,297,24,66,39),pp(2,'TikTok','Video','2026-11-25','Proses lapis kue coklat',6720,5260,318,21,37,54)];
-const PFS=['Instagram','TikTok'],PFC={Instagram:'#ff2d55',TikTok:'var(--ink)'},PMON={'2026-12':'Desember 2026','2026-11':'November 2026',all:'Semua bulan'};
+// Data performa diisi dari insight Instagram dan TikTok (belum terhubung, kosong).
+const PERF=[];
+const PFS=['Instagram','TikTok'],PFC={Instagram:'#ff2d55',TikTok:'var(--ink)'},PMON={[TODAY.slice(0,7)]:mnl(TODAY.slice(0,7)),all:'Semua bulan'};
 const eng=x=>x.l+x.c+x.s+x.sh,fn=n=>Math.round(n).toLocaleString('id-ID'),fp=v=>(v*100).toFixed(1).replace('.',',')+'%';
 const psum=a=>({n:a.length,v:a.reduce((t,x)=>t+x.v,0),r:a.reduce((t,x)=>t+x.r,0),e:a.reduce((t,x)=>t+eng(x),0)});
 const ler=x=>x.r?(x.e??eng(x))/x.r:0;
-function performa(){const nrt=S.proj.filter(p=>p.ag==='NRT');const pc=window._pc||0,pm=window._pm||'2026-12',pf=window._pf||'',ps=window._ps||'v';
+function performa(){const nrt=S.proj.filter(p=>p.ag==='NRT');const pc=window._pc||0,pm=window._pm||TODAY.slice(0,7),pf=window._pf||'',ps=window._ps||'v';
  const base=PERF.filter(x=>(!pc||x.p===pc)&&(pm==='all'||x.d.startsWith(pm)));const L=base.filter(x=>!pf||x.pf===pf);const T=psum(L);
  const kp=(v,l,sb)=>`<div class="pk"><b>${v}</b><span class="lb">${l}</span><span class="sb">${sb}</span></div>`;
  const avg=v=>T.n?`rata-rata ${fn(v/T.n)} per konten`:'';
@@ -476,26 +435,19 @@ function performa(){const nrt=S.proj.filter(p=>p.ag==='NRT');const pc=window._pc
 const STG=['Pembelian barang','Render 3D','RAB'];
 const SST={belum:'Belum mulai',dikerjakan:'Dikerjakan',review_klien:'Review klien',selesai:'Selesai'};
 function stages(p){if(S.stg[p.id])return S.stg[p.id];const days=Math.max(STG.length,Math.round((new Date(p.due)-new Date(TODAY))/864e5));
- const a=STG.map((n,i)=>({n,st:'belum',u:i===1?'u5':'u4',due:addD(TODAY,Math.round((i+1)*days/STG.length))}));
- if(p.id===3){a[0].st='dikerjakan';a[0].due='2026-12-09'}
+ const a=STG.map((n,i)=>({n,st:'belum',u:(USERS.find(u=>u.a==='WPB')||USERS[0]).id,due:addD(TODAY,Math.round((i+1)*days/STG.length))}));
  return S.stg[p.id]=a}
 const SK=['konsep','render','rab'];
-const kopiP=p=>p.id===4,parkP=p=>p.id===3;
 const AIS={
  konsep:{h:'Kebutuhan barang',b:'Susun daftar pembelian',t:'Daftar pembelian barang',chk:true,
-  pre:p=>parkP(p)?'Wahana, lantai karet, pasir bermain, pagar, lampu taman, dan bibit vegetasi untuk area bermain anak.':kopiP(p)?'Material struktur dan finishing, kusen, instalasi listrik dan air, serta furnitur bar dan ruang duduk.':p.scope||p.title,
-  gen:p=>(parkP(p)?['Wahana bermain (per zona)','Lantai karet EPDM','Pasir bermain','Pagar dan gerbang','Lampu taman','Bibit pohon dan rumput','Bangku orang tua','Papan informasi dan rambu keselamatan']
-   :kopiP(p)?['Bata ekspos','Baja profil dan rangka atap','Kusen dan kaca jendela','Lantai dan keramik','Kayu jati untuk meja dan rak','Instalasi listrik dan lampu 2700K','Perpipaan dan sanitair','Mesin kopi dan peralatan bar']
-   :['Material utama','Material finishing','Perlengkapan instalasi']).map(h=>[h,''])},
+  pre:p=>p.scope||p.title,
+  gen:p=>['Material utama','Material finishing','Perlengkapan instalasi'].map(h=>[h,''])},
  render:{h:'Suasana yang diinginkan',b:'Buat brief render',t:'Brief render',
-  pre:p=>parkP(p)?'Ceria tapi tidak norak, warna alami, terlihat aman untuk balita.':kopiP(p)?'Hangat, industrial, terasa ramai di sore hari.':'',
-  gen:p=>parkP(p)?[['Mata burung','Seluruh site dan zonasi, sore hari, bayangan pohon terlihat.'],['Gerbang utama','Eye level dari jalan, pengunjung datang.'],['Zona balita','Setinggi mata anak (±1 m), lantai karet, orang tua di tepi.'],['Lereng seluncur','Sudut rendah, anak meluncur.'],['Malam','Lampu taman menyala.'],['Material dan warna','Kayu, rumput, karet warna tanah; aksen kuning dan hijau daun.']]
-   :kopiP(p)?[['Fasad sore','Eye level dari seberang jalan, lampu dalam menyala.'],['Bar lantai 1','Barista dan antrean, cahaya hangat.'],['Lantai 2 ke arah rel','Kereta lewat di jendela besar.'],['Void tengah','Dari lantai 2 melihat ke bawah.'],['Material dan warna','Bata ekspos, baja hitam, kayu jati, lampu 2700K.']]
-   :[['Eksterior','Eye level, siang hari.'],['Interior utama','Sudut lebar, cahaya alami.']]},
+  pre:p=>'',
+  gen:p=>[['Eksterior','Eye level, siang hari.'],['Interior utama','Sudut lebar, cahaya alami.']]},
  rab:{h:'Lingkup pekerjaan',b:'Susun struktur RAB',t:'Struktur RAB (tanpa harga)',
   pre:p=>p.scope||p.title,
-  gen:p=>(parkP(p)?[['Pekerjaan persiapan','ls'],['Galian dan urugan','m³'],['Drainase','m'],['Lantai karet EPDM','m²'],['Pasir bermain','m³'],['Wahana','unit'],['Pagar dan gerbang','m'],['Pencahayaan taman','titik'],['Vegetasi dan rumput','m²']]
-   :[['Pembongkaran','ls'],['Pondasi','m³'],['Struktur beton','m³'],['Dinding bata','m²'],['Atap','m²'],['Lantai','m²'],['Kusen pintu dan jendela','unit'],['Instalasi listrik','titik'],['Instalasi air','titik'],['Finishing interior','m²']]).map(([h,u])=>[h,'Satuan '+u+' · volume dan harga diisi tim'])}};
+  gen:p=>[['Pembongkaran','ls'],['Pondasi','m³'],['Struktur beton','m³'],['Dinding bata','m²'],['Atap','m²'],['Lantai','m²'],['Kusen pintu dan jendela','unit'],['Instalasi listrik','titik'],['Instalasi air','titik'],['Finishing interior','m²']].map(([h,u])=>[h,'Satuan '+u+' · volume dan harga diisi tim'])}};
 function stagePage(k){const i=SK.indexOf(k);const A=AIS[k];const ps=S.proj.filter(p=>p.ag==='WPB'&&p.st!=='batal');const pid=ps.some(p=>p.id===window._tp)?window._tp:ps[0]?.id;const p=P(pid);
  if(!p)return `<h1>${STG[i]}</h1><div class="panel"><p class="muted">Belum ada proyek.</p></div>`;
  const a=stages(p);const x=a[i];const lt=x.st!=='selesai'&&x.due<TODAY;
@@ -542,14 +494,13 @@ document.addEventListener('click',e=>{
  if(d.open){e.preventDefault();return go('proyek',+d.open)}
  if(t.matches('tr.click'))return go('proyek',+d.p);
  if(t.id==='back'){e.preventDefault();return go('proyek')}
- if(d.chat){$('#raw').value=CHATS[d.chat];$('#raw').dataset.k=d.chat;return}
  if(t.id==='ext'){const raw=$('#raw').value.trim();if(raw.length<20){$('#brief').innerHTML='<div class="err">Tempel isi chat dulu (minimal 20 karakter).</div>';return}
-  const k=$('#raw').dataset.k;const b=k&&CHATS[k]===raw?EXTRACT[k]:heur(raw);return fakeAI(t,1300,()=>{sel=b;$('#brief').innerHTML=briefCard(b)})}
+  const b=heur(raw);return fakeAI(t,1300,()=>{sel=b;$('#brief').innerHTML=briefCard(b)})}
  if(t.id==='cp'){const txt='Halo, terima kasih infonya. Supaya kami bisa siapkan penawaran, boleh dibantu jawab:\n'+sel.miss.map((m,i)=>`${i+1}. ${m}`).join('\n');navigator.clipboard?.writeText(txt).then(()=>toast('Pertanyaan disalin, siap ditempel di WhatsApp')).catch(()=>toast('Browser menolak salin; pilih teks manual'));return}
  if(t.id==='mkp'){const b=sel;const id=S.next.pid++;S.proj.push({id,ag:b.ag,client:b.client,title:b.svc,kind:b.ag==='NRT'?'retainer':'proyek',st:'menunggu_dp',dp:false,due:addD(TODAY,45),scope:b.sum});S.leads.push({id:S.next.lid++,ag:b.ag,client:b.client,svc:b.svc,st:'deal',date:TODAY,ai:true});save();toast('Proyek dibuat');return go('proyek',id)}
  if(d.f!==undefined){window._f=d.f;return render()}
  if(t.id==='plan'){const p=P(sel);p.scope=$('#psc').value.trim();if(p.scope.length<20){$('#perr').innerHTML='<div class="err">Isi scope dulu (minimal 20 karakter) agar AI punya bahan.</div>';return}
-  return fakeAI(t,1400,()=>{const us=USERS.filter(u=>u.a===p.ag);STEPS[p.ag].forEach(([x,o],i)=>S.tasks.push({id:S.next.tid++,p:p.id,t:x,u:us[i%us.length].id,due:addD(TODAY,o),st:'todo',ai:true}));save();render();toast(STEPS[p.ag].length+' tugas draf ditambahkan. Hapus yang tidak perlu.')})}
+  return fakeAI(t,1400,()=>{const us=(USERS.filter(u=>u.a===p.ag).concat(USERS.filter(u=>u.a==='ALL')));STEPS[p.ag].forEach(([x,o],i)=>S.tasks.push({id:S.next.tid++,p:p.id,t:x,u:us[i%us.length].id,due:addD(TODAY,o),st:'todo',ai:true}));save();render();toast(STEPS[p.ag].length+' tugas draf ditambahkan. Hapus yang tidak perlu.')})}
  if(d.del){S.tasks=S.tasks.filter(x=>x.id!==+d.del);save();return render()}
  if(d.c){window._ci=+d.c;return render()}
  if(t.id==='csv'){const c=S.content.find(x=>x.id===window._ci);c.cap=$('#cap').value;c.st=$('#cst').value;if(c.pkg){c.tags=$('#ctag').value.trim();c.cta=$('#ccta').value.trim();if($('#chook')){c.hook=$('#chook').value.trim();c.scr=$('#cscr').value}c.shots=$('#cshot').value.split('\n').map(x=>x.trim()).filter(Boolean)}save();render();return toast('Konten disimpan')}
@@ -557,31 +508,32 @@ document.addEventListener('click',e=>{
  if(d.goc){e.preventDefault();window._kt='kalender';window._ci=+d.goc;return render()}
  if(d.alt!==undefined){const c=S.content.find(x=>x.id===window._ci);$('#cap').value=c.alts[+d.alt];return toast('Caption diganti. Tekan Simpan untuk menyimpan.')}
  if(t.id==='cpkg'){const c=S.content.find(x=>x.id===window._ci);return fakeAI(t,1300,()=>{Object.assign(c,mkPkg(c,P(c.p)));if(!c.cap)c.cap=c.alts[0];save();render();toast('Paket konten ditambahkan. Pilih caption dan sunting sebelum dikirim.')})}
- if(t.id==='sgen'){const p=P(window._kp||1);const br=$('#sbr').value.trim();if(br.length<30){$('#serr').innerHTML='<div class="err">Isi brief klien dulu (minimal 30 karakter): brand, produk, audiens, tujuan.</div>';return}
+ if(t.id==='sgen'){const p=P(window._kp);const br=$('#sbr').value.trim();if(br.length<30){$('#serr').innerHTML='<div class="err">Isi brief klien dulu (minimal 30 karakter): brand, produk, audiens, tujuan.</div>';return}
   return fakeAI(t,1500,()=>{S.strat[p.id]=mkStrat(p,br);save();render();toast('Draf strategi dibuat. Periksa pilar dan porsinya.')})}
- if(t.id==='sok'){S.strat[window._kp||1].ok=true;save();render();return toast('Strategi disetujui. Kalender berikutnya mengikuti pilar ini.')}
- if(t.id==='asub'){const pid=window._kp||1,km=window._km||'2026-12';let n=0;S.content.filter(c=>c.p===pid&&c.date.startsWith(km)&&['draf','revisi'].includes(c.st)).forEach(c=>{c.st='review_klien';c.todo=null;n++});save();render();return toast(n+' konten dikirim ke review klien')}
- if(t.id==='alink'){const tok=Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-4);S.links.unshift({tok,p:window._kp||1,m:window._km||'2026-12',exp:addD(TODAY,14),rev:false});save();render();return toast('Link pratinjau dibuat, berlaku 14 hari')}
+ if(t.id==='sok'){S.strat[window._kp].ok=true;save();render();return toast('Strategi disetujui. Kalender berikutnya mengikuti pilar ini.')}
+ if(t.id==='asub'){const pid=window._kp,km=window._km||TODAY.slice(0,7);let n=0;S.content.filter(c=>c.p===pid&&c.date.startsWith(km)&&['draf','revisi'].includes(c.st)).forEach(c=>{c.st='review_klien';c.todo=null;n++});save();render();return toast(n+' konten dikirim ke review klien')}
+ if(t.id==='alink'){const tok=Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-4);S.links.unshift({tok,p:window._kp,m:window._km||TODAY.slice(0,7),exp:addD(TODAY,14),rev:false});save();render();return toast('Link pratinjau dibuat, berlaku 14 hari')}
  if(d.lcp){navigator.clipboard?.writeText(location.href.split('#')[0]+'#klien-'+d.lcp).then(()=>toast('Link disalin, siap dikirim ke klien')).catch(()=>toast('Browser menolak salin'));return}
  if(d.lrv){S.links.find(l=>l.tok===d.lrv).rev=true;save();render();return toast('Link dicabut')}
- if(t.id==='asum'){const pid=window._kp||1,km=window._km||'2026-12';return fakeAI(t,1400,()=>{const rv=S.content.filter(c=>c.p===pid&&c.date.startsWith(km)&&c.st==='revisi');rv.forEach(c=>c.todo=mkTodo(c.id));save();render();toast('Daftar perbaikan dibuat untuk '+rv.length+' konten. Cek sebelum dikerjakan.')})}
+ if(t.id==='asum'){const pid=window._kp,km=window._km||TODAY.slice(0,7);return fakeAI(t,1400,()=>{const rv=S.content.filter(c=>c.p===pid&&c.date.startsWith(km)&&c.st==='revisi');rv.forEach(c=>c.todo=mkTodo(c.id));save();render();toast('Daftar perbaikan dibuat untuk '+rv.length+' konten. Cek sebelum dikerjakan.')})}
  if(d.apv||d.rvs){const id=+(d.apv||d.rvs);const c=S.content.find(x=>x.id===id);const l=S.links.find(x=>x.tok===d.tok);if(!l||l.rev||!c||c.st!=='review_klien'){toast('Link tidak berlaku atau konten sudah diputuskan');return render()}
   const body=$('#kb'+id).value.trim(),who=$('#kw'+id).value.trim();if(d.rvs&&body.length<3){$('#ke'+id).innerHTML='<div class="err">Tulis catatan revisinya.</div>';return}
   S.fb.push({c:id,k:d.apv?'setuju':'revisi',who,body,at:TODAY});c.st=d.apv?'disetujui':'revisi';save();render();return toast(d.apv?'Terima kasih, konten disetujui.':'Catatan revisi terkirim ke tim.')}
- if(t.id==='kgen'){return fakeAI(t,1600,()=>{const ideas=[['Feed','Teaser','Sesuatu sedang diseduh di tempat baru'],['Reels','Behind the scene','Renovasi cabang kedua minggu 1'],['Story','Interaksi','Tebak lokasi cabang baru'],['Feed','Produk','Menu andalan yang akan ada di cabang baru'],['Reels','Tim','Kenalan dengan barista cabang baru'],['Feed','Edukasi','Kenapa kami pilih biji lokal'],['Reels','Behind the scene','Uji coba mesin espresso baru'],['Story','Promo','Hitung mundur pembukaan'],['Feed','Komunitas','Cerita pelanggan pertama kami'],['Reels','Produk','Signature drink edisi pembukaan'],['Feed','Info','Alamat & jam buka cabang kedua'],['Story','Promo','Voucher pembukaan untuk pengikut']];
-  const pid=+$('#kp').value;ideas.forEach((x,i)=>S.content.push({id:S.next.cid++,p:pid,date:'2027-01-'+String(2+i*2.5|0).padStart(2,'0'),pf:'Instagram '+x[0],pil:x[1],idea:x[2],st:'draf',ai:true,cap:x[2]+'. Nantikan kabar selanjutnya, sampai jumpa di cabang kedua!'}));window._km='2027-01';window._ci=null;save();render();toast('12 draf konten Januari dibuat. Review sebelum dikirim ke klien.')})}
+ if(t.id==='kgen'){return fakeAI(t,1600,()=>{const ideas=[['Feed','Produk','Produk atau layanan unggulan'],['Reels','Behind the scene','Proses kerja dari awal sampai jadi'],['Story','Interaksi','Polling atau pertanyaan untuk pengikut'],['Feed','Edukasi','Tips singkat dari tim'],['Reels','Tim','Perkenalan satu anggota tim'],['Feed','Komunitas','Cerita pelanggan'],['Reels','Produk','Detail produk dari dekat'],['Story','Promo','Penawaran terbatas'],['Feed','Edukasi','Pertanyaan yang sering masuk'],['Reels','Behind the scene','Satu hari di studio'],['Feed','Info','Jam layanan dan cara menghubungi'],['Story','Promo','Pengumuman untuk pengikut']];
+  const pid=+$('#kp').value;const nm0=(window._km||TODAY.slice(0,7)).split('-').map(Number);const nx=new Date(nm0[0],nm0[1],1);const nk=nx.getFullYear()+'-'+String(nx.getMonth()+1).padStart(2,'0');ideas.forEach((x,i)=>S.content.push({id:S.next.cid++,p:pid,date:nk+'-'+String(2+i*2.5|0).padStart(2,'0'),pf:'Instagram '+x[0],pil:x[1],idea:x[2],st:'draf',ai:true,cap:x[2]+'. Sesuaikan caption ini sebelum dikirim ke klien.'}));window._km=nk;window._ci=null;save();render();toast('12 draf konten bulan depan dibuat. Review sebelum dikirim ke klien.')})}
  if(t.id==='rgen'){const p=P(+$('#rp').value);return fakeAI(t,1500,()=>{S.reports[p.id]=mkReport(p);save();render()})}
  if(t.id==='rcp'){navigator.clipboard?.writeText($('#rbody').value).then(()=>toast('Laporan disalin')).catch(()=>toast('Browser menolak salin'));return}
- if(t.id==='reset'){S=seed();save();sel=null;render();return toast('Data contoh dikembalikan')}
+ if(t.id==='reset'){if(!confirm('Hapus SEMUA data (proyek, tugas, lead, konten, anggota tim) di browser ini? Tidak bisa dibatalkan.'))return;S=seed();save();location.reload();return}
 });
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
  if(t.id==='usr'){S.user=t.value;save();return render()}
+ if(d.un){const u=USERS.find(x=>x.id===d.un),v=t.value.trim();if(u&&v){u.n=v;save();render()}return}
  if(d.done){const x=S.tasks.find(k=>k.id===+d.done);x.st=t.checked?'selesai':'todo';save();render();return t.checked&&toast('Tugas selesai')}
  if(d.asg){S.tasks.find(k=>k.id===+d.asg).u=t.value;save();return}
  if(d.lst){S.leads.find(l=>l.id===+d.lst).st=t.value;save();return}
  if(t.id==='pst'||t.id==='pdp'){const p=P(sel);const st=$('#pst').value,dp=$('#pdp').checked;if(st==='berjalan'&&!dp){$('#perr').innerHTML='<div class="err">DP belum diterima. Tandai DP dulu, atau minta persetujuan pemilik untuk lanjut tanpa DP.</div>';$('#pst').value=p.st;return}p.st=st;p.dp=dp;save();nav();$('#perr').innerHTML='';return toast('Status disimpan')}
  if(t.id==='km'){window._km=t.value;window._ci=null;return render()}
- if(t.id==='arl'){const p=P(window._kp||1);p.rl=t.value===''?null:Math.max(0,Math.floor(+t.value));save();render();return toast(p.rl==null?'Batas revisi: belum ditentukan':'Batas revisi: '+p.rl+' per konten')}
+ if(t.id==='arl'){const p=P(window._kp);p.rl=t.value===''?null:Math.max(0,Math.floor(+t.value));save();render();return toast(p.rl==null?'Batas revisi: belum ditentukan':'Batas revisi: '+p.rl+' per konten')}
  if(t.id==='kp'){window._kp=+t.value;window._ci=null;return render()}
  if(t.id==='bp'){window._bp=+t.value;return render()}
  if(t.id==='tp'){window._tp=+t.value;render();$('#tp')?.focus();return}
@@ -594,6 +546,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
  if(f.id==='np'){const ag=$('#np-ag').value;const id=S.next.pid++;S.proj.push({id,ag,client:$('#np-c').value.trim(),title:$('#np-t').value.trim(),kind:'proyek',st:'draf',dp:false,due:addD(TODAY,30),scope:''});save();toast('Proyek dibuat');go('proyek',id)}
  if(f.id==='bf')return brainSend($('#bq').value);
  if(f.id==='nt'){S.tasks.push({id:S.next.tid++,p:sel,t:$('#nt-t').value.trim(),u:S.user,due:$('#nt-d').value||addD(TODAY,7),st:'todo'});save();render()}
+ if(f.id==='nu'){const n=$('#nu-n').value.trim();if(!n)return;USERS.push({id:'u'+(Math.max(0,...USERS.map(u=>+u.id.slice(1)))+1),n,a:$('#nu-a').value});save();render();return toast('Anggota ditambahkan')}
 });
 document.addEventListener('input',e=>{if(e.target.id!=='q')return;const q=e.target.value.trim().toLowerCase();document.querySelectorAll('.side a').forEach(a=>a.classList.toggle('hide',!!q&&!a.dataset.k.includes(q)));document.querySelectorAll('.side .sec').forEach(x=>x.style.display=q?'none':'')});
 document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('.app').classList.add('open');$('#q')?.focus()}
