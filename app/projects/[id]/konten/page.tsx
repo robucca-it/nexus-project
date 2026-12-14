@@ -4,13 +4,17 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
-import { CONTENT_STATUSES, isKey } from "@/lib/config";
+import { CONTENT_STATUSES, MAX_FILE_BYTES, isKey } from "@/lib/config";
 import { parseCaptionAlts, parsePillars, revisionCounts, revisionState } from "@/lib/content";
-import { todayWIB } from "@/lib/util";
+import { attachmentsFor, previewKind, type Attachment } from "@/lib/files";
+import { objectStore } from "@/lib/storage";
+import { fmtBytes, todayWIB } from "@/lib/util";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
 import { PageHeader } from "@/lib/ui/Page";
 import { Icon } from "@/lib/ui/Icon";
 import { Submit } from "@/lib/ui/Submit";
+import { FileUpload } from "@/lib/ui/FileUpload";
+import { deleteFile } from "@/app/files/actions";
 import {
   aiContentPackage, aiPlanContent, aiPlanStrategy, aiSummarizeRevisions, createReviewLink, deleteContent,
   revokeReviewLink, saveStrategy, submitForReview, updateContent,
@@ -27,6 +31,14 @@ type LinkRow = { id: number; token: string; expires_at: string; revoked: number;
 type Feedback = { content_id: number; kind: string; author: string | null; body: string | null; created_at: string };
 
 const isVideo = (platform: string) => /reels|tiktok/i.test(platform);
+
+/** Kotak kecil di depan nama lampiran: gambar tampil langsung (dimuat hanya saat butirnya dibuka), lainnya berlabel. */
+function Thumb({ f }: { f: Attachment }) {
+  const kind = previewKind(f.mime);
+  if (kind !== "image") return <span className="att-thumb" aria-hidden="true">{kind === "video" ? "Video" : "Berkas"}</span>;
+  // eslint-disable-next-line @next/next/no-img-element -- berkas di object storage lewat URL bertanda tangan; next/image tidak bisa mengambilnya
+  return <a href={`/files/${f.id}`} className="att-thumb"><img src={`/files/${f.id}`} alt="" loading="lazy" /></a>;
+}
 
 export default async function KontenPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
   const user = await requireUser();
@@ -48,6 +60,8 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
     .prepare("SELECT * FROM content_items WHERE project_id=? AND substr(publish_date,1,7)=? ORDER BY publish_date, id")
     .all(p.id, m) as Item[];
   const revs = revisionCounts(conn, items.map((i) => i.id));
+  const attachments = attachmentsFor(conn, p.id, items.map((i) => i.id));
+  const storageOn = objectStore() !== null;
   const feedback = items.length
     ? (conn
         .prepare(
@@ -143,11 +157,12 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
             const rs = revisionState(revs.get(c.id) ?? 0, p.revision_limit);
             const alts = parseCaptionAlts(c.caption_alts);
             const fb = feedback.filter((f) => f.content_id === c.id);
+            const att = attachments.get(c.id) ?? [];
             return (
               <details key={c.id} id={`c${c.id}`} className="item" open={openId === c.id}>
                 <summary>
                   <span className="d">{c.publish_date.slice(8)}</span>
-                  <span className="grow"><b>{c.idea}</b><span className="muted"> · {c.platform}{c.pillar ? ` · ${c.pillar}` : ""}</span></span>
+                  <span className="grow"><b>{c.idea}</b><span className="muted"> · {c.platform}{c.pillar ? ` · ${c.pillar}` : ""}{att.length > 0 ? ` · ${att.length} lampiran` : ""}</span></span>
                   {c.ai_generated || c.package_ai ? <span className="tag ai">AI</span> : null}
                   {rs.count > 0 && <span className={`tag${rs.over ? " over" : ""}`}>{rs.label}</span>}
                   <span className={`tag st-${c.status}`}>{isKey(CONTENT_STATUSES, c.status) ? CONTENT_STATUSES[c.status] : c.status}</span>
@@ -197,6 +212,27 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
                   </div>
                   <p className="muted">Paket AI mengisi variasi caption, hashtag, CTA, {isVideo(c.platform) ? "hook, naskah, " : ""}dan shot list. Simpan suntingan dulu sebelum menekannya.</p>
                 </form>
+                {(storageOn || att.length > 0) && (
+                  <div className="body att" id={`att${c.id}`}>
+                    <h3>Lampiran visual</h3>
+                    {att.length > 0 && (
+                      <ul className="att-list">
+                        {att.map((f) => (
+                          <li key={f.id}>
+                            <Thumb f={f} />
+                            <span className="att-n"><a href={`/files/${f.id}`}>{f.name}</a><span className="muted num">{fmtBytes(f.size_bytes)}</span></span>
+                            <form action={deleteFile}>
+                              <input type="hidden" name="id" value={f.id} /><input type="hidden" name="from" value="konten" />
+                              <Submit className="ib danger" aria-label={`Hapus lampiran: ${f.name}`} title="Hapus lampiran" confirmText={`Hapus lampiran "${f.name}"? Tindakan ini tidak bisa dibatalkan.`}><Icon name="trash" /></Submit>
+                            </form>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {storageOn && <FileUpload projectId={p.id} contentId={c.id} maxBytes={MAX_FILE_BYTES} latestId={att.at(-1)?.id ?? 0} label="Lampirkan visual"
+                      hint="Gambar atau video konten ini. Klien melihatnya di link pratinjau setelah konten dikirim ke review." />}
+                  </div>
+                )}
               </details>
             );
           })}

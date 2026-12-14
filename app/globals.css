@@ -482,3 +482,20 @@ label.cal-more { cursor: pointer; font-size: 12px; font-weight: 500; color: var(
   .msg { max-width: 94%; }
   .chat-form { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- Lampiran visual per butir konten ---------- */
+details.item .body.att { padding-top: 0; }
+.att h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.att-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.att-list li { display: grid; grid-template-columns: 64px minmax(0, 1fr) 34px; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.att-thumb { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 10px; overflow: hidden; background: var(--fill); color: var(--muted); font-size: 12px; font-weight: 500; }
+.att-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.att-n { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.att-n a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.att-n .num { font-size: 13px; }
+.att .upl { margin-bottom: 0; }
+@media (max-width: 860px) { .att-list li { grid-template-columns: 64px minmax(0, 1fr) 44px; } .att-list li button { width: 44px; min-height: 44px; } }
+/* Pratinjau klien: visual konten */
+.rv-media { display: flex; flex-direction: column; gap: 10px; margin: 10px 0 14px; }
+.rv-media img, .rv-media video { display: block; max-width: 100%; max-height: 80vh; border-radius: 12px; background: var(--fill); }
+.rv-media a { align-self: flex-start; }

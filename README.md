@@ -80,6 +80,15 @@ Yang perlu diketahui:
 - Unggahan yang gagal atau dibatalkan dibersihkan otomatis setelah sehari.
 - Backup database tidak memuat isi berkas proyek. Database yang dipulihkan dari backup lama bisa menunjuk berkas yang sudah dihapus.
 
+### Lampiran konten
+
+Di halaman **Alur konten** (Studio Narta), tiap butir konten punya bagian **Lampiran visual**: gambar atau video konten itu, diunggah dengan mesin Berkas yang sama (jadi baru tampil setelah penyimpanan diatur).
+
+- Lampiran adalah berkas proyek biasa yang ditautkan ke satu butir konten (`files.content_id`); ia juga tampil di panel Berkas proyek dengan tanda "lampiran konten".
+- Klien melihatnya di link pratinjau (`/review/[token]`) tanpa login: gambar dan video MP4/WebM tampil langsung, berkas lain sebagai tautan unduh. Jalur klien (`/review/[token]/berkas/[id]`) hanya membuka lampiran dari konten yang sedang tampil di link itu; link yang dicabut atau kedaluwarsa menutup semuanya, dan berkas proyek yang tidak dilampirkan ke konten tidak pernah terbuka lewat jalur ini.
+- Menghapus butir konten tidak menghapus berkasnya: berkas tetap ada di panel Berkas proyek tanpa tautan konten.
+- Gambar ditampilkan dalam ukuran aslinya (belum ada pembuatan thumbnail), jadi unggah versi yang wajar untuk ditinjau di HP.
+
 ## Backup database ke luar server
 
 Backup harian di server (`/var/backups/narta`, 14 salinan) ikut hilang bila Droplet rusak atau terhapus. Setelah `S3_*` diisi, app juga menyimpan satu salinan per hari (gzip) ke bucket yang sama, di awalan `backups/`, selama 30 hari. Tidak ada langkah tambahan di server.

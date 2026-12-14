@@ -16,8 +16,11 @@ export type ObjectStore = {
    * membuat objek baru (If-None-Match: *): URL yang sama tidak bisa menimpa objek yang sudah ada.
    */
   presignPut(key: string, o: { mime: string; filename: string }): Promise<PutTarget>;
-  /** URL unduh berumur pendek. Nama unduhan mengikuti Content-Disposition yang disimpan saat unggah. */
-  presignGet(key: string): Promise<string>;
+  /**
+   * URL unduh berumur pendek (bawaan beberapa menit). Nama unduhan mengikuti Content-Disposition yang
+   * disimpan saat unggah. `expiresSec` lebih panjang hanya untuk media yang diputar bertahap (video).
+   */
+  presignGet(key: string, expiresSec?: number): Promise<string>;
   /** Ukuran objek, atau null bila belum ada. */
   head(key: string): Promise<{ size: number } | null>;
   /** Hapus objek. Kunci yang sudah tidak ada dianggap berhasil (aman diulang). */
@@ -101,7 +104,7 @@ export function createStore(cfg: StoreConfig): ObjectStore {
       const headers = { "content-type": o.mime, "content-disposition": contentDisposition(o.filename), "if-none-match": "*" };
       return { url: await presign("PUT", key, PUT_EXPIRES_SEC, headers), headers };
     },
-    presignGet: (key) => presign("GET", key, GET_EXPIRES_SEC),
+    presignGet: (key, expiresSec = GET_EXPIRES_SEC) => presign("GET", key, Math.min(Math.max(1, Math.floor(expiresSec)), 3600)),
     async head(key) {
       const r = await call("HEAD", key);
       if (r.status === 404) return null;
