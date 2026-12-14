@@ -8,6 +8,7 @@
 //   GET  response_url                            -> keluaran model: images[0].url atau video.url
 //   PUT  cancel_url                              -> 200 dibatalkan sebelum jalan; 202 sedang jalan
 //   POST {api}/v1/models/pricing/estimate        -> { status, confidence, cost_subtotal: "0.080000000", items[] }
+//   GET  {api}/v1/models/pricing?endpoint_id=     -> { prices: [{ endpoint_id, unit_price, unit, currency }] }  (cadangan bila perkiraan belum didukung)
 // Header: `Authorization: Key <kunci>`. Kunci TIDAK pernah dikirim ke host media.
 
 /** Kegagalan yang tidak akan membaik bila diulang (ditolak penyedia, hasil tidak sah). Pesannya boleh ditampilkan. */
@@ -103,6 +104,24 @@ export function createFalProvider(cfg: FalConfig, fetchFn: typeof fetch = fetch)
     throw new MediaError(`Penyedia menolak permintaan (${what} ${r.status})${detail ? `: ${detail}` : "."}`);
   }
 
+  /**
+   * Harga daftar dari GET /v1/models/pricing untuk endpoint yang belum mendukung perkiraan. Gagal tertutup:
+   * hanya satuan "image" (dikali num_images, bawaan 1) dalam USD. Satuan lain (megapiksel, detik, GPU)
+   * tidak bisa dihitung dari masukan dengan pasti, jadi ditolak.
+   */
+  async function listPrice(endpoint: string, input: Record<string, unknown>): Promise<number> {
+    const r = await call(`${cfg.api}/v1/models/pricing?endpoint_id=${encodeURIComponent(endpoint)}`, { headers: auth });
+    if (!r.ok) await refuse(r, "harga");
+    const b = (await json(r)) as { prices?: { endpoint_id?: unknown; unit_price?: unknown; unit?: unknown; currency?: unknown }[] } | null;
+    const p = Array.isArray(b?.prices) ? b.prices.find((x) => x?.endpoint_id === endpoint) : undefined;
+    const unit = money(p?.unit_price);
+    const n = input.num_images ?? 1;
+    if (!p || p.currency !== "USD" || p.unit !== "image" || !(unit > 0) || !Number.isInteger(n) || (n as number) < 1 || (n as number) > 4) {
+      throw new MediaError("Harga permintaan ini tidak bisa dipastikan dari penyedia, jadi tidak dikirim.");
+    }
+    return unit * (n as number);
+  }
+
   return {
     async estimate(endpoint, input) {
       const r = await call(`${cfg.api}/v1/models/pricing/estimate`, {
@@ -111,7 +130,10 @@ export function createFalProvider(cfg: FalConfig, fetchFn: typeof fetch = fetch)
         body: JSON.stringify({ items: [{ endpoint_id: endpoint, input }] }),
       });
       if (!r.ok) await refuse(r, "harga");
-      const b = (await json(r)) as { currency?: unknown; status?: unknown; confidence?: unknown; cost_subtotal?: unknown; items?: { per_request?: { maximum?: unknown } | null }[] } | null;
+      const b = (await json(r)) as { currency?: unknown; status?: unknown; confidence?: unknown; cost_subtotal?: unknown; items?: { per_request?: { maximum?: unknown } | null; error?: { type?: unknown } | null }[] } | null;
+      // Sebagian endpoint (mis. fal-ai/nano-banana-2 per 2026-12-14) belum mendukung perkiraan:
+      // pakai harga daftar per gambar, hanya bila satuannya jelas.
+      if (b?.items?.[0]?.error?.type === "not_supported") return listPrice(endpoint, input);
       // Gagal tertutup: harga yang tidak lengkap atau tidak terbaca berarti permintaan tidak dikirim.
       const total = money(b?.cost_subtotal);
       const max = money(b?.items?.[0]?.per_request?.maximum);
