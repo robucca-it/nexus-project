@@ -91,6 +91,7 @@ export async function deleteProject(conn: DB, store: ObjectStore | null, project
       )
       .run(projectId);
     conn.prepare("UPDATE leads SET project_id=NULL WHERE project_id=?").run(projectId);
+    conn.prepare("DELETE FROM team_reads WHERE room=?").run(`p${projectId}`);
     conn.prepare("DELETE FROM projects WHERE id=?").run(projectId);
     return { ok: true, code: p.code };
   }).immediate();

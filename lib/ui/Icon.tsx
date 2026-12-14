@@ -29,6 +29,7 @@ const PATHS = {
   post: <><rect x="3.5" y="3.5" width="17" height="17" rx="4.5" /><circle cx="12" cy="12" r="3.8" /><path d="M16.8 7.2h.01" /></>,
   slides: <><rect x="3" y="4" width="18" height="12" rx="2.5" /><path d="M12 16v4M8.5 20h7" /></>,
   chat: <><path d="M20.5 11.6a8.4 8.4 0 0 1-12.3 7.5L3.5 20.5l1.4-4.5A8.4 8.4 0 1 1 20.5 11.6z" /><path d="M8.5 11.8h.01M12 11.8h.01M15.5 11.8h.01" /></>,
+  chats: <><path d="M15.5 9.5a6 6 0 0 1-8.8 5.3L3 16l1-3.2A6 6 0 1 1 15.5 9.5z" /><path d="M9.6 17.2a6 6 0 0 0 7.7 1.6L21 20l-1-3.2a6 6 0 0 0-2.6-8.3" /></>,
 } as const;
 
 export type IconName = keyof typeof PATHS;

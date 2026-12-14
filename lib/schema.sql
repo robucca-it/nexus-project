@@ -380,3 +380,24 @@ CREATE TABLE IF NOT EXISTS media_spend_carry (
   est_usd REAL NOT NULL,
   PRIMARY KEY (month, kind)
 );
+
+-- Chat tim. Ruang: 'all' (semua orang), 'NRT' / 'WPB' (satu divisi + super admin), 'project' (anggota
+-- divisi proyek itu). Ruang tidak disimpan sebagai baris sendiri: kuncinya diturunkan dari kolom ini.
+CREATE TABLE IF NOT EXISTS team_messages (
+  id INTEGER PRIMARY KEY,
+  scope TEXT NOT NULL CHECK (scope IN ('all','NRT','WPB','project')),
+  project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  body TEXT NOT NULL CHECK (length(body) BETWEEN 1 AND 4000),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  CHECK ((scope = 'project') = (project_id IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS team_messages_room ON team_messages(scope, project_id, id);
+
+-- Pesan terakhir yang sudah dibaca per orang per ruang (kunci ruang: 'all', 'NRT', 'WPB', 'p<id>').
+CREATE TABLE IF NOT EXISTS team_reads (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  room TEXT NOT NULL,
+  last_id INTEGER NOT NULL,
+  PRIMARY KEY (user_id, room)
+);
