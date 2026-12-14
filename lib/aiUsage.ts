@@ -1,0 +1,121 @@
+// Pemakaian dan pagu biaya AI. Sumbernya tabel ai_logs (satu baris per panggilan AI).
+// Biaya di sini PERKIRAAN: token yang tercatat dikali harga daftar per model. Tagihan resmi ada
+// di Claude Console; selisih kecil mungkin terjadi (mis. percobaan yang ditolak lalu dialihkan
+// ke model cadangan hanya tercatat untuk model yang akhirnya menjawab).
+// Tidak bergantung pada Next.js supaya bisa diuji langsung.
+import type { DB } from "./db.ts";
+import { todayWIB } from "./util.ts";
+
+/** Harga daftar USD per 1 juta token (input, output), Claude API, dicatat 2026-11-03. Perbarui bila harga berubah. */
+const PRICES: Record<string, [input: number, output: number]> = {
+  "claude-fable-5-2": [8, 40],
+  "claude-fable-5-1": [10, 50],
+  "claude-fable-5": [10, 50],
+  "claude-opus-5-5": [4, 20],
+  "claude-opus-5": [5, 25],
+  "claude-opus-4-8": [5, 25],
+  "claude-opus-4-7": [5, 25],
+  "claude-sonnet-5-5": [2, 10],
+  "claude-sonnet-5": [2, 10],
+  "claude-haiku-5-5": [0.1, 0.5],
+};
+// Model yang tidak dikenal dihitung dengan harga termahal supaya pagu tidak terlewati diam-diam.
+const UNKNOWN_PRICE: [number, number] = [10, 50];
+// Kunci terpanjang dulu: "claude-opus-5-5" tidak boleh terbaca sebagai "claude-opus-5".
+const PRICE_KEYS = Object.keys(PRICES).sort((a, b) => b.length - a.length);
+
+export function estimateUsd(model: string | null, inputTokens: number, outputTokens: number): number {
+  const key = model ? PRICE_KEYS.find((k) => model === k || model.startsWith(`${k}-`)) : undefined;
+  const [pin, pout] = key ? PRICES[key] : UNKNOWN_PRICE;
+  return (inputTokens * pin + outputTokens * pout) / 1_000_000;
+}
+
+/** Pagu bawaan sebelum super admin mengaturnya sendiri. */
+export const DEFAULT_BUDGET_USD = 50;
+const MAX_BUDGET_USD = 10_000;
+const BUDGET_KEY = "ai_budget_usd";
+
+export function getBudget(conn: DB): number {
+  const raw = conn.prepare("SELECT value FROM settings WHERE key=?").pluck().get(BUDGET_KEY) as string | undefined;
+  const n = Number(raw);
+  return raw !== undefined && Number.isFinite(n) && n > 0 ? n : DEFAULT_BUDGET_USD;
+}
+
+export function setBudget(conn: DB, raw: unknown, userId: number): { ok: true } | { ok: false; error: string } {
+  const n = typeof raw === "string" && /^\d{1,5}([.,]\d{1,2})?$/.test(raw.trim()) ? Number(raw.trim().replace(",", ".")) : NaN;
+  if (!Number.isFinite(n) || n < 1 || n > MAX_BUDGET_USD) return { ok: false, error: `Pagu harus angka antara 1 dan ${MAX_BUDGET_USD.toLocaleString("id-ID")} (USD).` };
+  conn
+    .prepare(
+      `INSERT INTO settings (key, value, updated_by) VALUES (?, ?, ?)
+       ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_by=excluded.updated_by, updated_at=datetime('now')`,
+    )
+    .run(BUDGET_KEY, String(n), userId);
+  return { ok: true };
+}
+
+export type UsageRow = { key: string; calls: number; failed: number; input: number; output: number; usd: number };
+export type Usage = { month: string; calls: number; failed: number; usd: number; byFeature: UsageRow[]; byUser: UsageRow[] };
+
+/** Pemakaian satu bulan kalender WIB ("YYYY-MM"), dirinci per fitur dan per orang. */
+export function monthUsage(conn: DB, month: string): Usage {
+  const rows = conn
+    .prepare(
+      `SELECT l.feature, COALESCE(u.name, 'Akun terhapus') AS user, l.model, COUNT(*) AS calls, SUM(l.ok = 0) AS failed,
+              COALESCE(SUM(l.input_tokens), 0) AS input, COALESCE(SUM(l.output_tokens), 0) AS output
+       FROM ai_logs l LEFT JOIN users u ON u.id = l.user_id
+       WHERE strftime('%Y-%m', l.created_at, '+7 hours') = ?
+       GROUP BY l.feature, l.user_id, l.model`,
+    )
+    .all(month) as { feature: string; user: string; model: string | null; calls: number; failed: number; input: number; output: number }[];
+  const total: Usage = { month, calls: 0, failed: 0, usd: 0, byFeature: [], byUser: [] };
+  const features = new Map<string, UsageRow>();
+  const users = new Map<string, UsageRow>();
+  const add = (m: Map<string, UsageRow>, key: string, r: (typeof rows)[number], usd: number) => {
+    const x = m.get(key) ?? { key, calls: 0, failed: 0, input: 0, output: 0, usd: 0 };
+    x.calls += r.calls; x.failed += r.failed; x.input += r.input; x.output += r.output; x.usd += usd;
+    m.set(key, x);
+  };
+  for (const r of rows) {
+    const usd = estimateUsd(r.model, r.input, r.output);
+    total.calls += r.calls; total.failed += r.failed; total.usd += usd;
+    add(features, r.feature, r, usd);
+    add(users, r.user, r, usd);
+  }
+  const sorted = (m: Map<string, UsageRow>) => [...m.values()].sort((a, b) => b.usd - a.usd || b.calls - a.calls || a.key.localeCompare(b.key));
+  total.byFeature = sorted(features);
+  total.byUser = sorted(users);
+  return total;
+}
+
+/** Keadaan pagu bulan berjalan (WIB). `over` = panggilan AI baru harus ditolak. */
+export function budgetState(conn: DB, now = new Date()): { month: string; spentUsd: number; budgetUsd: number; over: boolean } {
+  const month = todayWIB(now).slice(0, 7);
+  const spentUsd = monthUsage(conn, month).usd;
+  const budgetUsd = getBudget(conn);
+  return { month, spentUsd, budgetUsd, over: spentUsd >= budgetUsd };
+}
+
+export type AiErrorRow = { at: string; feature: string; user: string | null; error: string };
+
+/** Kegagalan AI terbaru (waktu dalam WIB), untuk mendiagnosis tanpa membuka server. */
+export function recentErrors(conn: DB, limit = 10): AiErrorRow[] {
+  return conn
+    .prepare(
+      `SELECT strftime('%Y-%m-%d %H:%M', l.created_at, '+7 hours') AS at, l.feature, u.name AS user, COALESCE(l.error, '') AS error
+       FROM ai_logs l LEFT JOIN users u ON u.id = l.user_id WHERE l.ok = 0 ORDER BY l.id DESC LIMIT ?`,
+    )
+    .all(limit) as AiErrorRow[];
+}
+
+/** Nama fitur AI untuk ditampilkan; kunci yang belum terdaftar ditampilkan apa adanya. */
+export const AI_FEATURE_LABELS: Record<string, string> = {
+  lead_extract: "Brief dari chat",
+  task_plan: "Pecah scope jadi tugas",
+  content_strategy: "Strategi konten",
+  content_plan: "Rencana konten bulanan",
+  content_package: "Paket konten per post",
+  revision_summary: "Ringkasan revisi klien",
+  monthly_report: "Draf laporan bulanan",
+};
+
+export const fmtUsd = (n: number) => `US$ ${n.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

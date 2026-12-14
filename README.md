@@ -80,11 +80,20 @@ Yang perlu diketahui:
 - Unggahan yang gagal atau dibatalkan dibersihkan otomatis setelah sehari.
 - Backup database tidak memuat isi bucket, dan sebaliknya. Database yang dipulihkan dari backup lama bisa menunjuk berkas yang sudah dihapus.
 
+## Pemakaian AI dan pagu biaya
+
+Halaman `/pemakaian-ai` (hanya super admin, juga ada di halaman Akun) menampilkan pemakaian AI per bulan kalender WIB: jumlah panggilan, token, perkiraan biaya per fitur dan per orang, serta kegagalan terbaru.
+
+- Pagu bulanan bawaan US$ 50, diubah dari halaman itu (tersimpan di tabel `settings`). Bila perkiraan biaya bulan berjalan mencapai pagu, semua tombol AI menolak dengan pesan yang jelas sampai pagu dinaikkan atau bulan berganti.
+- Angkanya perkiraan: token di `ai_logs` dikali harga daftar per model di `lib/aiUsage.ts` (`PRICES`, perbarui bila harga berubah). Model yang tidak dikenal dihitung dengan harga termahal. Tagihan resmi tetap di Claude Console.
+- Pagu ini pagar lunak di dalam app: beberapa panggilan yang berjalan bersamaan bisa melewatinya sedikit. Batas keras tetap batas belanja di Claude Console.
+
 ## Struktur
 
 - `lib/config.ts`: semua daftar status (placeholder sampai dokumen konteks diterima).
 - `lib/db.ts`, `lib/schema.sql`: database dan pembuatan kode proyek.
 - `lib/ai.ts`: semua panggilan AI (output terstruktur, log ke `ai_logs`).
+- `lib/aiUsage.ts`: perkiraan biaya AI per bulan dan pagu bulanan.
 - `lib/content.ts`: logika alur konten (pilar, hashtag, hitung revisi, link pratinjau klien, keputusan klien).
 - `app/review/`: halaman pratinjau untuk klien, satu-satunya halaman tanpa login. Aksesnya lewat token acak 128-bit yang kedaluwarsa (14 hari) dan bisa dicabut.
 - `app/actions.ts`: semua mutasi; setiap action memanggil `requireUser()`.

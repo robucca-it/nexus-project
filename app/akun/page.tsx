@@ -29,6 +29,7 @@ export default async function AkunPage({ searchParams }: { searchParams: SearchP
           </dl>
           <div className="me-foot">
             {isSuperAdmin(u) && <Link className="btn ghost small" href="/karyawan">Kelola karyawan</Link>}
+            {isSuperAdmin(u) && <Link className="btn ghost small" href="/pemakaian-ai">Pemakaian AI</Link>}
             <form action={logout}><Submit className="small ghost" pendingText="Keluar">Keluar</Submit></form>
           </div>
         </section>

@@ -333,6 +333,7 @@ progress { -webkit-appearance: none; appearance: none; flex: 1; min-width: 60px;
 progress::-webkit-progress-bar { background: var(--fill); }
 progress::-webkit-progress-value { background: var(--accent); border-radius: 99px; }
 progress::-moz-progress-bar { background: var(--accent); border-radius: 99px; }
+progress.wide { display: block; width: 100%; margin-top: 10px; }
 td.fname a { font-weight: 500; overflow-wrap: anywhere; }
 td.act { width: 44px; text-align: right; }
 @media (max-width: 860px) {
