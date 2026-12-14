@@ -307,7 +307,6 @@ nav.side .who .av { --s: 32px; }
 .avup h2 { margin: 0; font-size: 22px; }
 .avup > p { margin: 4px 0 0; }
 .avup .hint { margin-top: 18px; max-width: 420px; }
-.avup .hint p { margin: 0 0 14px; font-size: 13px; }
 .avup .hint .row { justify-content: center; }
 .akun .me dl.facts { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
 .me-foot { display: flex; gap: 10px; flex-wrap: wrap; margin-top: auto; padding-top: 22px; }

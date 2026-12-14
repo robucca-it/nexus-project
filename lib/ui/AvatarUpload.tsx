@@ -72,9 +72,6 @@ export function AvatarUpload({ name, photo, upload, remove, children }: {
       <Avatar name={name} photo={draft?.url ?? photo} />
       {children}
       <div className="hint">
-        <p className="muted">
-          Bisa pakai Memoji dari iPhone: simpan stikernya sebagai gambar (misalnya kirim ke diri sendiri lalu simpan), lalu pilih di sini. Latar polos seperti putih otomatis dihapus dan gambar dipotong ke wajah.
-        </p>
         <div className="row">
           <label className={`btn small${draft ? " ghost" : ""}`} aria-disabled={busy || pending}>
             <input type="file" accept="image/png,image/jpeg,image/webp,image/heic" onChange={pick} disabled={busy || pending} />
