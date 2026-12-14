@@ -2,10 +2,10 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { scopeOf } from "@/lib/access";
 import { db } from "@/lib/db";
-import { addDays, todayWIB } from "@/lib/util";
+import { addDays, fmtDate as fmt, todayWIB } from "@/lib/util";
 import { CONTENT_STATUSES, isKey } from "@/lib/config";
 import { contentOfMonth, teamProgress, upcomingTasks } from "@/lib/dashboard";
-import { Icon } from "@/lib/ui/Icon";
+import { Empty, PageHeader } from "@/lib/ui/Page";
 import { Named } from "@/lib/ui/Avatar";
 import type { SearchParams } from "@/lib/ui/Flash";
 
@@ -13,7 +13,6 @@ import type { SearchParams } from "@/lib/ui/Flash";
 // lebih cepat, gratis, dan tidak bisa berhalusinasi.
 const PIPE = ["draf", "review_klien", "revisi", "disetujui", "terbit"] as const;
 
-const fmt = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("id-ID", { day: "numeric", month: "short", timeZone: "UTC" });
 const monthName = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString("id-ID", { month: "long", year: "numeric", timeZone: "UTC" });
 
 export default async function Dashboard({ searchParams }: { searchParams: SearchParams }) {
@@ -58,7 +57,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
 
   return (
     <>
-      <h1 className="ti" style={{ "--c": "#0071e3" } as React.CSSProperties}><Icon name="dashboard" />Dashboard</h1>
+      <PageHeader title="Dashboard" icon="dashboard" color="#0071e3"
+        sub={new Date(`${today}T00:00:00Z`).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })} />
 
       <div className="grid2 eq">
         <div className="panel" id="dd">
@@ -66,18 +66,18 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
             <h2>Tenggat 7 hari ke depan</h2>
             {pic && <span className="chipx"><Named name={pic.name} /><Link href={href({ pic: null })} aria-label={`Hapus filter ${pic.name}`}>×</Link></span>}
           </div>
-          {tasks.length === 0 ? <p className="muted">Tidak ada.</p> : (
-            <table>
+          {tasks.length === 0 ? <Empty title="Tidak ada tenggat minggu ini">{pic ? `${pic.name} tidak punya tugas yang jatuh tempo dalam 7 hari.` : "Tugas yang jatuh tempo dalam 7 hari atau sudah terlambat muncul di sini."}</Empty> : (
+            <table className="rt">
               <thead><tr><th>Tenggat</th><th>Klien</th><th>Tugas</th><th>PIC</th></tr></thead>
               <tbody>
                 {tasks.map((t) => {
                   const late = t.due_date < today;
                   return (
                     <tr key={t.id}>
-                      <td className={late ? "overdue" : ""} style={{ whiteSpace: "nowrap" }}>{fmt(t.due_date)}{late ? " · terlambat" : ""}</td>
-                      <td><Link className="nmlink" href={`/projects/${t.pid}`}><Named name={t.client} square /></Link></td>
-                      <td>{t.title}</td>
-                      <td>{t.assignee ? <Named name={t.assignee} /> : <span className="muted">belum ada</span>}</td>
+                      <td data-l="Tenggat" className={`num${late ? " overdue" : ""}`}>{fmt(t.due_date)}{late ? " · terlambat" : ""}</td>
+                      <td data-l="Klien"><Link className="nmlink" href={`/projects/${t.pid}`}><Named name={t.client} square /></Link></td>
+                      <td className="pri">{t.title}</td>
+                      <td data-l="PIC">{t.assignee ? <Named name={t.assignee} /> : <span className="muted">belum ada</span>}</td>
                     </tr>
                   );
                 })}
@@ -120,16 +120,16 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
             <Link key={k} href={href({ cs: k })} className={`cs st-${k}`} aria-pressed={cs === k}><span>{CONTENT_STATUSES[k]}</span> <b>{count(k)}</b></Link>
           ))}
         </div>
-        {shown.length === 0 ? <p className="muted">Tidak ada.</p> : (
-          <table>
+        {shown.length === 0 ? <Empty title={items.length ? `Tidak ada konten berstatus ${CONTENT_STATUSES[cs].toLowerCase()}` : "Belum ada konten bulan ini"}>{items.length ? "Pilih status lain di atas." : "Kalender konten dibuat dari halaman proyek Studio Narta."}</Empty> : (
+          <table className="rt">
             <thead><tr><th>Tanggal</th><th>Klien</th><th>Konten</th><th>Platform</th></tr></thead>
             <tbody>
               {shown.map((c, i) => (
                 <tr key={i}>
-                  <td style={{ whiteSpace: "nowrap" }}>{fmt(c.publish_date)}</td>
-                  <td><Link className="nmlink" href={`/projects/${c.pid}/konten?m=${month}`}><Named name={c.client} square /></Link></td>
-                  <td>{c.idea}</td>
-                  <td>{c.platform}</td>
+                  <td data-l="Tanggal" className="num">{fmt(c.publish_date)}</td>
+                  <td data-l="Klien"><Link className="nmlink" href={`/projects/${c.pid}/konten?m=${month}`}><Named name={c.client} square /></Link></td>
+                  <td className="pri">{c.idea}</td>
+                  <td data-l="Platform">{c.platform}</td>
                 </tr>
               ))}
             </tbody>

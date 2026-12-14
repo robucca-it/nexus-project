@@ -36,3 +36,11 @@ export function intOrNull(fd: FormData, key: string): number | null {
   const n = Number(v);
   return Number.isInteger(n) ? n : null;
 }
+
+const ID_DATE = { day: "numeric", month: "short", timeZone: "UTC" } as const;
+
+/** "2026-12-05" -> "5 Des" (tahun ditambahkan jika `year`). Nilai kosong -> "-". */
+export function fmtDate(iso: string | null | undefined, year = false): string {
+  if (!iso || !isIsoDate(iso.slice(0, 10))) return "-";
+  return new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString("id-ID", year ? { ...ID_DATE, year: "numeric" } : ID_DATE);
+}

@@ -1,0 +1,22 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Icon, type IconName } from "./Icon";
+
+export type NavItem = { href: string; label: string; short?: string; icon: IconName; color: string };
+
+function isActive(path: string, href: string) {
+  return href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`);
+}
+
+// Tautan navigasi dengan penanda halaman aktif (aria-current). Dipakai sidebar dan tab bar mobile.
+export function NavLinks({ items, compact }: { items: NavItem[]; compact?: boolean }) {
+  const path = usePathname();
+  return items.map((it) => (
+    <Link key={it.href} href={it.href} aria-current={isActive(path, it.href) ? "page" : undefined} style={{ "--c": it.color } as React.CSSProperties}>
+      <Icon name={it.icon} />
+      <span>{compact ? (it.short ?? it.label) : it.label}</span>
+    </Link>
+  ));
+}
