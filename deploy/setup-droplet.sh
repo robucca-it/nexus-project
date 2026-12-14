@@ -29,8 +29,7 @@ ENV
 fi
 
 apt-get update -y
-apt-get install -y ca-certificates curl gnupg git ufw sqlite3 build-essential python3 \
-  debian-keyring debian-archive-keyring apt-transport-https
+apt-get install -y ca-certificates curl gnupg git ufw sqlite3 build-essential python3
 
 # Swap 2 GB agar build Next.js tidak kehabisan memori
 if ! swapon --show | grep -q .; then
@@ -44,13 +43,8 @@ if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split("."
   apt-get install -y nodejs
 fi
 
-# Caddy (HTTPS otomatis)
-if ! command -v caddy >/dev/null; then
-  curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
-  curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > /etc/apt/sources.list.d/caddy-stable.list
-  apt-get update -y
-  apt-get install -y caddy
-fi
+# Caddy dari repo resmi Ubuntu (HTTPS otomatis; paket Ubuntu bertanda tangan Ubuntu, tanpa repo pihak ketiga)
+command -v caddy >/dev/null || apt-get install -y caddy
 
 id narta >/dev/null 2>&1 || useradd --system --create-home --home-dir /opt/narta --shell /usr/sbin/nologin narta
 mkdir -p "$DATA_DIR"; chown narta:narta "$DATA_DIR"; chmod 700 "$DATA_DIR"
