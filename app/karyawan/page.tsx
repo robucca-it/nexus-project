@@ -3,7 +3,10 @@ import { requireSuperAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { USER_AGENCIES, USER_ROLES } from "@/lib/users";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
+import { PageHeader } from "@/lib/ui/Page";
+import { Named } from "@/lib/ui/Avatar";
 import { Icon } from "@/lib/ui/Icon";
+import { Submit } from "@/lib/ui/Submit";
 import { createEmployee } from "./actions";
 
 export const metadata = { title: "Karyawan · Narta Dev" };
@@ -21,39 +24,41 @@ export default async function KaryawanPage({ searchParams }: { searchParams: Sea
     .all() as Row[];
   return (
     <>
-      <h1 className="ti" style={{ "--c": "#af52de" } as React.CSSProperties}><Icon name="people" />Karyawan</h1>
+      <PageHeader title="Karyawan" icon="people" color="#af52de" sub={`${rows.length} akun`} />
       <Flash searchParams={searchParams} />
+      <details className="disc">
+        <summary><Icon name="plus" />Tambah karyawan<span className="muted">Akun baru dengan password awal</span></summary>
+        <form className="disc-b" action={createEmployee}>
+          <div className="grid3">
+            <div><label htmlFor="n">Nama</label><input id="n" name="name" required maxLength={100} /></div>
+            <div><label htmlFor="e">Email</label><input id="e" name="email" type="email" required maxLength={200} autoComplete="off" /></div>
+            <div><label htmlFor="p">Password awal (minimal 10 karakter)</label><input id="p" name="password" type="password" required minLength={10} maxLength={200} autoComplete="new-password" /></div>
+            <div><label htmlFor="a">Divisi</label>
+              <select id="a" name="agency" defaultValue="NRT">{Object.entries(USER_AGENCIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+            <div><label htmlFor="r">Peran</label>
+              <select id="r" name="role" defaultValue="staff">{Object.entries(USER_ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+          </div>
+          <div className="actions"><Submit pendingText="Menambah">Tambah karyawan</Submit></div>
+        </form>
+      </details>
       <div className="panel">
-        <table>
-          <thead><tr><th>Nama</th><th>Email</th><th>Divisi</th><th>Peran</th><th>Tugas terbuka</th><th></th></tr></thead>
+        <table className="rt">
+          <thead><tr><th>Nama</th><th>Email</th><th>Divisi</th><th>Peran</th><th>Tugas terbuka</th><th><span className="muted" style={{ position: "absolute", clipPath: "inset(50%)" }}>Aksi</span></th></tr></thead>
           <tbody>
             {rows.map((u) => (
               <tr key={u.id}>
-                <td>{u.name}{u.id === me.id ? <span className="muted"> (Anda)</span> : null}</td>
-                <td>{u.email}</td>
-                <td>{USER_AGENCIES[u.agency] ?? u.agency}</td>
-                <td>{USER_ROLES[u.role] ?? u.role}</td>
-                <td>{u.open_tasks}</td>
+                <td className="pri"><Named name={u.name} />{u.id === me.id ? <span className="muted" style={{ fontWeight: 400 }}> (Anda)</span> : null}</td>
+                <td data-l="Email">{u.email}</td>
+                <td data-l="Divisi">{USER_AGENCIES[u.agency] ?? u.agency}</td>
+                <td data-l="Peran">{USER_ROLES[u.role] ?? u.role}</td>
+                <td data-l="Tugas terbuka" className="num">{u.open_tasks}</td>
                 <td><Link href={`/karyawan/${u.id}`}>Edit</Link></td>
               </tr>
             ))}
           </tbody>
         </table>
-        <p className="muted">Super admin (Semua divisi + Admin) melihat kedua divisi dan mengelola karyawan. Karyawan lain hanya melihat data divisinya.</p>
+        <p className="muted" style={{ marginTop: 14 }}>Super admin (Semua divisi + Admin) melihat kedua divisi dan mengelola karyawan. Karyawan lain hanya melihat data divisinya.</p>
       </div>
-      <form className="panel" action={createEmployee}>
-        <h2>Tambah karyawan</h2>
-        <div className="grid3">
-          <div><label htmlFor="n">Nama</label><input id="n" name="name" required maxLength={100} /></div>
-          <div><label htmlFor="e">Email</label><input id="e" name="email" type="email" required maxLength={200} autoComplete="off" /></div>
-          <div><label htmlFor="p">Password awal</label><input id="p" name="password" type="password" required minLength={10} maxLength={200} autoComplete="new-password" /></div>
-          <div><label htmlFor="a">Divisi</label>
-            <select id="a" name="agency" defaultValue="NRT">{Object.entries(USER_AGENCIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
-          <div><label htmlFor="r">Peran</label>
-            <select id="r" name="role" defaultValue="staff">{Object.entries(USER_ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
-        </div>
-        <div style={{ marginTop: 12 }}><button>Tambah karyawan</button></div>
-      </form>
     </>
   );
 }

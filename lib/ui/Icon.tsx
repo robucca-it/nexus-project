@@ -1,10 +1,17 @@
-// Ikon garis (24x24) untuk sidebar; warna diambil dari --c per item.
+// Ikon garis 24x24 (gaya SF Symbols sederhana). Warna mengikuti currentColor / --c.
 const PATHS = {
   dashboard: <><rect x="3" y="3" width="7.5" height="7.5" rx="2" /><rect x="13.5" y="3" width="7.5" height="7.5" rx="2" /><rect x="3" y="13.5" width="7.5" height="7.5" rx="2" /><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" /></>,
   tasks: <><circle cx="12" cy="12" r="9" /><path d="m8 12.2 2.8 2.8L16.2 9.5" /></>,
   leads: <path d="M20.5 11.6a8.4 8.4 0 0 1-12.3 7.5L3.5 20.5l1.4-4.5A8.4 8.4 0 1 1 20.5 11.6z" />,
   projects: <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.8l2.2 2.2h7A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z" />,
   people: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8" /><path d="M18 14a6.5 6.5 0 0 1 3.5 6" /></>,
+  account: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="10" r="3" /><path d="M6.2 18.4a6.8 6.8 0 0 1 11.6 0" /></>,
+  logout: <><path d="M14 4h3.5A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5H14" /><path d="M10 8l-4 4 4 4M6 12h9" /></>,
+  plus: <path d="M12 5v14M5 12h14" />,
+  back: <path d="m14.5 5.5-6.5 6.5 6.5 6.5" />,
+  chevron: <path d="m9.5 5.5 6.5 6.5-6.5 6.5" />,
+  trash: <><path d="M4.5 7h15M9.5 7V5h5v2" /><path d="M6.5 7l1 12.5h9l1-12.5" /></>,
+  sparkle: <path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9zM18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" />,
 } as const;
 
 export type IconName = keyof typeof PATHS;

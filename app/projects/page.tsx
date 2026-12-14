@@ -3,6 +3,10 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AGENCIES, PROJECT_KINDS, PROJECT_STATUSES, isKey } from "@/lib/config";
 import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
+import { Empty, PageHeader, StatusTag } from "@/lib/ui/Page";
+import { Icon } from "@/lib/ui/Icon";
+import { Submit } from "@/lib/ui/Submit";
+import { fmtDate, todayWIB } from "@/lib/util";
 import { createProjectAction } from "../actions";
 import { scopeOf } from "@/lib/access";
 
@@ -23,45 +27,57 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
       id: number; code: string; agency: string; title: string; kind: keyof typeof PROJECT_KINDS;
       status: keyof typeof PROJECT_STATUSES; dp_received: number; due_date: string | null; client: string; open_tasks: number;
     }[];
+  const today = todayWIB();
   return (
     <>
-      <h1>Proyek</h1>
+      <PageHeader title="Proyek" icon="projects" color="#ff9500" sub={rows.length ? `${rows.length} proyek` : undefined} />
       <Flash searchParams={searchParams} />
       {!scope && <nav className="seg" aria-label="Filter agency">
         <Link href="/projects" aria-current={agency === null ? "page" : undefined}>Semua</Link>
         <Link href="/projects?agency=NRT" aria-current={agency === "NRT" ? "page" : undefined}>Studio Narta</Link>
         <Link href="/projects?agency=WPB" aria-current={agency === "WPB" ? "page" : undefined}>WP Build</Link>
       </nav>}
+      <details className="disc" open={rows.length === 0}>
+        <summary><Icon name="plus" />Proyek baru<span className="muted">Kode dibuat otomatis</span></summary>
+        <form className="disc-b" action={createProjectAction}>
+          <div className="grid3">
+            <div><label htmlFor="pa">Agency</label><select id="pa" name="agency" required>{agencyOptions.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+            <div><label htmlFor="pk">Jenis</label><select id="pk" name="kind">{Object.entries(PROJECT_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+            <div><label htmlFor="pc">Klien</label><input id="pc" name="client_name" required /></div>
+            <div><label htmlFor="pt">Judul</label><input id="pt" name="title" required /></div>
+            <div><label htmlFor="ps">Mulai</label><input id="ps" type="date" name="start_date" /></div>
+            <div><label htmlFor="pd">Tenggat</label><input id="pd" type="date" name="due_date" /></div>
+          </div>
+          <label htmlFor="psc">Scope (dipakai AI untuk memecah tugas)</label><textarea id="psc" name="scope" />
+          <div className="actions"><Submit pendingText="Membuat proyek">Buat proyek</Submit></div>
+        </form>
+      </details>
       <div className="panel">
-        <table>
-          <thead><tr><th>Kode</th><th>Klien</th><th>Judul</th><th>Jenis</th><th>Status</th><th>DP</th><th>Tenggat</th><th>Tugas terbuka</th></tr></thead>
-          <tbody>
-            {rows.map((p) => (
-              <tr key={p.id}>
-                <td><AgencyTag agency={p.agency} /> <Link href={`/projects/${p.id}`}>{p.code}</Link></td>
-                <td>{p.client}</td><td>{p.title}</td><td>{PROJECT_KINDS[p.kind]}</td>
-                <td>{PROJECT_STATUSES[p.status] ?? p.status}</td>
-                <td>{p.dp_received ? "✓" : <span className="overdue">belum</span>}</td>
-                <td>{p.due_date ?? "-"}</td><td>{p.open_tasks}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {rows.length === 0 && <p className="muted">Belum ada proyek.</p>}
+        {rows.length === 0 ? <Empty title="Belum ada proyek">Buat proyek di atas, atau ubah lead menjadi proyek dari halaman Lead &amp; brief.</Empty> : (
+          <table className="rt">
+            <thead><tr><th>Proyek</th><th>Klien</th><th>Status</th><th>DP</th><th>Tenggat</th><th>Tugas terbuka</th></tr></thead>
+            <tbody>
+              {rows.map((p) => {
+                const closed = p.status === "selesai" || p.status === "batal";
+                const over = !closed && !!p.due_date && p.due_date < today;
+                return (
+                  <tr key={p.id}>
+                    <td className="pri">
+                      <Link href={`/projects/${p.id}`}>{p.title}</Link>
+                      <div className="row muted" style={{ gap: 8, fontWeight: 400, marginTop: 2 }}><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{PROJECT_KINDS[p.kind]}</span></div>
+                    </td>
+                    <td data-l="Klien">{p.client}</td>
+                    <td data-l="Status"><StatusTag status={p.status} label={PROJECT_STATUSES[p.status] ?? p.status} /></td>
+                    <td data-l="DP">{p.dp_received ? <span className="tag dot t-green">Diterima</span> : <span className="tag over">Belum</span>}</td>
+                    <td data-l="Tenggat" className={`num${over ? " overdue" : ""}`}>{fmtDate(p.due_date, true)}{over ? " · lewat" : ""}</td>
+                    <td data-l="Tugas terbuka" className="num">{p.open_tasks}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
       </div>
-      <form className="panel" action={createProjectAction}>
-        <h2>Proyek baru</h2>
-        <div className="grid3">
-          <div><label>Agency</label><select name="agency" required>{agencyOptions.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
-          <div><label>Jenis</label><select name="kind">{Object.entries(PROJECT_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
-          <div><label>Klien</label><input name="client_name" required /></div>
-          <div><label>Judul</label><input name="title" required /></div>
-          <div><label>Mulai</label><input type="date" name="start_date" /></div>
-          <div><label>Tenggat</label><input type="date" name="due_date" /></div>
-        </div>
-        <label>Scope (dipakai AI untuk memecah tugas)</label><textarea name="scope" />
-        <div style={{ marginTop: 10 }}><button>Buat proyek</button></div>
-      </form>
     </>
   );
 }

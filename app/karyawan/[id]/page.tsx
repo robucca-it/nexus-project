@@ -4,6 +4,8 @@ import { requireSuperAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { USER_AGENCIES, USER_ROLES } from "@/lib/users";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
+import { PageHeader } from "@/lib/ui/Page";
+import { Submit } from "@/lib/ui/Submit";
 import { deleteEmployee, resetEmployeePassword, updateEmployee } from "../actions";
 
 type User = { id: number; name: string; email: string; agency: string; role: string };
@@ -16,10 +18,9 @@ export default async function KaryawanEdit({ params, searchParams }: { params: P
   const self = u.id === me.id;
   return (
     <>
-      <p><Link href="/karyawan">← Karyawan</Link></p>
-      <h1>{u.name}</h1>
+      <PageHeader back={{ href: "/karyawan", label: "Karyawan" }} title={u.name} sub={u.email} />
       <Flash searchParams={searchParams} />
-      <form className="panel" action={updateEmployee}>
+      <form className="panel" action={updateEmployee} key={`${u.agency}|${u.role}`}>
         <h2>Data karyawan</h2>
         <input type="hidden" name="id" value={u.id} />
         <div className="grid2">
@@ -31,7 +32,7 @@ export default async function KaryawanEdit({ params, searchParams }: { params: P
             <select id="r" name="role" defaultValue={u.role}>{Object.entries(USER_ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
         </div>
         <p className="muted">Perubahan divisi langsung berlaku di sesi yang sedang terbuka.</p>
-        <button>Simpan</button>
+        <div className="actions"><Submit pendingText="Menyimpan">Simpan</Submit></div>
       </form>
 
       <form className="panel" action={resetEmployeePassword}>
@@ -40,7 +41,7 @@ export default async function KaryawanEdit({ params, searchParams }: { params: P
         <label htmlFor="p">Password baru</label>
         <input id="p" name="password" type="password" required minLength={10} maxLength={200} autoComplete="new-password" />
         <p className="muted">Semua sesi karyawan ini akan keluar{self ? ", termasuk sesi Anda" : ""}. Untuk password Anda sendiri, pakai menu <Link href="/akun">Akun</Link>.</p>
-        <button className="ghost">Ganti password</button>
+        <div className="actions"><Submit className="ghost" pendingText="Mengganti">Ganti password</Submit></div>
       </form>
 
       {!self && (
@@ -48,8 +49,8 @@ export default async function KaryawanEdit({ params, searchParams }: { params: P
           <h2>Hapus karyawan</h2>
           <input type="hidden" name="id" value={u.id} />
           <p>Akun dihapus permanen dan langsung tidak bisa masuk. Tugasnya menjadi tanpa PIC dan lead-nya tanpa pemilik; data proyek tetap ada.</p>
-          <label className="row" style={{ margin: "0 0 12px" }}><input type="checkbox" name="confirm" required /> Saya yakin ingin menghapus {u.name}</label>
-          <button className="danger">Hapus karyawan</button>
+          <label className="check"><input type="checkbox" name="confirm" required /> Saya yakin ingin menghapus {u.name}</label>
+          <div className="actions"><Submit className="danger" pendingText="Menghapus">Hapus karyawan</Submit></div>
         </form>
       )}
     </>
