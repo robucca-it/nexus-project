@@ -4,7 +4,7 @@
 # Aman dijalankan ulang (update kode, build ulang, restart). Tidak menimpa SESSION_SECRET dan database yang sudah ada.
 set -euo pipefail
 
-DOMAIN="${DOMAIN:-app.afifnashan.site}"
+DOMAIN="${DOMAIN:-afifnashan.site}"
 REPO="${REPO:-https://github.com/robucca-it/nexus-project}"
 APP_DIR=/opt/narta/app
 DATA_DIR=/opt/narta/data
@@ -86,6 +86,9 @@ systemctl restart narta
 cat > /etc/caddy/Caddyfile <<CADDY
 $DOMAIN {
 	reverse_proxy 127.0.0.1:3000
+}
+www.$DOMAIN, app.$DOMAIN {
+	redir https://$DOMAIN{uri} permanent
 }
 CADDY
 systemctl reload caddy || systemctl restart caddy
