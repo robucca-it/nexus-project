@@ -44,6 +44,10 @@ Droplet Ubuntu 24.04 (DigitalOcean): `deploy/setup-droplet.sh` memasang Node 22,
 
 Update otomatis: setiap merge ke `main` menjalankan `.github/workflows/ci-deploy.yml` (typecheck, lint, test, build), lalu memperbarui server lewat SSH ke `narta-update`. Pemasangan sekali jalan: `deploy/setup-autodeploy.sh`; secret GitHub yang dibutuhkan: `DEPLOY_HOST`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`. Update manual di server: `narta-update`.
 
+## Fitur proyek
+
+Semua fitur per proyek dibuka dari panel **Fitur proyek** di bagian atas halaman proyek: kartu berlabel dengan satu baris keterangan. Isi panel mengikuti divisi proyeknya. Proyek WP Build: Review gambar, Moodboard, Model 3D, Tur 360, Anggaran. Proyek Studio Narta: Alur konten. Keduanya: Presentasi dan Asisten AI. Fitur WP Build tidak muncul di proyek Studio Narta, dan sebaliknya.
+
 ## Berkas proyek
 
 Berkas proyek (gambar, PDF, model 3D, video) disimpan di object storage S3-compatible dengan bucket privat, bukan di disk server. Browser mengunggah dan mengunduh langsung ke bucket lewat URL bertanda tangan berumur pendek; server hanya mencatat metadata (tabel `files`), memeriksa akses per divisi, dan menandatangani URL. Tanpa `S3_*`, aplikasi tetap jalan dan panel Berkas hanya terlihat super admin sebagai petunjuk pengaturan.
@@ -129,7 +133,7 @@ Di **Lead & brief**, form "Dari chat atau berkas" membuat draf lead dari chat Wh
 
 ## Asisten AI per proyek
 
-Tombol **Asisten AI** di halaman proyek membuka ruang diskusi untuk proyek itu: ide konsep, sudut pandang lain untuk brief, daftar pertanyaan ke klien, urutan langkah kerja.
+Kartu **Asisten AI** di panel "Fitur proyek" halaman proyek membuka ruang diskusi untuk proyek itu: ide konsep, sudut pandang lain untuk brief, daftar pertanyaan ke klien, urutan langkah kerja.
 
 - Yang dikirim ke layanan AI: judul, kode, divisi, jenis, status, nama dan kota klien, tanggal, scope, strategi konten, dan tugas terbuka proyek itu, ditambah isi percakapan. Tidak dikirim: status DP dan angka uang, kontak klien, isi chat mentah dari lead.
 - Percakapan disimpan per proyek dan terlihat oleh semua anggota divisi proyek itu (bukan catatan pribadi). Siapa pun yang punya akses ke proyek boleh menghapusnya; hapus bersifat permanen.
@@ -139,7 +143,7 @@ Tombol **Asisten AI** di halaman proyek membuka ruang diskusi untuk proyek itu: 
 
 ## Anggaran: RAB dan pembelian (WP Build)
 
-Tombol **Anggaran** di halaman proyek WP Build membuka dua tab: RAB dan Pembelian. Proyek Studio Narta tidak punya halaman ini.
+Kartu **Anggaran** di panel "Fitur proyek" halaman proyek WP Build membuka dua tab: RAB dan Pembelian. Proyek Studio Narta tidak punya halaman ini.
 
 - **Angka hanya dari tim.** Volume dan harga satuan diketik manusia. Jumlah per baris, subtotal kelompok, dan total dihitung kode setiap kali halaman dibuka dan tidak pernah disimpan, jadi tidak bisa berbeda dari isinya.
 - **AI hanya menulis kerangka.** "Draf kerangka dari scope" mengisi kelompok pekerjaan, uraian, dan satuan; "Draf daftar dari scope" mengisi nama barang, spesifikasi, dan satuan. Skema jawaban AI tidak punya kolom angka dan fungsi penyimpan drafnya tidak menerima angka, jadi volume, harga, dan vendor selalu kosong setelah draf. Draf hanya untuk daftar yang masih kosong, dan barisnya berlabel AI. Yang tidak bisa dicegah kode: AI menulis angka di dalam teks uraian. Instruksinya melarang itu, tetapi tetap periksa drafnya.
@@ -153,7 +157,7 @@ Yang belum ada karena belum ada bahannya dari klien: pajak, jasa, dan pembulatan
 
 ## Moodboard (WP Build)
 
-Tombol **Moodboard** di halaman proyek WP Build membuka papan referensi proyek itu.
+Kartu **Moodboard** di panel "Fitur proyek" halaman proyek WP Build membuka papan referensi proyek itu.
 
 - **Gambar referensi** adalah berkas proyek biasa yang ditandai untuk moodboard (JPG, PNG, WebP, GIF), jadi butuh penyimpanan berkas aktif dan ikut tampil di panel Berkas. Menghapus gambar dari moodboard menghapus berkasnya.
 - **Catatan dan tautan**: judul, catatan, dan tautan opsional. Tautan hanya boleh `http://` atau `https://` (diperiksa di server; kolom URL di browser meloloskan skema lain) dan dibuka di tab baru tanpa referrer. Aplikasi tidak mengambil isi atau gambar dari tautan itu.
@@ -162,7 +166,7 @@ Tombol **Moodboard** di halaman proyek WP Build membuka papan referensi proyek i
 
 ## Review gambar (WP Build)
 
-Tombol **Review gambar** di halaman proyek WP Build membuka daftar gambar kerja proyek itu. Tanpa AI.
+Kartu **Review gambar** di panel "Fitur proyek" halaman proyek WP Build membuka daftar gambar kerja proyek itu. Tanpa AI.
 
 - Satu entri per gambar (denah, tampak, potongan). Tiap revisi diunggah sebagai **versi** baru (PDF, JPG, PNG, atau WebP; berkas CAD ditolak karena tidak bisa dibuka di browser). Versi adalah berkas proyek biasa, jadi butuh penyimpanan berkas aktif dan ikut tampil di panel Berkas.
 - **Status selalu tentang satu versi**, yaitu versi yang dikirim lewat tombol "Minta review", bukan versi terbaru. Versi yang diunggah belakangan tetap draf: tidak ikut disetujui dan tidak terlihat klien sampai tim meminta review untuk versi itu.
@@ -173,7 +177,7 @@ Tombol **Review gambar** di halaman proyek WP Build membuka daftar gambar kerja 
 
 ## Model 3D (WP Build)
 
-Tombol **Model 3D** di halaman proyek WP Build menampilkan model proyek yang bisa diputar langsung di browser, juga di HP.
+Kartu **Model 3D** di panel "Fitur proyek" halaman proyek WP Build menampilkan model proyek yang bisa diputar langsung di browser, juga di HP.
 
 - Format yang diterima hanya **GLB** (glTF biner). Aplikasi tidak membaca `.skp`: mengurai berkas SketchUp di server butuh memori jauh di atas server ini, jadi tim mengekspor model sebagai GLB dulu. Model adalah berkas proyek biasa (butuh penyimpanan berkas aktif, ikut tampil di panel Berkas; berkas `.glb` yang diunggah lewat panel Berkas juga muncul di sini).
 - Penampil (Three.js) hanya dimuat di halaman ini. Model sampai 40 MB dimuat otomatis; di atas itu menunggu tombol karena seluruh berkas diunduh ke perangkat. Kompresi Meshopt didukung; **kompresi Draco belum**, modelnya harus diekspor ulang tanpa Draco.
@@ -183,7 +187,7 @@ Tombol **Model 3D** di halaman proyek WP Build menampilkan model proyek yang bis
 
 ## Tur 360 (WP Build)
 
-Tombol **Tur 360** di halaman proyek WP Build menampilkan panorama proyek yang bisa dilihat berkeliling di browser, juga di HP, dan bisa dibagikan ke klien lewat satu link.
+Kartu **Tur 360** di panel "Fitur proyek" halaman proyek WP Build menampilkan panorama proyek yang bisa dilihat berkeliling di browser, juga di HP, dan bisa dibagikan ke klien lewat satu link.
 
 - Satu **panorama** per ruang: gambar 360 equirectangular (rasio 2:1) dalam JPG, PNG, atau WebP, maks 40 MB, maks 60 ruang per proyek. Aplikasi tidak membuat panorama; tim mengekspornya dari mesin render. Gambar yang tidak berasio 2:1 tetap tampil, dengan catatan bahwa hasilnya akan melar.
 - Panorama adalah berkas proyek biasa bertanda `pano` (butuh penyimpanan berkas aktif, ikut tampil di panel Berkas dengan tanda "tur 360"). Urutan unggah menjadi urutan ruang; nama ruang diambil dari nama berkas dan bisa diganti.
@@ -191,6 +195,18 @@ Tombol **Tur 360** di halaman proyek WP Build menampilkan panorama proyek yang b
 - **Link klien** (`/review/tur/[token]`): tanpa login, berlaku 14 hari, satu per proyek, bisa dicabut, dan link baru mematikan yang lama. Pemegang link melihat semua panorama tur proyek itu dan hanya itu: berkas proyek lain tidak terbuka lewat jalur ini (`/review/tur/[token]/berkas/[id]` hanya melayani berkas bertanda `pano` milik proyek di balik token).
 - Akses tim sama dengan berkas proyek: anggota WP Build dan super admin. Menghapus panorama menghapus berkasnya. Tanpa AI.
 - Belum ada: titik pindah (hotspot) di dalam gambar, mengubah urutan ruang, arah pandang awal per ruang, denah, dan pemberitahuan saat klien membuka link.
+
+## Presentasi
+
+Kartu **Presentasi** di panel "Fitur proyek" halaman proyek (kedua divisi) berisi presentasi proyek: slide 16:9 yang disunting di browser, ditayangkan langsung dari aplikasi, atau disimpan sebagai PDF.
+
+- Satu proyek bisa punya beberapa presentasi (maks 30), tiap presentasi maks 60 slide. Slide berisi judul, isi teks (maks 600 karakter dan 8 baris; baris berawalan `- ` menjadi butir), dan satu gambar opsional. Slide pertama adalah sampul. Isi adalah teks polos: tidak ada markup yang dirender.
+- **Gambar** diambil dari berkas gambar proyek (butuh penyimpanan berkas aktif; unggah di panel Berkas). Bila berkasnya dihapus, slide tetap ada tanpa gambar.
+- **Tampilan** hanya satu templat netral yang selalu terang; templat presentasi klien belum diterima, jadi belum ada logo, warna, atau huruf merek. Semua ukuran di dalam slide mengikuti lebar slide, jadi pratinjau di penyunting, mode tayang, dan PDF sama persis. Teks yang tidak muat akan terpotong; pratinjau menunjukkannya.
+- **Tayangkan**: satu slide per layar; pindah dengan tombol, panah, spasi, Home, End, atau klik saat layar penuh.
+- **PDF**: tombol cetak membuka dialog cetak browser; satu slide per halaman, halaman seukuran slide (297 x 167 mm). Sudah diuji di Chromium; browser lain belum.
+- **Kerangka dari AI** (tombol "Susun kerangka dengan AI"): AI menyusun judul dan butir 6 sampai 10 slide dari catatan proyek yang sama dengan Asisten AI (scope, strategi konten, tugas terbuka, ringkasan model). Hasilnya presentasi baru bertanda "draf AI": hanya teks, tanpa gambar, dan tim wajib memeriksanya. AI diminta tidak menyebut harga atau biaya dan menandai bagian yang belum punya bahan dengan `[isi oleh tim: ...]`; angka di dalam teks tidak bisa dicegah sepenuhnya, jadi tetap diperiksa. Ikut pagu AI dan tercatat di `ai_logs` (fitur `deck_outline`).
+- Akses: anggota divisi proyek dan super admin; semua boleh mengubah dan menghapus. Belum ada: link klien untuk presentasi (bagikan lewat PDF), catatan pembicara, beberapa gambar per slide, templat merek, dan riwayat perubahan.
 
 ## Struktur
 
@@ -207,6 +223,7 @@ Tombol **Tur 360** di halaman proyek WP Build menampilkan panorama proyek yang b
 - `lib/drawings.ts`, `app/projects/[id]/gambar`, `app/review/gambar`: review gambar kerja WP Build (versi = berkas proyek bertanda `drawing_id`, catatan, keputusan tim atau klien lewat link bertoken).
 - `lib/model3d.ts`, `app/projects/[id]/model`, `lib/ui/ModelViewer.tsx`, `lib/ui/modelScene3d.ts`: model 3D WP Build (penampil GLB di browser, ringkasan model dari bagian JSON berkas, konteks untuk Asisten AI).
 - `lib/tour.ts`, `app/projects/[id]/tur`, `app/review/tur`, `lib/ui/PanoViewer.tsx`, `lib/ui/panoScene3d.ts`: tur 360 WP Build (panorama = berkas proyek bertanda `pano`, penampil di browser, link klien bertoken).
+- `lib/decks.ts`, `app/projects/[id]/presentasi`, `lib/ui/SlideView.tsx`, `lib/ui/DeckPlayer.tsx`: presentasi proyek (slide 16:9, mode tayang, cetak PDF, kerangka dari AI lewat `draftDeck()` di `lib/ai.ts`).
 - `lib/backup.ts`, `instrumentation.ts`, `scripts/db-backup.ts`: backup harian database ke object storage dan pemulihannya.
 - `lib/content.ts`: logika alur konten (pilar, hashtag, hitung revisi, link pratinjau klien, keputusan klien).
 - `app/review/`: halaman pratinjau untuk klien, satu-satunya halaman tanpa login. Aksesnya lewat token acak 128-bit yang kedaluwarsa (14 hari) dan bisa dicabut.

@@ -316,3 +316,26 @@ CREATE TABLE IF NOT EXISTS tour_shares (
   token TEXT NOT NULL UNIQUE,
   expires_at TEXT NOT NULL
 );
+
+-- Presentasi proyek (kedua divisi): dek berisi slide berurutan. Gambar slide = berkas proyek;
+-- bila berkasnya dihapus, slide tetap ada tanpa gambar.
+CREATE TABLE IF NOT EXISTS decks (
+  id INTEGER PRIMARY KEY,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  ai_generated INTEGER NOT NULL DEFAULT 0,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS decks_project_idx ON decks(project_id);
+CREATE TABLE IF NOT EXISTS deck_slides (
+  id INTEGER PRIMARY KEY,
+  deck_id INTEGER NOT NULL REFERENCES decks(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  title TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '',
+  file_id INTEGER REFERENCES files(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS deck_slides_deck_idx ON deck_slides(deck_id, position);
+CREATE INDEX IF NOT EXISTS deck_slides_file_idx ON deck_slides(file_id);
