@@ -40,6 +40,8 @@ export type MediaModel = {
   /** Bisa membuat suara (video). */
   audio: boolean;
   note: string;
+  /** Tidak ditawarkan lagi; tetap di daftar supaya riwayat lama masih berlabel. */
+  retired?: true;
 };
 
 const RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4", "4:5"] as const;
@@ -51,13 +53,18 @@ const RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4", "4:5"] as const;
 export const MEDIA_MODELS: readonly MediaModel[] = [
   { key: "nb3", label: "Gambar dari teks (Nano Banana 3)", kind: "image", endpoint: "google/nano-banana-3", source: false, ratios: RATIOS, durations: null, audio: false, note: "Satu gambar 1K dari deskripsi. Model terbaru; harga dihitung per token, kira-kira US$ 0,05 per gambar." },
   { key: "nb3-edit", label: "Ubah gambar (Nano Banana 3)", kind: "image", endpoint: "google/nano-banana-3/edit", source: true, ratios: null, durations: null, audio: false, note: "Mengubah satu gambar dari Berkas proyek mengikuti instruksi; rasio ikut gambar asal." },
-  { key: "nb2", label: "Gambar dari teks (Nano Banana 2)", kind: "image", endpoint: "fal-ai/nano-banana-2", source: false, ratios: RATIOS, durations: null, audio: false, note: "Satu gambar 1K dari deskripsi." },
+  // Dipensiunkan 14 Des 2026: fal belum memberi perkiraan harga dan harga daftarnya bukan per gambar, jadi tidak bisa dibatasi pagu.
+  { key: "nb2", label: "Gambar dari teks (Nano Banana 2)", kind: "image", endpoint: "fal-ai/nano-banana-2", source: false, ratios: RATIOS, durations: null, audio: false, note: "Satu gambar 1K dari deskripsi.", retired: true },
   { key: "nb2-edit", label: "Ubah gambar (Nano Banana 2)", kind: "image", endpoint: "fal-ai/nano-banana-2/edit", source: true, ratios: null, durations: null, audio: false, note: "Mengubah satu gambar dari Berkas proyek mengikuti instruksi; rasio ikut gambar asal." },
   { key: "kling26-t2v", label: "Video dari teks (Kling 2.6 Pro)", kind: "video", endpoint: "fal-ai/kling-video/v2.6/pro/text-to-video", source: false, ratios: ["16:9", "9:16", "1:1"], durations: [5, 10], audio: true, note: "Video 5 atau 10 detik dari deskripsi." },
   { key: "kling26-i2v", label: "Video dari gambar (Kling 2.6 Pro)", kind: "video", endpoint: "fal-ai/kling-video/v2.6/pro/image-to-video", source: true, ratios: null, durations: [5, 10], audio: true, note: "Menggerakkan satu gambar dari Berkas proyek; rasio ikut gambar." },
+  { key: "sd25-t2v", label: "Video dari teks (Seedance 2.5)", kind: "video", endpoint: "bytedance/seedance-2.5/text-to-video", source: false, ratios: ["16:9", "9:16", "1:1"], durations: [5, 10], audio: true, note: "Video 720p 5 atau 10 detik dari deskripsi. Jauh lebih mahal dari Kling: kira-kira US$ 0,47 per detik." },
+  { key: "sd25-i2v", label: "Video dari gambar (Seedance 2.5)", kind: "video", endpoint: "bytedance/seedance-2.5/image-to-video", source: true, ratios: null, durations: [5, 10], audio: true, note: "Menggerakkan satu gambar dari Berkas proyek, 720p; rasio ikut gambar. Kira-kira US$ 0,47 per detik." },
 ];
 
 export const mediaModel = (key: unknown): MediaModel | undefined => MEDIA_MODELS.find((m) => m.key === key);
+/** Model yang bisa dipilih untuk permintaan baru. */
+export const OFFERED_MODELS: readonly MediaModel[] = MEDIA_MODELS.filter((m) => !m.retired);
 
 export type MediaParams = { ratio?: string; duration?: number; audio?: boolean };
 
@@ -74,6 +81,10 @@ export function inputFor(m: MediaModel, prompt: string, p: MediaParams, sourceUr
       return { prompt, duration: String(p.duration), aspect_ratio: p.ratio, generate_audio: p.audio === true };
     case "kling26-i2v":
       return { prompt, start_image_url: sourceUrl, duration: String(p.duration), generate_audio: p.audio === true };
+    case "sd25-t2v":
+      return { prompt, duration: String(p.duration), aspect_ratio: p.ratio, resolution: "720p", generate_audio: p.audio === true };
+    case "sd25-i2v":
+      return { prompt, image_url: sourceUrl, duration: String(p.duration), resolution: "720p", generate_audio: p.audio === true };
     default:
       throw new MediaError("Model tidak dikenal.");
   }
@@ -174,7 +185,7 @@ export async function createJob(
   p: { projectId: number; userId: number; model: unknown; prompt: string | null; ratio?: string | null; duration?: number | null; audio?: boolean; sourceFileId?: number | null },
 ): Promise<{ ok: true; id: number; estUsd: number } | Fail> {
   const m = mediaModel(p.model);
-  if (!m) return fail("Pilih jenis hasil yang tersedia.");
+  if (!m || m.retired) return fail("Pilih jenis hasil yang tersedia.");
   const prompt = (p.prompt ?? "").replace(/\r\n?/g, "\n").trim();
   if (prompt.length < 3) return fail("Tulis deskripsi dulu.");
   if (prompt.length > MAX_PROMPT) return fail(`Deskripsi terlalu panjang (maks ${MAX_PROMPT} karakter).`);

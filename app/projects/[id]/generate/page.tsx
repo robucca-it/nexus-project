@@ -3,7 +3,7 @@ import { after } from "next/server";
 import { isSuperAdmin, requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
-import { activeJobs, listJobs, MAX_PROMPT, MEDIA_MODELS, mediaModel, mediaUsage, sourceImages, syncJobs, type MediaJob } from "@/lib/media";
+import { activeJobs, listJobs, MAX_PROMPT, mediaModel, OFFERED_MODELS, mediaUsage, sourceImages, syncJobs, type MediaJob } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { objectStore } from "@/lib/storage";
 import { fmtDate } from "@/lib/util";
@@ -53,7 +53,7 @@ export default async function GeneratePage({ params, searchParams }: { params: P
         <div className="panel">
           <div className="ph2"><h2>Permintaan baru</h2><span className={usage.over ? "num overdue" : "muted num"}>Bulan ini {usd(usage.spentUsd)} dari pagu {usd(usage.budgetUsd)}</span></div>
           {usage.over && <div className="alert err">Pagu generate bulan ini sudah tercapai. Super admin bisa menaikkannya di halaman Pemakaian AI.</div>}
-          <MediaForm action={generate} projectId={p.id} models={MEDIA_MODELS.map(({ key, label, kind, source, ratios, durations, audio, note }) => ({ key, label, kind, source, ratios, durations, audio, note }))} images={sourceImages(conn, p.id)} maxPrompt={MAX_PROMPT} disabled={usage.over} />
+          <MediaForm action={generate} projectId={p.id} models={OFFERED_MODELS.map(({ key, label, kind, source, ratios, durations, audio, note }) => ({ key, label, kind, source, ratios, durations, audio, note }))} images={sourceImages(conn, p.id)} maxPrompt={MAX_PROMPT} disabled={usage.over} />
           <p className="muted gen-note">Deskripsi dan gambar acuan dikirim ke penyedia AI (fal.ai) untuk diproses: jangan masukkan data rahasia klien. Hasil AI bisa keliru atau menyerupai karya lain; periksa sebelum dipakai untuk klien.</p>
         </div>
       )}

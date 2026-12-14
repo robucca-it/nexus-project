@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openDb, createProject } from "../lib/db.ts";
 import {
-  cancelJob, createJob, DEFAULT_MEDIA_BUDGET_USD, inputFor, listJobs, MAX_ACTIVE_PER_USER, MAX_JOB_USD, MEDIA_MODELS, mediaModel, mediaUsage, setMediaBudget,
+  cancelJob, createJob, DEFAULT_MEDIA_BUDGET_USD, inputFor, listJobs, MAX_ACTIVE_PER_USER, MAX_JOB_USD, MEDIA_MODELS, mediaModel, OFFERED_MODELS, mediaUsage, setMediaBudget,
   sniffMedia, sourceImages, syncJob, syncJobs,
 } from "../lib/media.ts";
 import { createFalProvider, falConfigFromEnv, MediaError, MediaRetry, type MediaProvider, type RemoteState } from "../lib/mediaProvider.ts";
@@ -61,9 +61,11 @@ test("media: masukan diperiksa per model sebelum penyedia dihubungi", async () =
   const { provider, calls, inputs } = fakeProvider();
   const base = { projectId: p1, userId: user };
   assert.match(err(await createJob(db, store, provider, { ...base, model: "tidak-ada", prompt: "kafe" })), /jenis hasil/);
-  assert.match(err(await createJob(db, store, provider, { ...base, model: "nb2", prompt: "  ", ratio: "16:9" })), /deskripsi/i);
-  assert.match(err(await createJob(db, store, provider, { ...base, model: "nb2", prompt: "x".repeat(2001), ratio: "16:9" })), /terlalu panjang/);
-  assert.match(err(await createJob(db, store, provider, { ...base, model: "nb2", prompt: "kafe senja", ratio: "7:3" })), /rasio/);
+  assert.match(err(await createJob(db, store, provider, { ...base, model: "nb2", prompt: "kafe senja", ratio: "16:9" })), /jenis hasil/, "model pensiun tidak bisa dipilih lewat permintaan langsung");
+  assert.ok(mediaModel("nb2") && !OFFERED_MODELS.some((m) => m.key === "nb2"), "model pensiun tetap berlabel di riwayat, tidak ditawarkan");
+  assert.match(err(await createJob(db, store, provider, { ...base, model: "nb3", prompt: "  ", ratio: "16:9" })), /deskripsi/i);
+  assert.match(err(await createJob(db, store, provider, { ...base, model: "nb3", prompt: "x".repeat(2001), ratio: "16:9" })), /terlalu panjang/);
+  assert.match(err(await createJob(db, store, provider, { ...base, model: "nb3", prompt: "kafe senja", ratio: "7:3" })), /rasio/);
   assert.match(err(await createJob(db, store, provider, { ...base, model: "kling26-t2v", prompt: "kafe senja", ratio: "16:9", duration: 7 })), /durasi/);
   const pdf = file(p1, "denah.pdf", "application/pdf"), foreign = file(p2, "lain.png", "image/png"), pending = file(p1, "belum.png", "image/png", "pending"), img = file(p1, "fasad.png", "image/png");
   for (const sourceFileId of [null, pdf, foreign, pending]) assert.match(err(await createJob(db, store, provider, { ...base, model: "nb2-edit", prompt: "ganti dinding", sourceFileId })), /gambar acuan/);
@@ -79,6 +81,8 @@ test("media: masukan diperiksa per model sebelum penyedia dihubungi", async () =
   assert.deepEqual(inputFor(mediaModel("nb2")!, "a", { ratio: "4:5" }, null), { prompt: "a", aspect_ratio: "4:5", num_images: 1, resolution: "1K" });
   assert.deepEqual(inputFor(mediaModel("nb3")!, "a", { ratio: "16:9" }, null), { prompt: "a", aspect_ratio: "16:9", num_images: 1, resolution: "1K" });
   assert.deepEqual(inputFor(mediaModel("nb3-edit")!, "a", {}, "https://x/acuan.png"), { prompt: "a", image_urls: ["https://x/acuan.png"], num_images: 1, resolution: "1K" });
+  assert.deepEqual(inputFor(mediaModel("sd25-t2v")!, "a", { ratio: "9:16", duration: 10, audio: true }, null), { prompt: "a", duration: "10", aspect_ratio: "9:16", resolution: "720p", generate_audio: true });
+  assert.deepEqual(inputFor(mediaModel("sd25-i2v")!, "a", { duration: 5 }, "https://x/acuan.png"), { prompt: "a", image_url: "https://x/acuan.png", duration: "5", resolution: "720p", generate_audio: false });
   assert.equal(new Set(MEDIA_MODELS.map((m) => m.key)).size, MEDIA_MODELS.length);
 });
 
@@ -86,7 +90,7 @@ test("media: pagu bulanan, batas per permintaan, dan batas job aktif", async () 
   const { db, user, other, p1 } = seed();
   const { store } = fakeStore();
   const { provider, calls, s } = fakeProvider({ price: 0.4 });
-  const ask = (userId = user) => createJob(db, store, provider, { projectId: p1, userId, model: "nb2", prompt: "kafe senja", ratio: "1:1" });
+  const ask = (userId = user) => createJob(db, store, provider, { projectId: p1, userId, model: "nb3", prompt: "kafe senja", ratio: "1:1" });
   assert.equal(mediaUsage(db).budgetUsd, DEFAULT_MEDIA_BUDGET_USD);
   assert.equal(setMediaBudget(db, "0", user).ok, false);
   assert.equal(setMediaBudget(db, "abc", user).ok, false);
@@ -125,7 +129,7 @@ test("media: harga tak pasti atau pengiriman gagal tidak meninggalkan biaya", as
   const { db, user, p1, job } = seed();
   const { store } = fakeStore();
   const { provider, calls, s } = fakeProvider();
-  const ask = () => createJob(db, store, provider, { projectId: p1, userId: user, model: "nb2", prompt: "kafe senja", ratio: "1:1" });
+  const ask = () => createJob(db, store, provider, { projectId: p1, userId: user, model: "nb3", prompt: "kafe senja", ratio: "1:1" });
   s.estimateErr = new MediaError("Harga permintaan ini tidak bisa dipastikan dari penyedia, jadi tidak dikirim.");
   assert.match(err(await ask()), /tidak bisa dipastikan/);
   assert.deepEqual(calls, ["estimate"], "tanpa harga, tidak ada yang dikirim");
@@ -140,7 +144,7 @@ test("media: hasil diunduh sekali, disimpan sebagai berkas proyek, jenis dari is
   const { db, user, p1, due, job } = seed();
   const { store, objects } = fakeStore();
   const { provider, calls, s } = fakeProvider();
-  const r = await createJob(db, store, provider, { projectId: p1, userId: user, model: "nb2", prompt: "kafe senja", ratio: "16:9" });
+  const r = await createJob(db, store, provider, { projectId: p1, userId: user, model: "nb3", prompt: "kafe senja", ratio: "16:9" });
   assert.ok(r.ok);
   await syncJob(db, store, provider, r.id);
   assert.equal(calls.filter((c) => c === "status").length, 0, "baru saja dikirim: belum waktunya bertanya");
@@ -173,7 +177,7 @@ test("media: isi yang bukan media ditolak; gangguan sementara dicoba lagi dengan
   const { db, user, p1, due, job } = seed();
   const { store, objects, failPuts } = fakeStore();
   const { provider, s } = fakeProvider();
-  const ask = (model = "nb2") => createJob(db, store, provider, { projectId: p1, userId: user, model, prompt: "kafe senja", ratio: "16:9", duration: 5 });
+  const ask = (model = "nb3") => createJob(db, store, provider, { projectId: p1, userId: user, model, prompt: "kafe senja", ratio: "16:9", duration: 5 });
   s.state = { state: "done" };
 
   const a = await ask();
@@ -217,7 +221,7 @@ test("media: gangguan status tidak menggagalkan job; gagal di penyedia, kedaluwa
   const { db, user, p1, due, job } = seed();
   const { store } = fakeStore();
   const { provider, s } = fakeProvider();
-  const ask = () => createJob(db, store, provider, { projectId: p1, userId: user, model: "nb2", prompt: "kafe senja", ratio: "16:9" });
+  const ask = () => createJob(db, store, provider, { projectId: p1, userId: user, model: "nb3", prompt: "kafe senja", ratio: "16:9" });
   const a = await ask();
   assert.ok(a.ok);
   s.statusErr = new MediaRetry("Penyedia AI media tidak bisa dihubungi.");
