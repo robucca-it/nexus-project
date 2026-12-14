@@ -77,6 +77,8 @@ test("media: masukan diperiksa per model sebelum penyedia dihubungi", async () =
   assert.deepEqual(listJobs(db, p1).map((j) => [j.kind, j.status, j.params, j.source_name, j.user]), [["video", "queued", { duration: 10, audio: true }, "fasad.png", "Wira"]]);
   assert.deepEqual(listJobs(db, p2), [], "job tidak terlihat dari proyek lain");
   assert.deepEqual(inputFor(mediaModel("nb2")!, "a", { ratio: "4:5" }, null), { prompt: "a", aspect_ratio: "4:5", num_images: 1, resolution: "1K" });
+  assert.deepEqual(inputFor(mediaModel("nb3")!, "a", { ratio: "16:9" }, null), { prompt: "a", aspect_ratio: "16:9", num_images: 1, resolution: "1K" });
+  assert.deepEqual(inputFor(mediaModel("nb3-edit")!, "a", {}, "https://x/acuan.png"), { prompt: "a", image_urls: ["https://x/acuan.png"], num_images: 1, resolution: "1K" });
   assert.equal(new Set(MEDIA_MODELS.map((m) => m.key)).size, MEDIA_MODELS.length);
 });
 
@@ -315,6 +317,8 @@ test("fal: endpoint tanpa perkiraan memakai harga daftar per gambar, tetap gagal
   assert.equal(await fal.estimate("fal-ai/nano-banana-2", { prompt: "a" }), 0.08, "bawaan satu gambar");
   for (const [bad, input] of [
     [{ prices: [{ endpoint_id: "fal-ai/nano-banana-2", unit_price: 0.02, unit: "megapixel", currency: "USD" }] }, {}],
+    // Bentuk nyata untuk model yang ditagih per token (google/nano-banana-3, 14 Des 2026): bukan harga per gambar.
+    [{ prices: [{ endpoint_id: "fal-ai/nano-banana-2", unit_price: 1, unit: "units", currency: "USD" }] }, {}],
     [{ prices: [{ endpoint_id: "fal-ai/nano-banana-2", unit_price: 0.08, unit: "image", currency: "EUR" }] }, {}],
     [{ prices: [{ endpoint_id: "lain/model", unit_price: 0.08, unit: "image", currency: "USD" }] }, {}],
     [{ prices: [{ endpoint_id: "fal-ai/nano-banana-2", unit_price: 0, unit: "image", currency: "USD" }] }, {}],

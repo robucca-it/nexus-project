@@ -49,6 +49,8 @@ const RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4", "4:5"] as const;
  * (dibaca 2026-12-14). Menambah model = menambah baris di sini dan cabang di `inputFor`.
  */
 export const MEDIA_MODELS: readonly MediaModel[] = [
+  { key: "nb3", label: "Gambar dari teks (Nano Banana 3)", kind: "image", endpoint: "google/nano-banana-3", source: false, ratios: RATIOS, durations: null, audio: false, note: "Satu gambar 1K dari deskripsi. Model terbaru; harga dihitung per token, kira-kira US$ 0,05 per gambar." },
+  { key: "nb3-edit", label: "Ubah gambar (Nano Banana 3)", kind: "image", endpoint: "google/nano-banana-3/edit", source: true, ratios: null, durations: null, audio: false, note: "Mengubah satu gambar dari Berkas proyek mengikuti instruksi; rasio ikut gambar asal." },
   { key: "nb2", label: "Gambar dari teks (Nano Banana 2)", kind: "image", endpoint: "fal-ai/nano-banana-2", source: false, ratios: RATIOS, durations: null, audio: false, note: "Satu gambar 1K dari deskripsi." },
   { key: "nb2-edit", label: "Ubah gambar (Nano Banana 2)", kind: "image", endpoint: "fal-ai/nano-banana-2/edit", source: true, ratios: null, durations: null, audio: false, note: "Mengubah satu gambar dari Berkas proyek mengikuti instruksi; rasio ikut gambar asal." },
   { key: "kling26-t2v", label: "Video dari teks (Kling 2.6 Pro)", kind: "video", endpoint: "fal-ai/kling-video/v2.6/pro/text-to-video", source: false, ratios: ["16:9", "9:16", "1:1"], durations: [5, 10], audio: true, note: "Video 5 atau 10 detik dari deskripsi." },
@@ -62,8 +64,10 @@ export type MediaParams = { ratio?: string; duration?: number; audio?: boolean }
 /** Badan permintaan untuk penyedia. `sourceUrl` = URL unduh sementara gambar acuan. */
 export function inputFor(m: MediaModel, prompt: string, p: MediaParams, sourceUrl: string | null): Record<string, unknown> {
   switch (m.key) {
+    case "nb3":
     case "nb2":
       return { prompt, aspect_ratio: p.ratio, num_images: 1, resolution: "1K" };
+    case "nb3-edit":
     case "nb2-edit":
       return { prompt, image_urls: [sourceUrl], num_images: 1, resolution: "1K" };
     case "kling26-t2v":
