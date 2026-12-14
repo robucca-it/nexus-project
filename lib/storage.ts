@@ -1,0 +1,118 @@
+// Object storage S3-compatible untuk berkas proyek (rekomendasi: Cloudflare R2, bucket privat).
+// Isi berkas tidak pernah lewat server app: browser mengunggah langsung ke bucket dengan URL
+// bertanda tangan (presigned PUT) dan mengunduh lewat presigned GET berumur pendek.
+// Server hanya menandatangani, memeriksa (HEAD), dan menghapus. Tidak bergantung pada Next.js
+// supaya bisa diuji langsung.
+import { AwsClient } from "aws4fetch";
+
+export type StoreConfig = { endpoint: string; bucket: string; accessKeyId: string; secretAccessKey: string; region: string };
+
+/** Header yang WAJIB dikirim browser persis sama saat memakai URL unggah (ikut ditandatangani). */
+export type PutTarget = { url: string; headers: Record<string, string> };
+
+export type ObjectStore = {
+  /**
+   * URL unggah untuk satu kunci. Terikat pada jenis berkas dan nama unduhan, dan hanya bisa
+   * membuat objek baru (If-None-Match: *): URL yang sama tidak bisa menimpa objek yang sudah ada.
+   */
+  presignPut(key: string, o: { mime: string; filename: string }): Promise<PutTarget>;
+  /** URL unduh berumur pendek. Nama unduhan mengikuti Content-Disposition yang disimpan saat unggah. */
+  presignGet(key: string): Promise<string>;
+  /** Ukuran objek, atau null bila belum ada. */
+  head(key: string): Promise<{ size: number } | null>;
+  /** Hapus objek. Kunci yang sudah tidak ada dianggap berhasil (aman diulang). */
+  remove(key: string): Promise<void>;
+};
+
+/** Gagal bicara dengan object storage (jaringan, kredensial, atau status tak terduga). */
+export class StoreError extends Error {}
+
+// Unggahan harus MULAI dalam waktu ini; berkas besar boleh selesai setelahnya.
+const PUT_EXPIRES_SEC = 60 * 60;
+const GET_EXPIRES_SEC = 5 * 60;
+const TIMEOUT_MS = 15_000;
+// Kunci dibuat server (lib/files.ts): hanya karakter yang aman di path URL tanpa encoding.
+// Titik tidak diizinkan supaya segmen ".." tidak bisa keluar dari bucket saat URL dinormalkan.
+const KEY_RE = /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*$/;
+const BUCKET_RE = /^[A-Za-z0-9][A-Za-z0-9.-]*$/;
+
+/** Konfigurasi dari env, atau null bila belum lengkap/valid (fitur berkas nonaktif). */
+export function storeConfigFromEnv(env: Record<string, string | undefined> = process.env): StoreConfig | null {
+  const endpoint = env.S3_ENDPOINT?.trim().replace(/\/+$/, "");
+  const bucket = env.S3_BUCKET?.trim();
+  const accessKeyId = env.S3_ACCESS_KEY_ID?.trim();
+  const secretAccessKey = env.S3_SECRET_ACCESS_KEY?.trim();
+  if (!endpoint || !bucket || !accessKeyId || !secretAccessKey) return null;
+  if (!URL.canParse(endpoint) || !/^https?:$/.test(new URL(endpoint).protocol)) return null;
+  if (!BUCKET_RE.test(bucket) || bucket.includes("..")) return null;
+  return { endpoint, bucket, accessKeyId, secretAccessKey, region: env.S3_REGION?.trim() || "auto" };
+}
+
+/**
+ * Header Content-Disposition untuk unduhan: nama ASCII sebagai cadangan, nama asli di filename*
+ * (RFC 6266/5987). Hasilnya ASCII murni tanpa spasi beruntun, aman untuk ditandatangani.
+ */
+export function contentDisposition(filename: string): string {
+  const ascii = filename.replace(/[^\x20-\x7e]|["\\]/g, "_").replace(/ {2,}/g, " ");
+  const utf8 = encodeURIComponent(filename).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${utf8}`;
+}
+
+export function createStore(cfg: StoreConfig): ObjectStore {
+  // service dan region diisi eksplisit: tebakan otomatis aws4fetch hanya mengenal host AWS/R2.
+  const client = new AwsClient({ accessKeyId: cfg.accessKeyId, secretAccessKey: cfg.secretAccessKey, service: "s3", region: cfg.region, retries: 2 });
+
+  // Path-style (endpoint/bucket/kunci): didukung R2 dan layanan S3-compatible lain.
+  function urlOf(key: string): string {
+    if (!KEY_RE.test(key)) throw new StoreError("Kunci objek tidak valid.");
+    return `${cfg.endpoint}/${cfg.bucket}/${key}`;
+  }
+
+  async function presign(method: "GET" | "PUT", key: string, expiresSec: number, headers?: Record<string, string>): Promise<string> {
+    const u = new URL(urlOf(key));
+    u.searchParams.set("X-Amz-Expires", String(expiresSec));
+    // allHeaders: tanpa ini aws4fetch tidak ikut menandatangani Content-Type.
+    const signed = await client.sign(u.toString(), { method, headers, aws: { signQuery: true, allHeaders: true } });
+    return signed.url;
+  }
+
+  async function call(method: "HEAD" | "DELETE", key: string): Promise<Response> {
+    try {
+      return await client.fetch(urlOf(key), { method, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    } catch (e) {
+      if (e instanceof StoreError) throw e;
+      throw new StoreError(`Penyimpanan berkas tidak bisa dihubungi (${method}).`, { cause: e });
+    }
+  }
+
+  return {
+    async presignPut(key, o) {
+      const headers = { "content-type": o.mime, "content-disposition": contentDisposition(o.filename), "if-none-match": "*" };
+      return { url: await presign("PUT", key, PUT_EXPIRES_SEC, headers), headers };
+    },
+    presignGet: (key) => presign("GET", key, GET_EXPIRES_SEC),
+    async head(key) {
+      const r = await call("HEAD", key);
+      if (r.status === 404) return null;
+      if (!r.ok) throw new StoreError(`Penyimpanan berkas menolak permintaan (HEAD ${r.status}).`);
+      const size = Number(r.headers.get("content-length") ?? NaN);
+      if (!Number.isSafeInteger(size) || size < 0) throw new StoreError("Penyimpanan berkas tidak melaporkan ukuran objek.");
+      return { size };
+    },
+    async remove(key) {
+      const r = await call("DELETE", key);
+      if (!r.ok && r.status !== 404) throw new StoreError(`Penyimpanan berkas menolak permintaan (DELETE ${r.status}).`);
+    },
+  };
+}
+
+let cached: ObjectStore | null | undefined;
+
+/** Object store dari env; null bila S3_* belum diisi (panel Berkas menampilkan "belum aktif"). */
+export function objectStore(): ObjectStore | null {
+  if (cached === undefined) {
+    const cfg = storeConfigFromEnv();
+    cached = cfg ? createStore(cfg) : null;
+  }
+  return cached;
+}

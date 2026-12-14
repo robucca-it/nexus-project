@@ -155,3 +155,21 @@ CREATE TABLE IF NOT EXISTS avatars (
   mime TEXT NOT NULL,
   data BLOB NOT NULL
 );
+
+-- Berkas proyek (gambar, PDF, model 3D, video). Isinya ada di object storage (bucket privat);
+-- tabel ini hanya metadata. object_key acak dan tidak memuat nama asli.
+-- status 'pending' = URL unggah sudah diberikan tetapi unggahan belum dikonfirmasi.
+-- Tanpa ON DELETE CASCADE dari projects: objek di bucket harus dihapus dulu (lib/files.ts),
+-- supaya tidak ada objek yatim yang tetap ditagih.
+CREATE TABLE IF NOT EXISTS files (
+  id INTEGER PRIMARY KEY,
+  project_id INTEGER NOT NULL REFERENCES projects(id),
+  name TEXT NOT NULL,
+  object_key TEXT NOT NULL UNIQUE,
+  mime TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL CHECK (size_bytes > 0),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','ready')),
+  uploaded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS files_project_idx ON files(project_id, status);

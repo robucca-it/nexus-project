@@ -317,3 +317,28 @@ label.btn.ghost { background: var(--fill); color: var(--link); } label.btn.ghost
 label.btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 label.btn[aria-disabled=true] { opacity: .5; pointer-events: none; }
 @media (max-width: 860px) { label.btn { min-height: 44px; } }
+
+/* Berkas proyek: tombol unggah (label + input tersembunyi), antrean unggahan dengan progres */
+label.btn { gap: 7px; }
+label.btn svg { width: 16px; height: 16px; flex: none; }
+label.btn input[type=file] { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.upl { margin-bottom: 14px; }
+.upl-list { list-style: none; margin: 14px 0 0; padding: 0; }
+.upl-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 220px) 34px; gap: 12px; align-items: center; min-height: 48px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.upl-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.upl-s { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.upl-s.overdue { font-size: 13px; }
+.upl-list li.err { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.5fr) 34px; }
+progress { -webkit-appearance: none; appearance: none; flex: 1; min-width: 60px; height: 6px; border: 0; border-radius: 99px; overflow: hidden; background: var(--fill); }
+progress::-webkit-progress-bar { background: var(--fill); }
+progress::-webkit-progress-value { background: var(--accent); border-radius: 99px; }
+progress::-moz-progress-bar { background: var(--accent); border-radius: 99px; }
+td.fname a { font-weight: 500; overflow-wrap: anywhere; }
+td.act { width: 44px; text-align: right; }
+@media (max-width: 860px) {
+  .upl-list li, .upl-list li.err { grid-template-columns: minmax(0, 1fr) 44px; }
+  .upl-list li > .num { display: none; }
+  .upl-s { grid-column: 1; grid-row: 2; }
+  .upl-list li > button { grid-column: 2; grid-row: 1 / span 2; width: 44px; min-height: 44px; }
+  td.act { width: auto; text-align: left; }
+}

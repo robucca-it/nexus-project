@@ -44,6 +44,42 @@ Droplet Ubuntu 24.04 (DigitalOcean): `deploy/setup-droplet.sh` memasang Node 22,
 
 Update otomatis: setiap merge ke `main` menjalankan `.github/workflows/ci-deploy.yml` (typecheck, lint, test, build), lalu memperbarui server lewat SSH ke `narta-update`. Pemasangan sekali jalan: `deploy/setup-autodeploy.sh`; secret GitHub yang dibutuhkan: `DEPLOY_HOST`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`. Update manual di server: `narta-update`.
 
+## Berkas proyek
+
+Berkas proyek (gambar, PDF, model 3D, video) disimpan di object storage S3-compatible dengan bucket privat, bukan di disk server. Browser mengunggah dan mengunduh langsung ke bucket lewat URL bertanda tangan berumur pendek; server hanya mencatat metadata (tabel `files`), memeriksa akses per divisi, dan menandatangani URL. Tanpa `S3_*`, aplikasi tetap jalan dan panel Berkas hanya terlihat super admin sebagai petunjuk pengaturan.
+
+Mengaktifkan dengan Cloudflare R2 (sekali, di [dashboard Cloudflare](https://dash.cloudflare.com/)):
+
+1. **Storage & databases > R2 > Overview**. Bila R2 belum aktif, selesaikan alur checkout untuk menambah langganan R2 (ada jatah gratis bulanan; butuh metode pembayaran).
+2. **Create bucket**: nama mis. `narta-berkas` (huruf kecil, angka, tanda hubung). Di **Location** pilih Asia-Pacific bila tersedia, atau biarkan otomatis. Jangan aktifkan akses publik.
+3. Di halaman Overview R2, bagian **Account Details**: **Manage** di sebelah **API Tokens** > **Create Account API token**. Izin **Object Read & Write**, **Apply to specific buckets only**, pilih bucket tadi. Salin **Access Key ID** dan **Secret Access Key** (secret hanya tampil sekali) serta endpoint S3 `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`.
+4. Buka bucket > **Settings** > **CORS Policy** > **Add CORS policy**, tab **JSON**, isi lalu **Save**:
+
+   ```json
+   [
+     {
+       "AllowedOrigins": ["https://afifnashan.site"],
+       "AllowedMethods": ["PUT", "GET"],
+       "AllowedHeaders": ["Content-Type", "Content-Disposition", "If-None-Match"],
+       "ExposeHeaders": ["ETag"],
+       "MaxAgeSeconds": 3600
+     }
+   ]
+   ```
+
+   `AllowedOrigins` harus persis alamat situs, tanpa garis miring di akhir. Tanpa aturan ini browser menolak unggahan.
+5. Di server sebagai root: `bash /opt/narta/app/deploy/setup-storage.sh`. Skrip meminta endpoint, nama bucket, dan kedua kunci, lalu menguji bucket (unggah, unduh, sekali tulis, hapus, CORS). Hanya bila semua lulus, `S3_*` disimpan ke `/etc/narta.env` dan layanan di-restart.
+
+Lokal: isi `S3_*` di `.env.local` (tambahkan `http://localhost:3000` ke `AllowedOrigins`), lalu `node --env-file=.env.local --experimental-strip-types scripts/storage-check.ts http://localhost:3000`.
+
+Yang perlu diketahui:
+
+- Maks 500 MB per berkas (`MAX_FILE_BYTES` di `lib/config.ts`), dikirim sekali jalan: unggahan yang putus diulang dari awal.
+- URL unggah hanya bisa membuat objek baru (tidak bisa menimpa) dan terikat pada jenis serta nama berkasnya. URL unduh berlaku 5 menit dan hanya dibuat untuk user yang login di divisi proyek itu.
+- Menghapus berkas di aplikasi langsung menghapus objeknya di bucket. Tidak ada tempat sampah.
+- Unggahan yang gagal atau dibatalkan dibersihkan otomatis setelah sehari.
+- Backup database tidak memuat isi bucket, dan sebaliknya. Database yang dipulihkan dari backup lama bisa menunjuk berkas yang sudah dihapus.
+
 ## Struktur
 
 - `lib/config.ts`: semua daftar status (placeholder sampai dokumen konteks diterima).
@@ -52,3 +88,4 @@ Update otomatis: setiap merge ke `main` menjalankan `.github/workflows/ci-deploy
 - `lib/content.ts`: logika alur konten (pilar, hashtag, hitung revisi, link pratinjau klien, keputusan klien).
 - `app/review/`: halaman pratinjau untuk klien, satu-satunya halaman tanpa login. Aksesnya lewat token acak 128-bit yang kedaluwarsa (14 hari) dan bisa dicabut.
 - `app/actions.ts`: semua mutasi; setiap action memanggil `requireUser()`.
+- `lib/storage.ts`, `lib/files.ts`, `app/files/`: berkas proyek. Tanda tangan URL object storage, catatan berkas dan pembersihan unggahan gagal, action unggah/hapus, dan rute unduh `/files/[id]`.

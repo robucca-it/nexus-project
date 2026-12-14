@@ -64,3 +64,8 @@ export const REVIEW_LINK_DAYS = 14;
 
 // Platform yang didukung rencana konten AI.
 export const CONTENT_PLATFORMS = ["Instagram Feed", "Instagram Reels", "Instagram Story", "TikTok"] as const;
+
+// Batas ukuran satu berkas proyek. Belum ada ketentuan dari client (ukuran model SketchUp
+// dan video belum dijawab); 500 MB cukup untuk gambar, PDF, panorama, dan model 3D umumnya.
+// Unggahan satu kali jalan (tidak bisa dilanjutkan bila putus); batas R2 untuk cara ini 5 GiB.
+export const MAX_FILE_BYTES = 500 * 1024 * 1024;

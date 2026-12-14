@@ -1,0 +1,25 @@
+import { currentUser } from "@/lib/auth";
+import { canAccess } from "@/lib/access";
+import { db } from "@/lib/db";
+import { readyFile } from "@/lib/files";
+import { objectStore, StoreError } from "@/lib/storage";
+
+// Unduh berkas proyek: cek login dan divisi, lalu alihkan ke URL bertanda tangan yang berlaku
+// beberapa menit. Isi berkas dikirim langsung oleh object storage, tidak lewat server ini.
+export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const user = await currentUser();
+  if (!user) return new Response(null, { status: 302, headers: { Location: "/login" } });
+  const id = Number((await ctx.params).id);
+  const f = Number.isSafeInteger(id) && id > 0 ? readyFile(db(), id) : undefined;
+  // Berkas divisi lain dijawab sama dengan berkas yang tidak ada.
+  if (!f || !canAccess(user, f.agency)) return new Response("Berkas tidak ditemukan.", { status: 404 });
+  const store = objectStore();
+  if (!store) return new Response("Penyimpanan berkas belum aktif.", { status: 503 });
+  try {
+    return new Response(null, { status: 302, headers: { Location: await store.presignGet(f.object_key), "Cache-Control": "no-store" } });
+  } catch (e) {
+    if (!(e instanceof StoreError)) throw e;
+    console.error("[berkas]", e);
+    return new Response("Penyimpanan berkas bermasalah.", { status: 502 });
+  }
+}

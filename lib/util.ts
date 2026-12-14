@@ -44,3 +44,11 @@ export function fmtDate(iso: string | null | undefined, year = false): string {
   if (!iso || !isIsoDate(iso.slice(0, 10))) return "-";
   return new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString("id-ID", year ? { ...ID_DATE, year: "numeric" } : ID_DATE);
 }
+
+/** 1536 -> "1,5 KB". Satuan biner (1 KB = 1024 B), desimal gaya Indonesia. */
+export function fmtBytes(n: number): string {
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let v = Math.max(0, n), i = 0;
+  while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+  return `${v.toLocaleString("id-ID", { maximumFractionDigits: i === 0 || v >= 100 ? 0 : 1 })} ${units[i]}`;
+}
