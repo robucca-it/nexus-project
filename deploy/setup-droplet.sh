@@ -28,6 +28,8 @@ NODE_ENV=production
 ENV
 fi
 
+# Bersihkan sisa repo Caddy pihak ketiga dari percobaan sebelumnya (jika ada)
+rm -f /etc/apt/sources.list.d/caddy-stable.list /usr/share/keyrings/caddy-stable-archive-keyring.gpg
 apt-get update -y
 apt-get install -y ca-certificates curl gnupg git ufw sqlite3 build-essential python3
 
