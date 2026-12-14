@@ -256,3 +256,48 @@ CREATE TABLE IF NOT EXISTS purchases (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS purchases_project_idx ON purchases(project_id);
+
+-- Moodboard proyek (WP Build): catatan dan tautan referensi. Gambar referensinya adalah berkas
+-- proyek dengan files.board = 1, jadi tidak ada salinan kedua di sini.
+CREATE TABLE IF NOT EXISTS moodboard_notes (
+  id INTEGER PRIMARY KEY,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  body TEXT,
+  url TEXT,
+  ai_generated INTEGER NOT NULL DEFAULT 0,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS moodboard_notes_project_idx ON moodboard_notes(project_id);
+
+-- Review gambar kerja (WP Build). Versi sebuah gambar = berkas proyek dengan files.drawing_id;
+-- versi terbaru = id berkas terbesar. share_token (opsional) membuka versi terbaru untuk klien
+-- tanpa login sampai share_expires_at atau sampai dicabut (dikosongkan).
+CREATE TABLE IF NOT EXISTS drawings (
+  id INTEGER PRIMARY KEY,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'draf' CHECK (status IN ('draf','review','revisi','disetujui')),
+  -- Versi (berkas) yang dikirim untuk direview: status di atas selalu tentang versi ini.
+  review_file_id INTEGER REFERENCES files(id) ON DELETE SET NULL,
+  share_token TEXT UNIQUE,
+  share_expires_at TEXT,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS drawings_project_idx ON drawings(project_id);
+
+-- Komentar dan keputusan. user_id NULL + author = ditulis klien lewat link.
+-- file_id = versi yang dimaksud: versi yang direview (keputusan) atau versi terbaru (komentar).
+CREATE TABLE IF NOT EXISTS drawing_notes (
+  id INTEGER PRIMARY KEY,
+  drawing_id INTEGER NOT NULL REFERENCES drawings(id) ON DELETE CASCADE,
+  file_id INTEGER REFERENCES files(id) ON DELETE SET NULL,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  author TEXT,
+  kind TEXT NOT NULL CHECK (kind IN ('komentar','setuju','revisi')),
+  body TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS drawing_notes_drawing_idx ON drawing_notes(drawing_id);

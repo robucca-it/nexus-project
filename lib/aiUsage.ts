@@ -115,6 +115,7 @@ export const AI_FEATURE_LABELS: Record<string, string> = {
   assistant_chat: "Asisten AI (percakapan)",
   rab_structure: "Draf kerangka RAB",
   purchase_list: "Draf daftar pembelian",
+  concept_directions: "Arah konsep moodboard",
 };
 
 export const fmtUsd = (n: number) => `US$ ${n.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

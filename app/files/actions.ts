@@ -29,6 +29,10 @@ const UploadInput = z.object({
   size: z.number(),
   // Diisi bila berkas dilampirkan ke satu butir konten proyek itu.
   contentId: z.number().int().positive().nullable().optional(),
+  // true bila gambar diunggah dari halaman moodboard proyek itu.
+  board: z.boolean().optional(),
+  // Diisi bila berkas adalah versi baru dari satu gambar kerja proyek itu.
+  drawingId: z.number().int().positive().nullable().optional(),
 });
 const idOf = (v: unknown): number | null => (typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? v : null);
 
@@ -73,13 +77,21 @@ export async function deleteFile(fd: FormData) {
   const id = intOrNull(fd, "id");
   if (!canTouch(conn, user, "file", id)) redirect("/projects");
   const f = conn
-    .prepare("SELECT f.project_id, f.content_id, c.publish_date FROM files f LEFT JOIN content_items c ON c.id=f.content_id WHERE f.id=?")
-    .get(id) as { project_id: number; content_id: number | null; publish_date: string | null };
+    .prepare("SELECT f.project_id, f.content_id, f.board, f.drawing_id, c.publish_date FROM files f LEFT JOIN content_items c ON c.id=f.content_id WHERE f.id=?")
+    .get(id) as { project_id: number; content_id: number | null; board: number; drawing_id: number | null; publish_date: string | null };
   // Dihapus dari halaman konten: kembali ke butir kontennya, bukan ke panel Berkas proyek.
   const fromContent = fd.get("from") === "konten" && f.content_id !== null && f.publish_date !== null;
-  const back = fromContent ? `/projects/${f.project_id}/konten?m=${f.publish_date!.slice(0, 7)}&open=${f.content_id}` : `/projects/${f.project_id}`;
-  const hash = fromContent ? `#c${f.content_id}` : "#berkas";
+  // Dihapus dari moodboard: kembali ke moodboard.
+  const fromBoard = fd.get("from") === "moodboard" && f.board === 1;
+  // Dihapus dari halaman gambar kerja: kembali ke gambarnya.
+  const fromDrawing = fd.get("from") === "gambar" && f.drawing_id !== null;
+  const back = fromContent ? `/projects/${f.project_id}/konten?m=${f.publish_date!.slice(0, 7)}&open=${f.content_id}`
+    : fromBoard ? `/projects/${f.project_id}/moodboard`
+    : fromDrawing ? `/projects/${f.project_id}/gambar?open=${f.drawing_id}` : `/projects/${f.project_id}`;
+  const hash = fromContent ? `#c${f.content_id}` : fromBoard ? "" : fromDrawing ? `#g${f.drawing_id}` : "#berkas";
   const flash = (kind: "ok" | "err", msg: string) => `${back}${back.includes("?") ? "&" : "?"}${kind}=${encodeURIComponent(msg)}${hash}`;
+  // Versi yang sedang direview atau sudah disetujui: removeFile mengembalikan gambarnya ke draf.
+  const resets = !!conn.prepare("SELECT 1 FROM drawings WHERE review_file_id=? AND status IN ('review','disetujui')").get(id);
   const store = objectStore();
   let error: string | null = store ? null : OFF;
   if (store) {
@@ -91,5 +103,5 @@ export async function deleteFile(fd: FormData) {
   }
   if (error) redirect(flash("err", error));
   revalidatePath(`/projects/${f.project_id}`, "layout");
-  redirect(flash("ok", "Berkas dihapus."));
+  redirect(flash("ok", resets ? "Berkas dihapus. Gambar kerjanya kembali ke Draf karena versi yang direview atau disetujui sudah tidak ada." : "Berkas dihapus."));
 }
