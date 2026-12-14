@@ -4,7 +4,6 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { MAX_TEAM_MESSAGE, listRooms, markRead, openRoom, roomMessages } from "@/lib/teamChat";
 import type { SearchParams } from "@/lib/ui/Flash";
-import { PageHeader } from "@/lib/ui/Page";
 import { TeamChat } from "@/lib/ui/TeamChat";
 
 export const metadata = { title: "Chat · Narta Dev" };
@@ -19,8 +18,8 @@ export default async function ChatPage({ searchParams }: { searchParams: SearchP
   const rooms = listRooms(conn, user, room);
   return (
     <>
-      <PageHeader title="Chat" icon="chats" color="#34c759" sub="Ruang bersama, per divisi, dan per proyek" />
-      <div className="chat-wrap">
+      <h1 className="sr">Chat</h1>
+      <div className="chat-wrap team">
         <aside className="panel chat-list" aria-label="Ruang chat">
           {([["Tim", rooms.filter((r) => r.scope !== "project")], ["Proyek", rooms.filter((r) => r.scope === "project")]] as const).map(([title, list]) => (
             <div key={title}>
