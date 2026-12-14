@@ -690,14 +690,22 @@ main:has(> .team) { display: flex; flex-direction: column; height: 100vh; height
   .team .chat-form textarea { min-height: 44px; }
   .team .chat-note { display: none; }
 }
-/* Chat tim: foto profil di samping tiap bubble */
-.msg.tmsg { display: flex; align-items: flex-end; gap: 8px; }
-.msg.tmsg.user { flex-direction: row-reverse; }
-.msg.tmsg .av { --s: 32px; margin-bottom: 2px; }
-.msg.tmsg .mc { display: grid; gap: 4px; min-width: 0; }
-.msg.tmsg.user .mc { justify-items: end; }
-/* Jam di dalam bubble, pojok kanan bawah (gaya aplikasi pesan) */
-.msg.tmsg .body { position: relative; }
-.msg.tmsg .tm-gap { display: inline-block; width: 40px; height: 1em; vertical-align: bottom; }
-.msg.tmsg .tm { position: absolute; right: 12px; bottom: 6px; font-size: 11px; line-height: 1; opacity: .7; white-space: nowrap; }
-.msg.tmsg.user .tm { opacity: .85; }
+/* Bubble chat tim bergaya aplikasi pesan: berekor, pesan berurutan digabung, nama + jam di dalam bubble */
+.team .chat-log { gap: 2px; padding: 8px 4px; background: var(--well); border-radius: 12px; }
+.team .chat-day { margin: 10px 0 6px; } .team .chat-day span { background: var(--panel); box-shadow: 0 1px .5px rgb(0 0 0 / .1); }
+.msg.tmsg { display: flex; align-items: flex-start; gap: 8px; max-width: min(65ch, 75%); }
+.msg.tmsg.first { margin-top: 8px; }
+.msg.tmsg .av, .msg.tmsg .av-gap { --s: 32px; flex: none; width: 32px; }
+.msg.tmsg .body { position: relative; min-width: 0; padding: 6px 9px 8px; border-radius: 8px; background: var(--panel); color: var(--ink); box-shadow: 0 1px .5px rgb(0 0 0 / .13); line-height: 1.4; }
+.msg.tmsg.user .body { background: var(--accent); color: #fff; }
+.msg.tmsg.assistant.first .body { border-top-left-radius: 0; }
+.msg.tmsg.user.first .body { border-top-right-radius: 0; }
+.msg.tmsg.first .body::before { content: ""; position: absolute; top: 0; width: 8px; height: 13px; background: inherit; }
+.msg.tmsg.assistant.first .body::before { left: -8px; clip-path: polygon(100% 0, 0 0, 100% 100%); }
+.msg.tmsg.user.first .body::before { right: -8px; clip-path: polygon(0 0, 100% 0, 0 100%); }
+.msg.tmsg.user { margin-right: 8px; }
+.msg.tmsg .who { display: block; margin-bottom: 1px; font-size: 13px; font-weight: 600; color: light-dark(color-mix(in srgb, var(--c) 72%, #000), color-mix(in srgb, var(--c) 70%, #fff)); }
+.msg.tmsg .tm-gap { display: inline-block; width: 42px; height: 1em; vertical-align: bottom; }
+.msg.tmsg .tm { position: absolute; right: 8px; bottom: 5px; font-size: 11px; line-height: 1; opacity: .65; white-space: nowrap; }
+.msg.tmsg.user .tm { opacity: .8; }
+@media (max-width: 860px) { .msg.tmsg { max-width: 88%; } .msg.tmsg .av, .msg.tmsg .av-gap { --s: 28px; width: 28px; } }

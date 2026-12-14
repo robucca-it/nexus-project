@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Avatar } from "./Avatar";
+import { Avatar, colorOf } from "./Avatar";
 import { Icon } from "./Icon";
 import type { TeamMessage } from "../teamChat";
 
@@ -75,25 +75,26 @@ export function TeamChat({ room, roomLabel, initial, maxChars }: { room: string;
     }
   };
 
-  let prevDay = "";
+  let prev: TeamMessage | null = null;
   return (
     <div className="chat">
       <div className="chat-log" ref={log} role="log" aria-live="polite" aria-label={`Pesan di ${roomLabel}`}
         onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}>
         {messages.length === 0 ? <div className="empty muted">Belum ada pesan. Mulai obrolan di sini.</div> : messages.map((m) => {
-          const sep = m.day !== prevDay ? <div className="chat-day" key={`d${m.day}`}><span>{dayLabel(m.day)}</span></div> : null;
-          prevDay = m.day;
+          const newDay = m.day !== prev?.day;
+          // Seperti aplikasi pesan: pesan berurutan dari orang yang sama digabung; nama, foto, dan ekor hanya di pesan pertama.
+          const first = newDay || m.authorId !== prev?.authorId || m.authorId === null;
+          prev = m;
+          const name = m.author ?? "Akun terhapus";
           return [
-            sep,
-            <div key={m.id} className={`msg tmsg ${m.mine ? "user" : "assistant"}`}>
-              <Avatar name={m.author ?? "?"} photo={m.photo} />
-              <div className="mc">
-                {!m.mine && <span className="who">{m.author ?? "Akun terhapus"}</span>}
-                <div className="body">
-                  <span className="txt">{m.body}</span>
-                  <span className="tm-gap" aria-hidden="true" />
-                  <time className="tm num" dateTime={`${m.day}T${m.time}`}>{m.time}</time>
-                </div>
+            newDay ? <div className="chat-day" key={`d${m.day}`}><span>{dayLabel(m.day)}</span></div> : null,
+            <div key={m.id} className={`msg tmsg ${m.mine ? "user" : "assistant"}${first ? " first" : ""}`}>
+              {!m.mine && (first ? <Avatar name={name} photo={m.photo} /> : <span className="av-gap" aria-hidden="true" />)}
+              <div className="body">
+                {!m.mine && first && <span className="who" style={{ "--c": colorOf(name) } as React.CSSProperties}>{name}</span>}
+                <span className="txt">{m.body}</span>
+                <span className="tm-gap" aria-hidden="true" />
+                <time className="tm num" dateTime={`${m.day}T${m.time}`}>{m.time}</time>
               </div>
             </div>,
           ];

@@ -11,7 +11,7 @@ const PAGE = 100;
 
 export type RoomKey = string;
 export type Room = { key: RoomKey; label: string; sub: string; scope: "all" | "NRT" | "WPB" | "project"; projectId: number | null };
-export type TeamMessage = { id: number; author: string | null; photo: string | null; mine: boolean; body: string; day: string; time: string };
+export type TeamMessage = { id: number; authorId: number | null; author: string | null; photo: string | null; mine: boolean; body: string; day: string; time: string };
 export type RoomSummary = Room & { unread: number; lastAt: string | null };
 
 type Who = Viewer & { id: number };
@@ -45,7 +45,7 @@ const MSG_SQL = `SELECT m.id, m.user_id, u.name AS author, u.avatar, m.body,
   WHERE m.scope=? AND m.project_id IS ?`;
 
 type Row = { id: number; user_id: number | null; author: string | null; avatar: string | null; body: string; day: string; time: string };
-const shape = (me: number) => (r: Row): TeamMessage => ({ id: r.id, author: r.author, photo: avatarUrl(r.user_id, r.avatar), mine: r.user_id === me, body: r.body, day: r.day, time: r.time });
+const shape = (me: number) => (r: Row): TeamMessage => ({ id: r.id, authorId: r.user_id, author: r.author, photo: avatarUrl(r.user_id, r.avatar), mine: r.user_id === me, body: r.body, day: r.day, time: r.time });
 
 /** Pesan terbaru (maks 100), urut lama ke baru; atau, dengan `after`, hanya yang lebih baru dari id itu. */
 export function roomMessages(conn: DB, me: number, room: Room, after?: number): TeamMessage[] {

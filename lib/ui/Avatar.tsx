@@ -1,5 +1,7 @@
 const COLORS = ["#0071e3", "#5856d6", "#ff9500", "#34c759", "#ff2d55", "#af52de", "#30b0c7", "#8e8e93"];
 const hueOf = (name: string) => [...name].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length;
+/** Warna tetap per nama; sama dengan warna avatar orang itu. */
+export const colorOf = (name: string) => COLORS[hueOf(name)];
 
 function initials(name: string) {
   const w = name.trim().split(/\s+/);
