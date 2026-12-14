@@ -68,6 +68,21 @@ test("chat tim: belum dibaca tidak menghitung pesan sendiri, ruang tertutup, ata
   assert.equal(listRooms(db, nadia, openRoom(db, nadia, `p${nrtProject}`)).some((r) => r.key === `p${nrtProject}`), true);
 });
 
+test("chat tim: semua proyek aktif yang boleh dilihat tampil di daftar, tanpa menunggu pesan", () => {
+  const { db, wira, nadia, boss, wpbProject, nrtProject } = seed();
+  const c = Number(db.prepare("SELECT id FROM clients").pluck().get());
+  const second = createProject(db, { agency: "WPB", clientId: c, title: "Rumah", kind: "proyek", year: 2026 }).id;
+  const done = createProject(db, { agency: "WPB", clientId: c, title: "Lama", kind: "proyek", year: 2026 }).id;
+  db.prepare("UPDATE projects SET status='selesai' WHERE id=?").run(done);
+  const keys = (u: typeof wira) => listRooms(db, u, null).filter((r) => r.scope === "project").map((r) => r.key);
+  assert.deepEqual(keys(wira), [`p${second}`, `p${wpbProject}`], "proyek terbaru dulu; proyek selesai tanpa pesan disembunyikan");
+  assert.deepEqual(keys(nadia), [`p${nrtProject}`], "staf hanya melihat proyek divisinya");
+  sendTeamMessage(db, wira.id, openRoom(db, wira, `p${done}`)!, "arsip");
+  sendTeamMessage(db, wira.id, openRoom(db, wira, `p${wpbProject}`)!, "update");
+  assert.deepEqual(keys(wira), [`p${wpbProject}`, `p${done}`, `p${second}`], "yang ada pesan terbaru di atas; proyek selesai yang punya pesan tetap tampil");
+  assert.equal(keys(boss).length, 4);
+});
+
 test("chat tim: pesan proyek ikut terhapus bersama proyeknya; pesan akun terhapus tetap ada", () => {
   const { db, wira, boss, wpbProject } = seed();
   sendTeamMessage(db, wira.id, openRoom(db, wira, `p${wpbProject}`)!, "catatan proyek");

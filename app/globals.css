@@ -666,3 +666,4 @@ nav.tabs a .badge { position: absolute; top: 2px; left: calc(50% + 4px); min-wid
 :root[data-side=mini] nav.side a { position: relative; }
 :root[data-side=mini] nav.side a .badge { position: absolute; top: 4px; right: 4px; min-width: 16px; height: 16px; font-size: 10px; padding: 0 4px; }
 .chat-day { display: flex; justify-content: center; margin: 4px 0; } .chat-day span { font-size: 12px; color: var(--muted); background: var(--fill); padding: 2px 10px; border-radius: 10px; }
+.chat-list > div + div h2 { margin-top: 16px; }

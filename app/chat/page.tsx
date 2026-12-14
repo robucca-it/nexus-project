@@ -22,18 +22,25 @@ export default async function ChatPage({ searchParams }: { searchParams: SearchP
       <PageHeader title="Chat" icon="chats" color="#34c759" sub="Ruang bersama, per divisi, dan per proyek" />
       <div className="chat-wrap">
         <aside className="panel chat-list" aria-label="Ruang chat">
-          <h2>Ruang</h2>
-          <ul>
-            {rooms.map((r) => (
-              <li key={r.key}>
-                <Link href={`/chat?r=${r.key}`} aria-current={r.key === room.key ? "page" : undefined}>
-                  <b>{r.label}{r.key !== room.key && r.unread > 0 && <span className="badge" aria-label={`${r.unread} pesan belum dibaca`}>{r.unread > 99 ? "99+" : r.unread}</span>}</b>
-                  <span className="muted">{r.sub}{r.lastAt ? ` · ${r.lastAt.slice(11)}` : ""}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <p className="muted chat-note">Chat proyek dibuka dari kartu &quot;Chat tim&quot; di halaman proyek.</p>
+          {([["Tim", rooms.filter((r) => r.scope !== "project")], ["Proyek", rooms.filter((r) => r.scope === "project")]] as const).map(([title, list]) => (
+            <div key={title}>
+              <h2>{title}</h2>
+              {list.length === 0 ? (
+                <p className="muted chat-note">Belum ada proyek aktif.</p>
+              ) : (
+                <ul>
+                  {list.map((r) => (
+                    <li key={r.key}>
+                      <Link href={`/chat?r=${r.key}`} aria-current={r.key === room.key ? "page" : undefined}>
+                        <b>{r.label}{r.key !== room.key && r.unread > 0 && <span className="badge" aria-label={`${r.unread} pesan belum dibaca`}>{r.unread > 99 ? "99+" : r.unread}</span>}</b>
+                        <span className="muted">{r.sub}{r.lastAt ? ` · ${r.lastAt.slice(11)}` : ""}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
         </aside>
         <section className="panel chat-main" aria-label={`Chat: ${room.label}`}>
           <div className="ph2">

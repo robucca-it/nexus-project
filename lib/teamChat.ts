@@ -99,10 +99,14 @@ export function listRooms(conn: DB, u: Who, current: Room | null): RoomSummary[]
       .map((r) => [keyOf(r.scope, r.project_id), r.at]),
   );
   const fixed = FIXED.filter((r) => r.scope === "all" || sees(u, r.scope));
+  // Semua proyek yang boleh dilihat: yang ada pesan terbaru di atas, lalu proyek terbaru.
+  // Proyek Selesai/Batal disembunyikan selama belum pernah ada pesan.
   const projects = conn
     .prepare(
-      `SELECT p.id, p.code, p.title, MAX(m.id) AS last_id FROM team_messages m JOIN projects p ON p.id=m.project_id
-       WHERE m.scope='project' AND (? = 'ALL' OR p.agency = ?) GROUP BY p.id ORDER BY last_id DESC LIMIT 50`,
+      `SELECT p.id, p.code, p.title, (SELECT MAX(m.id) FROM team_messages m WHERE m.scope='project' AND m.project_id=p.id) AS last_id
+       FROM projects p WHERE (? = 'ALL' OR p.agency = ?)
+       AND (p.status NOT IN ('selesai','batal') OR EXISTS (SELECT 1 FROM team_messages m WHERE m.scope='project' AND m.project_id=p.id))
+       ORDER BY last_id IS NULL, last_id DESC, p.id DESC LIMIT 100`,
     )
     .all(u.agency, u.agency) as { id: number; code: string; title: string }[];
   const rooms: Room[] = [...fixed, ...projects.map((p) => ({ key: `p${p.id}`, label: p.title, sub: `Proyek ${p.code}`, scope: "project" as const, projectId: p.id }))];
