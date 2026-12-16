@@ -401,3 +401,56 @@ CREATE TABLE IF NOT EXISTS team_reads (
   last_id INTEGER NOT NULL,
   PRIMARY KEY (user_id, room)
 );
+
+-- Brand Memory (lib/brands.ts): pengetahuan brand lintas proyek. Brand tidak pernah dihapus permanen,
+-- hanya diarsipkan, supaya pengetahuannya tetap ada setelah proyeknya selesai atau dihapus.
+-- agency = divisi pemilik = siapa yang boleh melihat (pemeriksaan di server, lib/access.ts).
+-- client_id hanya tautan; data kontak klien tidak pernah ikut dikirim ke AI.
+CREATE TABLE IF NOT EXISTS brands (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  agency TEXT NOT NULL CHECK (agency IN ('NRT','WPB')),
+  client_id INTEGER REFERENCES clients(id) ON DELETE SET NULL,
+  archived_at TEXT,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS brands_agency_name_uq ON brands(agency, name COLLATE NOCASE);
+
+-- Satu kartu pengetahuan brand. Isinya ada di brand_revisions:
+--   head_revision_id     = versi terbaru yang berlaku untuk disunting (menunggu atau disetujui);
+--   verified_revision_id = versi yang disetujui dan dipakai AI (NULL = belum pernah disetujui).
+-- category divalidasi di kode (BRAND_CATEGORIES) supaya kategori baru tidak butuh migrasi.
+CREATE TABLE IF NOT EXISTS brand_entries (
+  id INTEGER PRIMARY KEY,
+  brand_id INTEGER NOT NULL REFERENCES brands(id),
+  category TEXT NOT NULL,
+  head_revision_id INTEGER,
+  verified_revision_id INTEGER,
+  archived_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS brand_entries_brand_idx ON brand_entries(brand_id, category);
+
+-- Riwayat versi kartu. Isi (judul, isi, sumber, penulis) tidak pernah diubah setelah ditulis; yang
+-- diisi belakangan hanya keputusan: disetujui / ditolak / diganti (versi menunggu yang ditimpa versi
+-- lebih baru). brand_id disalin dari kartunya supaya setiap query bisa disaring per brand.
+CREATE TABLE IF NOT EXISTS brand_revisions (
+  id INTEGER PRIMARY KEY,
+  entry_id INTEGER NOT NULL REFERENCES brand_entries(id),
+  brand_id INTEGER NOT NULL REFERENCES brands(id),
+  base_revision_id INTEGER REFERENCES brand_revisions(id),
+  title TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 200),
+  body TEXT NOT NULL CHECK (length(body) BETWEEN 1 AND 8000),
+  source_kind TEXT NOT NULL,
+  source_ref TEXT,
+  note TEXT,
+  ai_generated INTEGER NOT NULL DEFAULT 0 CHECK (ai_generated IN (0,1)),
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  decision TEXT CHECK (decision IN ('disetujui','ditolak','diganti')),
+  decided_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  decided_at TEXT
+);
+CREATE INDEX IF NOT EXISTS brand_revisions_entry_idx ON brand_revisions(entry_id, id);
+CREATE INDEX IF NOT EXISTS brand_revisions_pending_idx ON brand_revisions(brand_id, decision);

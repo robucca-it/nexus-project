@@ -1,0 +1,230 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { openDb, createProject } from "../lib/db.ts";
+import { canTouch } from "../lib/access.ts";
+import {
+  approveRevision,
+  brandProjects,
+  createBrand,
+  createEntry,
+  entryHistory,
+  getBrand,
+  listBrands,
+  listEntries,
+  pendingRevisions,
+  proposeRevision,
+  rejectRevision,
+  setBrandArchived,
+  setEntryArchived,
+  setProjectBrand,
+  updateBrand,
+  verifiedFacts,
+  type Actor,
+} from "../lib/brands.ts";
+
+function seed() {
+  const db = openDb(":memory:");
+  const user = (name: string, agency: string, role: string) =>
+    Number(db.prepare("INSERT INTO users (name, email, password_hash, agency, role) VALUES (?, ?, 'x', ?, ?)").run(name, `${name}@t.id`, agency, role).lastInsertRowid);
+  const nrtAdmin: Actor = { id: user("Nadia", "NRT", "admin"), agency: "NRT", role: "admin" };
+  const nrtStaff: Actor = { id: user("Sari", "NRT", "staff"), agency: "NRT", role: "staff" };
+  const wpbAdmin: Actor = { id: user("Wawan", "WPB", "admin"), agency: "WPB", role: "admin" };
+  const superAdmin: Actor = { id: user("Hans", "ALL", "admin"), agency: "ALL", role: "admin" };
+  const client = Number(db.prepare("INSERT INTO clients (name, phone) VALUES ('PT Klien', '0812')").run().lastInsertRowid);
+  const brand = createBrand(db, nrtAdmin, { name: "Brand A", agency: "NRT", clientId: client });
+  assert.ok(brand.ok);
+  const other = createBrand(db, wpbAdmin, { name: "Brand B", agency: "WPB", clientId: null });
+  assert.ok(other.ok);
+  return { db, nrtAdmin, nrtStaff, wpbAdmin, superAdmin, client, brandId: brand.id, otherId: other.id };
+}
+
+const rev = (title: string, body: string) => ({ title, body, sourceKind: "manual" });
+
+test("brand: hanya admin divisi pemilik atau super admin yang membuat; nama unik per divisi", () => {
+  const { db, nrtStaff, wpbAdmin, superAdmin, nrtAdmin } = seed();
+  assert.equal(createBrand(db, nrtStaff, { name: "X", agency: "NRT", clientId: null }).ok, false, "staf tidak bisa membuat brand");
+  assert.equal(createBrand(db, wpbAdmin, { name: "X", agency: "NRT", clientId: null }).ok, false, "admin divisi lain tidak bisa");
+  assert.ok(createBrand(db, superAdmin, { name: "X", agency: "NRT", clientId: null }).ok);
+  const dup = createBrand(db, nrtAdmin, { name: "  brand a ", agency: "NRT", clientId: null });
+  assert.deepEqual(dup, { ok: false, error: "Nama brand ini sudah ada di divisi tersebut." });
+  assert.ok(createBrand(db, wpbAdmin, { name: "Brand A", agency: "WPB", clientId: null }).ok, "nama sama boleh di divisi lain");
+  assert.equal(createBrand(db, nrtAdmin, { name: "Y", agency: "XYZ", clientId: null }).ok, false);
+  assert.equal(createBrand(db, nrtAdmin, { name: "Y", agency: "NRT", clientId: 9999 }).ok, false, "klien harus ada");
+});
+
+test("isolasi: staf divisi lain tidak melihat brand, kartu, riwayat, maupun usulan", () => {
+  const { db, nrtStaff, wpbAdmin, superAdmin, brandId, otherId } = seed();
+  const e = createEntry(db, nrtStaff, brandId, "tone_of_voice", rev("Tone", "Hangat dan lugas."));
+  assert.ok(e.ok);
+  assert.deepEqual(listBrands(db, nrtStaff).map((b) => b.name), ["Brand A"]);
+  assert.deepEqual(listBrands(db, wpbAdmin).map((b) => b.name), ["Brand B"]);
+  assert.deepEqual(listBrands(db, superAdmin).map((b) => b.name), ["Brand A", "Brand B"]);
+  assert.ok(canTouch(db, nrtStaff, "brand", brandId));
+  assert.ok(!canTouch(db, nrtStaff, "brand", otherId));
+  assert.ok(!canTouch(db, nrtStaff, "brand", 9999));
+  assert.equal(getBrand(db, wpbAdmin, brandId), null);
+  assert.deepEqual(listEntries(db, wpbAdmin, brandId), []);
+  assert.deepEqual(entryHistory(db, wpbAdmin, e.id), []);
+  assert.deepEqual(pendingRevisions(db, wpbAdmin, brandId), []);
+  assert.deepEqual(verifiedFacts(db, wpbAdmin, brandId), []);
+  assert.equal(createEntry(db, wpbAdmin, brandId, "values", rev("x", "y")).ok, false);
+  assert.equal(proposeRevision(db, wpbAdmin, e.id, e.revisionId, rev("x", "y")).ok, false);
+  assert.equal(approveRevision(db, wpbAdmin, e.revisionId).ok, false, "admin divisi lain tidak bisa menyetujui");
+  assert.equal(setEntryArchived(db, wpbAdmin, e.id, true).ok, false);
+  assert.equal(updateBrand(db, wpbAdmin, brandId, { name: "Z", clientId: null }).ok, false);
+});
+
+test("draf tidak dibaca AI; setelah disetujui menjadi resmi", () => {
+  const { db, nrtAdmin, nrtStaff, brandId } = seed();
+  const e = createEntry(db, nrtStaff, brandId, "tone_of_voice", { ...rev("Tone", "Hangat."), sourceKind: "url", sourceRef: "https://contoh.id/panduan" });
+  assert.ok(e.ok);
+  assert.deepEqual(verifiedFacts(db, nrtStaff, brandId), []);
+  assert.equal(listEntries(db, nrtStaff, brandId)[0].status, "draf");
+  assert.deepEqual(pendingRevisions(db, nrtStaff, brandId).map((p) => [p.title, p.current]), [["Tone", null]]);
+
+  assert.equal(approveRevision(db, nrtStaff, e.revisionId).ok, false, "staf tidak bisa menyetujui");
+  assert.ok(approveRevision(db, nrtAdmin, e.revisionId).ok);
+  assert.equal(approveRevision(db, nrtAdmin, e.revisionId).ok, false, "tidak bisa disetujui dua kali");
+  const facts = verifiedFacts(db, nrtStaff, brandId);
+  assert.deepEqual(facts.map((f) => [f.category, f.title, f.body, f.source_kind, f.source_ref]), [["tone_of_voice", "Tone", "Hangat.", "url", "https://contoh.id/panduan"]]);
+  assert.equal(listEntries(db, nrtStaff, brandId)[0].status, "resmi");
+  assert.deepEqual(pendingRevisions(db, nrtStaff, brandId), []);
+});
+
+test("perubahan atas fakta resmi: AI tetap memakai versi lama sampai disetujui; tolak kembali ke versi resmi", () => {
+  const { db, nrtAdmin, nrtStaff, brandId } = seed();
+  const e = createEntry(db, nrtStaff, brandId, "usp", rev("USP", "Versi 1"));
+  assert.ok(e.ok);
+  assert.ok(approveRevision(db, nrtAdmin, e.revisionId).ok);
+
+  const v2 = proposeRevision(db, nrtStaff, e.id, e.revisionId, { ...rev("USP", "Versi 2"), sourceKind: "asisten_ai", aiGenerated: true, note: "dari diskusi" });
+  assert.ok(v2.ok);
+  assert.deepEqual(verifiedFacts(db, nrtStaff, brandId).map((f) => f.body), ["Versi 1"], "usulan AI tidak otomatis resmi");
+  const [entry] = listEntries(db, nrtStaff, brandId);
+  assert.equal(entry.status, "menunggu");
+  assert.equal(entry.head.body, "Versi 2");
+  assert.equal(entry.head.ai_generated, 1);
+  assert.equal(entry.verified?.body, "Versi 1");
+  assert.deepEqual(pendingRevisions(db, nrtStaff, brandId).map((p) => [p.body, p.current?.body]), [["Versi 2", "Versi 1"]]);
+
+  assert.ok(rejectRevision(db, nrtAdmin, v2.id).ok);
+  assert.deepEqual(verifiedFacts(db, nrtStaff, brandId).map((f) => f.body), ["Versi 1"]);
+  assert.equal(listEntries(db, nrtStaff, brandId)[0].status, "resmi");
+  assert.equal(proposeRevision(db, nrtStaff, e.id, v2.id, rev("USP", "Versi 3")).ok, false, "penyuntingan berikutnya mulai dari versi resmi");
+
+  const v3 = proposeRevision(db, nrtStaff, e.id, e.revisionId, rev("USP", "Versi 3"));
+  assert.ok(v3.ok);
+  assert.ok(approveRevision(db, nrtAdmin, v3.id).ok);
+  assert.deepEqual(verifiedFacts(db, nrtStaff, brandId).map((f) => f.body), ["Versi 3"]);
+
+  const hist = entryHistory(db, nrtStaff, e.id);
+  assert.deepEqual(hist.map((h) => [h.body, h.decision, h.author, h.decider]), [
+    ["Versi 3", "disetujui", "Sari", "Nadia"],
+    ["Versi 2", "ditolak", "Sari", "Nadia"],
+    ["Versi 1", "disetujui", "Sari", "Nadia"],
+  ]);
+});
+
+test("bentrok suntingan: versi dasar yang usang ditolak; usulan yang tertimpa ditandai diganti", () => {
+  const { db, nrtAdmin, nrtStaff, brandId } = seed();
+  const e = createEntry(db, nrtStaff, brandId, "values", rev("Nilai", "A"));
+  assert.ok(e.ok);
+  const a = proposeRevision(db, nrtStaff, e.id, e.revisionId, rev("Nilai", "B"));
+  assert.ok(a.ok);
+  const stale = proposeRevision(db, nrtAdmin, e.id, e.revisionId, rev("Nilai", "C"));
+  assert.equal(stale.ok, false);
+  assert.match((stale as { error: string }).error, /diubah orang lain/);
+  const b = proposeRevision(db, nrtAdmin, e.id, a.id, rev("Nilai", "C"));
+  assert.ok(b.ok);
+  assert.deepEqual(entryHistory(db, nrtStaff, e.id).map((h) => [h.body, h.decision]), [["C", null], ["B", "diganti"], ["A", "diganti"]]);
+  assert.equal(approveRevision(db, nrtAdmin, a.id).ok, false, "versi yang sudah diganti tidak bisa disetujui");
+  assert.deepEqual(pendingRevisions(db, nrtStaff, brandId).map((p) => p.body), ["C"]);
+});
+
+test("kartu baru yang ditolak berstatus Ditolak dan tidak dibaca AI", () => {
+  const { db, nrtAdmin, nrtStaff, brandId } = seed();
+  const e = createEntry(db, nrtStaff, brandId, "rejected_concept", rev("Konsep X", "Isi"));
+  assert.ok(e.ok);
+  assert.ok(rejectRevision(db, nrtAdmin, e.revisionId).ok);
+  assert.equal(listEntries(db, nrtStaff, brandId)[0].status, "ditolak");
+  assert.deepEqual(pendingRevisions(db, nrtStaff, brandId), []);
+  assert.deepEqual(verifiedFacts(db, nrtStaff, brandId), []);
+});
+
+test("arsip kartu dan arsip brand: tidak dibaca AI, tidak bisa disunting, bisa diaktifkan lagi", () => {
+  const { db, nrtAdmin, nrtStaff, brandId } = seed();
+  const e = createEntry(db, nrtStaff, brandId, "overview", rev("Gambaran", "Isi"));
+  assert.ok(e.ok);
+  assert.ok(approveRevision(db, nrtAdmin, e.revisionId).ok);
+  assert.equal(setEntryArchived(db, nrtStaff, e.id, true).ok, false, "staf tidak bisa mengarsipkan");
+  assert.ok(setEntryArchived(db, nrtAdmin, e.id, true).ok);
+  assert.deepEqual(verifiedFacts(db, nrtStaff, brandId), []);
+  assert.equal(listEntries(db, nrtStaff, brandId)[0].status, "arsip");
+  assert.equal(proposeRevision(db, nrtStaff, e.id, e.revisionId, rev("G", "x")).ok, false);
+  assert.ok(setEntryArchived(db, nrtAdmin, e.id, false).ok);
+  assert.equal(verifiedFacts(db, nrtStaff, brandId).length, 1);
+
+  assert.ok(setBrandArchived(db, nrtAdmin, brandId, true).ok);
+  assert.deepEqual(verifiedFacts(db, nrtStaff, brandId), []);
+  assert.deepEqual(listBrands(db, nrtStaff), []);
+  assert.deepEqual(listBrands(db, nrtStaff, { archived: true }).map((b) => b.name), ["Brand A"]);
+  assert.equal(createEntry(db, nrtStaff, brandId, "values", rev("x", "y")).ok, false);
+  assert.ok(setBrandArchived(db, nrtAdmin, brandId, false).ok);
+  assert.equal(verifiedFacts(db, nrtStaff, brandId).length, 1);
+});
+
+test("dua brand tidak tercampur", () => {
+  const { db, nrtAdmin, superAdmin, brandId } = seed();
+  const second = createBrand(db, nrtAdmin, { name: "Brand C", agency: "NRT", clientId: null });
+  assert.ok(second.ok);
+  for (const [id, body] of [[brandId, "milik A"], [second.id, "milik C"]] as const) {
+    const e = createEntry(db, nrtAdmin, id, "tone_of_voice", rev("Tone", body));
+    assert.ok(e.ok);
+    assert.ok(approveRevision(db, nrtAdmin, e.revisionId).ok);
+  }
+  assert.deepEqual(verifiedFacts(db, superAdmin, brandId).map((f) => f.body), ["milik A"]);
+  assert.deepEqual(verifiedFacts(db, superAdmin, second.id).map((f) => f.body), ["milik C"]);
+  assert.deepEqual(listEntries(db, superAdmin, second.id).map((e) => e.head.body), ["milik C"]);
+});
+
+test("validasi isi kartu", () => {
+  const { db, nrtStaff, brandId } = seed();
+  assert.equal(createEntry(db, nrtStaff, brandId, "bukan_kategori", rev("a", "b")).ok, false);
+  assert.equal(createEntry(db, nrtStaff, brandId, "values", rev("  ", "b")).ok, false);
+  assert.equal(createEntry(db, nrtStaff, brandId, "values", rev("a", " ")).ok, false);
+  assert.equal(createEntry(db, nrtStaff, brandId, "values", rev("a", "x".repeat(8001))).ok, false);
+  assert.equal(createEntry(db, nrtStaff, brandId, "values", { title: "a", body: "b", sourceKind: "gosip" }).ok, false);
+  assert.equal(createEntry(db, nrtStaff, brandId, "__proto__", rev("a", "b")).ok, false);
+  const ok = createEntry(db, nrtStaff, brandId, "values", rev("  Nilai \n inti ", "x".repeat(8000)));
+  assert.ok(ok.ok);
+  assert.equal(listEntries(db, nrtStaff, brandId)[0].head.title, "Nilai inti");
+});
+
+test("proyek: hanya ke brand aktif divisi yang sama; brand tetap ada setelah proyek dihapus", () => {
+  const { db, nrtStaff, wpbAdmin, nrtAdmin, client, brandId, otherId } = seed();
+  const pn = createProject(db, { agency: "NRT", clientId: client, title: "SMM", kind: "retainer", year: 2026 });
+  const pw = createProject(db, { agency: "WPB", clientId: client, title: "Kafe", kind: "proyek", year: 2026 });
+  assert.ok(setProjectBrand(db, nrtStaff, pn.id, brandId).ok);
+  assert.deepEqual(brandProjects(db, nrtStaff, brandId).map((p) => p.title), ["SMM"]);
+  assert.equal(setProjectBrand(db, nrtStaff, pn.id, otherId).ok, false, "brand divisi lain tidak terlihat");
+  assert.equal(setProjectBrand(db, wpbAdmin, pn.id, otherId).ok, false, "proyek divisi lain tidak terlihat");
+  const all: Actor = { id: nrtAdmin.id, agency: "ALL", role: "admin" };
+  assert.equal(setProjectBrand(db, all, pw.id, brandId).ok, false, "brand dan proyek harus satu divisi, walau super admin");
+  assert.deepEqual(listBrands(db, nrtStaff).map((b) => b.projects), [1]);
+
+  assert.ok(setBrandArchived(db, nrtAdmin, brandId, true).ok);
+  assert.equal(setProjectBrand(db, nrtStaff, pn.id, brandId).ok, false, "brand arsip tidak bisa dipilih");
+  assert.ok(setBrandArchived(db, nrtAdmin, brandId, false).ok);
+
+  assert.ok(setProjectBrand(db, nrtStaff, pn.id, null).ok);
+  assert.deepEqual(brandProjects(db, nrtStaff, brandId), []);
+  assert.ok(setProjectBrand(db, nrtStaff, pn.id, brandId).ok);
+  db.prepare("DELETE FROM projects WHERE id=?").run(pn.id);
+  assert.ok(getBrand(db, nrtStaff, brandId), "menghapus proyek tidak menghapus brand");
+});
+
+test("migrasi: database lama tanpa kolom brand_id mendapat kolomnya", () => {
+  const db = openDb(":memory:");
+  const cols = (db.prepare("PRAGMA table_info(projects)").all() as { name: string }[]).map((c) => c.name);
+  assert.ok(cols.includes("brand_id"));
+});
