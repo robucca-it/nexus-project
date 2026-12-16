@@ -30,7 +30,9 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
   const today = todayWIB();
   return (
     <>
-      <PageHeader title="Proyek" icon="projects" color="#ff9500" sub={rows.length ? `${rows.length} proyek` : undefined} />
+      <PageHeader title="Proyek" icon="projects" color="#ff9500" sub={rows.length ? `${rows.length} proyek` : undefined}>
+        <Link href="/brands" className="btn ghost small"><Icon name="brand" />Brand</Link>
+      </PageHeader>
       <Flash searchParams={searchParams} />
       {!scope && <nav className="seg" aria-label="Filter agency">
         <Link href="/projects" aria-current={agency === null ? "page" : undefined}>Semua</Link>

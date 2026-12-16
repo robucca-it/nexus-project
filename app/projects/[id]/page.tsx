@@ -18,11 +18,13 @@ import {
   addTask, aiDraftReport, aiPlanTasks, deleteProjectAction, deleteTask, saveReport, updateProject, updateTask,
 } from "../../actions";
 import { deleteSummary, mayDeleteProject } from "@/lib/projectDelete";
+import { brandOptionsFor } from "@/lib/brands";
+import { setProjectBrandAction } from "../../brands/actions";
 
 type Project = {
   id: number; code: string; agency: string; title: string; kind: keyof typeof PROJECT_KINDS; status: string;
   scope: string | null; dp_received: number; revision_limit: number | null; start_date: string | null;
-  due_date: string | null; client: string;
+  due_date: string | null; client: string; brand_id: number | null; brand: string | null;
 };
 
 export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
@@ -30,9 +32,10 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const { id } = await params;
   const conn = db();
   const p = conn
-    .prepare("SELECT p.*, c.name AS client FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.id=?")
+    .prepare("SELECT p.*, c.name AS client, b.name AS brand FROM projects p JOIN clients c ON c.id=p.client_id LEFT JOIN brands b ON b.id=p.brand_id WHERE p.id=?")
     .get(Number(id)) as Project | undefined;
   if (!p || !canAccess(user, p.agency)) notFound();
+  const brandOptions = brandOptionsFor(conn, user, p.agency as Agency);
   // PIC hanya dari divisi proyek ini atau super admin.
   const users = conn.prepare("SELECT id, name FROM users WHERE agency IN (?, 'ALL') ORDER BY name").all(p.agency) as { id: number; name: string }[];
   const tasks = conn
@@ -82,11 +85,12 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           <div><dt>Tenggat</dt><dd className={overdue ? "overdue" : undefined}>{fmtDate(p.due_date, true)}{overdue ? " · lewat" : ""}</dd></div>
           <div><dt>Jenis</dt><dd>{PROJECT_KINDS[p.kind]}</dd></div>
           <div><dt>Tugas</dt><dd className="num">{doneCount}/{tasks.length} selesai</dd></div>
+          <div><dt>Brand</dt><dd>{p.brand_id && p.brand ? <Link href={`/brands/${p.brand_id}`}>{p.brand}</Link> : <span className="muted">Belum ada</span>}</dd></div>
         </dl>
       </div>
 
       <details className="disc chev">
-        <summary><Icon name="chevron" />Ubah detail proyek<span className="muted">Status, tanggal, scope, DP</span></summary>
+        <summary><Icon name="chevron" />Ubah detail proyek<span className="muted">Status, tanggal, scope, DP, brand</span></summary>
         <form className="disc-b" action={updateProject} key={`${p.status}|${p.dp_received}`}>
           <input type="hidden" name="id" value={p.id} />
           <div className="grid3">
@@ -103,6 +107,17 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
             <label className="check"><input type="checkbox" name="override_dp" /> Lanjut tanpa DP (disetujui)</label>
           </div>
           <div className="actions"><Submit pendingText="Menyimpan">Simpan perubahan</Submit></div>
+        </form>
+        {/* Form terpisah: brand diperiksa di lib/brands.ts (divisi sama, brand aktif, boleh dilihat). */}
+        <form className="disc-b bm-link" action={setProjectBrandAction} key={`brand|${p.brand_id}`}>
+          <input type="hidden" name="project_id" value={p.id} />
+          <label htmlFor="f-brand" className="sr">Brand</label>
+          <select id="f-brand" name="brand_id" defaultValue={p.brand_id ?? ""}>
+            <option value="">Tanpa brand</option>
+            {brandOptions.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            {p.brand_id && !brandOptions.some((b) => b.id === p.brand_id) && <option value={p.brand_id}>{p.brand ?? "Brand"} (diarsipkan)</option>}
+          </select>
+          <Submit className="small" pendingText="Menyimpan">Simpan brand</Submit>
         </form>
       </details>
 
