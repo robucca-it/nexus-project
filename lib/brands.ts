@@ -415,7 +415,7 @@ export type VerifiedFact = { category: string; title: string; body: string; sour
 
 /**
  * Pengetahuan resmi brand untuk AI: hanya versi yang disetujui, dari kartu dan brand yang tidak
- * diarsipkan. Bahan untuk asisten AI (dirangkai di lib/assistant.ts, PR berikutnya).
+ * diarsipkan. Dirangkai untuk AI oleh brandContext().
  */
 export function verifiedFacts(conn: DB, u: Actor, brandId: number): VerifiedFact[] {
   const b = brandFor(conn, u, brandId);
@@ -427,6 +427,51 @@ export function verifiedFacts(conn: DB, u: Actor, brandId: number): VerifiedFact
        WHERE e.brand_id=? AND e.archived_at IS NULL ORDER BY e.category, e.id`,
     )
     .all(brandId) as VerifiedFact[];
+}
+
+/**
+ * Batas panjang blok brand yang dikirim ke AI. Sekitar 6.000 token (rencana fase 1): teks
+ * Indonesia kira-kira 3 sampai 4 karakter per token, jadi 20.000 karakter memberi ruang aman.
+ */
+export const MAX_BRAND_CONTEXT_CHARS = 20_000;
+
+export type BrandContext = { brandId: number; name: string; text: string; used: number; omitted: string[]; missing: string[] };
+
+/** Teks kartu tidak boleh menutup tag <brand> di prompt (isi kartu adalah data, bukan instruksi). */
+const neutralize = (s: string) => s.replace(/<\/?brand\b/gi, (m) => m.replace("<", "‹"));
+
+/**
+ * Blok pengetahuan brand untuk asisten AI: hanya versi resmi dari kartu dan brand yang tidak
+ * diarsipkan, ditambah daftar kategori yang belum punya kartu resmi supaya AI bisa mengatakan
+ * terus terang bahwa informasinya belum tersedia. Kartu yang tidak muat dalam batas panjang
+ * dilewati dan disebut judulnya. null = tidak ada brand yang bisa dipakai (tanpa akses, diarsipkan).
+ */
+export function brandContext(conn: DB, u: Actor, brandId: number): BrandContext | null {
+  const b = brandFor(conn, u, brandId);
+  if (!b || b.archived_at) return null;
+  const facts = verifiedFacts(conn, u, brandId);
+  const order = Object.keys(BRAND_CATEGORIES);
+  facts.sort((x, y) => order.indexOf(x.category) - order.indexOf(y.category));
+  const have = new Set(facts.map((f) => f.category));
+  const missing = order.filter((k) => BRAND_CATEGORIES[k].group !== "pembelajaran" && !have.has(k)).map((k) => BRAND_CATEGORIES[k].label);
+  const parts: string[] = [];
+  const omitted: string[] = [];
+  let size = 0;
+  for (const f of facts) {
+    const src = `${SOURCE_KINDS[f.source_kind] ?? f.source_kind}${f.source_ref ? `: ${f.source_ref}` : ""}`;
+    const block = `[${BRAND_CATEGORIES[f.category]?.label ?? f.category}] ${f.title}\n${f.body}\n(Sumber: ${src}. Disetujui ${f.approved_on}.)`;
+    if (size + block.length > MAX_BRAND_CONTEXT_CHARS) {
+      omitted.push(f.title);
+      continue;
+    }
+    parts.push(block);
+    size += block.length + 2;
+  }
+  const lines = [`Brand: ${b.name}`];
+  lines.push(parts.length ? `Pengetahuan resmi (sudah disetujui tim):\n\n${parts.join("\n\n")}` : "Pengetahuan resmi: belum ada kartu yang disetujui.");
+  if (omitted.length) lines.push(`Kartu resmi yang tidak dimuat karena batas panjang: ${omitted.join("; ")}.`);
+  if (missing.length) lines.push(`Belum tersedia (belum ada kartu resmi): ${missing.join(", ")}.`);
+  return { brandId: b.id, name: b.name, text: neutralize(lines.join("\n\n")), used: parts.length, omitted, missing };
 }
 
 /** Proyek divisi brand ini yang belum punya brand, untuk dipilih di tab Proyek. */

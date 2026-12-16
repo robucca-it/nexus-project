@@ -109,3 +109,23 @@ test("fmtUsd: dua desimal gaya Indonesia", () => {
   assert.equal(fmtUsd(0), "US$ 0,00");
   assert.equal(fmtUsd(1234.5), "US$ 1.234,50");
 });
+
+test("prompt caching: baca cache murah, tulis cache 1,25x, tercatat di pemakaian bulan", () => {
+  // Opus 5.5: input US$4, baca cache US$0,20, tulis cache 4 x 1,25 = US$5 per juta token.
+  assert.equal(estimateUsd("claude-opus-5-5", 0, 0, 1_000_000, 0), 0.2);
+  assert.equal(estimateUsd("claude-opus-5-5", 0, 0, 0, 1_000_000), 5);
+  // Model tanpa harga baca cache tercatat: 0,1 x input.
+  assert.equal(estimateUsd("claude-opus-4-8", 0, 0, 1_000_000, 0), 0.5);
+  // Model tak dikenal tetap memakai harga termahal.
+  assert.equal(estimateUsd("model-baru", 0, 0, 1_000_000, 0), 1);
+
+  const { db, ana } = seed();
+  db.prepare(
+    "INSERT INTO ai_logs (feature, user_id, model, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, ok, created_at) VALUES ('assistant_chat', ?, 'claude-opus-5-5', 100000, 0, 1000000, 200000, 1, '2026-12-14 03:00:00')",
+  ).run(ana);
+  const dec = monthUsage(db, "2026-12");
+  // 0,1 jt x 4 + 1 jt x 0,2 + 0,2 jt x 5 = 0,4 + 0,2 + 1 = 1,6
+  assert.ok(Math.abs(dec.usd - 1.6) < 1e-9, String(dec.usd));
+  assert.equal(dec.byFeature[0].input, 1_300_000, "token masuk = tanpa cache + baca cache + tulis cache");
+  assert.equal(dec.byFeature[0].cacheRead, 1_000_000);
+});

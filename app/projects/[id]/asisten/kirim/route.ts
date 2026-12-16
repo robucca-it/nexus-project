@@ -3,6 +3,7 @@ import { currentUser } from "@/lib/auth";
 import { canTouch } from "@/lib/access";
 import { AiError, streamChat } from "@/lib/ai";
 import { projectContext, saveReply, startTurn, undoTurn } from "@/lib/assistant";
+import { brandContext } from "@/lib/brands";
 import { db } from "@/lib/db";
 
 // Kirim satu pesan ke asisten proyek dan alirkan jawabannya (Server-Sent Events):
@@ -29,6 +30,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (!input.success) return fail(400, "Pesan tidak valid.");
   const context = projectContext(conn, projectId);
   if (!context) return fail(404, "Proyek tidak ditemukan.");
+  // Pengetahuan resmi brand proyek ini (bila ada). Akses brand diperiksa ulang di brandContext.
+  const brandId = (conn.prepare("SELECT brand_id FROM projects WHERE id=?").get(projectId) as { brand_id: number | null }).brand_id;
+  const brand = brandId ? brandContext(conn, user, brandId) : null;
   if (input.data.chatId !== null && busy.has(input.data.chatId)) return fail(409, "Asisten masih menjawab di percakapan ini. Tunggu sampai selesai.");
   const turn = startTurn(conn, { projectId, chatId: input.data.chatId, userId: user.id, text: input.data.text });
   if (!turn.ok) return fail(400, turn.error);
@@ -48,7 +52,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       };
       void (async () => {
         try {
-          const r = await streamChat("assistant_chat", user.id, context, turn.turns, (v) => send({ t: "d", v }));
+          const r = await streamChat("assistant_chat", user.id, context, turn.turns, (v) => send({ t: "d", v }), brand?.text ?? null);
           saveReply(conn, turn.chatId, r.truncated ? `${r.text}\n\n(Jawaban terpotong karena terlalu panjang. Minta asisten melanjutkan bila perlu.)` : r.text);
           send({ t: "done", chatId: turn.chatId });
         } catch (e) {

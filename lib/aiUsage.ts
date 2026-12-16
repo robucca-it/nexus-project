@@ -6,16 +6,19 @@
 import { getSetting, setSetting, type DB } from "./db.ts";
 import { todayWIB } from "./util.ts";
 
-/** Harga daftar USD per 1 juta token (input, output), Claude API, dicatat 2026-11-03. Perbarui bila harga berubah. */
-const PRICES: Record<string, [input: number, output: number]> = {
-  "claude-fable-5-2": [8, 40],
+/**
+ * Harga daftar USD per 1 juta token (input, output, baca cache), Claude API, dicatat 2026-11-03.
+ * Perbarui bila harga berubah. Baca cache yang tidak dicatat = 0,1 x input (harga umum).
+ */
+const PRICES: Record<string, [input: number, output: number, cacheRead?: number]> = {
+  "claude-fable-5-2": [8, 40, 0.2],
   "claude-fable-5-1": [10, 50],
   "claude-fable-5": [10, 50],
-  "claude-opus-5-5": [4, 20],
+  "claude-opus-5-5": [4, 20, 0.2],
   "claude-opus-5": [5, 25],
   "claude-opus-4-8": [5, 25],
   "claude-opus-4-7": [5, 25],
-  "claude-sonnet-5-5": [2, 10],
+  "claude-sonnet-5-5": [2, 10, 0.1],
   "claude-sonnet-5": [2, 10],
   "claude-haiku-5-5": [0.1, 0.5],
 };
@@ -23,11 +26,17 @@ const PRICES: Record<string, [input: number, output: number]> = {
 const UNKNOWN_PRICE: [number, number] = [10, 50];
 // Kunci terpanjang dulu: "claude-opus-5-5" tidak boleh terbaca sebagai "claude-opus-5".
 const PRICE_KEYS = Object.keys(PRICES).sort((a, b) => b.length - a.length);
+/** Menulis cache (masa simpan 5 menit) ditagih 1,25 x harga input. */
+const CACHE_WRITE_FACTOR = 1.25;
 
-export function estimateUsd(model: string | null, inputTokens: number, outputTokens: number): number {
+/**
+ * Perkiraan biaya satu atau beberapa panggilan. inputTokens = token input yang tidak dari cache
+ * (sesuai usage.input_tokens API); token cache dihitung terpisah.
+ */
+export function estimateUsd(model: string | null, inputTokens: number, outputTokens: number, cacheRead = 0, cacheWrite = 0): number {
   const key = model ? PRICE_KEYS.find((k) => model === k || model.startsWith(`${k}-`)) : undefined;
-  const [pin, pout] = key ? PRICES[key] : UNKNOWN_PRICE;
-  return (inputTokens * pin + outputTokens * pout) / 1_000_000;
+  const [pin, pout, pread] = key ? PRICES[key] : UNKNOWN_PRICE;
+  return (inputTokens * pin + outputTokens * pout + cacheRead * (pread ?? pin * 0.1) + cacheWrite * pin * CACHE_WRITE_FACTOR) / 1_000_000;
 }
 
 /** Pagu bawaan sebelum super admin mengaturnya sendiri. */
@@ -48,7 +57,7 @@ export function setBudget(conn: DB, raw: unknown, userId: number): { ok: true } 
   return { ok: true };
 }
 
-export type UsageRow = { key: string; calls: number; failed: number; input: number; output: number; usd: number };
+export type UsageRow = { key: string; calls: number; failed: number; input: number; output: number; cacheRead: number; usd: number };
 export type Usage = { month: string; calls: number; failed: number; usd: number; byFeature: UsageRow[]; byUser: UsageRow[] };
 
 /** Pemakaian satu bulan kalender WIB ("YYYY-MM"), dirinci per fitur dan per orang. */
@@ -56,22 +65,24 @@ export function monthUsage(conn: DB, month: string): Usage {
   const rows = conn
     .prepare(
       `SELECT l.feature, COALESCE(u.name, 'Akun terhapus') AS user, l.model, COUNT(*) AS calls, SUM(l.ok = 0) AS failed,
-              COALESCE(SUM(l.input_tokens), 0) AS input, COALESCE(SUM(l.output_tokens), 0) AS output
+              COALESCE(SUM(l.input_tokens), 0) AS input, COALESCE(SUM(l.output_tokens), 0) AS output,
+              COALESCE(SUM(l.cache_read_tokens), 0) AS cache_read, COALESCE(SUM(l.cache_write_tokens), 0) AS cache_write
        FROM ai_logs l LEFT JOIN users u ON u.id = l.user_id
        WHERE strftime('%Y-%m', l.created_at, '+7 hours') = ?
        GROUP BY l.feature, l.user_id, l.model`,
     )
-    .all(month) as { feature: string; user: string; model: string | null; calls: number; failed: number; input: number; output: number }[];
+    .all(month) as { feature: string; user: string; model: string | null; calls: number; failed: number; input: number; output: number; cache_read: number; cache_write: number }[];
   const total: Usage = { month, calls: 0, failed: 0, usd: 0, byFeature: [], byUser: [] };
   const features = new Map<string, UsageRow>();
   const users = new Map<string, UsageRow>();
   const add = (m: Map<string, UsageRow>, key: string, r: (typeof rows)[number], usd: number) => {
-    const x = m.get(key) ?? { key, calls: 0, failed: 0, input: 0, output: 0, usd: 0 };
-    x.calls += r.calls; x.failed += r.failed; x.input += r.input; x.output += r.output; x.usd += usd;
+    const x = m.get(key) ?? { key, calls: 0, failed: 0, input: 0, output: 0, cacheRead: 0, usd: 0 };
+    // input = semua token masuk (dari cache maupun tidak), supaya angka di tabel tetap sebanding.
+    x.calls += r.calls; x.failed += r.failed; x.input += r.input + r.cache_read + r.cache_write; x.output += r.output; x.cacheRead += r.cache_read; x.usd += usd;
     m.set(key, x);
   };
   for (const r of rows) {
-    const usd = estimateUsd(r.model, r.input, r.output);
+    const usd = estimateUsd(r.model, r.input, r.output, r.cache_read, r.cache_write);
     total.calls += r.calls; total.failed += r.failed; total.usd += usd;
     add(features, r.feature, r, usd);
     add(users, r.user, r, usd);

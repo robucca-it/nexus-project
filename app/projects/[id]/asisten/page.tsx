@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { aiStatus } from "@/lib/ai";
+import { brandContext } from "@/lib/brands";
 import { MAX_CHAT_MESSAGES, MAX_MESSAGE_CHARS, chatMessages, listChats } from "@/lib/assistant";
 import { db } from "@/lib/db";
 import { fmtDate } from "@/lib/util";
@@ -19,9 +20,10 @@ export default async function AssistantPage({ params, searchParams }: { params: 
   const user = await requireUser();
   const conn = db();
   const p = conn
-    .prepare("SELECT p.id, p.code, p.agency, p.title, c.name AS client FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.id=?")
-    .get(Number((await params).id)) as { id: number; code: string; agency: string; title: string; client: string } | undefined;
+    .prepare("SELECT p.id, p.code, p.agency, p.title, p.brand_id, c.name AS client FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.id=?")
+    .get(Number((await params).id)) as { id: number; code: string; agency: string; title: string; brand_id: number | null; client: string } | undefined;
   if (!p || !canAccess(user, p.agency)) notFound();
+  const brand = p.brand_id ? brandContext(conn, user, p.brand_id) : null;
   const chats = listChats(conn, p.id);
   const asked = Number((await searchParams).c);
   const chat = chats.find((c) => c.id === asked) ?? null;
@@ -35,6 +37,11 @@ export default async function AssistantPage({ params, searchParams }: { params: 
       </PageHeader>
       <Flash searchParams={searchParams} />
       {!aiStatus().keySet && <div className="alert err">Fitur AI belum aktif di server ini (kunci API belum diisi), jadi asisten belum bisa menjawab.</div>}
+      <p className="muted bm-ctx">
+        {brand
+          ? <>Asisten memakai pengetahuan resmi brand <Link href={`/brands/${brand.brandId}`}>{brand.name}</Link>: {brand.used} kartu{brand.missing.length ? `, ${brand.missing.length} kategori belum tersedia` : ""}{brand.omitted.length ? `, ${brand.omitted.length} kartu tidak dimuat karena terlalu panjang` : ""}. Draf dan usulan yang belum disetujui tidak dibaca.</>
+          : <>Proyek ini belum terhubung ke brand, jadi asisten hanya memakai data proyek. Hubungkan di <Link href={`/projects/${p.id}`}>halaman proyek</Link>.</>}
+      </p>
       <div className="chat-wrap">
         <aside className="panel chat-list" aria-label="Daftar percakapan">
           <h2>Percakapan</h2>
