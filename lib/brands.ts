@@ -133,17 +133,17 @@ export function getBrand(conn: DB, u: Actor, brandId: number): (BrandRow & { cli
 
 const isUniqueError = (e: unknown) => e instanceof Error && /UNIQUE/.test(e.message);
 
-function cleanBrand(conn: DB, i: { name: string | null; clientId: number | null }): { name: string; clientId: number | null } | string {
+function cleanBrand(conn: DB, u: Actor, i: { name: string | null; clientId: number | null }): { name: string; clientId: number | null } | string {
   const name = tidy(i.name?.replace(/\s+/g, " "), MAX_NAME);
   if (!name) return "Nama brand wajib diisi.";
-  if (i.clientId !== null && !conn.prepare("SELECT 1 FROM clients WHERE id=?").get(i.clientId)) return "Klien tidak ditemukan.";
+  if (i.clientId !== null && !clientOptions(conn, u).some((c) => c.id === i.clientId)) return "Klien tidak ditemukan.";
   return { name, clientId: i.clientId };
 }
 
 export function createBrand(conn: DB, u: Actor, i: { name: string | null; agency: string | null; clientId: number | null }): Result {
   if (!has(AGENCIES, i.agency)) return { ok: false, error: "Pilih divisi pemilik brand." };
   if (!canManageBrand(u, i.agency)) return { ok: false, error: "Hanya admin divisi ini yang bisa membuat brand." };
-  const c = cleanBrand(conn, i);
+  const c = cleanBrand(conn, u, i);
   if (typeof c === "string") return { ok: false, error: c };
   try {
     const info = conn.prepare("INSERT INTO brands (name, agency, client_id, created_by) VALUES (?, ?, ?, ?)").run(c.name, i.agency, c.clientId, u.id);
@@ -159,7 +159,7 @@ export function updateBrand(conn: DB, u: Actor, brandId: number, i: { name: stri
   const b = brandFor(conn, u, brandId);
   if (!b) return { ok: false, error: NOT_FOUND };
   if (!canManageBrand(u, b.agency)) return { ok: false, error: "Hanya admin divisi ini yang bisa mengubah brand." };
-  const c = cleanBrand(conn, i);
+  const c = cleanBrand(conn, u, i);
   if (typeof c === "string") return { ok: false, error: c };
   try {
     conn.prepare("UPDATE brands SET name=?, client_id=? WHERE id=?").run(c.name, c.clientId, brandId);
@@ -427,4 +427,44 @@ export function verifiedFacts(conn: DB, u: Actor, brandId: number): VerifiedFact
        WHERE e.brand_id=? AND e.archived_at IS NULL ORDER BY e.category, e.id`,
     )
     .all(brandId) as VerifiedFact[];
+}
+
+/** Proyek divisi brand ini yang belum punya brand, untuk dipilih di tab Proyek. */
+export function linkableProjects(conn: DB, u: Actor, brandId: number): BrandProject[] {
+  const b = brandFor(conn, u, brandId);
+  if (!b || b.archived_at) return [];
+  return conn
+    .prepare("SELECT id, code, title, status FROM projects WHERE agency=? AND brand_id IS NULL ORDER BY id DESC LIMIT 300")
+    .all(b.agency) as BrandProject[];
+}
+
+/** Brand aktif yang bisa dipilih untuk satu proyek: divisi yang sama dengan proyeknya. */
+export function brandOptionsFor(conn: DB, u: Actor, projectAgency: Agency): { id: number; name: string }[] {
+  if (!canAccess(u, projectAgency)) return [];
+  return conn
+    .prepare("SELECT id, name FROM brands WHERE agency=? AND archived_at IS NULL ORDER BY name COLLATE NOCASE LIMIT 500")
+    .all(projectAgency) as { id: number; name: string }[];
+}
+
+/**
+ * Klien yang boleh ditautkan ke brand oleh pelaku: klien yang punya proyek di divisinya (super admin:
+ * semua). Tabel klien tidak punya divisi, jadi ini mencegah nama klien divisi lain ikut terlihat.
+ */
+export function clientOptions(conn: DB, u: Actor): { id: number; name: string }[] {
+  const scope = scopeOf(u);
+  return conn
+    .prepare(
+      `SELECT c.id, c.name FROM clients c
+       WHERE ? IS NULL OR EXISTS (SELECT 1 FROM projects p WHERE p.client_id=c.id AND p.agency=?)
+       ORDER BY c.name COLLATE NOCASE LIMIT 500`,
+    )
+    .all(scope, scope) as { id: number; name: string }[];
+}
+
+/** Kategori Brand Knowledge (tanpa Pembelajaran) yang sudah punya kartu resmi, untuk tab Ringkasan. */
+export function completeness(entries: Entry[]): { filled: number; total: number; missing: string[] } {
+  const keys = Object.keys(BRAND_CATEGORIES).filter((k) => BRAND_CATEGORIES[k].group !== "pembelajaran");
+  const done = new Set(entries.filter((e) => e.verified && e.status !== "arsip").map((e) => e.category));
+  const missing = keys.filter((k) => !done.has(k));
+  return { filled: keys.length - missing.length, total: keys.length, missing };
 }

@@ -21,6 +21,7 @@ const NAV: NavItem[] = [
   { href: "/kalender", label: "Kalender", icon: "calendar", color: "#ff3b30" },
   { href: "/leads", label: "Lead & brief", short: "Lead", icon: "leads", color: "#5856d6" },
   { href: "/projects", label: "Proyek", icon: "projects", color: "#ff9500" },
+  { href: "/brands", label: "Brand", icon: "brand", color: "#ff2d55" },
   { href: "/chat", label: "Chat", icon: "chats", color: "#34c759" },
 ];
 const ADMIN: NavItem[] = [
@@ -84,7 +85,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </header>
             <main id="main">{children}</main>
             <nav className="tabs" aria-label="Navigasi utama">
-              <NavLinks items={[...nav, ACCOUNT]} compact />
+              {/* Brand tidak masuk tab bar HP (sudah penuh); di HP dibuka dari halaman Proyek. */}
+              <NavLinks items={[...nav.filter((it) => it.href !== "/brands"), ACCOUNT]} compact />
             </nav>
           </div>
         ) : (

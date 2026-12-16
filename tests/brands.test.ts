@@ -4,7 +4,10 @@ import { openDb, createProject } from "../lib/db.ts";
 import { canTouch } from "../lib/access.ts";
 import {
   approveRevision,
+  brandOptionsFor,
   brandProjects,
+  clientOptions,
+  completeness,
   createBrand,
   createEntry,
   entryHistory,
@@ -16,6 +19,7 @@ import {
   rejectRevision,
   setBrandArchived,
   setEntryArchived,
+  linkableProjects,
   setProjectBrand,
   updateBrand,
   verifiedFacts,
@@ -31,6 +35,8 @@ function seed() {
   const wpbAdmin: Actor = { id: user("Wawan", "WPB", "admin"), agency: "WPB", role: "admin" };
   const superAdmin: Actor = { id: user("Hans", "ALL", "admin"), agency: "ALL", role: "admin" };
   const client = Number(db.prepare("INSERT INTO clients (name, phone) VALUES ('PT Klien', '0812')").run().lastInsertRowid);
+  // Klien hanya bisa ditautkan oleh divisi yang punya proyek dengannya.
+  createProject(db, { agency: "NRT", clientId: client, title: "Awal", kind: "proyek", year: 2025 });
   const brand = createBrand(db, nrtAdmin, { name: "Brand A", agency: "NRT", clientId: client });
   assert.ok(brand.ok);
   const other = createBrand(db, wpbAdmin, { name: "Brand B", agency: "WPB", clientId: null });
@@ -227,4 +233,34 @@ test("migrasi: database lama tanpa kolom brand_id mendapat kolomnya", () => {
   const db = openDb(":memory:");
   const cols = (db.prepare("PRAGMA table_info(projects)").all() as { name: string }[]).map((c) => c.name);
   assert.ok(cols.includes("brand_id"));
+});
+
+test("pilihan klien dan proyek dibatasi divisi; kelengkapan dihitung dari kartu resmi", () => {
+  const { db, nrtAdmin, nrtStaff, wpbAdmin, superAdmin, client, brandId } = seed();
+  const wpbClient = Number(db.prepare("INSERT INTO clients (name) VALUES ('Klien WPB')").run().lastInsertRowid);
+  createProject(db, { agency: "WPB", clientId: wpbClient, title: "Gudang", kind: "proyek", year: 2026 });
+  assert.deepEqual(clientOptions(db, nrtAdmin).map((c) => c.id), [client]);
+  assert.deepEqual(clientOptions(db, wpbAdmin).map((c) => c.id), [wpbClient]);
+  assert.equal(clientOptions(db, superAdmin).length, 2);
+  assert.equal(createBrand(db, nrtAdmin, { name: "Q", agency: "NRT", clientId: wpbClient }).ok, false, "klien divisi lain tidak bisa ditautkan");
+  assert.equal(updateBrand(db, nrtAdmin, brandId, { name: "Brand A", clientId: wpbClient }).ok, false);
+
+  assert.deepEqual(linkableProjects(db, nrtStaff, brandId).map((p) => p.title), ["Awal"]);
+  assert.deepEqual(linkableProjects(db, wpbAdmin, brandId), []);
+  assert.deepEqual(brandOptionsFor(db, nrtStaff, "NRT").map((b) => b.name), ["Brand A"]);
+  assert.deepEqual(brandOptionsFor(db, nrtStaff, "WPB"), []);
+
+  const before = completeness(listEntries(db, nrtStaff, brandId));
+  assert.equal(before.filled, 0);
+  assert.equal(before.total, 17);
+  const e = createEntry(db, nrtStaff, brandId, "tone_of_voice", rev("Tone", "x"));
+  assert.ok(e.ok);
+  assert.equal(completeness(listEntries(db, nrtStaff, brandId)).filled, 0, "draf tidak dihitung");
+  assert.ok(approveRevision(db, nrtAdmin, e.revisionId).ok);
+  const l = createEntry(db, nrtStaff, brandId, "lesson", rev("Pelajaran", "y"));
+  assert.ok(l.ok);
+  assert.ok(approveRevision(db, nrtAdmin, l.revisionId).ok);
+  const after = completeness(listEntries(db, nrtStaff, brandId));
+  assert.equal(after.filled, 1, "pembelajaran tidak dihitung sebagai kategori pengetahuan");
+  assert.ok(!after.missing.includes("tone_of_voice"));
 });
