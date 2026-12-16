@@ -729,3 +729,6 @@ main:has(> .team) { display: flex; flex-direction: column; height: 100vh; height
 .bm-link select { flex: 1; min-width: 0; }
 @media (max-width: 860px) { .bm-cmp { grid-template-columns: 1fr; } .bm-link { flex-wrap: wrap; } }
 .bm-ctx { margin: 0 0 12px; font-size: 13px; }
+.bm-propose { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 0 0; margin-top: 12px; border-top: 1px solid var(--line); }
+.bm-propose p { margin: 2px 0 0; font-size: 13px; }
+@media (max-width: 700px) { .bm-propose { flex-direction: column; align-items: stretch; } }

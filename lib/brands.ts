@@ -474,6 +474,58 @@ export function brandContext(conn: DB, u: Actor, brandId: number): BrandContext 
   return { brandId: b.id, name: b.name, text: neutralize(lines.join("\n\n")), used: parts.length, omitted, missing };
 }
 
+// ---------------------------------------------------------------- usulan memori dari AI
+
+/** Paling banyak usulan yang disimpan dari satu permintaan, supaya antrean tetap bisa ditinjau. */
+export const MAX_AI_PROPOSALS = 5;
+
+export type ProposalTarget = { id: number; category: string; title: string; body: string };
+
+/**
+ * Kartu resmi yang boleh diubah lewat usulan AI: hanya kartu yang versi terbarunya resmi (tidak
+ * ada perubahan lain yang sedang menunggu), supaya usulan AI tidak menggantikan suntingan orang.
+ */
+export function proposalTargets(conn: DB, u: Actor, brandId: number): ProposalTarget[] {
+  const b = brandFor(conn, u, brandId);
+  if (!b || b.archived_at) return [];
+  return conn
+    .prepare(
+      `SELECT e.id, e.category, r.title, r.body FROM brand_entries e JOIN brand_revisions r ON r.id=e.verified_revision_id
+       WHERE e.brand_id=? AND e.archived_at IS NULL AND e.head_revision_id=e.verified_revision_id ORDER BY e.id LIMIT 200`,
+    )
+    .all(brandId) as ProposalTarget[];
+}
+
+export type MemoryProposal = { entryId: number | null; category: string; title: string; body: string; reason: string };
+
+/**
+ * Simpan usulan AI sebagai draf atau perubahan yang menunggu persetujuan (tidak pernah langsung
+ * resmi). Usulan untuk kartu yang tidak ada di proposalTargets dilewati, bukan dialihkan.
+ */
+export function saveAiProposals(conn: DB, u: Actor, brandId: number, proposals: MemoryProposal[], source: string): { created: number; revised: number; skipped: string[] } {
+  const out = { created: 0, revised: 0, skipped: [] as string[] };
+  const targets = new Map(proposalTargets(conn, u, brandId).map((t) => [t.id, t]));
+  for (const p of proposals.slice(0, MAX_AI_PROPOSALS)) {
+    const input: RevisionInput = { title: p.title, body: p.body, sourceKind: "asisten_ai", sourceRef: source, note: p.reason, aiGenerated: true };
+    if (p.entryId !== null) {
+      const t = targets.get(p.entryId);
+      if (!t) {
+        out.skipped.push(`${p.title} (kartunya sedang diubah atau tidak ditemukan)`);
+        continue;
+      }
+      const head = conn.prepare("SELECT head_revision_id FROM brand_entries WHERE id=?").pluck().get(t.id) as number;
+      const r = proposeRevision(conn, u, t.id, head, input);
+      if (r.ok) out.revised++;
+      else out.skipped.push(`${p.title} (${r.error})`);
+    } else {
+      const r = createEntry(conn, u, brandId, p.category, input);
+      if (r.ok) out.created++;
+      else out.skipped.push(`${p.title} (${r.error})`);
+    }
+  }
+  return out;
+}
+
 /** Proyek divisi brand ini yang belum punya brand, untuk dipilih di tab Proyek. */
 export function linkableProjects(conn: DB, u: Actor, brandId: number): BrandProject[] {
   const b = brandFor(conn, u, brandId);

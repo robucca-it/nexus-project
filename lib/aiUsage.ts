@@ -128,6 +128,7 @@ export const AI_FEATURE_LABELS: Record<string, string> = {
   purchase_list: "Draf daftar pembelian",
   concept_directions: "Arah konsep moodboard",
   deck_outline: "Kerangka presentasi",
+  brand_memory_proposal: "Usulan Brand Memory",
 };
 
 export const fmtUsd = (n: number) => `US$ ${n.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

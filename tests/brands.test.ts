@@ -17,6 +17,8 @@ import {
   listBrands,
   listEntries,
   pendingRevisions,
+  proposalTargets,
+  saveAiProposals,
   proposeRevision,
   rejectRevision,
   setBrandArchived,
@@ -320,4 +322,42 @@ test("brandContext: kartu yang tidak muat dilewati dan disebut, tag <brand> dine
   assert.ok(ctx.text.length < MAX_BRAND_CONTEXT_CHARS + 2000);
   assert.doesNotMatch(ctx.text, /<\/brand/i);
   assert.match(ctx.text, /tidak dimuat karena batas panjang: Kartu 2/);
+});
+
+test("saveAiProposals: kartu baru dan perubahan menunggu, tidak pernah resmi; kartu yang sedang diubah dilewati", () => {
+  const { db, nrtAdmin, nrtStaff, wpbAdmin, brandId, otherId } = seed();
+  const tone = createEntry(db, nrtAdmin, brandId, "tone_of_voice", rev("Tone", "Hangat."));
+  assert.ok(tone.ok);
+  assert.ok(approveRevision(db, nrtAdmin, entryHistory(db, nrtAdmin, tone.id)[0].id).ok);
+  const busy = createEntry(db, nrtAdmin, brandId, "values", rev("Nilai", "Jujur."));
+  assert.ok(busy.ok);
+  assert.ok(approveRevision(db, nrtAdmin, entryHistory(db, nrtAdmin, busy.id)[0].id).ok);
+  assert.ok(proposeRevision(db, nrtStaff, busy.id, entryHistory(db, nrtAdmin, busy.id)[0].id, rev("Nilai", "Suntingan orang")).ok);
+  const foreign = createEntry(db, wpbAdmin, otherId, "overview", rev("B", "B"));
+  assert.ok(foreign.ok);
+  assert.ok(approveRevision(db, wpbAdmin, entryHistory(db, wpbAdmin, foreign.id)[0].id).ok);
+
+  assert.deepEqual(proposalTargets(db, nrtStaff, brandId).map((t) => t.id), [tone.id], "hanya kartu resmi tanpa perubahan menunggu");
+  assert.deepEqual(proposalTargets(db, wpbAdmin, brandId), [], "divisi lain tidak mendapat daftar");
+
+  const r = saveAiProposals(db, nrtStaff, brandId, [
+    { entryId: null, category: "decision", title: "Konsep musim hujan dipilih", body: "Tim memilih konsep B.", reason: "Sari menyatakannya." },
+    { entryId: tone.id, category: "tone_of_voice", title: "Tone", body: "Hangat, tanpa jargon.", reason: "Disetujui Sari." },
+    { entryId: busy.id, category: "values", title: "Nilai", body: "Timpa", reason: "x" },
+    { entryId: foreign.id, category: "overview", title: "Bocor", body: "x", reason: "x" },
+    { entryId: null, category: "bukan_kategori", title: "Salah", body: "x", reason: "x" },
+  ], "Percakapan uji");
+  assert.equal(r.created, 1);
+  assert.equal(r.revised, 1);
+  assert.equal(r.skipped.length, 3);
+  const pending = pendingRevisions(db, nrtAdmin, brandId);
+  assert.ok(pending.every((p) => p.decision === null));
+  const ai = db.prepare("SELECT title, ai_generated, source_kind, source_ref FROM brand_revisions WHERE ai_generated=1 ORDER BY id").all() as { title: string; ai_generated: number; source_kind: string; source_ref: string }[];
+  assert.deepEqual(ai.map((x) => x.title), ["Konsep musim hujan dipilih", "Tone"]);
+  assert.ok(ai.every((x) => x.source_kind === "asisten_ai" && x.source_ref === "Percakapan uji"));
+  // Suntingan orang di kartu Nilai tidak tergantikan.
+  assert.equal(db.prepare("SELECT r.body FROM brand_entries e JOIN brand_revisions r ON r.id=e.head_revision_id WHERE e.id=?").pluck().get(busy.id), "Suntingan orang");
+  // Versi resmi Tone tetap "Hangat." sampai disetujui.
+  assert.match(brandContext(db, nrtStaff, brandId)!.text, /Hangat\.\n/);
+  assert.equal(saveAiProposals(db, wpbAdmin, brandId, [{ entryId: null, category: "lesson", title: "x", body: "x", reason: "x" }], "s").created, 0, "divisi lain tidak bisa menulis");
 });
