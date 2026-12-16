@@ -12,7 +12,7 @@ import { AssistantChat } from "@/lib/ui/AssistantChat";
 import { Icon } from "@/lib/ui/Icon";
 import { PageHeader } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
-import { deleteChatAction } from "./actions";
+import { deleteChatAction, proposeMemoryAction } from "./actions";
 
 export const metadata = { title: "Asisten AI · Narta Dev" };
 
@@ -70,6 +70,16 @@ export default async function AssistantPage({ params, searchParams }: { params: 
           </div>
           <AssistantChat key={`${chat?.id ?? "baru"}:${messages.length}`} projectId={p.id} chatId={chat?.id ?? null} messages={messages}
             full={messages.length + 2 > MAX_CHAT_MESSAGES} maxChars={MAX_MESSAGE_CHARS} me={user.name} />
+          {chat && brand && messages.length >= 2 && (
+            <form action={proposeMemoryAction} className="bm-propose">
+              <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="chat_id" value={chat.id} />
+              <div>
+                <b>Simpan hasil diskusi ke Brand Memory</b>
+                <p className="muted">AI menyusun paling banyak 5 usulan dari hal yang dinyatakan atau disetujui tim di percakapan ini. Usulan masuk antrean persetujuan brand {brand.name}; belum dipakai AI sampai disetujui admin.</p>
+              </div>
+              <Submit className="ghost small" pendingText="Menyusun usulan"><Icon name="sparkle" />Usulkan memori</Submit>
+            </form>
+          )}
           <p className="muted chat-note">Asisten membaca judul, scope, klien, strategi konten, dan tugas terbuka proyek ini. Jawabannya bahan diskusi, bukan keputusan, dan tidak memberi angka harga atau RAB. Percakapan terlihat oleh semua anggota divisi proyek.</p>
         </section>
       </div>

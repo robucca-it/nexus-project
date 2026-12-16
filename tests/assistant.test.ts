@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openDb, createProject } from "../lib/db.ts";
-import { MAX_CHAT_MESSAGES, MAX_MESSAGE_CHARS, chatMessages, deleteChat, listChats, projectContext, saveReply, startTurn, undoTurn } from "../lib/assistant.ts";
+import { MAX_CHAT_MESSAGES, MAX_MESSAGE_CHARS, MAX_TRANSCRIPT_CHARS, chatMessages, chatTranscript, deleteChat, listChats, projectContext, saveReply, startTurn, undoTurn } from "../lib/assistant.ts";
 
 function seed() {
   const db = openDb(":memory:");
@@ -101,4 +101,20 @@ test("projectContext: hanya catatan proyek, tanpa kontak klien dan tanpa status 
   db.prepare("UPDATE content_strategies SET pillars='bukan json' WHERE project_id=?").run(p1.id);
   assert.ok(projectContext(db, p1.id)!.includes("Pilar: (kosong)"));
   assert.equal(projectContext(db, 9999), null);
+});
+
+test("chatTranscript: penulis tim dibedakan dari asisten, terbatas pada proyeknya, bagian terbaru dipertahankan", () => {
+  const { db, ana, p1, p2 } = seed();
+  const t = startTurn(db, { projectId: p1.id, chatId: null, userId: ana, text: "Kita pilih konsep B" });
+  assert.ok(t.ok);
+  saveReply(db, t.chatId, "Baik, konsep B.");
+  const tr = chatTranscript(db, p1.id, t.chatId);
+  assert.ok(tr);
+  assert.equal(tr.messages, 2);
+  assert.equal(tr.text, "Ana (tim): Kita pilih konsep B\n\nAsisten: Baik, konsep B.");
+  assert.equal(chatTranscript(db, p2.id, t.chatId), null, "percakapan proyek lain tidak terbaca");
+  for (let i = 0; i < 9; i++) saveReply(db, t.chatId, `${"x".repeat(3990)}${i}`);
+  const long = chatTranscript(db, p1.id, t.chatId);
+  assert.ok(long && long.text.length <= MAX_TRANSCRIPT_CHARS + 60);
+  assert.ok(long.text.startsWith("(bagian awal percakapan dipotong)") && long.text.endsWith("8"));
 });
