@@ -46,6 +46,9 @@ const ADDED_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["files", "pano_title", "TEXT"],
   // Brand pemilik proyek (lib/brands.ts). NULL = proyek tanpa brand, perilaku lama.
   ["projects", "brand_id", "INTEGER REFERENCES brands(id)"],
+  // Token prompt caching (lib/aiUsage.ts menghitung biayanya terpisah). NULL = baris lama / tidak ada cache.
+  ["ai_logs", "cache_read_tokens", "INTEGER"],
+  ["ai_logs", "cache_write_tokens", "INTEGER"],
 ];
 
 function migrate(conn: DB) {

@@ -24,7 +24,7 @@ function UsageTable({ head, rows, label }: { head: string; rows: UsageRow[]; lab
             <td className="pri">{label(r.key)}</td>
             <td data-l="Panggilan" className="num">{num(r.calls)}</td>
             <td data-l="Gagal" className={r.failed ? "num overdue" : "num"}>{num(r.failed)}</td>
-            <td data-l="Token masuk" className="num">{num(r.input)}</td>
+            <td data-l="Token masuk" className="num">{num(r.input)}{r.cacheRead > 0 && <span className="muted"> ({num(r.cacheRead)} dari cache)</span>}</td>
             <td data-l="Token keluar" className="num">{num(r.output)}</td>
             <td data-l="Perkiraan biaya" className="num">{fmtUsd(r.usd)}</td>
           </tr>
