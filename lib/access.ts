@@ -17,7 +17,7 @@ export function canAccess(u: Viewer, agency: string | null | undefined, allowUna
   return u.agency === "ALL" || u.agency === agency;
 }
 
-type Kind = "project" | "task" | "content" | "review_link" | "report" | "lead" | "file";
+type Kind = "project" | "task" | "content" | "review_link" | "report" | "lead" | "file" | "brand";
 const OWNER_SQL: Record<Kind, string> = {
   project: "SELECT agency FROM projects WHERE id=?",
   task: "SELECT p.agency FROM tasks t JOIN projects p ON p.id=t.project_id WHERE t.id=?",
@@ -26,6 +26,7 @@ const OWNER_SQL: Record<Kind, string> = {
   report: "SELECT p.agency FROM reports r JOIN projects p ON p.id=r.project_id WHERE r.id=?",
   lead: "SELECT agency FROM leads WHERE id=?",
   file: "SELECT p.agency FROM files f JOIN projects p ON p.id=f.project_id WHERE f.id=?",
+  brand: "SELECT agency FROM brands WHERE id=?",
 };
 
 /**

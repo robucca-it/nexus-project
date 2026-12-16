@@ -1,0 +1,430 @@
+// Brand Memory: pengetahuan brand yang dipakai lintas proyek dan lintas anggota tim.
+//
+// Model data (lib/schema.sql):
+// - brand: milik satu divisi. Yang boleh melihat = anggota divisi itu + super admin (lib/access.ts).
+// - kartu (brand_entries): satu fakta brand, mis. "Tone of voice". Isinya ada di versi.
+// - versi (brand_revisions): setiap perubahan menambah versi baru, isi lama tidak ditimpa.
+//   Kartu menunjuk versi terbaru (head) dan versi yang disetujui (verified). AI hanya membaca versi
+//   yang disetujui, jadi perubahan atas fakta resmi baru berlaku setelah disetujui.
+//
+// Setiap fungsi menerima pelaku (Actor) dan memeriksa haknya sendiri: halaman dan action tetap wajib
+// memeriksa juga, tetapi lapisan ini tidak bergantung pada itu. Brand, kartu, atau versi yang ada
+// tetapi bukan haknya diperlakukan sama dengan yang tidak ada.
+// Tidak bergantung pada Next.js supaya bisa diuji langsung.
+import type { DB } from "./db.ts";
+import { canAccess, canTouch, scopeOf } from "./access.ts";
+import { AGENCIES, type Agency } from "./config.ts";
+
+export type Actor = { id: number; agency: Agency | "ALL"; role: "admin" | "staff" };
+export type Result<T = { id: number }> = ({ ok: true } & T) | { ok: false; error: string };
+
+/** Kelompok kartu di halaman brand. Urutan di sini = urutan tampil. */
+export const BRAND_GROUPS = {
+  identitas: "Identitas",
+  positioning: "Positioning",
+  audiens: "Audiens dan pesan",
+  produk: "Produk dan layanan",
+  visual: "Visual",
+  aturan: "Aturan dan batasan",
+  pembelajaran: "Pembelajaran",
+} as const;
+export type BrandGroup = keyof typeof BRAND_GROUPS;
+
+/**
+ * Kategori kartu: Brand Knowledge (PRD 4.1) dan Learning Memory (PRD 4.3). Kunci disimpan di
+ * database; label boleh diganti kapan saja. Menambah kategori cukup di sini, tanpa migrasi.
+ */
+export const BRAND_CATEGORIES: Record<string, { label: string; group: BrandGroup }> = {
+  overview: { label: "Gambaran brand", group: "identitas" },
+  history: { label: "Sejarah brand", group: "identitas" },
+  vision_mission: { label: "Visi dan misi", group: "identitas" },
+  values: { label: "Nilai brand", group: "identitas" },
+  personality: { label: "Kepribadian brand", group: "identitas" },
+  positioning: { label: "Positioning", group: "positioning" },
+  usp: { label: "Keunggulan unik (USP)", group: "positioning" },
+  competitors: { label: "Kompetitor", group: "positioning" },
+  target_audience: { label: "Target audiens", group: "audiens" },
+  tone_of_voice: { label: "Tone of voice", group: "audiens" },
+  communication: { label: "Panduan komunikasi", group: "audiens" },
+  marketing_objectives: { label: "Tujuan marketing", group: "audiens" },
+  products: { label: "Produk dan layanan", group: "produk" },
+  visual_identity: { label: "Identitas visual", group: "visual" },
+  guidelines: { label: "Panduan brand", group: "visual" },
+  assets: { label: "Aset brand", group: "visual" },
+  restrictions: { label: "Larangan dan preferensi", group: "aturan" },
+  decision: { label: "Keputusan kreatif disetujui", group: "pembelajaran" },
+  client_feedback: { label: "Masukan klien", group: "pembelajaran" },
+  lesson: { label: "Pelajaran", group: "pembelajaran" },
+  rejected_concept: { label: "Konsep yang ditolak", group: "pembelajaran" },
+};
+
+/** Asal informasi sebuah versi (FR-03). */
+export const SOURCE_KINDS = {
+  manual: "Ditulis tim",
+  dokumen: "Dokumen",
+  url: "Tautan",
+  klien: "Dari klien",
+  asisten_ai: "Usulan asisten AI",
+} as const;
+export type SourceKind = keyof typeof SOURCE_KINDS;
+
+/** Status yang dilihat pengguna, dihitung dari kartu dan versinya (tidak disimpan). */
+export const ENTRY_STATUSES = {
+  resmi: "Resmi",
+  menunggu: "Resmi, ada perubahan menunggu",
+  draf: "Draf",
+  ditolak: "Ditolak",
+  arsip: "Diarsipkan",
+} as const;
+export type EntryStatus = keyof typeof ENTRY_STATUSES;
+
+export const MAX_TITLE = 200;
+export const MAX_BODY = 8000;
+const MAX_NAME = 100;
+const MAX_SOURCE_REF = 500;
+const MAX_NOTE = 1000;
+
+const has = (o: object, k: unknown): k is string => typeof k === "string" && Object.prototype.hasOwnProperty.call(o, k);
+const tidy = (s: string | null | undefined, max: number) => {
+  const t = s?.replace(/\r\n/g, "\n").trim();
+  return t ? t.slice(0, max) : null;
+};
+const NOT_FOUND = "Brand tidak ditemukan.";
+
+/** Menyetujui versi, mengarsipkan kartu, membuat dan mengarsipkan brand: admin divisi pemilik atau super admin. */
+export function canManageBrand(u: Actor, brandAgency: string): boolean {
+  return u.role === "admin" && canAccess(u, brandAgency);
+}
+
+type BrandRow = { id: number; name: string; agency: Agency; client_id: number | null; archived_at: string | null };
+
+function brandFor(conn: DB, u: Actor, brandId: number): BrandRow | null {
+  if (!canTouch(conn, u, "brand", brandId)) return null;
+  return conn.prepare("SELECT id, name, agency, client_id, archived_at FROM brands WHERE id=?").get(brandId) as BrandRow;
+}
+
+// ---------------------------------------------------------------- brand
+
+export type BrandSummary = BrandRow & { client: string | null; verified: number; pending: number; projects: number };
+
+/** Brand yang boleh dilihat pelaku. Arsip hanya bila diminta. */
+export function listBrands(conn: DB, u: Actor, o: { archived?: boolean } = {}): BrandSummary[] {
+  const scope = scopeOf(u);
+  return conn
+    .prepare(
+      `SELECT b.id, b.name, b.agency, b.client_id, b.archived_at, c.name AS client,
+        (SELECT COUNT(*) FROM brand_entries e WHERE e.brand_id=b.id AND e.archived_at IS NULL AND e.verified_revision_id IS NOT NULL) AS verified,
+        (SELECT COUNT(*) FROM brand_entries e JOIN brand_revisions r ON r.id=e.head_revision_id
+           WHERE e.brand_id=b.id AND e.archived_at IS NULL AND r.decision IS NULL) AS pending,
+        (SELECT COUNT(*) FROM projects p WHERE p.brand_id=b.id) AS projects
+       FROM brands b LEFT JOIN clients c ON c.id=b.client_id
+       WHERE (? IS NULL OR b.agency=?) AND ((b.archived_at IS NULL) = ?)
+       ORDER BY b.name COLLATE NOCASE LIMIT 500`,
+    )
+    .all(scope, scope, o.archived ? 0 : 1) as BrandSummary[];
+}
+
+export function getBrand(conn: DB, u: Actor, brandId: number): (BrandRow & { client: string | null }) | null {
+  if (!brandFor(conn, u, brandId)) return null;
+  return conn
+    .prepare("SELECT b.id, b.name, b.agency, b.client_id, b.archived_at, c.name AS client FROM brands b LEFT JOIN clients c ON c.id=b.client_id WHERE b.id=?")
+    .get(brandId) as BrandRow & { client: string | null };
+}
+
+const isUniqueError = (e: unknown) => e instanceof Error && /UNIQUE/.test(e.message);
+
+function cleanBrand(conn: DB, i: { name: string | null; clientId: number | null }): { name: string; clientId: number | null } | string {
+  const name = tidy(i.name?.replace(/\s+/g, " "), MAX_NAME);
+  if (!name) return "Nama brand wajib diisi.";
+  if (i.clientId !== null && !conn.prepare("SELECT 1 FROM clients WHERE id=?").get(i.clientId)) return "Klien tidak ditemukan.";
+  return { name, clientId: i.clientId };
+}
+
+export function createBrand(conn: DB, u: Actor, i: { name: string | null; agency: string | null; clientId: number | null }): Result {
+  if (!has(AGENCIES, i.agency)) return { ok: false, error: "Pilih divisi pemilik brand." };
+  if (!canManageBrand(u, i.agency)) return { ok: false, error: "Hanya admin divisi ini yang bisa membuat brand." };
+  const c = cleanBrand(conn, i);
+  if (typeof c === "string") return { ok: false, error: c };
+  try {
+    const info = conn.prepare("INSERT INTO brands (name, agency, client_id, created_by) VALUES (?, ?, ?, ?)").run(c.name, i.agency, c.clientId, u.id);
+    return { ok: true, id: Number(info.lastInsertRowid) };
+  } catch (e) {
+    if (isUniqueError(e)) return { ok: false, error: "Nama brand ini sudah ada di divisi tersebut." };
+    throw e;
+  }
+}
+
+/** Ganti nama atau tautan klien. Divisi pemilik tidak bisa dipindah (proyek terhubung memakai divisi yang sama). */
+export function updateBrand(conn: DB, u: Actor, brandId: number, i: { name: string | null; clientId: number | null }): Result {
+  const b = brandFor(conn, u, brandId);
+  if (!b) return { ok: false, error: NOT_FOUND };
+  if (!canManageBrand(u, b.agency)) return { ok: false, error: "Hanya admin divisi ini yang bisa mengubah brand." };
+  const c = cleanBrand(conn, i);
+  if (typeof c === "string") return { ok: false, error: c };
+  try {
+    conn.prepare("UPDATE brands SET name=?, client_id=? WHERE id=?").run(c.name, c.clientId, brandId);
+    return { ok: true, id: brandId };
+  } catch (e) {
+    if (isUniqueError(e)) return { ok: false, error: "Nama brand ini sudah ada di divisi tersebut." };
+    throw e;
+  }
+}
+
+/** Arsipkan (archived = true) atau aktifkan lagi. Brand yang diarsipkan tidak dibaca AI dan tidak bisa disunting. */
+export function setBrandArchived(conn: DB, u: Actor, brandId: number, archived: boolean): Result {
+  const b = brandFor(conn, u, brandId);
+  if (!b) return { ok: false, error: NOT_FOUND };
+  if (!canManageBrand(u, b.agency)) return { ok: false, error: "Hanya admin divisi ini yang bisa mengarsipkan brand." };
+  conn.prepare(`UPDATE brands SET archived_at = ${archived ? "COALESCE(archived_at, datetime('now'))" : "NULL"} WHERE id=?`).run(brandId);
+  return { ok: true, id: brandId };
+}
+
+// ---------------------------------------------------------------- proyek
+
+/**
+ * Hubungkan proyek ke brand (brandId null = lepaskan). Brand harus milik divisi yang sama dengan
+ * proyeknya dan masih aktif, dan pelaku harus berhak atas keduanya. Tanpa syarat ini, proyek bisa
+ * ditempel ke brand divisi lain untuk membaca Brand Memory-nya lewat asisten proyek.
+ */
+export function setProjectBrand(conn: DB, u: Actor, projectId: number, brandId: number | null): Result {
+  if (!canTouch(conn, u, "project", projectId)) return { ok: false, error: "Proyek tidak ditemukan." };
+  if (brandId !== null) {
+    const b = brandFor(conn, u, brandId);
+    if (!b) return { ok: false, error: NOT_FOUND };
+    if (b.archived_at) return { ok: false, error: "Brand ini sudah diarsipkan." };
+    const agency = conn.prepare("SELECT agency FROM projects WHERE id=?").pluck().get(projectId);
+    if (agency !== b.agency) return { ok: false, error: "Brand dan proyek harus dari divisi yang sama." };
+  }
+  conn.prepare("UPDATE projects SET brand_id=? WHERE id=?").run(brandId, projectId);
+  return { ok: true, id: projectId };
+}
+
+export type BrandProject = { id: number; code: string; title: string; status: string };
+
+export function brandProjects(conn: DB, u: Actor, brandId: number): BrandProject[] {
+  if (!brandFor(conn, u, brandId)) return [];
+  return conn.prepare("SELECT id, code, title, status FROM projects WHERE brand_id=? ORDER BY id DESC LIMIT 200").all(brandId) as BrandProject[];
+}
+
+// ---------------------------------------------------------------- kartu dan versi
+
+export type RevisionInput = {
+  title: string | null;
+  body: string | null;
+  sourceKind: string | null;
+  sourceRef?: string | null;
+  note?: string | null;
+  aiGenerated?: boolean;
+};
+type CleanRevision = { title: string; body: string; sourceKind: SourceKind; sourceRef: string | null; note: string | null; ai: 0 | 1 };
+
+function cleanRevision(i: RevisionInput): CleanRevision | string {
+  const title = tidy(i.title?.replace(/\s+/g, " "), MAX_TITLE + 1);
+  const body = tidy(i.body, MAX_BODY + 1);
+  if (!title) return "Judul wajib diisi.";
+  if (title.length > MAX_TITLE) return `Judul maksimal ${MAX_TITLE} karakter.`;
+  if (!body) return "Isi wajib diisi.";
+  if (body.length > MAX_BODY) return `Isi maksimal ${MAX_BODY.toLocaleString("id-ID")} karakter. Pecah menjadi beberapa kartu.`;
+  if (!has(SOURCE_KINDS, i.sourceKind)) return "Pilih sumber informasi.";
+  return {
+    title,
+    body,
+    sourceKind: i.sourceKind as SourceKind,
+    sourceRef: tidy(i.sourceRef, MAX_SOURCE_REF),
+    note: tidy(i.note, MAX_NOTE),
+    ai: i.aiGenerated ? 1 : 0,
+  };
+}
+
+function insertRevision(conn: DB, u: Actor, entryId: number, brandId: number, base: number | null, r: CleanRevision): number {
+  return Number(
+    conn
+      .prepare(
+        `INSERT INTO brand_revisions (entry_id, brand_id, base_revision_id, title, body, source_kind, source_ref, note, ai_generated, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(entryId, brandId, base, r.title, r.body, r.sourceKind, r.sourceRef, r.note, r.ai, u.id).lastInsertRowid,
+  );
+}
+
+/** Kartu baru. Versi pertamanya menunggu persetujuan (Draf), siapa pun penulisnya. */
+export function createEntry(conn: DB, u: Actor, brandId: number, category: string | null, i: RevisionInput): Result<{ id: number; revisionId: number }> {
+  const b = brandFor(conn, u, brandId);
+  if (!b) return { ok: false, error: NOT_FOUND };
+  if (b.archived_at) return { ok: false, error: "Brand ini sudah diarsipkan." };
+  if (!has(BRAND_CATEGORIES, category)) return { ok: false, error: "Pilih kategori." };
+  const r = cleanRevision(i);
+  if (typeof r === "string") return { ok: false, error: r };
+  return conn.transaction((): Result<{ id: number; revisionId: number }> => {
+    const id = Number(conn.prepare("INSERT INTO brand_entries (brand_id, category) VALUES (?, ?)").run(brandId, category).lastInsertRowid);
+    const revisionId = insertRevision(conn, u, id, brandId, null, r);
+    conn.prepare("UPDATE brand_entries SET head_revision_id=? WHERE id=?").run(revisionId, id);
+    return { ok: true, id, revisionId };
+  })();
+}
+
+type EntryRow = { id: number; brand_id: number; category: string; head_revision_id: number; verified_revision_id: number | null; archived_at: string | null; agency: Agency; brand_archived: string | null };
+
+/** Kartu beserta divisi brand-nya, hanya bila pelaku berhak atas brand itu. */
+function entryFor(conn: DB, u: Actor, entryId: number): EntryRow | null {
+  const e = conn
+    .prepare(
+      `SELECT e.id, e.brand_id, e.category, e.head_revision_id, e.verified_revision_id, e.archived_at, b.agency, b.archived_at AS brand_archived
+       FROM brand_entries e JOIN brands b ON b.id=e.brand_id WHERE e.id=?`,
+    )
+    .get(entryId) as EntryRow | undefined;
+  return e && canAccess(u, e.agency) ? e : null;
+}
+
+/**
+ * Usulkan perubahan isi kartu. baseRevisionId = versi yang dibuka penyunting; bila orang lain sudah
+ * menyimpan versi lebih baru, perubahan ditolak supaya tidak menimpa tanpa sadar. Versi menunggu yang
+ * tergantikan ditandai "diganti". Versi yang disetujui tetap dipakai AI sampai versi baru disetujui.
+ */
+export function proposeRevision(conn: DB, u: Actor, entryId: number, baseRevisionId: number | null, i: RevisionInput): Result {
+  const r = cleanRevision(i);
+  if (typeof r === "string") return { ok: false, error: r };
+  return conn.transaction((): Result => {
+    const e = entryFor(conn, u, entryId);
+    if (!e) return { ok: false, error: "Kartu tidak ditemukan." };
+    if (e.brand_archived) return { ok: false, error: "Brand ini sudah diarsipkan." };
+    if (e.archived_at) return { ok: false, error: "Kartu ini sudah diarsipkan. Aktifkan lagi sebelum menyunting." };
+    if (baseRevisionId !== e.head_revision_id) return { ok: false, error: "Kartu ini baru saja diubah orang lain. Muat ulang, lalu sunting dari versi terbaru." };
+    conn.prepare("UPDATE brand_revisions SET decision='diganti', decided_by=?, decided_at=datetime('now') WHERE entry_id=? AND decision IS NULL").run(u.id, entryId);
+    const id = insertRevision(conn, u, entryId, e.brand_id, baseRevisionId, r);
+    conn.prepare("UPDATE brand_entries SET head_revision_id=? WHERE id=?").run(id, entryId);
+    return { ok: true, id };
+  }).immediate();
+}
+
+type PendingRow = { id: number; entry_id: number; decision: string | null; head_revision_id: number; verified_revision_id: number | null; agency: Agency; entry_archived: string | null; brand_archived: string | null };
+
+function pendingFor(conn: DB, u: Actor, revisionId: number): PendingRow | { error: string } {
+  const r = conn
+    .prepare(
+      `SELECT r.id, r.entry_id, r.decision, e.head_revision_id, e.verified_revision_id, b.agency, e.archived_at AS entry_archived, b.archived_at AS brand_archived
+       FROM brand_revisions r JOIN brand_entries e ON e.id=r.entry_id JOIN brands b ON b.id=e.brand_id WHERE r.id=?`,
+    )
+    .get(revisionId) as PendingRow | undefined;
+  if (!r || !canAccess(u, r.agency)) return { error: "Usulan tidak ditemukan." };
+  if (!canManageBrand(u, r.agency)) return { error: "Hanya admin divisi ini yang bisa memutuskan usulan." };
+  if (r.decision !== null || r.head_revision_id !== r.id) return { error: "Usulan ini sudah diputuskan atau sudah diganti versi lebih baru." };
+  if (r.entry_archived || r.brand_archived) return { error: "Kartu atau brand ini sudah diarsipkan." };
+  return r;
+}
+
+/** Setujui versi terbaru sebuah kartu: mulai saat ini versi inilah yang dibaca AI. */
+export function approveRevision(conn: DB, u: Actor, revisionId: number): Result {
+  return conn.transaction((): Result => {
+    const r = pendingFor(conn, u, revisionId);
+    if ("error" in r) return { ok: false, error: r.error };
+    conn.prepare("UPDATE brand_revisions SET decision='disetujui', decided_by=?, decided_at=datetime('now') WHERE id=?").run(u.id, revisionId);
+    conn.prepare("UPDATE brand_entries SET verified_revision_id=? WHERE id=?").run(revisionId, r.entry_id);
+    return { ok: true, id: revisionId };
+  }).immediate();
+}
+
+/**
+ * Tolak versi terbaru. Bila kartunya pernah disetujui, kartu kembali ke versi resmi itu (penyuntingan
+ * berikutnya mulai dari sana). Bila belum pernah, kartu berstatus Ditolak dan tidak dibaca AI.
+ */
+export function rejectRevision(conn: DB, u: Actor, revisionId: number): Result {
+  return conn.transaction((): Result => {
+    const r = pendingFor(conn, u, revisionId);
+    if ("error" in r) return { ok: false, error: r.error };
+    conn.prepare("UPDATE brand_revisions SET decision='ditolak', decided_by=?, decided_at=datetime('now') WHERE id=?").run(u.id, revisionId);
+    if (r.verified_revision_id !== null) conn.prepare("UPDATE brand_entries SET head_revision_id=? WHERE id=?").run(r.verified_revision_id, r.entry_id);
+    return { ok: true, id: revisionId };
+  }).immediate();
+}
+
+/** Arsipkan kartu (tidak dibaca AI, riwayat tetap ada) atau aktifkan lagi. */
+export function setEntryArchived(conn: DB, u: Actor, entryId: number, archived: boolean): Result {
+  const e = entryFor(conn, u, entryId);
+  if (!e) return { ok: false, error: "Kartu tidak ditemukan." };
+  if (!canManageBrand(u, e.agency)) return { ok: false, error: "Hanya admin divisi ini yang bisa mengarsipkan kartu." };
+  conn.prepare(`UPDATE brand_entries SET archived_at = ${archived ? "COALESCE(archived_at, datetime('now'))" : "NULL"} WHERE id=?`).run(entryId);
+  return { ok: true, id: entryId };
+}
+
+// ---------------------------------------------------------------- membaca
+
+export type Revision = {
+  id: number;
+  title: string;
+  body: string;
+  source_kind: SourceKind;
+  source_ref: string | null;
+  note: string | null;
+  ai_generated: number;
+  author: string | null;
+  created_at: string;
+  decision: "disetujui" | "ditolak" | "diganti" | null;
+  decider: string | null;
+  decided_at: string | null;
+};
+
+// Waktu ditampilkan dalam WIB; kolom tersimpan dalam UTC.
+const REVISION_COLS = `r.id, r.title, r.body, r.source_kind, r.source_ref, r.note, r.ai_generated, cu.name AS author,
+  strftime('%Y-%m-%d %H:%M', r.created_at, '+7 hours') AS created_at, r.decision, du.name AS decider,
+  strftime('%Y-%m-%d %H:%M', r.decided_at, '+7 hours') AS decided_at`;
+const REVISION_JOINS = "LEFT JOIN users cu ON cu.id=r.created_by LEFT JOIN users du ON du.id=r.decided_by";
+
+export type Entry = { id: number; category: string; status: EntryStatus; head: Revision; verified: Revision | null };
+
+export function entryStatus(e: { archived_at: string | null; verified_revision_id: number | null; head_revision_id: number }, headDecision: string | null): EntryStatus {
+  if (e.archived_at) return "arsip";
+  if (headDecision === "ditolak") return "ditolak";
+  if (e.verified_revision_id === null) return "draf";
+  return e.verified_revision_id === e.head_revision_id ? "resmi" : "menunggu";
+}
+
+/** Semua kartu brand (termasuk arsip), dengan versi terbaru dan versi resminya. */
+export function listEntries(conn: DB, u: Actor, brandId: number): Entry[] {
+  if (!brandFor(conn, u, brandId)) return [];
+  const rows = conn
+    .prepare("SELECT id, category, head_revision_id, verified_revision_id, archived_at FROM brand_entries WHERE brand_id=? ORDER BY id")
+    .all(brandId) as { id: number; category: string; head_revision_id: number; verified_revision_id: number | null; archived_at: string | null }[];
+  const revs = new Map(
+    (conn.prepare(`SELECT ${REVISION_COLS} FROM brand_revisions r ${REVISION_JOINS} WHERE r.brand_id=? AND r.id IN (SELECT head_revision_id FROM brand_entries WHERE brand_id=? UNION SELECT verified_revision_id FROM brand_entries WHERE brand_id=?)`).all(brandId, brandId, brandId) as Revision[]).map((r) => [r.id, r]),
+  );
+  return rows.flatMap((e) => {
+    const head = revs.get(e.head_revision_id);
+    if (!head) return [];
+    const verified = e.verified_revision_id !== null ? (revs.get(e.verified_revision_id) ?? null) : null;
+    return [{ id: e.id, category: e.category, status: entryStatus(e, head.decision), head, verified }];
+  });
+}
+
+/** Riwayat lengkap satu kartu, terbaru dulu (FR-10). */
+export function entryHistory(conn: DB, u: Actor, entryId: number): Revision[] {
+  if (!entryFor(conn, u, entryId)) return [];
+  return conn.prepare(`SELECT ${REVISION_COLS} FROM brand_revisions r ${REVISION_JOINS} WHERE r.entry_id=? ORDER BY r.id DESC`).all(entryId) as Revision[];
+}
+
+export type PendingRevision = Revision & { entry_id: number; category: string; current: Revision | null };
+
+/** Antrean "Usulan memori": versi terbaru yang belum diputuskan, dengan versi resmi untuk dibandingkan. */
+export function pendingRevisions(conn: DB, u: Actor, brandId: number): PendingRevision[] {
+  return listEntries(conn, u, brandId)
+    .filter((e) => e.status === "draf" || e.status === "menunggu")
+    .map((e) => ({ ...e.head, entry_id: e.id, category: e.category, current: e.verified }));
+}
+
+export type VerifiedFact = { category: string; title: string; body: string; source_kind: SourceKind; source_ref: string | null; approved_on: string };
+
+/**
+ * Pengetahuan resmi brand untuk AI: hanya versi yang disetujui, dari kartu dan brand yang tidak
+ * diarsipkan. Bahan untuk asisten AI (dirangkai di lib/assistant.ts, PR berikutnya).
+ */
+export function verifiedFacts(conn: DB, u: Actor, brandId: number): VerifiedFact[] {
+  const b = brandFor(conn, u, brandId);
+  if (!b || b.archived_at) return [];
+  return conn
+    .prepare(
+      `SELECT e.category, r.title, r.body, r.source_kind, r.source_ref, strftime('%Y-%m-%d', r.decided_at, '+7 hours') AS approved_on
+       FROM brand_entries e JOIN brand_revisions r ON r.id=e.verified_revision_id AND r.brand_id=e.brand_id
+       WHERE e.brand_id=? AND e.archived_at IS NULL ORDER BY e.category, e.id`,
+    )
+    .all(brandId) as VerifiedFact[];
+}
