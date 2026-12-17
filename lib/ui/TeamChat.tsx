@@ -64,12 +64,12 @@ export function TeamChat({ room, roomLabel, initial, maxChars }: { room: string;
     try {
       const r = await fetch("/chat/pesan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ r: room, text: body }) });
       const j = (await r.json().catch(() => null)) as { message?: TeamMessage; error?: string } | null;
-      if (!r.ok || !j?.message) throw new Error(j?.error ?? "Pesan gagal dikirim. Coba lagi.");
+      if (!r.ok || !j?.message) throw new Error(j?.error ?? "Pesannya gagal terkirim. Coba kirim lagi.");
       stick.current = true;
       merge([j.message]);
       setText("");
     } catch (e) {
-      setError(e instanceof Error && e.message !== "Failed to fetch" ? e.message : "Tidak bisa terhubung ke server. Coba lagi.");
+      setError(e instanceof Error && e.message !== "Failed to fetch" ? e.message : "Nggak bisa nyambung ke server. Coba lagi sebentar.");
     } finally {
       setSending(false);
     }
@@ -80,7 +80,7 @@ export function TeamChat({ room, roomLabel, initial, maxChars }: { room: string;
     <div className="chat">
       <div className="chat-log" ref={log} role="log" aria-live="polite" aria-label={`Pesan di ${roomLabel}`}
         onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}>
-        {messages.length === 0 ? <div className="empty muted">Belum ada pesan. Mulai obrolan di sini.</div> : messages.map((m) => {
+        {messages.length === 0 ? <div className="empty muted">Belum ada chat di sini.</div> : messages.map((m) => {
           const newDay = m.day !== prev?.day;
           // Seperti aplikasi pesan: pesan berurutan dari orang yang sama digabung; nama, foto, dan ekor hanya di pesan pertama.
           const first = newDay || m.authorId !== prev?.authorId || m.authorId === null;
@@ -103,7 +103,7 @@ export function TeamChat({ room, roomLabel, initial, maxChars }: { room: string;
       {error && <div className="alert err" role="alert">{error}</div>}
       <form className="chat-form" onSubmit={(e) => { e.preventDefault(); void send(); }}>
         <label className="sr" htmlFor="team-text">Pesan untuk {roomLabel}</label>
-        <textarea id="team-text" value={text} maxLength={maxChars} placeholder={`Tulis pesan untuk ${roomLabel}`}
+        <textarea id="team-text" value={text} maxLength={maxChars} placeholder="Tulis pesan…"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} />
         <button disabled={sending || !text.trim()} aria-busy={sending || undefined}>

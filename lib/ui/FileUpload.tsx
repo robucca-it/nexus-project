@@ -10,11 +10,11 @@ import { Icon } from "./Icon";
 type State = "antre" | "unggah" | "periksa" | "selesai" | "gagal";
 type Item = { key: number; name: string; size: number; pct: number; state: State; error?: string };
 
-const LABEL: Record<State, string> = { antre: "Menunggu giliran", unggah: "Mengunggah", periksa: "Memeriksa", selesai: "Selesai", gagal: "Gagal" };
+const LABEL: Record<State, string> = { antre: "Antre", unggah: "Lagi upload…", periksa: "Lagi dicek…", selesai: "Selesai", gagal: "Gagal" };
 
 /** Kegagalan yang pesannya layak ditampilkan apa adanya; galat lain dianggap gangguan koneksi ke server. */
 class UploadError extends Error {}
-const OFFLINE = "Tidak bisa menghubungi server. Periksa koneksi lalu coba lagi.";
+const OFFLINE = "Nggak bisa nyambung ke server. Cek koneksi lalu coba lagi.";
 const CONFIRM_TRIES = 3;
 
 // Konfirmasi aman diulang. Dicoba lagi bila koneksi ke server putus atau storage sedang tidak bisa
@@ -78,9 +78,9 @@ export function FileUpload({ projectId, maxBytes, latestId, contentId, board, dr
         last = pct;
         patch(key, { pct });
       };
-      xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new UploadError(`Penyimpanan menolak unggahan (kode ${xhr.status}).`)));
+      xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new UploadError(`Upload ditolak storage (kode ${xhr.status}).`)));
       // Status 0: koneksi putus, atau browser memblokir karena CORS bucket belum mengizinkan situs ini.
-      xhr.onerror = () => reject(new UploadError("Unggahan gagal terkirim. Periksa koneksi lalu coba lagi. Bila terus gagal, minta admin memeriksa pengaturan CORS penyimpanan."));
+      xhr.onerror = () => reject(new UploadError("Upload gagal. Cek koneksi lalu coba lagi. Kalau masih gagal, minta admin cek CORS storage."));
       xhr.onabort = () => reject(new UploadError("Dibatalkan."));
       xhr.send(file);
     });
@@ -89,8 +89,8 @@ export function FileUpload({ projectId, maxBytes, latestId, contentId, board, dr
   // Unggahan yang gagal atau dibatalkan tidak perlu dilaporkan ke server: catatannya dibersihkan
   // server sendiri setelah URL unggahnya kedaluwarsa.
   async function uploadOne(key: number, file: File) {
-    if (file.size === 0) throw new UploadError("Berkas kosong tidak bisa diunggah.");
-    if (file.size > maxBytes) throw new UploadError(`Berkas terlalu besar (maks ${fmtBytes(maxBytes)}).`);
+    if (file.size === 0) throw new UploadError("File-nya kosong.");
+    if (file.size > maxBytes) throw new UploadError(`File kebesaran (maks ${fmtBytes(maxBytes)}).`);
     active.current = { key, xhr: null };
     patch(key, { state: "unggah" });
     const r = await requestUpload({ projectId, name: file.name, mime: file.type, size: file.size, contentId: contentId ?? null, board: board === true, drawingId: drawingId ?? null, model: model === true, pano: pano === true });
@@ -145,9 +145,9 @@ export function FileUpload({ projectId, maxBytes, latestId, contentId, board, dr
       <div className="row">
         <label className="btn">
           <input type="file" multiple accept={accept} onChange={pick} />
-          <Icon name="upload" />{label ?? "Unggah berkas"}
+          <Icon name="upload" />{label ?? "Upload file"}
         </label>
-        <span className="muted">{hint ?? `Maks ${fmtBytes(maxBytes)} per berkas, bisa beberapa sekaligus.`}</span>
+        <span className="muted">{hint ?? `Maks ${fmtBytes(maxBytes)} per file.`}</span>
       </div>
       {items.length > 0 && (
         <ul className="upl-list" aria-live="polite">
@@ -160,7 +160,7 @@ export function FileUpload({ projectId, maxBytes, latestId, contentId, board, dr
                 : <span className="upl-s"><progress max={100} value={i.pct} aria-label={`${LABEL[i.state]}: ${i.name}`} /><span className="muted num">{i.state === "unggah" ? `${i.pct}%` : LABEL[i.state]}</span></span>}
               {i.state === "gagal" || i.state === "selesai"
                 ? <button type="button" className="ib" aria-label={`Tutup: ${i.name}`} title="Tutup" onClick={() => setItems((xs) => xs.filter((x) => x.key !== i.key))}><Icon name="close" /></button>
-                : <button type="button" className="ib" aria-label={`Batalkan unggahan: ${i.name}`} title="Batalkan" disabled={i.state === "periksa"} onClick={() => cancel(i)}><Icon name="close" /></button>}
+                : <button type="button" className="ib" aria-label={`Batalin upload: ${i.name}`} title="Batalin" disabled={i.state === "periksa"} onClick={() => cancel(i)}><Icon name="close" /></button>}
             </li>
           ))}
         </ul>

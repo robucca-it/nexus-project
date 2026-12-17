@@ -27,20 +27,20 @@ export default async function DecksPage({ params, searchParams }: { params: Prom
         sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>}>
         <form action={aiDeck}>
           <input type="hidden" name="project_id" value={p.id} />
-          <Submit className="ai small" pendingText="AI menyusun kerangka"><Icon name="sparkle" />Susun kerangka dengan AI</Submit>
+          <Submit className="ai small" pendingText="AI lagi nyusun…"><Icon name="sparkle" />Bikin kerangka pakai AI</Submit>
         </form>
       </PageHeader>
       <Flash searchParams={searchParams} />
 
       <div className="panel">
-        <div className="ph2"><h2>Presentasi proyek</h2>{decks.length > 0 && <span className="muted num">{decks.length} presentasi</span>}</div>
+        <div className="ph2"><h2>Presentasi</h2>{decks.length > 0 && <span className="muted num">{decks.length} presentasi</span>}</div>
         <form action={newDeck} className="row deck-new">
           <input type="hidden" name="project_id" value={p.id} />
-          <input name="title" required maxLength={120} placeholder="Judul presentasi baru, mis. Presentasi konsep" aria-label="Judul presentasi baru" />
-          <Submit pendingText="Membuat"><Icon name="plus" />Buat presentasi</Submit>
+          <input name="title" required maxLength={120} placeholder="Judul presentasi" aria-label="Judul presentasi baru" />
+          <Submit pendingText="Membuat…"><Icon name="plus" />Bikin presentasi</Submit>
         </form>
         {decks.length === 0 ? (
-          <Empty title="Belum ada presentasi">Buat presentasi kosong lalu isi slidenya, atau minta AI menyusun kerangka dari scope dan catatan proyek. Kerangka dari AI hanya draf teks: tim yang memeriksa, melengkapi, dan memasang gambarnya.</Empty>
+          <Empty title="Belum ada presentasi" />
         ) : (
           <ul className="deck-list">
             {decks.map((d) => (
@@ -48,7 +48,7 @@ export default async function DecksPage({ params, searchParams }: { params: Prom
                 <Link href={`/projects/${p.id}/presentasi/${d.id}`}>{d.title}</Link>
                 {d.ai_generated === 1 && <span className="tag ai">draf AI</span>}
                 <span className="muted num">{d.slides} slide · diubah {fmtDate(d.updated_at.slice(0, 10), true)}{d.creator ? ` · ${d.creator}` : ""}</span>
-                <Link className="btn ghost small" href={`/projects/${p.id}/presentasi/${d.id}/tayang`}>Tayangkan</Link>
+                <Link className="btn ghost small" href={`/projects/${p.id}/presentasi/${d.id}/tayang`}>Putar</Link>
               </li>
             ))}
           </ul>

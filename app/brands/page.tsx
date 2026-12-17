@@ -22,8 +22,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Searc
 
   return (
     <>
-      <PageHeader title="Brand" icon="brand" color="#ff2d55"
-        sub="Pengetahuan brand yang dipakai bersama lintas proyek. Hanya isi yang sudah disetujui yang dibaca AI." />
+      <PageHeader title="Brand" icon="brand" color="#ff2d55" />
       <Flash searchParams={searchParams} />
       <nav className="seg" aria-label="Saring brand">
         <Link href="/brands" aria-current={!archived ? "page" : undefined}>Aktif</Link>
@@ -32,7 +31,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Searc
 
       {agencies.length > 0 && !archived && (
         <details className="disc" open={brands.length === 0}>
-          <summary><Icon name="plus" />Brand baru<span className="muted">Hanya admin divisi</span></summary>
+          <summary><Icon name="plus" />Brand baru</summary>
           <form className="disc-b" action={createBrandAction}>
             <div className="grid3">
               <div><label htmlFor="b-name">Nama brand</label><input id="b-name" name="name" required maxLength={100} /></div>
@@ -41,18 +40,18 @@ export default async function BrandsPage({ searchParams }: { searchParams: Searc
               <div><label htmlFor="b-cl">Klien (opsional)</label>
                 <select id="b-cl" name="client_id" defaultValue=""><option value="">Tanpa klien</option>{clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
             </div>
-            <p className="muted">Divisi pemilik menentukan siapa yang bisa melihat brand ini, dan tidak bisa diubah setelah dibuat.</p>
-            <div className="actions"><Submit pendingText="Membuat brand">Buat brand</Submit></div>
+            <p className="muted">Divisi nggak bisa diganti setelah dibuat.</p>
+            <div className="actions"><Submit pendingText="Membuat…">Bikin brand</Submit></div>
           </form>
         </details>
       )}
 
       <div className="panel">
         {brands.length === 0
-          ? <Empty title={archived ? "Tidak ada brand yang diarsipkan" : "Belum ada brand"}>{archived ? null : agencies.length ? "Buat brand di atas, lalu isi pengetahuannya." : "Admin divisi bisa membuat brand."}</Empty>
+          ? <Empty title={archived ? "Belum ada brand yang diarsip" : "Belum ada brand"} />
           : (
             <table className="rt">
-              <thead><tr><th>Brand</th><th>Divisi</th><th>Klien</th><th>Kartu resmi</th><th>Menunggu persetujuan</th><th>Proyek</th></tr></thead>
+              <thead><tr><th>Brand</th><th>Divisi</th><th>Klien</th><th>Kartu resmi</th><th>Nunggu approval</th><th>Proyek</th></tr></thead>
               <tbody>
                 {brands.map((b) => (
                   <tr key={b.id}>
@@ -60,7 +59,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Searc
                     <td data-l="Divisi"><AgencyTag agency={b.agency} /></td>
                     <td data-l="Klien">{b.client ?? <span className="muted">-</span>}</td>
                     <td data-l="Kartu resmi" className="num">{b.verified}</td>
-                    <td data-l="Menunggu" className="num">{b.pending ? <span className="tag dot t-orange">{b.pending}</span> : 0}</td>
+                    <td data-l="Nunggu approval" className="num">{b.pending ? <span className="tag dot t-orange">{b.pending}</span> : 0}</td>
                     <td data-l="Proyek" className="num">{b.projects}</td>
                   </tr>
                 ))}

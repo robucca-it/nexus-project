@@ -96,7 +96,7 @@ export function monthItems(conn: DB, me: { id: number; scope: string | null }, m
       .all(from, to, me.scope, me.scope) as { id: number; code: string; title: string; due_date: string; status: string; client: string }[];
     for (const p of projects) {
       const done = p.status === "selesai";
-      items.push({ date: p.due_date, kind: "deadline", title: p.title, sub: `Tenggat proyek · ${p.code} · ${p.client}`, href: `/projects/${p.id}`, done, late: !done && p.due_date < today });
+      items.push({ date: p.due_date, kind: "deadline", title: p.title, sub: `Deadline proyek · ${p.code} · ${p.client}`, href: `/projects/${p.id}`, done, late: !done && p.due_date < today });
     }
   }
 

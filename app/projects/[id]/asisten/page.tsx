@@ -33,19 +33,19 @@ export default async function AssistantPage({ params, searchParams }: { params: 
     <>
       <PageHeader back={{ href: `/projects/${p.id}`, label: p.title }} title="Asisten AI" icon="sparkle" color="#5856d6"
         sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>}>
-        {chat && <Link className="btn ghost small" href={base}><Icon name="plus" />Percakapan baru</Link>}
+        {chat && <Link className="btn ghost small" href={base}><Icon name="plus" />Chat baru</Link>}
       </PageHeader>
       <Flash searchParams={searchParams} />
-      {!aiStatus().keySet && <div className="alert err">Fitur AI belum aktif di server ini (kunci API belum diisi), jadi asisten belum bisa menjawab.</div>}
+      {!aiStatus().keySet && <div className="alert err">AI belum aktif di server ini.</div>}
       <p className="muted bm-ctx">
         {brand
-          ? <>Asisten memakai pengetahuan resmi brand <Link href={`/brands/${brand.brandId}`}>{brand.name}</Link>: {brand.used} kartu{brand.missing.length ? `, ${brand.missing.length} kategori belum tersedia` : ""}{brand.omitted.length ? `, ${brand.omitted.length} kartu tidak dimuat karena terlalu panjang` : ""}. Draf dan usulan yang belum disetujui tidak dibaca.</>
-          : <>Proyek ini belum terhubung ke brand, jadi asisten hanya memakai data proyek. Hubungkan di <Link href={`/projects/${p.id}`}>halaman proyek</Link>.</>}
+          ? <>Pakai brand <Link href={`/brands/${brand.brandId}`}>{brand.name}</Link>: {brand.used} kartu{brand.missing.length ? `, ${brand.missing.length} kategori kosong` : ""}{brand.omitted.length ? `, ${brand.omitted.length} kartu kepanjangan` : ""}.</>
+          : <>Belum ada brand. <Link href={`/projects/${p.id}`}>Hubungkan</Link></>}
       </p>
       <div className="chat-wrap">
-        <aside className="panel chat-list" aria-label="Daftar percakapan">
+        <aside className="panel chat-list" aria-label="Daftar chat">
           <h2>Percakapan</h2>
-          {chats.length === 0 ? <p className="muted">Belum ada percakapan di proyek ini.</p> : (
+          {chats.length === 0 ? <p className="muted">Belum ada chat.</p> : (
             <ul>
               {chats.map((c) => (
                 <li key={c.id}>
@@ -58,13 +58,13 @@ export default async function AssistantPage({ params, searchParams }: { params: 
             </ul>
           )}
         </aside>
-        <section className="panel chat-main" aria-label={chat ? `Percakapan: ${chat.title}` : "Percakapan baru"}>
+        <section className="panel chat-main" aria-label={chat ? `Chat: ${chat.title}` : "Chat baru"}>
           <div className="ph2">
-            <h2>{chat ? chat.title : "Percakapan baru"}</h2>
+            <h2>{chat ? chat.title : "Chat baru"}</h2>
             {chat && (
               <form action={deleteChatAction}>
                 <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="chat_id" value={chat.id} />
-                <Submit className="ib danger" aria-label="Hapus percakapan ini" title="Hapus percakapan" confirmText="Hapus percakapan ini untuk semua anggota tim? Tindakan ini tidak bisa dibatalkan."><Icon name="trash" /></Submit>
+                <Submit className="ib danger" aria-label="Hapus chat ini" title="Hapus chat" confirmText="Hapus chat ini buat semua tim? Nggak bisa dibalikin."><Icon name="trash" /></Submit>
               </form>
             )}
           </div>
@@ -74,13 +74,11 @@ export default async function AssistantPage({ params, searchParams }: { params: 
             <form action={proposeMemoryAction} className="bm-propose">
               <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="chat_id" value={chat.id} />
               <div>
-                <b>Simpan hasil diskusi ke Brand Memory</b>
-                <p className="muted">AI menyusun paling banyak 5 usulan dari hal yang dinyatakan atau disetujui tim di percakapan ini. Usulan masuk antrean persetujuan brand {brand.name}; belum dipakai AI sampai disetujui admin.</p>
+                <b>Simpan ke Brand Memory</b>
               </div>
-              <Submit className="ghost small" pendingText="Menyusun usulan"><Icon name="sparkle" />Usulkan memori</Submit>
+              <Submit className="ghost small" pendingText="Lagi nyusun…"><Icon name="sparkle" />Usulkan memori</Submit>
             </form>
           )}
-          <p className="muted chat-note">Asisten membaca judul, scope, klien, strategi konten, dan tugas terbuka proyek ini. Jawabannya bahan diskusi, bukan keputusan, dan tidak memberi angka harga atau RAB. Percakapan terlihat oleh semua anggota divisi proyek.</p>
         </section>
       </div>
     </>

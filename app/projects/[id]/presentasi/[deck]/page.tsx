@@ -38,7 +38,7 @@ export default async function DeckEditPage({ params, searchParams }: { params: P
         <Link className="btn small" href={`/projects/${p.id}/presentasi/${deck.id}/tayang`}>Tayangkan</Link>
       </PageHeader>
       {!here && <Flash searchParams={searchParams} />}
-      {deck.ai_generated === 1 && <div className="alert note">Kerangka ini disusun AI dari catatan proyek. Periksa setiap slide: AI bisa keliru, dan butir bertanda [isi oleh tim: ...] memang belum punya bahan.</div>}
+      {deck.ai_generated === 1 && <div className="alert note">Ini draf dari AI. Cek tiap slide sebelum ditayangkan.</div>}
 
       <ol className="deck-edit">
         {deck.slides.map((s, i) => (
@@ -52,7 +52,7 @@ export default async function DeckEditPage({ params, searchParams }: { params: P
                   <input name="title" defaultValue={s.title} maxLength={MAX_SLIDE_TITLE} />
                 </label>
                 <label>Isi
-                  <textarea name="body" defaultValue={s.body} maxLength={MAX_SLIDE_BODY} rows={5} placeholder={"Satu paragraf pendek, atau butir:\n- butir pertama\n- butir kedua"} />
+                  <textarea name="body" defaultValue={s.body} maxLength={MAX_SLIDE_BODY} rows={5} placeholder={"Paragraf pendek atau poin:\n- poin 1\n- poin 2"} />
                 </label>
                 {storageOn && (
                   <label>Gambar
@@ -65,14 +65,14 @@ export default async function DeckEditPage({ params, searchParams }: { params: P
                   </label>
                 )}
                 <div className="row">
-                  <Submit className="small" pendingText="Menyimpan">Simpan slide</Submit>
+                  <Submit className="small" pendingText="Menyimpan…">Simpan slide</Submit>
                 </div>
               </form>
             </div>
             <div className="row deck-tools">
-              <form action={slideUp}>{ids}<input type="hidden" name="id" value={s.id} /><Submit className="small ghost" disabled={i === 0} pendingText="Memindah">Naikkan</Submit></form>
-              <form action={slideDown}>{ids}<input type="hidden" name="id" value={s.id} /><Submit className="small ghost" disabled={i === deck.slides.length - 1} pendingText="Memindah">Turunkan</Submit></form>
-              <form action={removeSlide}>{ids}<input type="hidden" name="id" value={s.id} /><Submit className="small danger" disabled={deck.slides.length === 1} pendingText="Menghapus" confirmText={`Hapus slide ${i + 1}${s.title ? ` "${s.title}"` : ""}? Isinya tidak bisa dikembalikan.`}>Hapus slide</Submit></form>
+              <form action={slideUp}>{ids}<input type="hidden" name="id" value={s.id} /><Submit className="small ghost" disabled={i === 0} pendingText="Memindah…">Naik</Submit></form>
+              <form action={slideDown}>{ids}<input type="hidden" name="id" value={s.id} /><Submit className="small ghost" disabled={i === deck.slides.length - 1} pendingText="Memindah…">Turun</Submit></form>
+              <form action={removeSlide}>{ids}<input type="hidden" name="id" value={s.id} /><Submit className="small danger" disabled={deck.slides.length === 1} pendingText="Menghapus…" confirmText={`Hapus slide ${i + 1}${s.title ? ` "${s.title}"` : ""}? Nggak bisa dibalikin.`}>Hapus slide</Submit></form>
             </div>
           </li>
         ))}
@@ -81,22 +81,22 @@ export default async function DeckEditPage({ params, searchParams }: { params: P
       <div className="panel">
         <form action={newSlide} className="row">
           {ids}
-          <Submit pendingText="Menambah" disabled={deck.slides.length >= MAX_SLIDES}><Icon name="plus" />Tambah slide</Submit>
-          <span className="muted">Isi slide maksimal {MAX_SLIDE_BODY} karakter dan {MAX_SLIDE_LINES} baris supaya muat di layar. Pratinjau tiap slide menunjukkan tampilan sebenarnya; teks yang tidak muat akan terpotong.{storageOn ? " Gambar diambil dari berkas proyek (unggah di panel Berkas)." : " Gambar belum bisa dipasang karena penyimpanan berkas belum aktif."}</span>
+          <Submit pendingText="Menambah…" disabled={deck.slides.length >= MAX_SLIDES}><Icon name="plus" />Tambah slide</Submit>
+          <span className="muted">Maks {MAX_SLIDE_BODY} karakter, {MAX_SLIDE_LINES} baris per slide.</span>
         </form>
       </div>
 
       <details className="disc">
-        <summary><Icon name="plus" />Judul dan hapus presentasi</summary>
+        <summary><Icon name="plus" />Judul & hapus</summary>
         <div className="disc-b">
           <form action={renameDeckAction} className="row">
             {ids}
             <input name="title" defaultValue={deck.title} required maxLength={MAX_SLIDE_TITLE} aria-label="Judul presentasi" />
-            <Submit className="small" pendingText="Menyimpan">Simpan judul</Submit>
+            <Submit className="small" pendingText="Menyimpan…">Simpan judul</Submit>
           </form>
           <form action={removeDeck} className="row" style={{ marginTop: 12 }}>
             {ids}
-            <Submit className="small danger" pendingText="Menghapus" confirmText={`Hapus presentasi "${deck.title}" beserta ${deck.slides.length} slidenya? Tidak bisa dikembalikan.`}>Hapus presentasi</Submit>
+            <Submit className="small danger" pendingText="Menghapus…" confirmText={`Hapus "${deck.title}" (${deck.slides.length} slide)? Nggak bisa dibalikin.`}>Hapus presentasi</Submit>
           </form>
         </div>
       </details>

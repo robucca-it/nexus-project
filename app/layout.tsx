@@ -48,13 +48,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         {user ? (
           <div className="shell">
-            <a className="skip" href="#main">Lewati ke konten</a>
+            <a className="skip" href="#main">Langsung ke konten</a>
             <nav className="side" aria-label="Navigasi utama">
               <div className="side-top">
                 <Link href="/" className="brand" title="Narta Dev"><span className="logo" aria-hidden="true">N</span><span className="lbl">Narta Dev</span></Link>
                 <SidebarToggle />
               </div>
-              <div className="sec"><span className="lbl">Ruang kerja</span></div>
+              <div className="sec"><span className="lbl">Workspace</span></div>
               <NavLinks items={nav} />
               {DIVISIONS.filter((a) => user.agency === "ALL" || user.agency === a).map((a) => (
                 <div key={a} className="side-grp" role="group" aria-label={AGENCIES[a]}>
@@ -69,7 +69,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 </>
               )}
               <div className="who">
-                <Link href="/akun" className="me" title="Akun dan ganti password">
+                <Link href="/akun" className="me" title="Akun">
                   <Avatar name={user.name} photo={avatarUrl(user.id, user.avatar)} />
                   <span className="me-t"><b>{user.name}</b><span>{user.agency === "ALL" ? "Semua divisi" : user.agency}</span></span>
                 </Link>

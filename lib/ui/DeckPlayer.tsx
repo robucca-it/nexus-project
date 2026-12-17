@@ -35,18 +35,17 @@ export function DeckPlayer({ slides, footer }: { slides: SlideData[]; footer: st
   return (
     <div className="deck">
       <div className="deck-bar noprint">
-        <button type="button" className="small ghost" onClick={() => step(-1)} disabled={at === 0}>Sebelumnya</button>
-        <span className="num" aria-live="polite">Slide {at + 1} dari {slides.length}</span>
-        <button type="button" className="small ghost" onClick={() => step(1)} disabled={at === last}>Berikutnya</button>
+        <button type="button" className="small ghost" onClick={() => step(-1)} disabled={at === 0}>Prev</button>
+        <span className="num" aria-live="polite">{at + 1} / {slides.length}</span>
+        <button type="button" className="small ghost" onClick={() => step(1)} disabled={at === last}>Next</button>
         <span className="deck-gap" />
-        {canFull && <button type="button" className="small ghost" onClick={full}>Layar penuh</button>}
-        <button type="button" className="small" onClick={() => window.print()}>Cetak atau simpan PDF</button>
+        {canFull && <button type="button" className="small ghost" onClick={full}>Fullscreen</button>}
+        <button type="button" className="small" onClick={() => window.print()}>Print / PDF</button>
       </div>
       {/* Klik pada slide hanya berarti "berikutnya" saat layar penuh, supaya teks tetap bisa diseleksi di halaman biasa. */}
       <div className="deck-stage" ref={stage} onClick={() => { if (document.fullscreenElement) step(1); }}>
         {slides.map((s, i) => <SlideView key={s.id} slide={s} index={i + 1} total={slides.length} footer={footer} hidden={i !== at} />)}
       </div>
-      <p className="muted deck-note noprint">Tombol panah atau spasi untuk pindah slide. Untuk PDF, pilih simpan sebagai PDF di dialog cetak.</p>
     </div>
   );
 }

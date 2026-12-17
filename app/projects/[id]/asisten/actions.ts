@@ -16,7 +16,7 @@ export async function deleteChatAction(fd: FormData) {
   const chatId = intOrNull(fd, "chat_id");
   if (!projectId || !chatId || !canTouch(db(), user, "project", projectId)) redirect("/projects");
   deleteChat(db(), projectId, chatId);
-  redirect(`/projects/${projectId}/asisten?ok=${encodeURIComponent("Percakapan dihapus.")}`);
+  redirect(`/projects/${projectId}/asisten?ok=${encodeURIComponent("Chat dihapus.")}`);
 }
 
 /**
@@ -33,9 +33,9 @@ export async function proposeMemoryAction(fd: FormData) {
   const back = (kind: "ok" | "err", msg: string): never => redirect(`/projects/${projectId}/asisten?c=${chatId}&${kind}=${encodeURIComponent(msg)}`);
   const p = conn.prepare("SELECT code, title, brand_id FROM projects WHERE id=?").get(projectId) as { code: string; title: string; brand_id: number | null };
   const brand = p.brand_id ? brandContext(conn, user, p.brand_id) : null;
-  if (!brand) back("err", "Proyek ini belum terhubung ke brand aktif.");
+  if (!brand) back("err", "Proyek ini belum punya brand aktif.");
   const transcript = chatTranscript(conn, projectId, chatId);
-  if (!transcript || transcript.messages < 2) back("err", "Percakapan belum cukup untuk diusulkan.");
+  if (!transcript || transcript.messages < 2) back("err", "Chat-nya belum cukup.");
   const targets = proposalTargets(conn, user, brand!.brandId)
     .map((t) => `[id ${t.id}] ${t.category}: ${t.title}\n${t.body.length > 600 ? `${t.body.slice(0, 600)}…` : t.body}`)
     .join("\n\n");
@@ -47,7 +47,7 @@ export async function proposeMemoryAction(fd: FormData) {
     back("err", e.message);
   }
   const proposals = result!.proposals.map((x) => ({ entryId: x.entry_id, category: x.category, title: x.title, body: x.body, reason: x.reason }));
-  if (!proposals.length) back("ok", `Tidak ada usulan memori. ${result!.note}`.trim());
+  if (!proposals.length) back("ok", `Nggak ada usulan. ${result!.note}`.trim());
   const saved = saveAiProposals(conn, user, brand!.brandId, proposals, `Percakapan asisten proyek ${p.code}: ${p.title}`);
   const made = saved.created + saved.revised;
   const msg = `${made} usulan masuk antrean persetujuan brand${saved.skipped.length ? `; ${saved.skipped.length} dilewati: ${saved.skipped.join("; ")}` : ""}.`;

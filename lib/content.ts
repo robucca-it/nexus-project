@@ -138,14 +138,14 @@ export function recordClientDecision(
 ): DecisionResult {
   const tx = conn.transaction((): DecisionResult => {
     const link = findActiveLink(conn, p.token, p.now);
-    if (!link) return { ok: false, error: "Link pratinjau tidak berlaku lagi. Minta link baru ke tim Studio Narta." };
+    if (!link) return { ok: false, error: "Link-nya udah nggak aktif. Minta link baru ke tim Studio Narta, ya." };
     const item = conn
       .prepare("SELECT id, status FROM content_items WHERE id=? AND project_id=? AND substr(publish_date,1,7)=?")
       .get(p.contentId, link.project_id, link.month) as { id: number; status: string } | undefined;
-    if (!item) return { ok: false, error: "Konten tidak ditemukan." };
-    if (item.status !== "review_klien") return { ok: false, error: "Konten ini sudah diputuskan atau sedang direvisi tim." };
+    if (!item) return { ok: false, error: "Konten nggak ketemu." };
+    if (item.status !== "review_klien") return { ok: false, error: "Konten ini udah diputuskan atau lagi direvisi tim." };
     const body = p.body?.trim() || null;
-    if (p.decision === "revisi" && (!body || body.length < 3)) return { ok: false, error: "Tulis catatan revisinya." };
+    if (p.decision === "revisi" && (!body || body.length < 3)) return { ok: false, error: "Tulis catatan revisinya dulu." };
     conn
       .prepare("INSERT INTO content_feedback (content_id, link_id, kind, author, body) VALUES (?, ?, ?, ?, ?)")
       .run(item.id, link.id, p.decision, p.author?.trim().slice(0, 80) || null, body?.slice(0, 2000) ?? null);

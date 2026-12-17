@@ -14,8 +14,8 @@ export async function clientDrawingAction(fd: FormData) {
   if (!isTokenShape(token)) redirect("/review/gambar/invalid");
   const back = `/review/gambar/${token}`;
   const decision = str(fd, "decision", 10);
-  if (decision !== "setuju" && decision !== "revisi") redirect(`${back}?err=${encodeURIComponent("Permintaan tidak valid.")}`);
+  if (decision !== "setuju" && decision !== "revisi") redirect(`${back}?err=${encodeURIComponent("Permintaannya nggak valid.")}`);
   const r = clientDrawingDecision(db(), { token, decision, author: str(fd, "author", 80), body: str(fd, "body", 2100), seen: intOrNull(fd, "v") });
   if (!r.ok) redirect(`${back}?err=${encodeURIComponent(r.error)}`);
-  redirect(`${back}?ok=${encodeURIComponent(decision === "setuju" ? "Terima kasih, gambar disetujui." : "Catatan revisi terkirim ke tim.")}`);
+  redirect(`${back}?ok=${encodeURIComponent(decision === "setuju" ? "Makasih, gambar disetujui!" : "Catatan revisi udah dikirim ke tim.")}`);
 }

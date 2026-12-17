@@ -21,7 +21,7 @@ export async function createEmployee(fd: FormData) {
   await requireSuperAdmin();
   const r = createUser(db(), input(fd), pw(fd));
   if (!r.ok) redirect(`/karyawan?${q("err", r.error)}`);
-  redirect(`/karyawan?${q("ok", "Karyawan ditambahkan. Berikan password awalnya secara langsung, lalu minta dia menggantinya di menu Akun.")}`);
+  redirect(`/karyawan?${q("ok", "Karyawan ditambah. Kasih tahu password awalnya secara langsung.")}`);
 }
 
 export async function updateEmployee(fd: FormData) {
@@ -37,14 +37,14 @@ export async function resetEmployeePassword(fd: FormData) {
   const id = intOrNull(fd, "id");
   if (!id) redirect("/karyawan");
   const r = setPassword(db(), id, pw(fd));
-  redirect(`/karyawan/${id}?${r.ok ? q("ok", "Password diganti. Semua sesi lama karyawan ini sudah keluar.") : q("err", r.error)}`);
+  redirect(`/karyawan/${id}?${r.ok ? q("ok", "Password diganti.") : q("err", r.error)}`);
 }
 
 export async function deleteEmployee(fd: FormData) {
   const me = await requireSuperAdmin();
   const id = intOrNull(fd, "id");
   if (!id) redirect("/karyawan");
-  if (fd.get("confirm") !== "on") redirect(`/karyawan/${id}?${q("err", "Centang konfirmasi dulu untuk menghapus.")}`);
+  if (fd.get("confirm") !== "on") redirect(`/karyawan/${id}?${q("err", "Centang konfirmasi dulu.")}`);
   const r = deleteUser(db(), me.id, id);
   if (!r.ok) redirect(`/karyawan/${id}?${q("err", r.error)}`);
   redirect(`/karyawan?${q("ok", "Karyawan dihapus.")}`);

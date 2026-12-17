@@ -91,11 +91,11 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
         <input type="hidden" name="project_id" value={p.id} />
         <div className="row" style={{ justifyContent: "space-between" }}>
           <h2 style={{ margin: 0 }}>1 · Strategi &amp; pilar konten</h2>
-          {st?.ai_generated ? <span className="tag ai">draf AI · cek sebelum dipakai</span> : null}
+          {st?.ai_generated ? <span className="tag ai">draf AI · cek dulu</span> : null}
         </div>
-        <label htmlFor="brief">Brief klien: brand, produk, audiens, tujuan, konten lama yang berhasil</label>
+        <label htmlFor="brief">Brief klien</label>
         <textarea id="brief" name="brief" rows={5} defaultValue={st?.brief ?? ""} required
-          placeholder="Tempel brand guideline, catatan meeting, atau jawaban klien. AI hanya memakai yang tertulis di sini." />
+          placeholder="Tempel guideline, notulen, atau jawaban klien" />
         {st && (
           <>
             <div className="grid2">
@@ -117,15 +117,14 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
             </table>
             <div className="grid2">
               <div><label>Hindari</label><textarea name="guardrails" rows={3} defaultValue={st.guardrails ?? ""} /></div>
-              <div><label>Perlu ditanyakan ke klien</label><textarea name="open_questions" rows={3} defaultValue={st.open_questions ?? ""} /></div>
+              <div><label>Perlu ditanya ke klien</label><textarea name="open_questions" rows={3} defaultValue={st.open_questions ?? ""} /></div>
             </div>
           </>
         )}
         <div className="row" style={{ marginTop: 12 }}>
-          <Submit className="ai" formAction={aiPlanStrategy} pendingText="AI menyusun strategi"><Icon name="sparkle" />{st ? "Susun ulang dari brief" : "Susun strategi & pilar"}</Submit>
+          <Submit className="ai" formAction={aiPlanStrategy} pendingText="AI lagi nyusun…"><Icon name="sparkle" />{st ? "Susun ulang" : "Bikin strategi & pilar"}</Submit>
           {st && <button className="ghost">Simpan strategi</button>}
         </div>
-        <p className="muted">AI tidak punya data tren real-time; momen dan tren terkini diisi tim di brief.</p>
       </form>
 
       {/* 2. Kalender + paket konten */}
@@ -134,23 +133,23 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
           <h2 style={{ margin: 0 }}>2 · Kalender &amp; paket konten</h2>
           <form className="row" method="get">
             <input type="month" name="m" defaultValue={m} style={{ width: 180 }} aria-label="Bulan" />
-            <button className="small ghost">Buka bulan</button>
+            <button className="small ghost">Buka</button>
           </form>
         </div>
         <form action={aiPlanContent} className="row" style={{ marginTop: 14, alignItems: "flex-end" }}>
           <input type="hidden" name="project_id" value={p.id} />
           <input type="hidden" name="month" value={m} />
           <div style={{ flex: "3 1 320px" }}>
-            <label htmlFor="kb">Arah konten bulan {m} (momen, promo, produk baru)</label>
-            <input id="kb" name="brief" required placeholder="Mis. persiapan buka cabang kedua, perbanyak Reels" />
+            <label htmlFor="kb">Arah konten {m}</label>
+            <input id="kb" name="brief" required placeholder="Contoh: buka cabang kedua, perbanyak Reels" />
           </div>
           <div style={{ flex: "0 1 110px" }}>
             <label htmlFor="kc">Jumlah</label>
             <input id="kc" type="number" name="count" min={1} max={31} defaultValue={12} />
           </div>
-          <Submit className="ai" pendingText="AI membuat kalender"><Icon name="sparkle" />Buat kalender{pillars.length ? " sesuai pilar" : ""}</Submit>
+          <Submit className="ai" pendingText="AI lagi bikin…"><Icon name="sparkle" />Bikin kalender{pillars.length ? " sesuai pilar" : ""}</Submit>
         </form>
-        {!pillars.length && <p className="muted">Belum ada pilar: AI akan menebak pilar dari arah konten. Lebih baik susun strategi dulu.</p>}
+        {!pillars.length && <p className="muted">Belum ada pilar. Bikin strategi dulu biar kalendernya nyambung.</p>}
 
         <div style={{ marginTop: 16 }}>
           {items.map((c) => {
@@ -170,7 +169,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
                 <form action={updateContent} className="body" key={c.status}>
                   <input type="hidden" name="id" value={c.id} />
                   {c.revision_todo && (
-                    <div className="todo"><label htmlFor={`rt${c.id}`}>Perbaikan dari revisi klien</label>
+                    <div className="todo"><label htmlFor={`rt${c.id}`}>Revisi dari klien</label>
                       <textarea id={`rt${c.id}`} name="revision_todo" rows={3} defaultValue={c.revision_todo} /></div>
                   )}
                   {fb.length > 0 && (
@@ -192,7 +191,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
                   {isVideo(c.platform) ? (
                     <>
                       <label>Hook (3 detik pertama)</label><input name="hook" defaultValue={c.hook ?? ""} />
-                      <label>Naskah video</label><textarea name="script" rows={5} defaultValue={c.script ?? ""} />
+                      <label>Script video</label><textarea name="script" rows={5} defaultValue={c.script ?? ""} />
                     </>
                   ) : (
                     <><input type="hidden" name="hook" value={c.hook ?? ""} /><input type="hidden" name="script" value={c.script ?? ""} /></>
@@ -207,8 +206,8 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
                       {Object.entries(CONTENT_STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                     </select>
                     <button className="small">Simpan</button>
-                    <Submit className="ai small" formAction={aiContentPackage} pendingText="AI melengkapi paket"><Icon name="sparkle" />{c.package_ai ? "Buat ulang paket" : "Lengkapi paket konten"}</Submit>
-                    <Submit className="small danger" formAction={deleteContent} formNoValidate confirmText={`Hapus konten "${c.idea}"? Tindakan ini tidak bisa dibatalkan.`}>Hapus</Submit>
+                    <Submit className="ai small" formAction={aiContentPackage} pendingText="AI lagi ngerjain…"><Icon name="sparkle" />{c.package_ai ? "Bikin ulang paket" : "Lengkapi paket"}</Submit>
+                    <Submit className="small danger" formAction={deleteContent} formNoValidate confirmText={`Hapus "${c.idea}"? Nggak bisa dibalikin.`}>Hapus</Submit>
                   </div>
                   <p className="muted">Paket AI mengisi variasi caption, hashtag, CTA, {isVideo(c.platform) ? "hook, naskah, " : ""}dan shot list. Simpan suntingan dulu sebelum menekannya.</p>
                 </form>
@@ -223,14 +222,14 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
                             <span className="att-n"><a href={`/files/${f.id}`}>{f.name}</a><span className="muted num">{fmtBytes(f.size_bytes)}</span></span>
                             <form action={deleteFile}>
                               <input type="hidden" name="id" value={f.id} /><input type="hidden" name="from" value="konten" />
-                              <Submit className="ib danger" aria-label={`Hapus lampiran: ${f.name}`} title="Hapus lampiran" confirmText={`Hapus lampiran "${f.name}"? Tindakan ini tidak bisa dibatalkan.`}><Icon name="trash" /></Submit>
+                              <Submit className="ib danger" aria-label={`Hapus lampiran: ${f.name}`} title="Hapus lampiran" confirmText={`Hapus "${f.name}"? Nggak bisa dibalikin.`}><Icon name="trash" /></Submit>
                             </form>
                           </li>
                         ))}
                       </ul>
                     )}
-                    {storageOn && <FileUpload projectId={p.id} contentId={c.id} maxBytes={MAX_FILE_BYTES} latestId={att.at(-1)?.id ?? 0} label="Lampirkan visual"
-                      hint="Gambar atau video konten ini. Klien melihatnya di link pratinjau setelah konten dikirim ke review." />}
+                    {storageOn && <FileUpload projectId={p.id} contentId={c.id} maxBytes={MAX_FILE_BYTES} latestId={att.at(-1)?.id ?? 0} label="Lampirin visual"
+                      hint="Gambar atau video." />}
                   </div>
                 )}
               </details>
@@ -247,43 +246,41 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
           {Object.entries(CONTENT_STATUSES).map(([k, v]) => <span key={k} className={`tag st-${k}`}>{v} {count(k)}</span>)}
         </p>
         <p className="muted">
-          Batas revisi proyek: {p.revision_limit ?? "belum ditentukan"} (dihitung per konten, ubah di <Link href={`/projects/${p.id}`}>halaman proyek</Link>).
-          Kebijakan batas revisi belum dikonfirmasi client, jadi aplikasi hanya memberi tanda, tidak memblokir.
-          {overLimit.length > 0 && <b className="overdue"> {overLimit.length} konten melewati batas.</b>}
+          Batas revisi: {p.revision_limit ?? "belum ada"} per konten.
+          {overLimit.length > 0 && <b className="overdue"> {overLimit.length} konten lewat batas.</b>}
         </p>
         <div className="row">
           <form action={submitForReview}>
             <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="month" value={m} />
-            <button className="small" disabled={!toSubmit}>Kirim {toSubmit} draf/revisi ke review klien</button>
+            <button className="small" disabled={!toSubmit}>Kirim {toSubmit} ke klien</button>
           </form>
           <form action={createReviewLink}>
             <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="month" value={m} />
-            <button className="small ghost">Buat link pratinjau</button>
+            <button className="small ghost">Bikin link preview</button>
           </form>
           <form action={aiSummarizeRevisions}>
             <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="month" value={m} />
-            <Submit className="ai small" disabled={!count("revisi")} pendingText="AI meringkas revisi"><Icon name="sparkle" />Ringkas {count("revisi")} revisi jadi daftar perbaikan</Submit>
+            <Submit className="ai small" disabled={!count("revisi")} pendingText="AI lagi ngeringkas…"><Icon name="sparkle" />Ringkas {count("revisi")} revisi</Submit>
           </form>
         </div>
         {links.length > 0 && (
           <table style={{ marginTop: 14 }}>
-            <thead><tr><th>Link untuk klien</th><th>Berlaku sampai</th><th></th></tr></thead>
+            <thead><tr><th>Link klien</th><th>Aktif sampai</th><th></th></tr></thead>
             <tbody>
               {links.map((l) => {
                 const active = !l.revoked && l.expires_at > now;
                 const url = `${proto}://${host}/review/${l.token}`;
                 return (
                   <tr key={l.id}>
-                    <td>{active ? <input readOnly value={url} aria-label="Link pratinjau" /> : <span className="muted">{l.revoked ? "Dicabut" : "Kedaluwarsa"}</span>}</td>
+                    <td>{active ? <input readOnly value={url} aria-label="Link preview" /> : <span className="muted">{l.revoked ? "Dicabut" : "Expired"}</span>}</td>
                     <td>{l.expires_at.slice(0, 10)}</td>
-                    <td>{active && <form action={revokeReviewLink}><input type="hidden" name="id" value={l.id} /><Submit className="small danger" confirmText="Cabut link ini? Klien tidak bisa lagi membukanya.">Cabut</Submit></form>}</td>
+                    <td>{active && <form action={revokeReviewLink}><input type="hidden" name="id" value={l.id} /><Submit className="small danger" confirmText="Cabut link ini? Klien nggak bisa buka lagi.">Cabut</Submit></form>}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
         )}
-        <p className="muted">Klien membuka link tanpa login, hanya melihat konten bulan ini yang sudah dikirim ke review, lalu menyetujui atau menulis catatan revisi. Upload ke Instagram tetap manual.</p>
       </div>
     </>
   );

@@ -43,7 +43,7 @@ export function PanoViewer({ scenes, start }: { scenes: PanoScene[]; start?: num
         });
         if (want.current) handle.current.show(want.current);
       })
-      .catch(() => { if (!gone) setPhase({ at: "error", message: "Penampil tur gagal dimuat. Periksa koneksi, lalu muat ulang halaman." }); });
+      .catch(() => { if (!gone) setPhase({ at: "error", message: "Tur gagal dimuat. Cek koneksi lalu refresh." }); });
     return () => {
       gone = true;
       handle.current?.dispose();
@@ -55,14 +55,13 @@ export function PanoViewer({ scenes, start }: { scenes: PanoScene[]; start?: num
   return (
     <div className="pano">
       <div className="pano-stage" ref={stage}>
-        <canvas ref={canvas} tabIndex={0} role="img" aria-label={`Panorama 360: ${active.title}. Seret atau pakai tombol panah untuk melihat sekeliling.`} />
-        {phase.at !== "ready" && <div className="pano-over" role="status">{phase.at === "loading" ? <p>Memuat panorama…</p> : <p className="m3d-err">{phase.message}</p>}</div>}
+        <canvas ref={canvas} tabIndex={0} role="img" aria-label={`Panorama 360: ${active.title}`} />
+        {phase.at !== "ready" && <div className="pano-over" role="status">{phase.at === "loading" ? <p>Lagi dimuat…</p> : <p className="m3d-err">{phase.message}</p>}</div>}
         {canFull && phase.at === "ready" && (
-          <button type="button" className="small ghost pano-full" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void stage.current?.requestFullscreen(); }}>Layar penuh</button>
+          <button type="button" className="small ghost pano-full" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void stage.current?.requestFullscreen(); }}>Fullscreen</button>
         )}
       </div>
-      {phase.at === "ready" && phase.flat && <p className="muted pano-note">Gambar ini tidak berasio 2:1, jadi kemungkinan bukan foto 360 dan akan terlihat melar. Ekspor panorama equirectangular dari mesin render.</p>}
-      <p className="muted pano-note">Seret untuk melihat sekeliling. Gulir atau cubit untuk memperbesar.</p>
+      {phase.at === "ready" && phase.flat && <p className="muted pano-note">Gambar ini bukan 2:1, jadi bakal kelihatan melar.</p>}
       {scenes.length > 1 && (
         <div className="pano-rooms" role="group" aria-label="Pilih ruang">
           {scenes.map((s) => <button type="button" key={s.id} className={`small ${s.id === active.id ? "" : "ghost"}`} aria-pressed={s.id === active.id} onClick={() => setCurrent(s.id)}>{s.title}</button>)}

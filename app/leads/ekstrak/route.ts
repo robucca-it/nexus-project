@@ -14,23 +14,23 @@ const MIN_CHAT = 20;
 
 export async function POST(req: Request) {
   const user = await currentUser();
-  if (!user) return fail(401, "Sesi berakhir. Muat ulang halaman lalu login lagi.");
+  if (!user) return fail(401, "Sesi kamu udah habis. Refresh, lalu login lagi.");
   // Cookie sesi SameSite=Lax sudah tidak ikut pada POST lintas situs; ini pagar kedua.
   if ((req.headers.get("sec-fetch-site") ?? "same-origin") !== "same-origin") return fail(403, "Permintaan ditolak.");
   const length = Number(req.headers.get("content-length"));
-  if (!Number.isFinite(length) || length <= 0) return fail(411, "Kiriman tidak valid.");
+  if (!Number.isFinite(length) || length <= 0) return fail(411, "Permintaannya nggak valid.");
   // Kelonggaran 256 KB untuk teks chat dan pembungkus multipart.
-  if (length > MAX_BRIEF_TOTAL_BYTES + 256 * 1024) return fail(413, `Total berkas terlalu besar (maks ${fmtBytes(MAX_BRIEF_TOTAL_BYTES)}).`);
+  if (length > MAX_BRIEF_TOTAL_BYTES + 256 * 1024) return fail(413, `Total file kebesaran (maks ${fmtBytes(MAX_BRIEF_TOTAL_BYTES)}).`);
   let fd: FormData;
   try {
     fd = await req.formData();
   } catch {
-    return fail(400, "Kiriman tidak valid.");
+    return fail(400, "Permintaannya nggak valid.");
   }
   const raw = str(fd, "raw", 20000);
   const uploads = fd.getAll("files").filter((v): v is File => typeof v !== "string" && v.size > 0);
-  if (uploads.length > MAX_BRIEF_FILES) return fail(400, `Maksimal ${MAX_BRIEF_FILES} berkas sekali kirim.`);
-  if (uploads.length === 0 && (!raw || raw.length < MIN_CHAT)) return fail(400, `Tempel isi chat WhatsApp (minimal ${MIN_CHAT} karakter) atau lampirkan berkas brief.`);
+  if (uploads.length > MAX_BRIEF_FILES) return fail(400, `Maks ${MAX_BRIEF_FILES} file sekali kirim.`);
+  if (uploads.length === 0 && (!raw || raw.length < MIN_CHAT)) return fail(400, `Tempel chat WA (min. ${MIN_CHAT} karakter) atau lampirin file brief.`);
   const checked = checkBriefFiles(await Promise.all(uploads.map(async (f) => ({ name: f.name, data: Buffer.from(await f.arrayBuffer()) }))));
   if (!checked.ok) return fail(400, checked.error);
 
@@ -39,7 +39,7 @@ export async function POST(req: Request) {
     lead = checked.files.length > 0 ? await extractLeadFromFiles(checked.files, raw, user.id) : await extractLead(raw!, user.id);
   } catch (e) {
     if (!(e instanceof AiError)) console.error("[lead ekstrak]", e);
-    return fail(502, e instanceof AiError ? e.message : "Terjadi kesalahan saat memanggil AI.");
+    return fail(502, e instanceof AiError ? e.message : "AI-nya lagi error. Coba lagi sebentar.");
   }
   // Berkasnya tidak disimpan; yang dicatat hanya namanya, supaya sumber lead bisa dilacak.
   const source = [raw, checked.files.length > 0 ? `[Berkas yang dibaca AI, tidak disimpan di aplikasi: ${checked.files.map((f) => f.name).join(", ")}]` : null].filter(Boolean).join("\n\n");

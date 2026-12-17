@@ -60,14 +60,14 @@ export type DeleteResult = { ok: true; code: string } | { ok: false; error: stri
  */
 export async function deleteProject(conn: DB, store: ObjectStore | null, projectId: number, typedCode: unknown): Promise<DeleteResult> {
   const p = conn.prepare("SELECT code FROM projects WHERE id=?").get(projectId) as { code: string } | undefined;
-  if (!p) return { ok: false, error: "Proyek tidak ditemukan." };
-  if (!codeMatches(typedCode, p.code)) return { ok: false, error: `Kode yang diketik tidak sama dengan ${p.code}. Proyek tidak dihapus.` };
+  if (!p) return { ok: false, error: "Proyek nggak ketemu." };
+  if (!codeMatches(typedCode, p.code)) return { ok: false, error: `Kodenya nggak sama dengan ${p.code}. Proyek nggak dihapus.` };
   // Job yang masih berjalan akan menyimpan hasilnya ke proyek ini; tunggu atau batalkan dulu.
   const activeJobs = () => conn.prepare(`SELECT COUNT(*) FROM media_jobs WHERE project_id=? AND status IN ${ACTIVE}`).pluck().get(projectId) as number;
-  const busy = (n: number): DeleteResult => ({ ok: false, error: `Masih ada ${n} permintaan generate yang berjalan. Tunggu selesai atau batalkan di halaman Generate, lalu hapus lagi.` });
+  const busy = (n: number): DeleteResult => ({ ok: false, error: `Masih ada ${n} generate yang jalan. Tunggu atau batalin dulu, lalu hapus lagi.` });
   if (activeJobs() > 0) return busy(activeJobs());
   const fileIds = () => conn.prepare("SELECT id FROM files WHERE project_id=? ORDER BY id").pluck().all(projectId) as number[];
-  if (!store && fileIds().length > 0) return { ok: false, error: "Proyek ini punya berkas, tetapi penyimpanan berkas sedang tidak aktif, jadi berkasnya tidak bisa dibersihkan. Proyek tidak dihapus." };
+  if (!store && fileIds().length > 0) return { ok: false, error: "Storage lagi off, file-nya nggak bisa dibersihin. Proyek nggak dihapus." };
 
   conn.transaction(() => {
     conn.prepare("UPDATE review_links SET revoked=1 WHERE project_id=?").run(projectId);
@@ -80,7 +80,7 @@ export async function deleteProject(conn: DB, store: ObjectStore | null, project
   return conn.transaction((): DeleteResult => {
     // Unggahan baru yang masuk selama berkas dibersihkan: jangan tinggalkan objeknya tanpa catatan.
     if ((conn.prepare("SELECT COUNT(*) FROM files WHERE project_id=?").pluck().get(projectId) as number) > 0)
-      return { ok: false, error: "Ada berkas baru yang diunggah saat proyek sedang dihapus. Tekan hapus sekali lagi." };
+      return { ok: false, error: "Ada file baru masuk waktu proyek lagi dihapus. Tekan hapus sekali lagi." };
     if (activeJobs() > 0) return busy(activeJobs());
     conn
       .prepare(

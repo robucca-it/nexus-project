@@ -73,7 +73,6 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         {mods.map((m) => (
           <Link key={m.href} href={m.href}>
             <b>{m.ai && <Icon name="sparkle" />}{m.label}</b>
-            <span>{m.note}</span>
           </Link>
         ))}
       </nav>
@@ -81,8 +80,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       <div className="panel">
         <dl className="facts">
           <div><dt>Status</dt><dd><StatusTag status={p.status} label={isKey(PROJECT_STATUSES, p.status) ? PROJECT_STATUSES[p.status] : p.status} /></dd></div>
-          <div><dt>DP</dt><dd>{p.dp_received ? <span className="tag dot t-green">Diterima</span> : <span className="tag over">Belum diterima</span>}</dd></div>
-          <div><dt>Tenggat</dt><dd className={overdue ? "overdue" : undefined}>{fmtDate(p.due_date, true)}{overdue ? " · lewat" : ""}</dd></div>
+          <div><dt>DP</dt><dd>{p.dp_received ? <span className="tag dot t-green">Diterima</span> : <span className="tag over">Belum masuk</span>}</dd></div>
+          <div><dt>Deadline</dt><dd className={overdue ? "overdue" : undefined}>{fmtDate(p.due_date, true)}{overdue ? " · telat" : ""}</dd></div>
           <div><dt>Jenis</dt><dd>{PROJECT_KINDS[p.kind]}</dd></div>
           <div><dt>Tugas</dt><dd className="num">{doneCount}/{tasks.length} selesai</dd></div>
           <div><dt>Brand</dt><dd>{p.brand_id && p.brand ? <Link href={`/brands/${p.brand_id}`}>{p.brand}</Link> : <span className="muted">Belum ada</span>}</dd></div>
@@ -90,7 +89,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       </div>
 
       <details className="disc chev">
-        <summary><Icon name="chevron" />Ubah detail proyek<span className="muted">Status, tanggal, scope, DP, brand</span></summary>
+        <summary><Icon name="chevron" />Edit detail proyek</summary>
         <form className="disc-b" action={updateProject} key={`${p.status}|${p.dp_received}`}>
           <input type="hidden" name="id" value={p.id} />
           <div className="grid3">
@@ -99,14 +98,14 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
               <select id="f-status" name="status" defaultValue={p.status}>{Object.entries(PROJECT_STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
             <div><label htmlFor="f-rev">Batas revisi</label><input id="f-rev" type="number" min={0} inputMode="numeric" name="revision_limit" defaultValue={p.revision_limit ?? ""} /></div>
             <div><label htmlFor="f-start">Mulai</label><input id="f-start" type="date" name="start_date" defaultValue={p.start_date ?? ""} /></div>
-            <div><label htmlFor="f-due">Tenggat</label><input id="f-due" type="date" name="due_date" defaultValue={p.due_date ?? ""} /></div>
+            <div><label htmlFor="f-due">Deadline</label><input id="f-due" type="date" name="due_date" defaultValue={p.due_date ?? ""} /></div>
           </div>
           <label htmlFor="f-scope">Scope</label><textarea id="f-scope" name="scope" defaultValue={p.scope ?? ""} />
           <div className="actions">
             <label className="check"><input type="checkbox" name="dp_received" defaultChecked={!!p.dp_received} /> DP sudah diterima</label>
-            <label className="check"><input type="checkbox" name="override_dp" /> Lanjut tanpa DP (disetujui)</label>
+            <label className="check"><input type="checkbox" name="override_dp" /> Lanjut tanpa DP (udah di-approve)</label>
           </div>
-          <div className="actions"><Submit pendingText="Menyimpan">Simpan perubahan</Submit></div>
+          <div className="actions"><Submit pendingText="Menyimpan…">Simpan</Submit></div>
         </form>
         {/* Form terpisah: brand diperiksa di lib/brands.ts (divisi sama, brand aktif, boleh dilihat). */}
         <form className="disc-b bm-link" action={setProjectBrandAction} key={`brand|${p.brand_id}`}>
@@ -117,7 +116,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
             {brandOptions.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             {p.brand_id && !brandOptions.some((b) => b.id === p.brand_id) && <option value={p.brand_id}>{p.brand ?? "Brand"} (diarsipkan)</option>}
           </select>
-          <Submit className="small" pendingText="Menyimpan">Simpan brand</Submit>
+          <Submit className="small" pendingText="Menyimpan…">Simpan brand</Submit>
         </form>
       </details>
 
@@ -126,12 +125,12 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           <h2>Tugas</h2>
           <form action={aiPlanTasks}>
             <input type="hidden" name="project_id" value={p.id} />
-            <Submit className="ai small" pendingText="AI memecah scope"><Icon name="sparkle" />Pecah scope jadi tugas</Submit>
+            <Submit className="ai small" pendingText="AI lagi mecah…"><Icon name="sparkle" />Pecah scope jadi tugas</Submit>
           </form>
         </div>
-        {tasks.length === 0 ? <Empty title="Belum ada tugas">Tambah tugas di bawah, atau minta AI memecah scope menjadi draf tugas.</Empty> : (
+        {tasks.length === 0 ? <Empty title="Belum ada tugas" /> : (
           <>
-            <div className="trow head" aria-hidden="true"><span>Tugas</span><span>PIC</span><span>Tenggat</span><span>Status</span><span /><span /></div>
+            <div className="trow head" aria-hidden="true"><span>Tugas</span><span>PIC</span><span>Deadline</span><span>Status</span><span /><span /></div>
             {tasks.map((t) => (
               <div key={t.id} className={`trow${t.status === "selesai" ? " done" : ""}`}>
                 <span className="tt">{t.title} {t.ai_generated ? <span className="tag ai">AI</span> : null}</span>
@@ -141,16 +140,16 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                   <select name="assignee_id" defaultValue={t.assignee_id ?? ""} aria-label={`PIC: ${t.title}`}>
                     <option value="">Tanpa PIC</option>{users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
                   </select>
-                  <input type="date" name="due_date" defaultValue={t.due_date ?? ""} aria-label={`Tenggat: ${t.title}`}
+                  <input type="date" name="due_date" defaultValue={t.due_date ?? ""} aria-label={`Deadline: ${t.title}`}
                     className={t.due_date && t.due_date < today && t.status !== "selesai" ? "overdue" : undefined} />
                   <select name="status" defaultValue={t.status} aria-label={`Status: ${t.title}`}>
                     {Object.entries(TASK_STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
-                  <Submit className="small ghost save" pendingText="Menyimpan">Simpan</Submit>
+                  <Submit className="small ghost save" pendingText="Menyimpan…">Simpan</Submit>
                 </form>
                 <form action={deleteTask}>
                   <input type="hidden" name="id" value={t.id} />
-                  <Submit className="ib danger del" aria-label={`Hapus tugas: ${t.title}`} title="Hapus tugas" confirmText={`Hapus tugas "${t.title}"? Tindakan ini tidak bisa dibatalkan.`}><Icon name="trash" /></Submit>
+                  <Submit className="ib danger del" aria-label={`Hapus tugas: ${t.title}`} title="Hapus tugas" confirmText={`Hapus "${t.title}"? Nggak bisa dibalikin.`}><Icon name="trash" /></Submit>
                 </form>
               </div>
             ))}
@@ -160,8 +159,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           <input type="hidden" name="project_id" value={p.id} />
           <input name="title" placeholder="Tugas baru" aria-label="Judul tugas baru" required />
           <select name="assignee_id" aria-label="PIC tugas baru"><option value="">Tanpa PIC</option>{users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select>
-          <input type="date" name="due_date" aria-label="Tenggat tugas baru" />
-          <Submit className="small" pendingText="Menambah"><Icon name="plus" />Tambah</Submit>
+          <input type="date" name="due_date" aria-label="Deadline tugas baru" />
+          <Submit className="small" pendingText="Menambah…"><Icon name="plus" />Tambah</Submit>
         </form>
       </div>
 
@@ -173,22 +172,22 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         {storageOn
           ? <FileUpload projectId={p.id} maxBytes={MAX_FILE_BYTES} latestId={files.rows[0]?.id ?? 0} />
           : <p className="muted">{isSuperAdmin(user)
-            ? "Penyimpanan berkas belum aktif: isi S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, dan S3_SECRET_ACCESS_KEY di server (lihat README, bagian Berkas proyek)."
-            : "Penyimpanan berkas sedang tidak aktif. Hubungi admin."}</p>}
-        {files.count === 0 ? (storageOn && <Empty title="Belum ada berkas">Unggah gambar, PDF, model 3D, atau video proyek ini. Berkas hanya bisa dibuka anggota divisi yang sama.</Empty>) : (
+            ? "Storage belum aktif. Isi S3_* di server (lihat README)."
+            : "Storage lagi off. Kabari admin."}</p>}
+        {files.count === 0 ? (storageOn && <Empty title="Belum ada file" />) : (
           <table className="rt">
-            <thead><tr><th>Berkas</th><th>Ukuran</th><th>Diunggah oleh</th><th>Tanggal</th><th><span className="sr">Hapus</span></th></tr></thead>
+            <thead><tr><th>Berkas</th><th>Ukuran</th><th>Upload oleh</th><th>Tanggal</th><th><span className="sr">Hapus</span></th></tr></thead>
             <tbody>
               {files.rows.map((f) => (
                 <tr key={f.id}>
                   <td className="pri fname"><a href={`/files/${f.id}`}>{f.name}</a>{f.content_id !== null && <> <span className="tag" title="Dilampirkan ke satu butir konten">lampiran konten</span></>}{f.board === 1 && <> <span className="tag" title="Tampil di moodboard proyek">moodboard</span></>}{f.drawing_id !== null && <> <span className="tag" title="Versi dari satu gambar kerja">gambar kerja</span></>}{f.pano === 1 && <> <span className="tag" title="Panorama di tur 360 proyek">tur 360</span></>}</td>
                   <td data-l="Ukuran" className="num">{fmtBytes(f.size_bytes)}</td>
-                  <td data-l="Diunggah oleh">{f.uploader ?? <span className="muted">-</span>}</td>
+                  <td data-l="Upload oleh">{f.uploader ?? <span className="muted">-</span>}</td>
                   <td data-l="Tanggal" className="num">{fmtDate(f.uploaded_on, true)}</td>
                   <td className="act">
                     <form action={deleteFile}>
                       <input type="hidden" name="id" value={f.id} />
-                      <Submit className="ib danger" aria-label={`Hapus berkas: ${f.name}`} title="Hapus berkas" confirmText={`Hapus berkas "${f.name}"? Tindakan ini tidak bisa dibatalkan.`}><Icon name="trash" /></Submit>
+                      <Submit className="ib danger" aria-label={`Hapus file: ${f.name}`} title="Hapus file" confirmText={`Hapus "${f.name}"? Nggak bisa dibalikin.`}><Icon name="trash" /></Submit>
                     </form>
                   </td>
                 </tr>
@@ -202,10 +201,9 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       {p.agency === "NRT" && (
         <div className="panel" id="konten">
           <div className="ph2">
-            <h2>Konten sosial media</h2>
-            <Link className="btn ghost small" href={`/projects/${p.id}/konten?m=${thisMonth}`}>Buka alur konten<Icon name="chevron" /></Link>
+            <h2>Konten sosmed</h2>
+            <Link className="btn ghost small" href={`/projects/${p.id}/konten?m=${thisMonth}`}>Alur konten<Icon name="chevron" /></Link>
           </div>
-          <p className="muted">Strategi &amp; pilar dari brief, kalender bulanan, paket konten per post, dan approval klien lewat link pratinjau.</p>
           <p className="row">
             {Object.entries(CONTENT_STATUSES).map(([k, v]) => <span key={k} className={`tag st-${k}`}>{v} {contentCounts[k] ?? 0}</span>)}
             <span className="muted">{new Date(`${thisMonth}-01T00:00:00Z`).toLocaleDateString("id-ID", { month: "long", year: "numeric", timeZone: "UTC" })}</span>
@@ -218,30 +216,29 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         <form action={aiDraftReport} className="row">
           <input type="hidden" name="project_id" value={p.id} />
           <input type="month" name="period" defaultValue={thisMonth} required aria-label="Periode laporan" style={{ width: 180 }} />
-          <Submit className="ai small" pendingText="AI menyusun laporan"><Icon name="sparkle" />Susun draf laporan</Submit>
+          <Submit className="ai small" pendingText="AI lagi nyusun…"><Icon name="sparkle" />Bikin draf laporan</Submit>
         </form>
-        <p className="muted">AI hanya memakai tugas dan konten yang tercatat di sini. Angka insight (reach, engagement) harus diisi manual.</p>
         {reports.map((r) => (
           <form key={r.id} action={saveReport} style={{ marginTop: 12 }}>
             <input type="hidden" name="id" value={r.id} />
             <label htmlFor={`rp${r.id}`}>Periode {r.period}</label>
             <textarea id={`rp${r.id}`} name="body" defaultValue={r.body} rows={14} />
-            <div className="actions"><Submit className="small ghost" pendingText="Menyimpan">Simpan laporan</Submit></div>
+            <div className="actions"><Submit className="small ghost" pendingText="Menyimpan…">Simpan laporan</Submit></div>
           </form>
         ))}
       </div>
 
       {canDelete && (
         <details className="disc chev" id="hapus">
-          <summary><Icon name="chevron" />Hapus proyek<span className="muted">Permanen, hanya admin</span></summary>
+          <summary><Icon name="chevron" />Hapus proyek<span className="muted">Khusus admin</span></summary>
           <form className="disc-b" action={deleteProjectAction}>
             <input type="hidden" name="id" value={p.id} />
-            <p>Proyek <b className="num">{p.code}</b> dan semua isinya akan dihapus permanen{toDelete.length > 0 ? <>: {toDelete.map((r) => `${r.n} ${r.label}`).join(", ")}</> : null}. Berkas di penyimpanan ikut dihapus dan semua link klien berhenti berfungsi. Klien dan lead-nya tetap ada.</p>
-            <p className="muted">Untuk proyek yang hanya berhenti atau tidak jadi, ubah statusnya ke <b>Batal</b> atau <b>Ditahan</b> saja: datanya tetap tersimpan.</p>
-            <label htmlFor="f-del">Ketik <b className="num">{p.code}</b> untuk mengonfirmasi</label>
+            <p>Proyek <b className="num">{p.code}</b> dan semua isinya bakal dihapus permanen{toDelete.length > 0 ? <>: {toDelete.map((r) => `${r.n} ${r.label}`).join(", ")}</> : null}. File dan link klien ikut hilang.</p>
+            <p className="muted">Cuma berhenti? Ganti status ke <b>Batal</b> atau <b>Ditahan</b> aja.</p>
+            <label htmlFor="f-del">Ketik <b className="num">{p.code}</b> buat konfirmasi</label>
             <input id="f-del" name="confirm_code" required autoComplete="off" spellCheck={false} placeholder={p.code}
               pattern={`\\s*${p.code}\\s*`} title={`Ketik ${p.code}`} style={{ maxWidth: 260 }} />
-            <div className="actions"><Submit className="danger" pendingText="Menghapus"><Icon name="trash" />Hapus proyek permanen</Submit></div>
+            <div className="actions"><Submit className="danger" pendingText="Menghapus…"><Icon name="trash" />Hapus proyek permanen</Submit></div>
           </form>
         </details>
       )}

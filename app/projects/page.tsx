@@ -40,7 +40,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
         <Link href="/projects?agency=WPB" aria-current={agency === "WPB" ? "page" : undefined}>WP Build</Link>
       </nav>}
       <details className="disc" open={rows.length === 0}>
-        <summary><Icon name="plus" />Proyek baru<span className="muted">Kode dibuat otomatis</span></summary>
+        <summary><Icon name="plus" />Proyek baru</summary>
         <form className="disc-b" action={createProjectAction}>
           <div className="grid3">
             <div><label htmlFor="pa">Agency</label><select id="pa" name="agency" required>{agencyOptions.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
@@ -48,16 +48,16 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
             <div><label htmlFor="pc">Klien</label><input id="pc" name="client_name" required /></div>
             <div><label htmlFor="pt">Judul</label><input id="pt" name="title" required /></div>
             <div><label htmlFor="ps">Mulai</label><input id="ps" type="date" name="start_date" /></div>
-            <div><label htmlFor="pd">Tenggat</label><input id="pd" type="date" name="due_date" /></div>
+            <div><label htmlFor="pd">Deadline</label><input id="pd" type="date" name="due_date" /></div>
           </div>
-          <label htmlFor="psc">Scope (dipakai AI untuk memecah tugas)</label><textarea id="psc" name="scope" />
-          <div className="actions"><Submit pendingText="Membuat proyek">Buat proyek</Submit></div>
+          <label htmlFor="psc">Scope</label><textarea id="psc" name="scope" />
+          <div className="actions"><Submit pendingText="Membuat…">Bikin proyek</Submit></div>
         </form>
       </details>
       <div className="panel">
-        {rows.length === 0 ? <Empty title="Belum ada proyek">Buat proyek di atas, atau ubah lead menjadi proyek dari halaman Lead &amp; brief.</Empty> : (
+        {rows.length === 0 ? <Empty title="Belum ada proyek" /> : (
           <table className="rt">
-            <thead><tr><th>Proyek</th><th>Klien</th><th>Status</th><th>DP</th><th>Tenggat</th><th>Tugas terbuka</th></tr></thead>
+            <thead><tr><th>Proyek</th><th>Klien</th><th>Status</th><th>DP</th><th>Deadline</th><th>Tugas terbuka</th></tr></thead>
             <tbody>
               {rows.map((p) => {
                 const closed = p.status === "selesai" || p.status === "batal";
@@ -71,7 +71,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
                     <td data-l="Klien">{p.client}</td>
                     <td data-l="Status"><StatusTag status={p.status} label={PROJECT_STATUSES[p.status] ?? p.status} /></td>
                     <td data-l="DP">{p.dp_received ? <span className="tag dot t-green">Diterima</span> : <span className="tag over">Belum</span>}</td>
-                    <td data-l="Tenggat" className={`num${over ? " overdue" : ""}`}>{fmtDate(p.due_date, true)}{over ? " · lewat" : ""}</td>
+                    <td data-l="Deadline" className={`num${over ? " overdue" : ""}`}>{fmtDate(p.due_date, true)}{over ? " · telat" : ""}</td>
                     <td data-l="Tugas terbuka" className="num">{p.open_tasks}</td>
                   </tr>
                 );

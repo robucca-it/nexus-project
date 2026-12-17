@@ -15,20 +15,20 @@ export async function changeOwnPassword(fd: FormData) {
   const current = fd.get("current");
   const next = fd.get("password");
   const again = fd.get("password2");
-  if (typeof current !== "string" || typeof next !== "string" || next !== again) redirect(back("err", "Password baru dan ulangannya tidak sama."));
+  if (typeof current !== "string" || typeof next !== "string" || next !== again) redirect(back("err", "Password barunya nggak sama."));
   const hash = db().prepare("SELECT password_hash FROM users WHERE id=?").pluck().get(user.id) as string;
-  if (!(await verifyPassword(current, hash))) redirect(back("err", "Password saat ini salah."));
+  if (!(await verifyPassword(current, hash))) redirect(back("err", "Password sekarang salah."));
   const r = setPassword(db(), user.id, next);
   if (!r.ok) redirect(back("err", r.error));
   // Sesi lain (perangkat lain) keluar; sesi ini diperbarui supaya tetap masuk.
   await startSession(user.id);
-  redirect(back("ok", "Password diganti. Sesi di perangkat lain sudah keluar."));
+  redirect(back("ok", "Password diganti."));
 }
 
 export async function uploadAvatar(fd: FormData) {
   const user = await requireUser();
   const f = fd.get("photo");
-  if (!(f instanceof File)) redirect(back("err", "Pilih gambar dulu."));
+  if (!(f instanceof File)) redirect(back("err", "Pilih gambarnya dulu."));
   const r = saveAvatar(db(), user.id, new Uint8Array(await f.arrayBuffer()));
   if (!r.ok) redirect(back("err", r.error));
   revalidatePath("/", "layout");

@@ -54,18 +54,18 @@ export function AssistantChat({ projectId, chatId, messages, full, maxChars, me 
         body: JSON.stringify({ chatId, text: question }),
       });
       if (!res.ok || !res.body) {
-        failed = ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "Asisten tidak bisa dihubungi. Coba lagi.";
+        failed = ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "Asisten lagi nggak bisa dihubungi. Coba lagi sebentar.";
       } else {
         await readEvents(res, (ev) => {
           if (ev.t === "d" && ev.v) setPending((p) => (p ? { ...p, answer: p.answer + ev.v } : p));
           else if (ev.t === "done") doneChat = ev.chatId ?? null;
-          else if (ev.t === "err") failed = ev.v ?? "Asisten gagal menjawab. Coba lagi.";
+          else if (ev.t === "err") failed = ev.v ?? "Asisten gagal jawab. Coba tanya lagi.";
         });
         // Aliran berakhir tanpa "done" atau "err": sambungan putus. Jawaban mungkin tetap tersimpan di server.
-        if (doneChat === null && failed === null) failed = "Sambungan terputus sebelum jawaban selesai. Muat ulang halaman untuk melihat apakah jawabannya sudah tersimpan.";
+        if (doneChat === null && failed === null) failed = "Koneksi putus. Refresh buat cek jawabannya.";
       }
     } catch {
-      failed = navigator.onLine ? "Asisten tidak bisa dihubungi. Coba lagi." : "Tidak ada koneksi internet.";
+      failed = navigator.onLine ? "Asisten lagi nggak bisa dihubungi. Coba lagi sebentar." : "Kamu lagi offline.";
     }
     if (failed !== null) {
       // Pesan tidak tersimpan di server: kembalikan ke kolom tulis supaya tidak perlu mengetik ulang.
@@ -81,11 +81,10 @@ export function AssistantChat({ projectId, chatId, messages, full, maxChars, me 
 
   return (
     <div className="chat">
-      <div className="chat-log" role="log" aria-live="polite" aria-label="Percakapan dengan asisten">
+      <div className="chat-log" role="log" aria-live="polite" aria-label="Chat dengan asisten">
         {messages.length === 0 && !pending && (
           <div className="empty">
-            <b>Mulai diskusi tentang proyek ini</b>
-            <p>Mis. minta ide konsep, sudut pandang lain untuk brief, daftar pertanyaan ke klien, atau urutan langkah kerja.</p>
+            <b>Mau bahas apa soal proyek ini?</b>
           </div>
         )}
         {messages.map((m) => (
@@ -99,7 +98,7 @@ export function AssistantChat({ projectId, chatId, messages, full, maxChars, me 
             <div className="msg user"><span className="who">{me}</span><div className="body">{pending.question}</div></div>
             <div className="msg assistant" aria-busy={!pending.answer}>
               <span className="who">Asisten</span>
-              <div className="body">{pending.answer || <span className="typing">Sedang berpikir<i /><i /><i /></span>}</div>
+              <div className="body">{pending.answer || <span className="typing">Lagi mikir<i /><i /><i /></span>}</div>
             </div>
           </>
         )}
@@ -107,18 +106,18 @@ export function AssistantChat({ projectId, chatId, messages, full, maxChars, me 
       </div>
       {error && <div className="alert err" role="alert">{error}</div>}
       {full ? (
-        <p className="muted chat-full">Percakapan ini sudah mencapai batas panjang. Mulai percakapan baru untuk melanjutkan.</p>
+        <p className="muted chat-full">Chat ini udah penuh. Lanjut di chat baru.</p>
       ) : (
         <form className="chat-form" onSubmit={(e) => { e.preventDefault(); void send(); }}>
           <label className="sr" htmlFor="chat-text">Pesan untuk asisten</label>
           <textarea id="chat-text" value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={maxChars} required disabled={!!pending}
-            placeholder="Tulis pertanyaan atau minta ide"
+            placeholder="Tanya apa aja"
             onKeyDown={(e) => {
               // Enter mengirim hanya di perangkat ber-mouse; di layar sentuh Enter tetap baris baru (kirim lewat tombol).
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(hover: hover) and (pointer: fine)").matches) { e.preventDefault(); void send(); }
             }} />
           <button className="ai" disabled={!!pending || !text.trim()} aria-busy={!!pending || undefined}>
-            {pending ? <span className="spin" aria-hidden="true" /> : <Icon name="sparkle" />}{pending ? "Menjawab" : "Kirim"}
+            {pending ? <span className="spin" aria-hidden="true" /> : <Icon name="sparkle" />}{pending ? "Lagi jawab…" : "Kirim"}
           </button>
         </form>
       )}

@@ -13,8 +13,8 @@ type Callbacks = { onProgress(loaded: number, total: number): void; onReady(): v
 function explain(e: unknown): string {
   const text = e instanceof Error ? e.message : String(e);
   if (/draco/i.test(text)) return "Model ini memakai kompresi Draco yang belum didukung penampil. Ekspor ulang tanpa kompresi Draco.";
-  if (/fetch|network|load|http|40\d|50\d/i.test(text)) return "Model tidak bisa diunduh. Periksa koneksi, lalu muat ulang halaman.";
-  return "Berkas ini tidak bisa dibuka sebagai model GLB.";
+  if (/fetch|network|load|http|40\d|50\d/i.test(text)) return "Model gagal diunduh. Cek koneksi lalu refresh.";
+  return "File ini nggak bisa dibuka sebagai GLB.";
 }
 
 function free(root: THREE.Object3D) {
@@ -33,7 +33,7 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   } catch {
-    cb.onError("Browser ini tidak bisa menampilkan 3D (WebGL tidak tersedia).");
+    cb.onError("Browser ini nggak support 3D (WebGL).");
     return { dispose() {}, reset() {} };
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -82,7 +82,7 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
     (gltf) => {
       if (dead) return free(gltf.scene);
       const box = new THREE.Box3().setFromObject(gltf.scene);
-      if (box.isEmpty()) return cb.onError("Model ini tidak berisi geometri yang bisa ditampilkan.");
+      if (box.isEmpty()) return cb.onError("Model ini kosong, nggak ada yang bisa ditampilkan.");
       model = gltf.scene;
       scene.add(model);
       // Bingkai seluruh model: jarak dari ukuran terbesar, batas dekat/jauh mengikuti skala model.

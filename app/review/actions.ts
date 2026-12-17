@@ -15,7 +15,7 @@ export async function clientDecision(fd: FormData) {
   const decision = str(fd, "decision", 10);
   const contentId = intOrNull(fd, "content_id");
   const back = `/review/${token}`;
-  if ((decision !== "setuju" && decision !== "revisi") || !contentId) redirect(`${back}?err=${encodeURIComponent("Permintaan tidak valid.")}`);
+  if ((decision !== "setuju" && decision !== "revisi") || !contentId) redirect(`${back}?err=${encodeURIComponent("Permintaannya nggak valid.")}`);
   const r = recordClientDecision(db(), {
     token,
     contentId,
@@ -24,6 +24,6 @@ export async function clientDecision(fd: FormData) {
     body: str(fd, "body", 2000),
   });
   if (!r.ok) redirect(`${back}?err=${encodeURIComponent(r.error)}#k${contentId}`);
-  const msg = r.status === "disetujui" ? "Terima kasih, konten disetujui." : "Catatan revisi terkirim ke tim.";
+  const msg = r.status === "disetujui" ? "Makasih, konten disetujui!" : "Catatan revisi udah dikirim ke tim.";
   redirect(`${back}?ok=${encodeURIComponent(msg)}#k${contentId}`);
 }

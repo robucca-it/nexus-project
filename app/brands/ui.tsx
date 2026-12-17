@@ -8,7 +8,7 @@ export function EntryTag({ status }: { status: EntryStatus }) {
   return <span className={`tag dot t-${ENTRY_TONE[status]}`}>{ENTRY_STATUSES[status]}</span>;
 }
 
-const DECISION: Record<string, string> = { disetujui: "Disetujui", ditolak: "Ditolak", diganti: "Diganti versi lebih baru" };
+const DECISION: Record<string, string> = { disetujui: "Disetujui", ditolak: "Ditolak", diganti: "Diganti versi baru" };
 
 /** Sumber, penulis, dan keputusan sebuah versi dalam satu baris kecil. */
 export function RevisionMeta({ r }: { r: Revision }) {
@@ -31,7 +31,7 @@ export function SourceFields({ kind, sourceRef }: { kind?: string; sourceRef?: s
         <select id="e-src" name="source_kind" required defaultValue={kind ?? "manual"}>
           {Object.entries(SOURCE_KINDS).filter(([k]) => k !== "asisten_ai" || kind === "asisten_ai").map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select></div>
-      <div><label htmlFor="e-ref">Rujukan sumber (opsional)</label><input id="e-ref" name="source_ref" maxLength={500} defaultValue={sourceRef ?? ""} placeholder="Nama dokumen, tautan, atau siapa yang menyampaikan" /></div>
+      <div><label htmlFor="e-ref">Rujukan (opsional)</label><input id="e-ref" name="source_ref" maxLength={500} defaultValue={sourceRef ?? ""} placeholder="Dokumen, link, atau siapa" /></div>
     </div>
   );
 }

@@ -56,30 +56,28 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
           {info?.ok ? (
             <>
               <dl className="facts m3d-facts">
-                <div><dt>Ukuran model</dt><dd>{info.size ? sizeLabel(info.size) : "tidak diketahui"}</dd></div>
+                <div><dt>Ukuran model</dt><dd>{info.size ? sizeLabel(info.size) : "nggak diketahui"}</dd></div>
                 <div><dt>Objek</dt><dd className="num">{info.meshes.toLocaleString("id-ID")}</dd></div>
                 <div><dt>Segitiga</dt><dd className="num">{info.triangles.toLocaleString("id-ID")}</dd></div>
                 {info.generator && <div><dt>Dibuat dengan</dt><dd>{info.generator}</dd></div>}
               </dl>
-              <p className="muted m3d-note">Ukuran = lebar × kedalaman × tinggi kotak pembatas seluruh model, dibaca dari berkas dengan anggapan satuannya meter (standar glTF). Periksa pengaturan satuan saat ekspor bila angkanya janggal.</p>
-              {info.needs.length > 0 && <p className="muted m3d-note">Model ini mewajibkan ekstensi: {info.needs.join(", ")}. Bila tidak tampil, ekspor ulang tanpa kompresi.</p>}
+              {info.needs.length > 0 && <p className="muted m3d-note">Butuh ekstensi: {info.needs.join(", ")}. Kalau nggak muncul, ekspor ulang tanpa kompresi.</p>}
               {info.parts.length > 0 && <details className="disc"><summary>Komponen tingkat atas ({info.parts.length})</summary><p className="m3d-names">{info.parts.join(" · ")}</p></details>}
               {info.materials.length > 0 && <details className="disc"><summary>Material ({info.materials.length})</summary><p className="m3d-names">{info.materials.join(" · ")}</p></details>}
-              <p className="muted m3d-note">Ringkasan ini ikut dibaca <Link href={`/projects/${p.id}/asisten`}>Asisten AI proyek</Link>, jadi Anda bisa bertanya tentang ukuran, komponen, dan material model. AI tidak melihat bentuk modelnya.</p>
             </>
-          ) : info ? <p className="muted m3d-note">Ringkasan model tidak tersedia: {info.error}</p> : null}
+          ) : info ? <p className="muted m3d-note">Ringkasan nggak tersedia: {info.error}</p> : null}
         </div>
       )}
 
       <div className="panel">
-        <div className="ph2"><h2>Model proyek</h2>{models.length > 0 && <span className="muted num">{models.length} model</span>}</div>
+        <div className="ph2"><h2>Model</h2>{models.length > 0 && <span className="muted num">{models.length} model</span>}</div>
         {store
-          ? <FileUpload projectId={p.id} maxBytes={MAX_FILE_BYTES} latestId={models[0]?.id ?? 0} model label="Unggah model" accept=".glb,model/gltf-binary"
-            hint="Berkas .glb (glTF biner). Berkas .skp tidak bisa dibuka di browser: ekspor dari SketchUp sebagai GLB dulu." />
+          ? <FileUpload projectId={p.id} maxBytes={MAX_FILE_BYTES} latestId={models[0]?.id ?? 0} model label="Upload model" accept=".glb,model/gltf-binary"
+            hint="File .glb. Dari SketchUp, ekspor ke GLB dulu." />
           : <p className="muted">{isSuperAdmin(user)
-            ? "Penyimpanan berkas belum aktif, jadi model belum bisa diunggah atau ditampilkan (lihat README, bagian Berkas proyek)."
-            : "Penyimpanan berkas sedang tidak aktif, jadi model belum bisa diunggah atau ditampilkan. Hubungi admin."}</p>}
-        {models.length === 0 ? (store && <Empty title="Belum ada model">Unggah model 3D proyek ini sebagai GLB untuk dilihat dan diputar langsung di browser, juga di HP.</Empty>) : (
+            ? "Storage belum aktif (lihat README)."
+            : "Storage lagi off. Kabari admin."}</p>}
+        {models.length === 0 ? (store && <Empty title="Belum ada model" />) : (
           <ul className="att-list">
             {models.map((m) => (
               <li key={m.id}>
@@ -90,7 +88,7 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
                 </span>
                 <form action={deleteFile}>
                   <input type="hidden" name="id" value={m.id} /><input type="hidden" name="from" value="model" />
-                  <Submit className="ib danger" aria-label={`Hapus model ${m.name}`} title="Hapus model" confirmText={`Hapus model "${m.name}"? Berkasnya ikut terhapus dan tidak bisa dikembalikan.`}><Icon name="trash" /></Submit>
+                  <Submit className="ib danger" aria-label={`Hapus model ${m.name}`} title="Hapus model" confirmText={`Hapus "${m.name}"? Nggak bisa dibalikin.`}><Icon name="trash" /></Submit>
                 </form>
               </li>
             ))}

@@ -17,16 +17,16 @@ const monthName = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateStrin
 function UsageTable({ head, rows, label }: { head: string; rows: UsageRow[]; label: (key: string) => string }) {
   return (
     <table className="rt">
-      <thead><tr><th>{head}</th><th>Panggilan</th><th>Gagal</th><th>Token masuk</th><th>Token keluar</th><th>Perkiraan biaya</th></tr></thead>
+      <thead><tr><th>{head}</th><th>Request</th><th>Gagal</th><th>Token masuk</th><th>Token keluar</th><th>Estimasi biaya</th></tr></thead>
       <tbody>
         {rows.map((r) => (
           <tr key={r.key}>
             <td className="pri">{label(r.key)}</td>
             <td data-l="Panggilan" className="num">{num(r.calls)}</td>
             <td data-l="Gagal" className={r.failed ? "num overdue" : "num"}>{num(r.failed)}</td>
-            <td data-l="Token masuk" className="num">{num(r.input)}{r.cacheRead > 0 && <span className="muted"> ({num(r.cacheRead)} dari cache)</span>}</td>
+            <td data-l="Token masuk" className="num">{num(r.input)}{r.cacheRead > 0 && <span className="muted"> ({num(r.cacheRead)} cache)</span>}</td>
             <td data-l="Token keluar" className="num">{num(r.output)}</td>
-            <td data-l="Perkiraan biaya" className="num">{fmtUsd(r.usd)}</td>
+            <td data-l="Estimasi biaya" className="num">{fmtUsd(r.usd)}</td>
           </tr>
         ))}
       </tbody>
@@ -47,7 +47,7 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Sear
   const media = mediaUsage(conn, asked);
   return (
     <>
-      <PageHeader title="Pemakaian AI" icon="sparkle" color="#30b0c7" sub={`Model ${status.model} · kunci API ${status.keySet ? "terpasang" : "belum diisi"}`}>
+      <PageHeader title="Pemakaian AI" icon="sparkle" color="#30b0c7" sub={`Model ${status.model} · API key ${status.keySet ? "aktif" : "belum diisi"}`}>
         <form method="get" className="row" style={{ flexWrap: "nowrap" }}>
           <label className="sr" htmlFor="bulan">Bulan</label>
           <input id="bulan" type="month" name="bulan" defaultValue={asked} max={budget.month} style={{ flex: 1, minWidth: 180 }} />
@@ -66,15 +66,14 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Sear
           <>
             <p className="muted">dari pagu {fmtUsd(budget.budgetUsd)} per bulan</p>
             <progress className="wide" max={budget.budgetUsd} value={Math.min(budget.spentUsd, budget.budgetUsd)} aria-label="Pemakaian terhadap pagu bulan ini" />
-            {budget.over && <div className="alert err" style={{ marginTop: 14 }}>Pagu bulan ini sudah tercapai. Semua tombol AI ditolak sampai pagu dinaikkan atau bulan berganti.</div>}
+            {budget.over && <div className="alert err" style={{ marginTop: 14 }}>Pagu bulan ini udah habis. AI off sampai pagu dinaikin atau ganti bulan.</div>}
             <form action={saveAiBudget} className="row" style={{ marginTop: 18 }}>
               <label htmlFor="budget" style={{ margin: 0 }}>Pagu per bulan (USD)</label>
               <input id="budget" name="budget" inputMode="decimal" required maxLength={8} defaultValue={String(budget.budgetUsd)} style={{ width: 120 }} />
-              <Submit className="small" pendingText="Menyimpan">Simpan pagu</Submit>
+              <Submit className="small" pendingText="Menyimpan…">Simpan</Submit>
             </form>
           </>
         )}
-        <p className="muted" style={{ marginTop: 14 }}>Angka ini perkiraan: token yang tercatat dikali harga daftar per model. Tagihan resmi ada di Claude Console.</p>
       </div>
 
       <div className="panel" id="media">
@@ -87,19 +86,18 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Sear
           <>
             <p className="muted">dari pagu {fmtUsd(media.budgetUsd)} per bulan, terpisah dari pagu AI teks di atas</p>
             <progress className="wide" max={media.budgetUsd} value={Math.min(media.spentUsd, media.budgetUsd)} aria-label="Pemakaian generate terhadap pagu bulan ini" />
-            {media.over && <div className="alert err" style={{ marginTop: 14 }}>Pagu generate bulan ini sudah tercapai. Permintaan baru ditolak sampai pagu dinaikkan atau bulan berganti.</div>}
+            {media.over && <div className="alert err" style={{ marginTop: 14 }}>Pagu generate bulan ini udah habis.</div>}
             <form action={saveMediaBudget} className="row" style={{ marginTop: 18 }}>
               <label htmlFor="media-budget" style={{ margin: 0 }}>Pagu generate per bulan (USD)</label>
               <input id="media-budget" name="budget" inputMode="decimal" required maxLength={8} defaultValue={String(media.budgetUsd)} style={{ width: 120 }} />
-              <Submit className="small" pendingText="Menyimpan">Simpan pagu generate</Submit>
+              <Submit className="small" pendingText="Menyimpan…">Simpan</Submit>
             </form>
           </>
         )}
-        <p className="muted" style={{ marginTop: 14 }}>Angka ini jumlah perkiraan harga yang diberikan penyedia saat tiap permintaan dikirim; permintaan yang gagal atau dibatalkan tidak dihitung. Tagihan resmi dan sisa saldo ada di dasbor penyedia (fal.ai).</p>
       </div>
 
       {usage.calls === 0 ? (
-        <div className="panel"><Empty title="Belum ada pemakaian AI">Belum ada tombol AI yang dipakai pada bulan ini.</Empty></div>
+        <div className="panel"><Empty title="Belum ada pemakaian AI bulan ini" /></div>
       ) : (
         <>
           <div className="panel">
@@ -114,8 +112,8 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Sear
       )}
 
       <div className="panel">
-        <div className="ph2"><h2>Kegagalan terbaru</h2></div>
-        {errors.length === 0 ? <Empty title="Tidak ada kegagalan tercatat" /> : (
+        <div className="ph2"><h2>Error terbaru</h2></div>
+        {errors.length === 0 ? <Empty title="Aman, nggak ada error" /> : (
           <table className="rt">
             <thead><tr><th>Pesan</th><th>Fitur</th><th>Oleh</th><th>Waktu (WIB)</th></tr></thead>
             <tbody>

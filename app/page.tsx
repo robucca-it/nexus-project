@@ -64,18 +64,18 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
       <div className="grid2 eq">
         <div className="panel" id="dd">
           <div className="dt">
-            <h2>Tenggat 7 hari ke depan</h2>
+            <h2>Deadline minggu ini</h2>
             {pic && <span className="chipx"><Named name={pic.name} photo={avatarUrl(pic.id, pic.avatar)} /><Link href={href({ pic: null })} aria-label={`Hapus filter ${pic.name}`}>×</Link></span>}
           </div>
-          {tasks.length === 0 ? <Empty title="Tidak ada tenggat minggu ini">{pic ? `${pic.name} tidak punya tugas yang jatuh tempo dalam 7 hari.` : "Tugas yang jatuh tempo dalam 7 hari atau sudah terlambat muncul di sini."}</Empty> : (
+          {tasks.length === 0 ? <Empty title={pic ? `${pic.name} nggak ada deadline minggu ini` : "Nggak ada deadline minggu ini"} /> : (
             <table className="rt">
-              <thead><tr><th>Tenggat</th><th>Klien</th><th>Tugas</th><th>PIC</th></tr></thead>
+              <thead><tr><th>Deadline</th><th>Klien</th><th>Tugas</th><th>PIC</th></tr></thead>
               <tbody>
                 {tasks.map((t) => {
                   const late = t.due_date < today;
                   return (
                     <tr key={t.id}>
-                      <td data-l="Tenggat" className={`num${late ? " overdue" : ""}`}>{fmt(t.due_date)}{late ? " · terlambat" : ""}</td>
+                      <td data-l="Deadline" className={`num${late ? " overdue" : ""}`}>{fmt(t.due_date)}{late ? " · telat" : ""}</td>
                       <td data-l="Klien"><Link className="nmlink" href={`/projects/${t.pid}`}><Named name={t.client} square /></Link></td>
                       <td className="pri">{t.title}</td>
                       <td data-l="PIC">{t.assignee ? <Named name={t.assignee} photo={avatarUrl(t.assignee_id, t.assignee_avatar)} /> : <span className="muted">belum ada</span>}</td>
@@ -92,7 +92,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
           <div className="legend">
             <span><i style={{ background: "#34c759" }} />Selesai {tm.d}</span>
             <span><i style={{ background: "var(--accent)" }} />On progress {tm.o}</span>
-            <span><i className="hat" style={{ width: 14, height: 8, borderRadius: 99 }} />Terlambat {tm.l}</span>
+            <span><i className="hat" style={{ width: 14, height: 8, borderRadius: 99 }} />Telat {tm.l}</span>
           </div>
           <div style={{ marginTop: 8 }}>
             <div className="pr tot"><span>Seluruh tim</span>{total ? bar({ d: tm.d, o: tm.o, l: tm.l }) : <div className="t" />}<span className="n">{tm.d}/{total}</span></div>
@@ -100,7 +100,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
               const n = m.done + m.ongoing + m.late;
               return (
                 <Link key={m.id} className="pr" href={href({ pic: pic?.id === m.id ? null : m.id })} aria-pressed={pic?.id === m.id}
-                  aria-label={`${m.name}: ${m.done} selesai, ${m.ongoing} on progress, ${m.late} terlambat`}>
+                  aria-label={`${m.name}: ${m.done} selesai, ${m.ongoing} on progress, ${m.late} telat`}>
                   <Named name={m.name} photo={avatarUrl(m.id, m.avatar)} />{n ? bar({ d: m.done, o: m.ongoing, l: m.late }) : <div className="t" />}<span className="n">{m.done}/{n}</span>
                 </Link>
               );
@@ -121,7 +121,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
             <Link key={k} href={href({ cs: k })} className={`cs st-${k}`} aria-pressed={cs === k}><span>{CONTENT_STATUSES[k]}</span> <b>{count(k)}</b></Link>
           ))}
         </div>
-        {shown.length === 0 ? <Empty title={items.length ? `Tidak ada konten berstatus ${CONTENT_STATUSES[cs].toLowerCase()}` : "Belum ada konten bulan ini"}>{items.length ? "Pilih status lain di atas." : "Kalender konten dibuat dari halaman proyek Studio Narta."}</Empty> : (
+        {shown.length === 0 ? <Empty title={items.length ? `Nggak ada konten ${CONTENT_STATUSES[cs].toLowerCase()}` : "Belum ada konten bulan ini"} /> : (
           <table className="rt">
             <thead><tr><th>Tanggal</th><th>Klien</th><th>Konten</th><th>Platform</th></tr></thead>
             <tbody>

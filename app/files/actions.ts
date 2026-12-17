@@ -20,8 +20,8 @@ import { intOrNull } from "@/lib/util";
 
 // retry: gangguan sementara di sisi storage; permintaan yang sama boleh dicoba lagi.
 type Fail = { ok: false; error: string; retry?: true };
-const OFF = "Penyimpanan berkas belum aktif.";
-const DOWN = "Penyimpanan berkas sedang tidak bisa dihubungi. Coba lagi sebentar lagi.";
+const OFF = "Storage belum aktif.";
+const DOWN = "Storage lagi nggak bisa dihubungi. Coba lagi nanti.";
 
 const UploadInput = z.object({
   projectId: z.number().int().positive(),
@@ -53,7 +53,7 @@ export async function requestUpload(input: unknown): Promise<{ ok: true; id: num
   const store = objectStore();
   if (!store) return { ok: false, error: OFF };
   const p = UploadInput.safeParse(input);
-  if (!p.success || !canTouch(db(), user, "project", p.data.projectId)) return { ok: false, error: "Proyek tidak ditemukan." };
+  if (!p.success || !canTouch(db(), user, "project", p.data.projectId)) return { ok: false, error: "Proyek nggak ketemu." };
   // Setelah respons terkirim: bersihkan unggahan lama yang tidak pernah selesai.
   after(() => sweepStaleUploads(db(), store).catch((e) => console.error("[berkas] sapuan gagal:", e)));
   try {
@@ -68,7 +68,7 @@ export async function confirmUpload(fileId: unknown): Promise<{ ok: true } | Fai
   const store = objectStore();
   if (!store) return { ok: false, error: OFF };
   const id = idOf(fileId);
-  if (!canTouch(db(), user, "file", id)) return { ok: false, error: "Berkas tidak ditemukan." };
+  if (!canTouch(db(), user, "file", id)) return { ok: false, error: "File nggak ketemu." };
   try {
     const r = await finishUpload(db(), store, id!);
     // Model 3D: buat ringkasannya setelah respons terkirim supaya halaman Model dan Asisten AI langsung punya datanya.
@@ -117,5 +117,5 @@ export async function deleteFile(fd: FormData) {
   }
   if (error) redirect(flash("err", error));
   revalidatePath(`/projects/${f.project_id}`, "layout");
-  redirect(flash("ok", resets ? "Berkas dihapus. Gambar kerjanya kembali ke Draf karena versi yang direview atau disetujui sudah tidak ada." : "Berkas dihapus."));
+  redirect(flash("ok", resets ? "File dihapus. Gambar kerjanya balik ke Draf." : "File dihapus."));
 }

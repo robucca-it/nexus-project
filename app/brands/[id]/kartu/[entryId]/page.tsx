@@ -32,7 +32,7 @@ export default async function EntryPage({ params, searchParams }: { params: Prom
 
       {entry.verified && entry.status !== "arsip" && (
         <div className="panel">
-          <div className="ph2"><h2>Versi resmi</h2><span className="muted">Inilah yang dibaca AI</span></div>
+          <div className="ph2"><h2>Versi resmi</h2><span className="muted">Dibaca AI</span></div>
           <p className="bm-body">{entry.verified.body}</p>
           <RevisionMeta r={entry.verified} />
         </div>
@@ -40,15 +40,15 @@ export default async function EntryPage({ params, searchParams }: { params: Prom
 
       {pendingHead && (
         <div className="panel">
-          <div className="ph2"><h2>{entry.verified ? "Perubahan menunggu persetujuan" : "Draf menunggu persetujuan"}</h2>{entry.head.ai_generated ? <span className="tag ai">AI</span> : null}</div>
+          <div className="ph2"><h2>{entry.verified ? "Perubahan nunggu approval" : "Draf nunggu approval"}</h2>{entry.head.ai_generated ? <span className="tag ai">AI</span> : null}</div>
           <p className="bm-body">{entry.head.body}</p>
           <RevisionMeta r={entry.head} />
           {manage && editable && (
             <form action={decideRevisionAction} className="actions">
               <input type="hidden" name="brand_id" value={brand.id} /><input type="hidden" name="entry_id" value={entry.id} />
               <input type="hidden" name="revision_id" value={entry.head.id} /><input type="hidden" name="from" value="kartu" />
-              <Submit name="decision" value="setujui" className="small" pendingText="Menyetujui"><Icon name="check" />Setujui</Submit>
-              <Submit name="decision" value="tolak" className="small ghost" pendingText="Menolak">Tolak</Submit>
+              <Submit name="decision" value="setujui" className="small" pendingText="Menyetujui…"><Icon name="check" />Setujui</Submit>
+              <Submit name="decision" value="tolak" className="small ghost" pendingText="Menolak…">Tolak</Submit>
             </form>
           )}
         </div>
@@ -56,7 +56,7 @@ export default async function EntryPage({ params, searchParams }: { params: Prom
 
       {editable && (
         <details className="disc chev" open={entry.status === "ditolak"}>
-          <summary><Icon name="chevron" />Sunting kartu<span className="muted">Disimpan sebagai versi baru yang menunggu persetujuan</span></summary>
+          <summary><Icon name="chevron" />Edit kartu</summary>
           {/* key: setelah disimpan, form dipasang ulang dari versi terbaru (lihat catatan React 19 di narta-ui). */}
           <form className="disc-b" action={proposeRevisionAction} key={entry.head.id}>
             <input type="hidden" name="brand_id" value={brand.id} /><input type="hidden" name="entry_id" value={entry.id} />
@@ -64,8 +64,8 @@ export default async function EntryPage({ params, searchParams }: { params: Prom
             <label htmlFor="r-title">Judul</label><input id="r-title" name="title" required maxLength={MAX_TITLE} defaultValue={entry.head.title} />
             <label htmlFor="r-body">Isi</label><textarea id="r-body" name="body" required maxLength={MAX_BODY} rows={8} defaultValue={entry.head.body} />
             <SourceFields kind={entry.head.source_kind === "asisten_ai" ? "manual" : entry.head.source_kind} sourceRef={entry.head.source_ref} />
-            <label htmlFor="r-note">Alasan perubahan (opsional)</label><input id="r-note" name="note" maxLength={1000} />
-            <div className="actions"><Submit pendingText="Menyimpan">Simpan perubahan</Submit></div>
+            <label htmlFor="r-note">Alasan (opsional)</label><input id="r-note" name="note" maxLength={1000} />
+            <div className="actions"><Submit pendingText="Menyimpan…">Simpan</Submit></div>
           </form>
         </details>
       )}
@@ -88,8 +88,8 @@ export default async function EntryPage({ params, searchParams }: { params: Prom
           <input type="hidden" name="brand_id" value={brand.id} /><input type="hidden" name="entry_id" value={entry.id} />
           <input type="hidden" name="archived" value={entry.status === "arsip" ? "0" : "1"} />
           {entry.status === "arsip"
-            ? <Submit pendingText="Mengaktifkan">Aktifkan kartu lagi</Submit>
-            : <Submit className="ghost danger" pendingText="Mengarsipkan" confirmText="Arsipkan kartu ini? AI berhenti membacanya. Riwayatnya tetap tersimpan.">Arsipkan kartu</Submit>}
+            ? <Submit pendingText="Mengaktifkan…">Aktifkan lagi</Submit>
+            : <Submit className="ghost danger" pendingText="Mengarsipkan…" confirmText="Arsipkan kartu ini? AI nggak akan baca lagi.">Arsipkan kartu</Submit>}
         </form>
       )}
     </>

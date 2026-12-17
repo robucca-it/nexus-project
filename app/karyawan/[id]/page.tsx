@@ -31,26 +31,25 @@ export default async function KaryawanEdit({ params, searchParams }: { params: P
           <div><label htmlFor="r">Peran</label>
             <select id="r" name="role" defaultValue={u.role}>{Object.entries(USER_ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
         </div>
-        <p className="muted">Perubahan divisi langsung berlaku di sesi yang sedang terbuka.</p>
-        <div className="actions"><Submit pendingText="Menyimpan">Simpan</Submit></div>
+        <div className="actions"><Submit pendingText="Menyimpan…">Simpan</Submit></div>
       </form>
 
       <form className="panel" action={resetEmployeePassword}>
-        <h2>Atur ulang password</h2>
+        <h2>Reset password</h2>
         <input type="hidden" name="id" value={u.id} />
         <label htmlFor="p">Password baru</label>
         <input id="p" name="password" type="password" required minLength={10} maxLength={200} autoComplete="new-password" />
-        <p className="muted">Semua sesi karyawan ini akan keluar{self ? ", termasuk sesi Anda" : ""}. Untuk password Anda sendiri, pakai menu <Link href="/akun">Akun</Link>.</p>
-        <div className="actions"><Submit className="ghost" pendingText="Mengganti">Ganti password</Submit></div>
+        <p className="muted">Semua sesinya bakal ke-logout{self ? ", termasuk kamu" : ""}.</p>
+        <div className="actions"><Submit className="ghost" pendingText="Mengganti…">Ganti password</Submit></div>
       </form>
 
       {!self && (
         <form className="panel" action={deleteEmployee}>
           <h2>Hapus karyawan</h2>
           <input type="hidden" name="id" value={u.id} />
-          <p>Akun dihapus permanen dan langsung tidak bisa masuk. Tugasnya menjadi tanpa PIC dan lead-nya tanpa pemilik; data proyek tetap ada.</p>
-          <label className="check"><input type="checkbox" name="confirm" required /> Saya yakin ingin menghapus {u.name}</label>
-          <div className="actions"><Submit className="danger" pendingText="Menghapus">Hapus karyawan</Submit></div>
+          <p>Akun dihapus permanen. Data proyek tetap aman.</p>
+          <label className="check"><input type="checkbox" name="confirm" required /> Yakin hapus {u.name}</label>
+          <div className="actions"><Submit className="danger" pendingText="Menghapus…">Hapus karyawan</Submit></div>
         </form>
       )}
     </>

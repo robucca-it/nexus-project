@@ -53,7 +53,7 @@ test("validasi pesan dan batas panjang percakapan", () => {
   }
   assert.equal(chatMessages(db, p1.id, first.chatId).length, MAX_CHAT_MESSAGES);
   const over = startTurn(db, { projectId: p1.id, chatId: first.chatId, userId: ana, text: "satu lagi" });
-  assert.deepEqual([over.ok, !over.ok && /sudah panjang/.test(over.error)], [false, true]);
+  assert.deepEqual([over.ok, !over.ok && /udah panjang/.test(over.error)], [false, true]);
   assert.equal(chatMessages(db, p1.id, first.chatId).length, MAX_CHAT_MESSAGES, "pesan yang ditolak tidak tersimpan");
 });
 
@@ -63,7 +63,7 @@ test("percakapan terikat pada proyeknya", () => {
   assert.ok(t.ok);
   // Memakai id percakapan proyek lain: ditolak, tidak terbaca, tidak terhapus.
   const cross = startTurn(db, { projectId: p2.id, chatId: t.chatId, userId: ana, text: "Menyusup" });
-  assert.deepEqual([cross.ok, !cross.ok && cross.error], [false, "Percakapan tidak ditemukan."]);
+  assert.deepEqual([cross.ok, !cross.ok && cross.error], [false, "Chat nggak ketemu."]);
   assert.deepEqual(chatMessages(db, p2.id, t.chatId), []);
   assert.equal(deleteChat(db, p2.id, t.chatId), false);
   assert.equal(listChats(db, p2.id).length, 0);

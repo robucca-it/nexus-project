@@ -27,16 +27,16 @@ function BackupPanel() {
     <section className="panel" aria-label="Backup database">
       <h2>Backup database</h2>
       {!on ? (
-        <p className="muted">Backup ke luar server belum aktif karena penyimpanan berkas belum diatur (lihat README, bagian Berkas proyek). Backup harian di server tetap berjalan.</p>
+        <p className="muted">Backup ke luar server belum aktif. Backup harian di server tetap jalan.</p>
       ) : s.lastAt ? (
         <p className={stale ? "overdue" : "muted"}>
-          Terakhir berhasil {wib(s.lastAt)} WIB{s.lastBytes ? ` (${fmtBytes(s.lastBytes)})` : ""}. Satu salinan per hari di penyimpanan berkas, disimpan {BACKUP_KEEP_DAYS} hari.
-          {stale && " Sudah lebih dari sehari tanpa backup baru."}
+          Terakhir sukses {wib(s.lastAt)} WIB{s.lastBytes ? ` (${fmtBytes(s.lastBytes)})` : ""}. Disimpan {BACKUP_KEEP_DAYS} hari.
+          {stale && " Udah lebih dari sehari nggak ada backup baru."}
         </p>
       ) : (
-        <p className="muted">Belum ada backup ke luar server. Backup pertama berjalan sekitar satu menit setelah server mulai.</p>
+        <p className="muted">Belum ada backup ke luar server.</p>
       )}
-      {on && s.error && <div className="alert err">Percobaan terakhir gagal{s.errorAt ? ` (${wib(s.errorAt)} WIB)` : ""}: {s.error} Dicoba lagi otomatis tiap jam.</div>}
+      {on && s.error && <div className="alert err">Backup terakhir gagal{s.errorAt ? ` (${wib(s.errorAt)} WIB)` : ""}: {s.error} Dicoba lagi tiap jam.</div>}
     </section>
   );
 }
@@ -60,19 +60,18 @@ export default async function AkunPage({ searchParams }: { searchParams: SearchP
           <div className="me-foot">
             {isSuperAdmin(u) && <Link className="btn ghost small" href="/karyawan">Kelola karyawan</Link>}
             {isSuperAdmin(u) && <Link className="btn ghost small" href="/pemakaian-ai">Pemakaian AI</Link>}
-            <form action={logout}><Submit className="small ghost" pendingText="Keluar">Keluar</Submit></form>
+            <form action={logout}><Submit className="small ghost" pendingText="Keluar…">Keluar</Submit></form>
           </div>
         </section>
         <form className="panel" action={changeOwnPassword}>
           <h2>Ganti password</h2>
-          <p className="muted">Setelah diganti, sesi di perangkat lain otomatis keluar.</p>
-          <label htmlFor="c">Password saat ini</label>
+          <label htmlFor="c">Password sekarang</label>
           <input id="c" name="current" type="password" required autoComplete="current-password" />
-          <label htmlFor="p">Password baru (minimal 10 karakter)</label>
+          <label htmlFor="p">Password baru (min. 10 karakter)</label>
           <input id="p" name="password" type="password" required minLength={10} maxLength={200} autoComplete="new-password" />
           <label htmlFor="p2">Ulangi password baru</label>
           <input id="p2" name="password2" type="password" required minLength={10} maxLength={200} autoComplete="new-password" />
-          <div className="actions"><Submit pendingText="Mengganti">Ganti password</Submit></div>
+          <div className="actions"><Submit pendingText="Mengganti…">Ganti password</Submit></div>
         </form>
       </div>
       {isSuperAdmin(u) && <BackupPanel />}

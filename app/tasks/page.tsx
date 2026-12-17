@@ -28,21 +28,21 @@ export default async function MyTasks({ searchParams }: { searchParams: SearchPa
   const openCount = tasks.length + todos.open.length;
   return (
     <>
-      <PageHeader title="Tugas saya" icon="tasks" color="#28a745" sub={openCount ? `${tasks.length} tugas proyek, ${todos.open.length} to-do pribadi${late ? `, ${late} terlambat` : ""}` : undefined}>
-        <Link className="btn ghost small" href="/kalender?saya=1">Lihat di kalender<Icon name="chevron" /></Link>
+      <PageHeader title="Tugas saya" icon="tasks" color="#28a745" sub={openCount ? `${tasks.length} tugas proyek, ${todos.open.length} to-do pribadi${late ? `, ${late} telat` : ""}` : undefined}>
+        <Link className="btn ghost small" href="/kalender?saya=1">Kalender<Icon name="chevron" /></Link>
       </PageHeader>
       <Flash searchParams={searchParams} />
       <div className="panel">
         <div className="ph2"><h2>Tugas proyek</h2></div>
-        {tasks.length === 0 ? <Empty title="Tidak ada tugas proyek terbuka">Tugas proyek yang ditugaskan kepada Anda muncul di sini.</Empty> : (
+        {tasks.length === 0 ? <Empty title="Nggak ada tugas terbuka" /> : (
           <table className="rt">
-            <thead><tr><th>Tenggat</th><th>Tugas</th><th>Proyek</th><th>Status</th></tr></thead>
+            <thead><tr><th>Deadline</th><th>Tugas</th><th>Proyek</th><th>Status</th></tr></thead>
             <tbody>
               {tasks.map((t) => {
                 const over = !!t.due_date && t.due_date < today;
                 return (
                   <tr key={t.id}>
-                    <td data-l="Tenggat" className={`num${over ? " overdue" : ""}`}>{fmtDate(t.due_date)}{over ? " · terlambat" : ""}</td>
+                    <td data-l="Deadline" className={`num${over ? " overdue" : ""}`}>{fmtDate(t.due_date)}{over ? " · telat" : ""}</td>
                     <td className="pri">{t.title}</td>
                     <td data-l="Proyek"><span className="row" style={{ gap: 8 }}><AgencyTag agency={t.agency} /> <Link href={`/projects/${t.pid}`}>{t.code}</Link></span></td>
                     <td>
@@ -53,7 +53,7 @@ export default async function MyTasks({ searchParams }: { searchParams: SearchPa
                         <select name="status" defaultValue={t.status} aria-label={`Status: ${t.title}`} style={{ minWidth: 130 }}>
                           {Object.entries(TASK_STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                         </select>
-                        <Submit className="small ghost" pendingText="Menyimpan">Simpan</Submit>
+                        <Submit className="small ghost" pendingText="Menyimpan…">Simpan</Submit>
                       </form>
                     </td>
                   </tr>
@@ -65,15 +65,15 @@ export default async function MyTasks({ searchParams }: { searchParams: SearchPa
       </div>
 
       <div className="panel" id="todo">
-        <div className="ph2"><h2>To-do pribadi</h2><span className="muted">Hanya Anda yang melihat daftar ini.</span></div>
+        <div className="ph2"><h2>To-do pribadi</h2><span className="muted">Cuma kamu yang lihat</span></div>
         <form action={addTodoAction} className="todo-add">
           <label className="sr" htmlFor="todo-title">To-do baru</label>
-          <input id="todo-title" name="title" required maxLength={300} placeholder="Mis. telepon vendor kaca, kirim invoice" autoComplete="off" />
+          <input id="todo-title" name="title" required maxLength={300} placeholder="Contoh: telepon vendor kaca" autoComplete="off" />
           <label className="sr" htmlFor="todo-due">Tanggal (opsional)</label>
           <input id="todo-due" name="due_date" type="date" />
-          <Submit className="small" pendingText="Menambah"><Icon name="plus" />Tambah</Submit>
+          <Submit className="small" pendingText="Menambah…"><Icon name="plus" />Tambah</Submit>
         </form>
-        {todos.open.length === 0 && todos.done.length === 0 ? <Empty title="Belum ada to-do">Catat hal kecil di luar tugas proyek, dengan atau tanpa tanggal.</Empty> : (
+        {todos.open.length === 0 && todos.done.length === 0 ? <Empty title="Belum ada to-do" /> : (
           <ul className="todos">
             {[...todos.open, ...todos.done].map((t) => {
               const done = t.done_at !== null;
@@ -82,10 +82,10 @@ export default async function MyTasks({ searchParams }: { searchParams: SearchPa
                 <li key={t.id} className={done ? "done" : undefined}>
                   <form action={toggleTodoAction}>
                     <input type="hidden" name="id" value={t.id} />
-                    <button className="check" role="checkbox" aria-checked={done} aria-label={done ? `Batalkan selesai: ${t.title}` : `Tandai selesai: ${t.title}`}>{done && <Icon name="check" />}</button>
+                    <button className="check" role="checkbox" aria-checked={done} aria-label={done ? `Belum selesai: ${t.title}` : `Selesai: ${t.title}`}>{done && <Icon name="check" />}</button>
                   </form>
                   <span className="t">{t.title}</span>
-                  {t.due_date && <span className={`num${over ? " overdue" : " muted"}`}>{fmtDate(t.due_date)}{over ? " · terlambat" : ""}</span>}
+                  {t.due_date && <span className={`num${over ? " overdue" : " muted"}`}>{fmtDate(t.due_date)}{over ? " · telat" : ""}</span>}
                   <form action={deleteTodoAction}>
                     <input type="hidden" name="id" value={t.id} />
                     <Submit className="ib danger" confirmText={`Hapus to-do "${t.title}"?`} pendingText=""><Icon name="trash" /><span className="sr">Hapus: {t.title}</span></Submit>

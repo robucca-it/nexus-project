@@ -56,7 +56,7 @@ test("brand: hanya admin divisi pemilik atau super admin yang membuat; nama unik
   assert.equal(createBrand(db, wpbAdmin, { name: "X", agency: "NRT", clientId: null }).ok, false, "admin divisi lain tidak bisa");
   assert.ok(createBrand(db, superAdmin, { name: "X", agency: "NRT", clientId: null }).ok);
   const dup = createBrand(db, nrtAdmin, { name: "  brand a ", agency: "NRT", clientId: null });
-  assert.deepEqual(dup, { ok: false, error: "Nama brand ini sudah ada di divisi tersebut." });
+  assert.deepEqual(dup, { ok: false, error: "Nama brand ini udah ada di divisi itu." });
   assert.ok(createBrand(db, wpbAdmin, { name: "Brand A", agency: "WPB", clientId: null }).ok, "nama sama boleh di divisi lain");
   assert.equal(createBrand(db, nrtAdmin, { name: "Y", agency: "XYZ", clientId: null }).ok, false);
   assert.equal(createBrand(db, nrtAdmin, { name: "Y", agency: "NRT", clientId: 9999 }).ok, false, "klien harus ada");

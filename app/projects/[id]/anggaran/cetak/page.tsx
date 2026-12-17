@@ -23,7 +23,7 @@ export default async function RabPrintPage({ params }: { params: Promise<{ id: s
     <>
       <div className="noprint">
         <PageHeader back={{ href: `/projects/${p.id}/anggaran`, label: "Anggaran" }} title="Cetak RAB">
-          <PrintButton>Cetak atau simpan PDF</PrintButton>
+          <PrintButton>Print / PDF</PrintButton>
         </PageHeader>
       </div>
       <article className="panel sheet">
@@ -53,8 +53,8 @@ export default async function RabPrintPage({ params }: { params: Promise<{ id: s
             <tfoot><tr><td /><td colSpan={4}>Total</td><td className="r num">{fmtRp(rab.total)}</td></tr></tfoot>
           </table>
         )}
-        {rab.incomplete > 0 && <p className="sheet-n"><b>{rab.incomplete} baris belum lengkap</b> (volume atau harga kosong) dan belum termasuk dalam total.</p>}
-        <p className="sheet-n">Total adalah penjumlahan baris di atas. Pajak, jasa, dan pembulatan belum termasuk.</p>
+        {rab.incomplete > 0 && <p className="sheet-n"><b>{rab.incomplete} baris belum lengkap</b>, belum masuk total.</p>}
+        <p className="sheet-n">Belum termasuk pajak, jasa, dan pembulatan.</p>
       </article>
     </>
   );

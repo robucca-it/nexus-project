@@ -20,9 +20,9 @@ export function sniffImage(b: Uint8Array): AvatarMime | null {
 
 export function saveAvatar(conn: DB, userId: number, data: Uint8Array, now = Date.now()): { ok: true } | { ok: false; error: string } {
   if (data.length === 0) return { ok: false, error: "Pilih gambar dulu." };
-  if (data.length > MAX_AVATAR_BYTES) return { ok: false, error: "Gambar terlalu besar (maks 512 KB)." };
+  if (data.length > MAX_AVATAR_BYTES) return { ok: false, error: "Gambarnya kebesaran (maks 512 KB)." };
   const mime = sniffImage(data);
-  if (!mime) return { ok: false, error: "Format tidak didukung. Pakai PNG, JPG, atau WebP." };
+  if (!mime) return { ok: false, error: "Format ini nggak didukung. Pakai PNG, JPG, atau WebP." };
   const tx = conn.transaction(() => {
     const u = conn.prepare("UPDATE users SET avatar=? WHERE id=?").run(now.toString(36), userId);
     if (u.changes === 0) return false;
@@ -30,7 +30,7 @@ export function saveAvatar(conn: DB, userId: number, data: Uint8Array, now = Dat
       .run(userId, mime, Buffer.from(data));
     return true;
   });
-  return tx() ? { ok: true } : { ok: false, error: "Akun tidak ditemukan." };
+  return tx() ? { ok: true } : { ok: false, error: "Akun nggak ketemu." };
 }
 
 export function removeAvatar(conn: DB, userId: number) {

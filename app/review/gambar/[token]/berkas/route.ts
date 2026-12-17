@@ -7,15 +7,15 @@ import { objectStore, StoreError } from "@/lib/storage";
 export async function GET(_req: Request, ctx: { params: Promise<{ token: string }> }) {
   const { token } = await ctx.params;
   const d = findShared(db(), token);
-  if (!d?.version) return new Response("Berkas tidak ditemukan.", { status: 404 });
+  if (!d?.version) return new Response("File nggak ketemu.", { status: 404 });
   const store = objectStore();
-  if (!store) return new Response("Penyimpanan berkas belum aktif.", { status: 503 });
+  if (!store) return new Response("Storage belum aktif.", { status: 503 });
   try {
     const url = await store.presignGet(d.version.object_key);
     return new Response(null, { status: 302, headers: { Location: url, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
   } catch (e) {
     if (!(e instanceof StoreError)) throw e;
     console.error("[berkas]", e);
-    return new Response("Penyimpanan berkas bermasalah.", { status: 502 });
+    return new Response("Storage lagi bermasalah.", { status: 502 });
   }
 }

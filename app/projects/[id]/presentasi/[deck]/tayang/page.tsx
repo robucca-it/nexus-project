@@ -24,7 +24,7 @@ export default async function DeckShowPage({ params }: { params: Promise<{ id: s
   return (
     <>
       <div className="noprint">
-        <PageHeader back={{ href: `/projects/${p.id}/presentasi/${deck.id}`, label: "Sunting presentasi" }} title={deck.title} />
+        <PageHeader back={{ href: `/projects/${p.id}/presentasi/${deck.id}`, label: "Edit presentasi" }} title={deck.title} />
       </div>
       <DeckPlayer footer={`${p.client} · ${p.title}`}
         slides={deck.slides.map((s) => ({ id: s.id, title: s.title, body: s.body, src: storageOn && s.file_id ? `/files/${s.file_id}` : null }))} />

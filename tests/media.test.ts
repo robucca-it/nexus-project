@@ -60,11 +60,11 @@ test("media: masukan diperiksa per model sebelum penyedia dihubungi", async () =
   const { store } = fakeStore();
   const { provider, calls, inputs } = fakeProvider();
   const base = { projectId: p1, userId: user };
-  assert.match(err(await createJob(db, store, provider, { ...base, model: "tidak-ada", prompt: "kafe" })), /jenis hasil/);
-  assert.match(err(await createJob(db, store, provider, { ...base, model: "nb2", prompt: "kafe senja", ratio: "16:9" })), /jenis hasil/, "model pensiun tidak bisa dipilih lewat permintaan langsung");
+  assert.match(err(await createJob(db, store, provider, { ...base, model: "tidak-ada", prompt: "kafe" })), /jenis yang tersedia/);
+  assert.match(err(await createJob(db, store, provider, { ...base, model: "nb2", prompt: "kafe senja", ratio: "16:9" })), /jenis yang tersedia/, "model pensiun tidak bisa dipilih lewat permintaan langsung");
   assert.ok(mediaModel("nb2") && !OFFERED_MODELS.some((m) => m.key === "nb2"), "model pensiun tetap berlabel di riwayat, tidak ditawarkan");
   assert.match(err(await createJob(db, store, provider, { ...base, model: "nb3", prompt: "  ", ratio: "16:9" })), /deskripsi/i);
-  assert.match(err(await createJob(db, store, provider, { ...base, model: "nb3", prompt: "x".repeat(2001), ratio: "16:9" })), /terlalu panjang/);
+  assert.match(err(await createJob(db, store, provider, { ...base, model: "nb3", prompt: "x".repeat(2001), ratio: "16:9" })), /kepanjangan/);
   assert.match(err(await createJob(db, store, provider, { ...base, model: "nb3", prompt: "kafe senja", ratio: "7:3" })), /rasio/);
   assert.match(err(await createJob(db, store, provider, { ...base, model: "kling26-t2v", prompt: "kafe senja", ratio: "16:9", duration: 7 })), /durasi/);
   const pdf = file(p1, "denah.pdf", "application/pdf"), foreign = file(p2, "lain.png", "image/png"), pending = file(p1, "belum.png", "image/png", "pending"), img = file(p1, "fasad.png", "image/png");
@@ -97,11 +97,11 @@ test("media: pagu bulanan, batas per permintaan, dan batas job aktif", async () 
   assert.ok(setMediaBudget(db, "1", user).ok);
 
   s.price = MAX_JOB_USD + 0.01;
-  assert.match(err(await ask()), /batas per permintaan/);
+  assert.match(err(await ask()), /per permintaan/);
   s.price = 0.4;
   assert.ok((await ask()).ok);
   assert.ok((await ask()).ok);
-  assert.match(err(await ask()), /melewati sisa pagu/, "0,80 + 0,40 > 1,00");
+  assert.match(err(await ask()), /melebihi sisa pagu/, "0,80 + 0,40 > 1,00");
   assert.equal(db.prepare("SELECT COUNT(*) FROM media_jobs").pluck().get(), 2, "permintaan yang ditolak tidak membuat job");
   assert.deepEqual([mediaUsage(db).spentUsd, mediaUsage(db).images, mediaUsage(db).over], [0.8, 2, false]);
 
@@ -113,7 +113,7 @@ test("media: pagu bulanan, batas per permintaan, dan batas job aktif", async () 
   assert.ok((await ask()).ok);
   assert.equal(mediaUsage(db).over, true);
   const before = calls.length;
-  assert.match(err(await ask()), /sudah tercapai/);
+  assert.match(err(await ask()), /udah habis/);
   assert.equal(calls.length, before, "pagu habis: penyedia tidak dihubungi sama sekali");
   assert.equal(mediaUsage(db, "2020-01").spentUsd, 0, "bulan lain tidak ikut dihitung");
 
@@ -130,8 +130,8 @@ test("media: harga tak pasti atau pengiriman gagal tidak meninggalkan biaya", as
   const { store } = fakeStore();
   const { provider, calls, s } = fakeProvider();
   const ask = () => createJob(db, store, provider, { projectId: p1, userId: user, model: "nb3", prompt: "kafe senja", ratio: "1:1" });
-  s.estimateErr = new MediaError("Harga permintaan ini tidak bisa dipastikan dari penyedia, jadi tidak dikirim.");
-  assert.match(err(await ask()), /tidak bisa dipastikan/);
+  s.estimateErr = new MediaError("Harganya nggak bisa dipastikan, jadi nggak dikirim.");
+  assert.match(err(await ask()), /nggak bisa dipastikan/);
   assert.deepEqual(calls, ["estimate"], "tanpa harga, tidak ada yang dikirim");
   assert.equal(db.prepare("SELECT COUNT(*) FROM media_jobs").pluck().get(), 0);
   s.estimateErr = null;
@@ -214,7 +214,7 @@ test("media: isi yang bukan media ditolak; gangguan sementara dicoba lagi dengan
   s.downloadErr = new MediaRetry("Unduhan hasil terputus.");
   for (let i = 0; i < 5; i++) { due(); await syncJob(db, store, provider, d.id); }
   assert.equal(job(d.id).status, "failed");
-  assert.match(job(d.id).error!, /setelah beberapa kali mencoba/);
+  assert.match(job(d.id).error!, /gagal diambil/);
 });
 
 test("media: gangguan status tidak menggagalkan job; gagal di penyedia, kedaluwarsa, dan batal", async () => {
@@ -224,7 +224,7 @@ test("media: gangguan status tidak menggagalkan job; gagal di penyedia, kedaluwa
   const ask = () => createJob(db, store, provider, { projectId: p1, userId: user, model: "nb3", prompt: "kafe senja", ratio: "16:9" });
   const a = await ask();
   assert.ok(a.ok);
-  s.statusErr = new MediaRetry("Penyedia AI media tidak bisa dihubungi.");
+  s.statusErr = new MediaRetry("Penyedia AI lagi nggak bisa dihubungi.");
   for (let i = 0; i < 8; i++) { due(); await syncJob(db, store, provider, a.id); }
   assert.deepEqual([job(a.id).status, job(a.id).attempts], ["queued", 0]);
   s.statusErr = null;
@@ -239,24 +239,24 @@ test("media: gangguan status tidak menggagalkan job; gagal di penyedia, kedaluwa
   assert.equal(await syncJobs(db, store, provider, p1), 1);
   db.prepare("UPDATE media_jobs SET created_at=datetime('now','-25 hours') WHERE id=?").run(b.id);
   assert.equal(await syncJobs(db, store, provider, null), 0);
-  assert.match(job(b.id).error!, /Tidak selesai dalam sehari/);
+  assert.match(job(b.id).error!, /Nggak selesai dalam sehari/);
 
   // Dicadangkan tetapi tidak pernah tercatat terkirim (proses berhenti di tengah).
   db.prepare("INSERT INTO media_jobs (project_id, user_id, kind, model, prompt, est_usd, created_at) VALUES (?,?,'image','nb2','x',0.08, datetime('now','-3 minutes'))").run(p1, user);
   const orphan = Number(db.prepare("SELECT MAX(id) FROM media_jobs").pluck().get());
   await syncJob(db, store, provider, orphan);
-  assert.match(job(orphan).error!, /tidak selesai/);
+  assert.match(job(orphan).error!, /nggak selesai/);
 
   const c = await ask();
   assert.ok(c.ok);
   assert.equal((await cancelJob(db, provider, p1 + 1, c.id)).ok, false, "lewat proyek lain ditolak");
   s.cancel = false;
-  assert.match(err(await cancelJob(db, provider, p1, c.id)), /Sudah diproses/);
+  assert.match(err(await cancelJob(db, provider, p1, c.id)), /Udah diproses/);
   assert.equal(job(c.id).status, "queued");
   s.cancel = true;
   assert.ok((await cancelJob(db, provider, p1, c.id)).ok);
   assert.deepEqual([job(c.id).status, mediaUsage(db).spentUsd], ["cancelled", 0]);
-  assert.match(err(await cancelJob(db, provider, p1, c.id)), /sudah selesai/);
+  assert.match(err(await cancelJob(db, provider, p1, c.id)), /udah selesai/);
 });
 
 test("sniffMedia mengenali hanya format yang ditampilkan app", () => {
@@ -306,7 +306,7 @@ test("fal: perkiraan harga gagal tertutup", async () => {
     null,
   ]) {
     body = bad;
-    await assert.rejects(fal.estimate("x/y", {}), (e) => e instanceof MediaError && /tidak bisa dipastikan/.test(e.message));
+    await assert.rejects(fal.estimate("x/y", {}), (e) => e instanceof MediaError && /nggak bisa dipastikan/.test(e.message));
   }
 });
 
@@ -332,7 +332,7 @@ test("fal: endpoint tanpa perkiraan memakai harga daftar per gambar, tetap gagal
     [{ prices: [{ endpoint_id: "fal-ai/nano-banana-2", unit_price: 0.08, unit: "image", currency: "USD" }] }, { num_images: 9 }],
   ] as [unknown, Record<string, unknown>][]) {
     prices = bad;
-    await assert.rejects(fal.estimate("fal-ai/nano-banana-2", { prompt: "a", ...input }), (e) => e instanceof MediaError && /tidak bisa dipastikan/.test(e.message), JSON.stringify(bad));
+    await assert.rejects(fal.estimate("fal-ai/nano-banana-2", { prompt: "a", ...input }), (e) => e instanceof MediaError && /nggak bisa dipastikan/.test(e.message), JSON.stringify(bad));
   }
   prices = {};
   priceCode = 503;
@@ -396,7 +396,7 @@ test("fal: penolakan dan unduhan", async () => {
   const { fal, seen } = falWith(() => res());
   await assert.rejects(fal.submit("a/b", {}), (e) => e instanceof MediaError && e.message === "Penyedia menolak permintaan (kirim 422): prompt terlalu panjang");
   res = () => jsonRes({ detail: "Unauthorized" }, 401);
-  await assert.rejects(fal.submit("a/b", {}), (e) => e instanceof MediaError && /Kunci penyedia AI media ditolak/.test(e.message));
+  await assert.rejects(fal.submit("a/b", {}), (e) => e instanceof MediaError && /API key penyedia ditolak/.test(e.message));
   res = () => jsonRes({}, 429);
   await assert.rejects(fal.submit("a/b", {}), MediaRetry);
 

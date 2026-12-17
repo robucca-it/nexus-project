@@ -24,7 +24,7 @@ export function SidebarToggle() {
     } catch {}
     window.dispatchEvent(new Event(EVT));
   };
-  const label = mini ? "Lebarkan sidebar" : "Ciutkan sidebar";
+  const label = mini ? "Buka sidebar" : "Kecilkan sidebar";
   return (
     <button type="button" className="ib side-tg" onClick={toggle} aria-label={label} title={label} aria-expanded={!mini}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
