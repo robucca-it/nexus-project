@@ -8,8 +8,6 @@ import { Empty, PageHeader, StatusTag } from "@/lib/ui/Page";
 import { Icon } from "@/lib/ui/Icon";
 import { Submit } from "@/lib/ui/Submit";
 import { fmtDate } from "@/lib/util";
-import { BRIEF_ACCEPT, MAX_BRIEF_FILES, MAX_BRIEF_FILE_BYTES, MAX_BRIEF_TOTAL_BYTES } from "@/lib/briefFiles";
-import { LeadAiForm } from "@/lib/ui/LeadAiForm";
 import { createLeadManual } from "../actions";
 
 export default async function LeadsPage({ searchParams }: { searchParams: SearchParams }) {
@@ -27,7 +25,11 @@ export default async function LeadsPage({ searchParams }: { searchParams: Search
       <details className="disc" open={leads.length === 0}>
         <summary><Icon name="plus" />Lead baru</summary>
         <div className="disc-b grid2">
-          <LeadAiForm accept={BRIEF_ACCEPT} maxFiles={MAX_BRIEF_FILES} maxFileBytes={MAX_BRIEF_FILE_BYTES} maxTotalBytes={MAX_BRIEF_TOTAL_BYTES} />
+          <div>
+            <h2>Dari chat atau file <span className="tag ai">AI</span></h2>
+            <p className="muted">Tempel chat WA atau lampirin PDF/gambar brief di Asisten, terus tekan Jadikan lead.</p>
+            <Link className="btn ai" href="/asisten?ke=umum"><Icon name="sparkle" />Buka Asisten</Link>
+          </div>
           <form action={createLeadManual}>
             <h2>Input manual</h2>
             <label htmlFor="cn">Nama klien / brand</label><input id="cn" name="client_name" required />
