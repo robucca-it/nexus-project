@@ -6,7 +6,17 @@ import { Icon } from "./Icon";
 
 export type ChatLine = { id: number; role: "user" | "assistant"; author: string | null; body: string; at: string };
 
-type Props = { projectId: number; chatId: number | null; messages: ChatLine[]; full: boolean; maxChars: number; me: string };
+type Props = {
+  chatId: number | null;
+  /** Konteks untuk chat baru (diabaikan server bila chatId terisi). Keduanya null = chat umum. */
+  projectId: number | null;
+  brandId: number | null;
+  messages: ChatLine[];
+  full: boolean;
+  maxChars: number;
+  me: string;
+  placeholder: string;
+};
 
 /** Baca aliran Server-Sent Events dari respons fetch dan panggil onEvent untuk tiap data JSON. */
 async function readEvents(res: Response, onEvent: (ev: { t: string; v?: string; chatId?: number }) => void) {
@@ -26,9 +36,9 @@ async function readEvents(res: Response, onEvent: (ev: { t: string; v?: string; 
   }
 }
 
-// Percakapan dengan asisten proyek. Pesan yang sudah tersimpan datang dari server (props);
+// Percakapan dengan Asisten. Pesan yang sudah tersimpan datang dari server (props);
 // komponen ini hanya memegang giliran yang sedang berjalan, lalu meminta server memuat ulang.
-export function AssistantChat({ projectId, chatId, messages, full, maxChars, me }: Props) {
+export function AssistantChat({ chatId, projectId, brandId, messages, full, maxChars, me, placeholder }: Props) {
   const router = useRouter();
   const [text, setText] = useState("");
   const [pending, setPending] = useState<{ question: string; answer: string } | null>(null);
@@ -48,10 +58,10 @@ export function AssistantChat({ projectId, chatId, messages, full, maxChars, me 
     let doneChat: number | null = null;
     let failed: string | null = null;
     try {
-      const res = await fetch(`/projects/${projectId}/asisten/kirim`, {
+      const res = await fetch("/asisten/kirim", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chatId, text: question }),
+        body: JSON.stringify({ chatId, projectId, brandId, text: question }),
       });
       if (!res.ok || !res.body) {
         failed = ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "Asisten lagi nggak bisa dihubungi. Coba lagi sebentar.";
@@ -75,7 +85,7 @@ export function AssistantChat({ projectId, chatId, messages, full, maxChars, me 
       return;
     }
     // Muat ulang dari server (halaman memberi key baru, jadi keadaan lokal ini ikut dibuang).
-    if (chatId === null && doneChat !== null) router.replace(`/projects/${projectId}/asisten?c=${doneChat}`);
+    if (chatId === null && doneChat !== null) router.replace(`/asisten?c=${doneChat}`);
     else router.refresh();
   }
 
@@ -84,7 +94,7 @@ export function AssistantChat({ projectId, chatId, messages, full, maxChars, me 
       <div className="chat-log" role="log" aria-live="polite" aria-label="Chat dengan asisten">
         {messages.length === 0 && !pending && (
           <div className="empty">
-            <b>Mau bahas apa soal proyek ini?</b>
+            <b>Mau bahas apa?</b>
           </div>
         )}
         {messages.map((m) => (
@@ -111,7 +121,7 @@ export function AssistantChat({ projectId, chatId, messages, full, maxChars, me 
         <form className="chat-form" onSubmit={(e) => { e.preventDefault(); void send(); }}>
           <label className="sr" htmlFor="chat-text">Pesan untuk asisten</label>
           <textarea id="chat-text" value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={maxChars} required disabled={!!pending}
-            placeholder="Tanya apa aja"
+            placeholder={placeholder}
             onKeyDown={(e) => {
               // Enter mengirim hanya di perangkat ber-mouse; di layar sentuh Enter tetap baris baru (kirim lewat tombol).
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(hover: hover) and (pointer: fine)").matches) { e.preventDefault(); void send(); }

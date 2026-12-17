@@ -14,6 +14,7 @@ import { AGENCIES, type Agency } from "@/lib/config";
 import { featuresFor } from "@/lib/features";
 import { db } from "@/lib/db";
 import { unreadTotal } from "@/lib/teamChat";
+import { AssistantFab } from "@/lib/ui/AssistantFab";
 
 const NAV: NavItem[] = [
   { href: "/", label: "Dashboard", icon: "dashboard", color: "#0071e3" },
@@ -23,6 +24,7 @@ const NAV: NavItem[] = [
   { href: "/projects", label: "Proyek", icon: "projects", color: "#ff9500" },
   { href: "/brands", label: "Brand", icon: "brand", color: "#ff2d55" },
   { href: "/chat", label: "Chat", icon: "chats", color: "#34c759" },
+  { href: "/asisten", label: "Asisten", icon: "sparkle", color: "#5856d6" },
 ];
 const ADMIN: NavItem[] = [
   { href: "/karyawan", label: "Karyawan", icon: "people", color: "#af52de" },
@@ -85,9 +87,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </header>
             <main id="main">{children}</main>
             <nav className="tabs" aria-label="Navigasi utama">
-              {/* Brand tidak masuk tab bar HP (sudah penuh); di HP dibuka dari halaman Proyek. */}
-              <NavLinks items={[...nav.filter((it) => it.href !== "/brands"), ACCOUNT]} compact />
+              {/* Brand dan Asisten tidak masuk tab bar HP (sudah penuh): Brand dibuka dari halaman Proyek, Asisten lewat tombol melayang. */}
+              <NavLinks items={[...nav.filter((it) => it.href !== "/brands" && it.href !== "/asisten"), ACCOUNT]} compact />
             </nav>
+            <AssistantFab />
           </div>
         ) : (
           <main className="bare" id="main">{children}</main>

@@ -1,41 +1,46 @@
 import { z } from "zod";
 import { currentUser } from "@/lib/auth";
-import { canTouch } from "@/lib/access";
 import { AiError, streamChat } from "@/lib/ai";
-import { projectContext, saveReply, startTurn, undoTurn } from "@/lib/assistant";
-import { brandContext } from "@/lib/brands";
+import { chatContext, saveReply, startTurn, undoTurn, type Scope } from "@/lib/assistant";
 import { db } from "@/lib/db";
 
-// Kirim satu pesan ke asisten proyek dan alirkan jawabannya (Server-Sent Events):
+// Kirim satu pesan ke Asisten dan alirkan jawabannya (Server-Sent Events):
 //   {t:"d", v:"potongan teks"}  berkali-kali
 //   {t:"done", chatId}          jawaban lengkap sudah tersimpan
 //   {t:"err", v:"pesan"}        gagal; pesan pengguna tadi dibatalkan (tidak tersimpan)
 // Jawaban tetap diselesaikan dan disimpan walau browser menutup sambungan di tengah jalan.
+// chatId null = percakapan baru di konteks proyek/brand/umum; akses dicek di lib/assistant.ts.
 
-const Input = z.object({ chatId: z.number().int().positive().nullable(), text: z.string().max(20_000) });
+const Input = z.object({
+  chatId: z.number().int().positive().nullable(),
+  projectId: z.number().int().positive().nullable().default(null),
+  brandId: z.number().int().positive().nullable().default(null),
+  text: z.string().max(20_000),
+});
 const fail = (status: number, error: string) => Response.json({ error }, { status });
 
 // Satu jawaban pada satu waktu per percakapan (app berjalan sebagai satu proses).
 const busy = new Set<number>();
 
-export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+export async function POST(req: Request) {
   const user = await currentUser();
   if (!user) return fail(401, "Sesi kamu udah habis. Refresh, lalu login lagi.");
   // Cookie sesi SameSite=Lax sudah tidak ikut pada POST lintas situs; ini pagar kedua.
   if ((req.headers.get("sec-fetch-site") ?? "same-origin") !== "same-origin") return fail(403, "Permintaan ditolak.");
-  const projectId = Number((await ctx.params).id);
-  const conn = db();
-  if (!Number.isSafeInteger(projectId) || !canTouch(conn, user, "project", projectId)) return fail(404, "Proyek nggak ketemu.");
   const input = Input.safeParse(await req.json().catch(() => null));
   if (!input.success) return fail(400, "Pesan nggak valid.");
-  const context = projectContext(conn, projectId);
-  if (!context) return fail(404, "Proyek nggak ketemu.");
-  // Pengetahuan resmi brand proyek ini (bila ada). Akses brand diperiksa ulang di brandContext.
-  const brandId = (conn.prepare("SELECT brand_id FROM projects WHERE id=?").get(projectId) as { brand_id: number | null }).brand_id;
-  const brand = brandId ? brandContext(conn, user, brandId) : null;
-  if (input.data.chatId !== null && busy.has(input.data.chatId)) return fail(409, "Asisten masih menjawab. Tunggu sampai selesai.");
-  const turn = startTurn(conn, { projectId, chatId: input.data.chatId, userId: user.id, text: input.data.text });
-  if (!turn.ok) return fail(400, turn.error);
+  const { chatId, projectId, brandId, text } = input.data;
+  const scope: Scope = projectId ? { kind: "proyek", projectId } : brandId ? { kind: "brand", brandId } : { kind: "umum" };
+  const conn = db();
+  if (chatId !== null && busy.has(chatId)) return fail(409, "Asisten masih jawab. Tunggu sampai selesai.");
+  const turn = startTurn(conn, { user, scope, chatId, text });
+  if (!turn.ok) return fail(turn.error.includes("nggak ketemu") ? 404 : 400, turn.error);
+  // Konteks dibangun ulang tiap giliran, jadi akses yang dicabut atau proyek yang dihapus langsung berlaku.
+  const ctx = chatContext(conn, user, turn.scope);
+  if (!ctx) {
+    undoTurn(conn, turn);
+    return fail(404, "Proyek atau brand-nya nggak ketemu.");
+  }
   busy.add(turn.chatId);
 
   const enc = new TextEncoder();
@@ -52,7 +57,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       };
       void (async () => {
         try {
-          const r = await streamChat("assistant_chat", user.id, context, turn.turns, (v) => send({ t: "d", v }), brand?.text ?? null);
+          const r = await streamChat("assistant_chat", user.id, ctx.context, turn.turns, (v) => send({ t: "d", v }), ctx.brand?.text ?? null, ctx.kind);
           saveReply(conn, turn.chatId, r.truncated ? `${r.text}\n\n(Jawaban terpotong karena terlalu panjang. Minta asisten melanjutkan bila perlu.)` : r.text);
           send({ t: "done", chatId: turn.chatId });
         } catch (e) {

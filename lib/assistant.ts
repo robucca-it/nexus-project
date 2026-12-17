@@ -1,9 +1,10 @@
-// Asisten AI per proyek: penyimpanan percakapan dan konteks proyek yang dikirim ke AI.
+// Asisten AI tunggal: penyimpanan percakapan, batas akses, dan konteks yang dikirim ke AI.
 // Pemanggilan AI-nya sendiri ada di lib/ai.ts (streamChat). Tidak bergantung pada Next.js.
 import { modelContext } from "./model3d.ts";
 import type { DB } from "./db.ts";
-import { AGENCIES, PROJECT_KINDS, PROJECT_STATUSES, TASK_STATUSES } from "./config.ts";
+import { AGENCIES, PROJECT_KINDS, PROJECT_STATUSES, TASK_STATUSES, type Agency } from "./config.ts";
 import type { ChatTurn } from "./ai.ts";
+import { brandContext, brandProjects, type BrandContext } from "./brands.ts";
 
 /** Panjang satu pesan pengguna. */
 export const MAX_MESSAGE_CHARS = 4000;
@@ -13,51 +14,119 @@ export const MAX_MESSAGE_CHARS = 4000;
  */
 export const MAX_CHAT_MESSAGES = 30;
 
-export type Chat = { id: number; project_id: number; title: string; creator: string | null; created_at: string; messages: number };
+export type Viewer = { id: number; agency: Agency | "ALL" };
+
+/**
+ * Konteks satu percakapan. proyek: terlihat oleh divisi proyek itu. brand: terlihat oleh divisi
+ * brand itu. umum: privat milik pembuatnya (termasuk terhadap super admin).
+ */
+export type Scope = { kind: "umum" } | { kind: "proyek"; projectId: number } | { kind: "brand"; brandId: number };
+
+export type Chat = {
+  id: number;
+  title: string;
+  creator: string | null;
+  created_at: string;
+  last_at: string;
+  messages: number;
+  scope: Scope;
+  /** Nama konteks untuk tampilan: kode + judul proyek, nama brand, atau "Umum". */
+  label: string;
+};
 export type ChatMessage = { id: number; role: "user" | "assistant"; author: string | null; body: string; at: string };
 
-export function listChats(conn: DB, projectId: number): Chat[] {
-  return conn
-    .prepare(
-      `SELECT c.id, c.project_id, c.title, u.name AS creator, c.created_at, (SELECT COUNT(*) FROM assistant_messages m WHERE m.chat_id=c.id) AS messages
-       FROM assistant_chats c LEFT JOIN users u ON u.id=c.created_by WHERE c.project_id=? ORDER BY c.id DESC LIMIT 100`,
-    )
-    .all(projectId) as Chat[];
+// Satu-satunya aturan siapa boleh melihat percakapan. Dipakai semua fungsi di bawah.
+const VISIBLE = `
+  FROM assistant_chats c
+  LEFT JOIN projects p ON p.id=c.project_id
+  LEFT JOIN brands b ON b.id=c.brand_id
+  LEFT JOIN users u ON u.id=c.created_by
+  WHERE ((c.project_id IS NULL AND c.brand_id IS NULL AND c.created_by=@uid)
+      OR (p.id IS NOT NULL AND (@ag IS NULL OR p.agency=@ag))
+      OR (b.id IS NOT NULL AND (@ag IS NULL OR b.agency=@ag)))`;
+const COLS = `c.id, c.title, u.name AS creator, c.created_at, c.project_id, c.brand_id, p.code, p.title AS project_title, b.name AS brand_name,
+  (SELECT COUNT(*) FROM assistant_messages m WHERE m.chat_id=c.id) AS messages,
+  COALESCE((SELECT MAX(m.created_at) FROM assistant_messages m WHERE m.chat_id=c.id), c.created_at) AS last_at`;
+type Row = Omit<Chat, "scope" | "label"> & { project_id: number | null; brand_id: number | null; code: string | null; project_title: string | null; brand_name: string | null };
+
+const params = (u: Viewer) => ({ uid: u.id, ag: u.agency === "ALL" ? null : u.agency });
+
+function toChat(r: Row): Chat {
+  const scope: Scope = r.project_id ? { kind: "proyek", projectId: r.project_id } : r.brand_id ? { kind: "brand", brandId: r.brand_id } : { kind: "umum" };
+  const label = r.project_id ? `${r.code} · ${r.project_title}` : r.brand_id ? `Brand ${r.brand_name}` : "Umum";
+  const { project_id: _p, brand_id: _b, code: _c, project_title: _t, brand_name: _n, ...rest } = r;
+  return { ...rest, scope, label };
 }
 
-/** Pesan satu percakapan, waktu dalam WIB. Kosong bila percakapan bukan milik proyek itu. */
-export function chatMessages(conn: DB, projectId: number, chatId: number): ChatMessage[] {
+/** Percakapan yang boleh dilihat user, terbaru dulu. `only` = saring ke satu konteks. */
+export function listChats(conn: DB, u: Viewer, only?: Scope): Chat[] {
+  const filter = !only ? "" : only.kind === "proyek" ? " AND c.project_id=@pid" : only.kind === "brand" ? " AND c.brand_id=@bid" : " AND c.project_id IS NULL AND c.brand_id IS NULL";
+  const rows = conn
+    .prepare(`SELECT ${COLS} ${VISIBLE}${filter} ORDER BY last_at DESC, c.id DESC LIMIT 100`)
+    .all({ ...params(u), pid: only?.kind === "proyek" ? only.projectId : null, bid: only?.kind === "brand" ? only.brandId : null }) as Row[];
+  return rows.map(toChat);
+}
+
+/** Satu percakapan, atau null bila tidak ada atau tidak boleh dilihat (tidak dibedakan). */
+export function getChat(conn: DB, u: Viewer, chatId: number): Chat | null {
+  const r = conn.prepare(`SELECT ${COLS} ${VISIBLE} AND c.id=@id`).get({ ...params(u), id: chatId }) as Row | undefined;
+  return r ? toChat(r) : null;
+}
+
+/** Boleh membuka percakapan baru di konteks ini? Konteks yang tidak ada = tidak boleh. */
+export function canUseScope(conn: DB, u: Viewer, s: Scope): boolean {
+  if (s.kind === "umum") return true;
+  const row = (s.kind === "proyek"
+    ? conn.prepare("SELECT agency FROM projects WHERE id=?").get(s.projectId)
+    : conn.prepare("SELECT agency FROM brands WHERE id=? AND archived_at IS NULL").get(s.brandId)) as { agency: string } | undefined;
+  return !!row && (u.agency === "ALL" || u.agency === row.agency);
+}
+
+/** Pesan satu percakapan, waktu dalam WIB. Kosong bila percakapan tidak boleh dilihat. */
+export function chatMessages(conn: DB, u: Viewer, chatId: number): ChatMessage[] {
+  if (!getChat(conn, u, chatId)) return [];
   return conn
     .prepare(
       `SELECT m.id, m.role, u.name AS author, m.body, strftime('%Y-%m-%d %H:%M', m.created_at, '+7 hours') AS at
-       FROM assistant_messages m JOIN assistant_chats c ON c.id=m.chat_id LEFT JOIN users u ON u.id=m.user_id
-       WHERE m.chat_id=? AND c.project_id=? ORDER BY m.id`,
+       FROM assistant_messages m LEFT JOIN users u ON u.id=m.user_id WHERE m.chat_id=? ORDER BY m.id`,
     )
-    .all(chatId, projectId) as ChatMessage[];
+    .all(chatId) as ChatMessage[];
 }
 
-export type Turn = { chatId: number; messageId: number; createdChat: boolean; turns: ChatTurn[] };
+export type Turn = { chatId: number; messageId: number; createdChat: boolean; turns: ChatTurn[]; scope: Scope };
 
 /**
- * Catat pesan pengguna (membuat percakapan baru bila chatId null) dan kembalikan riwayat yang
- * akan dikirim ke AI. Bila AI lalu gagal, panggil undoTurn supaya tidak ada pesan menggantung.
+ * Catat pesan pengguna dan kembalikan riwayat yang akan dikirim ke AI. chatId null = percakapan
+ * baru di konteks `scope`; chatId terisi = konteks diambil dari percakapan itu (scope diabaikan).
+ * Bila AI lalu gagal, panggil undoTurn supaya tidak ada pesan menggantung.
  */
-export function startTurn(conn: DB, o: { projectId: number; chatId: number | null; userId: number; text: string }): ({ ok: true } & Turn) | { ok: false; error: string } {
+export function startTurn(
+  conn: DB,
+  o: { user: Viewer; scope: Scope; chatId: number | null; text: string },
+): ({ ok: true } & Turn) | { ok: false; error: string } {
   const text = o.text.trim();
   if (!text) return { ok: false, error: "Tulis pertanyaannya dulu." };
   if (text.length > MAX_MESSAGE_CHARS) return { ok: false, error: `Pesannya kepanjangan (maks ${MAX_MESSAGE_CHARS.toLocaleString("id-ID")} karakter).` };
   return conn.transaction((): ({ ok: true } & Turn) | { ok: false; error: string } => {
     let chatId = o.chatId;
+    let scope = o.scope;
     const createdChat = chatId === null;
     if (chatId === null) {
+      if (!canUseScope(conn, o.user, scope)) return { ok: false, error: "Proyek atau brand-nya nggak ketemu." };
       const title = text.replace(/\s+/g, " ").slice(0, 80);
-      chatId = Number(conn.prepare("INSERT INTO assistant_chats (project_id, title, created_by) VALUES (?, ?, ?)").run(o.projectId, title, o.userId).lastInsertRowid);
-    } else if (!conn.prepare("SELECT 1 FROM assistant_chats WHERE id=? AND project_id=?").get(chatId, o.projectId)) {
-      return { ok: false, error: "Chat nggak ketemu." };
+      chatId = Number(
+        conn
+          .prepare("INSERT INTO assistant_chats (project_id, brand_id, title, created_by) VALUES (?, ?, ?, ?)")
+          .run(scope.kind === "proyek" ? scope.projectId : null, scope.kind === "brand" ? scope.brandId : null, title, o.user.id).lastInsertRowid,
+      );
+    } else {
+      const chat = getChat(conn, o.user, chatId);
+      if (!chat) return { ok: false, error: "Chat nggak ketemu." };
+      scope = chat.scope;
     }
     const prior = conn.prepare("SELECT role, body AS content FROM assistant_messages WHERE chat_id=? ORDER BY id").all(chatId) as ChatTurn[];
     if (prior.length + 2 > MAX_CHAT_MESSAGES) return { ok: false, error: "Chat ini udah panjang. Mulai chat baru biar jawabannya tetap fokus." };
-    const messageId = Number(conn.prepare("INSERT INTO assistant_messages (chat_id, role, user_id, body) VALUES (?, 'user', ?, ?)").run(chatId, o.userId, text).lastInsertRowid);
+    const messageId = Number(conn.prepare("INSERT INTO assistant_messages (chat_id, role, user_id, body) VALUES (?, 'user', ?, ?)").run(chatId, o.user.id, text).lastInsertRowid);
     // Pesan berurutan dari peran yang sama hanya terjadi bila server berhenti di tengah jawaban
     // (pertanyaan tersimpan, jawaban tidak). Digabung supaya riwayat ke AI selalu berselang-seling.
     const turns: ChatTurn[] = [];
@@ -66,7 +135,7 @@ export function startTurn(conn: DB, o: { projectId: number; chatId: number | nul
       if (last && last.role === m.role) last.content += `\n\n${m.content}`;
       else turns.push({ role: m.role, content: m.content });
     }
-    return { ok: true, chatId, messageId, createdChat, turns };
+    return { ok: true, chatId, messageId, createdChat, turns, scope };
   })();
 }
 
@@ -80,8 +149,16 @@ export function saveReply(conn: DB, chatId: number, text: string): number {
   return Number(conn.prepare("INSERT INTO assistant_messages (chat_id, role, body) VALUES (?, 'assistant', ?)").run(chatId, text).lastInsertRowid);
 }
 
-export function deleteChat(conn: DB, projectId: number, chatId: number): boolean {
-  return conn.prepare("DELETE FROM assistant_chats WHERE id=? AND project_id=?").run(chatId, projectId).changes === 1;
+/** Hapus percakapan yang boleh dilihat user (chat umum: hanya pembuatnya). */
+export function deleteChat(conn: DB, u: Viewer, chatId: number): boolean {
+  if (!getChat(conn, u, chatId)) return false;
+  return conn.prepare("DELETE FROM assistant_chats WHERE id=?").run(chatId).changes === 1;
+}
+
+/** Konteks untuk chat umum: siapa yang bertanya, tanpa data proyek atau brand. */
+export function generalContext(u: { name: string; agency: Agency | "ALL" }): string {
+  const div = u.agency === "ALL" ? "semua divisi (super admin)" : AGENCIES[u.agency];
+  return `Chat umum, tidak terikat proyek atau brand.\nYang bertanya: ${u.name}, divisi ${div}.`;
 }
 
 const clip = (s: string | null | undefined, max: number) => (s ? (s.length > max ? `${s.slice(0, max)}…` : s) : "(kosong)");
@@ -127,12 +204,59 @@ export const MAX_TRANSCRIPT_CHARS = 30_000;
 /**
  * Transkrip satu percakapan untuk AI pengusul memori: pesan tim ditandai nama penulisnya, jawaban
  * asisten ditandai "Asisten", supaya AI bisa membedakan pernyataan tim dari saran AI.
- * null = percakapan tidak ada di proyek ini.
+ * null = percakapan tidak ada atau tidak boleh dilihat.
  */
-export function chatTranscript(conn: DB, projectId: number, chatId: number): { text: string; messages: number } | null {
-  const msgs = chatMessages(conn, projectId, chatId);
+export function chatTranscript(conn: DB, u: Viewer, chatId: number): { text: string; messages: number } | null {
+  const msgs = chatMessages(conn, u, chatId);
   if (!msgs.length) return null;
   let text = msgs.map((m) => `${m.role === "assistant" ? "Asisten" : `${m.author ?? "Anggota tim"} (tim)`}: ${m.body}`).join("\n\n");
   if (text.length > MAX_TRANSCRIPT_CHARS) text = `(bagian awal percakapan dipotong)\n\n${text.slice(-MAX_TRANSCRIPT_CHARS)}`;
   return { text, messages: msgs.length };
+}
+
+export type ChatContext = {
+  /** Teks di dalam <konteks>. */
+  context: string;
+  /** Pengetahuan brand resmi, bila konteks ini punya brand yang aktif dan boleh diakses. */
+  brand: BrandContext | null;
+  kind: "proyek" | "brand" | "umum";
+};
+
+/**
+ * Konteks yang dikirim ke AI untuk satu percakapan. null = proyek/brand-nya sudah tidak ada atau
+ * tidak boleh diakses user ini (akses dicek ulang di setiap giliran, bukan hanya saat chat dibuat).
+ */
+export function chatContext(conn: DB, u: Viewer & { name: string; role: "admin" | "staff" }, scope: Scope): ChatContext | null {
+  if (scope.kind === "umum") return { context: generalContext(u), brand: null, kind: "umum" };
+  if (scope.kind === "proyek") {
+    const p = conn.prepare("SELECT agency, brand_id FROM projects WHERE id=?").get(scope.projectId) as { agency: string; brand_id: number | null } | undefined;
+    if (!p || !(u.agency === "ALL" || u.agency === p.agency)) return null;
+    const context = projectContext(conn, scope.projectId);
+    if (!context) return null;
+    return { context, brand: p.brand_id ? brandContext(conn, u, p.brand_id) : null, kind: "proyek" };
+  }
+  const b = conn.prepare("SELECT name, agency FROM brands WHERE id=?").get(scope.brandId) as { name: string; agency: Agency } | undefined;
+  if (!b || !(u.agency === "ALL" || u.agency === b.agency)) return null;
+  const projects = brandProjects(conn, u, scope.brandId).slice(0, 20);
+  const list = projects.length ? projects.map((p) => `- ${p.code}: ${clip(p.title, 120)} [${PROJECT_STATUSES[p.status as keyof typeof PROJECT_STATUSES] ?? p.status}]`).join("\n") : "(belum ada)";
+  const context = `Chat tingkat brand ${b.name}, tidak terikat satu proyek. Divisi: ${AGENCIES[b.agency]}.\nProyek brand ini:\n${list}`;
+  return { context, brand: brandContext(conn, u, scope.brandId), kind: "brand" };
+}
+
+/**
+ * Konteks dari parameter alamat: ?proyek=ID, ?brand=ID, atau ?ke=proyek:ID / brand:ID (dari pilihan
+ * konteks di halaman); selain itu chat umum. Akses belum dicek di sini (lihat canUseScope).
+ */
+export function scopeFromParams(sp: { proyek?: string | string[]; brand?: string | string[]; ke?: string | string[] }): Scope {
+  const n = (v: unknown) => (typeof v === "string" && /^\d{1,9}$/.test(v) ? Number(v) : 0);
+  const ke = typeof sp.ke === "string" ? /^(proyek|brand):(\d{1,9})$/.exec(sp.ke) : null;
+  if (ke) return ke[1] === "proyek" ? { kind: "proyek", projectId: Number(ke[2]) } : { kind: "brand", brandId: Number(ke[2]) };
+  if (n(sp.proyek)) return { kind: "proyek", projectId: n(sp.proyek) };
+  if (n(sp.brand)) return { kind: "brand", brandId: n(sp.brand) };
+  return { kind: "umum" };
+}
+
+/** Alamat halaman Asisten untuk konteks ini (tanpa percakapan terpilih). */
+export function scopeHref(s: Scope): string {
+  return s.kind === "proyek" ? `/asisten?proyek=${s.projectId}` : s.kind === "brand" ? `/asisten?brand=${s.brandId}` : "/asisten";
 }
