@@ -128,7 +128,7 @@ Di **Lead & brief**, form "Dari chat atau berkas" membuat draf lead dari chat Wh
 
 - Jenis berkas: PDF, JPG, PNG, WebP, dikenali dari isinya. Maks 5 berkas, 7 MB per berkas, 10 MB sekali kirim, PDF maks 50 halaman (`lib/briefFiles.ts`). Batas halaman hanya bisa diperiksa bila jumlah halaman terbaca dari PDF-nya; pagar kerasnya tetap batas ukuran dan pagu biaya AI.
 - Berkas diteruskan ke layanan AI saat itu juga dan **tidak disimpan** di aplikasi. Yang tercatat di lead hanya nama berkasnya. Simpan berkas aslinya sendiri, atau unggah ke panel Berkas setelah lead menjadi proyek.
-- Kiriman masuk lewat `/leads/ekstrak` (route handler): login dan ukuran diperiksa sebelum isi kiriman dibaca ke memori.
+- Kiriman masuk lewat `/asisten/lead` (route handler, tombol "Jadikan lead" di chat umum Asisten): login dan ukuran diperiksa sebelum isi kiriman dibaca ke memori.
 - PDF berpassword tidak bisa dibaca layanan AI. Biaya membaca PDF kira-kira beberapa ribu token per halaman, tercatat di Pemakaian AI sebagai "Brief dari PDF/gambar".
 
 ## Asisten AI per proyek
@@ -242,7 +242,7 @@ Batas yang diketahui:
 - `lib/calendar.ts`, `app/kalender`: kalender gabungan per bulan (tenggat tugas, konten terbit, tenggat proyek, to-do pribadi), dibatasi per divisi.
 - `lib/todos.ts`: to-do pribadi di halaman Tugas saya; hanya pemiliknya yang bisa melihat.
 - `lib/aiUsage.ts`: perkiraan biaya AI per bulan dan pagu bulanan.
-- `lib/briefFiles.ts`, `app/leads/ekstrak`, `lib/ui/LeadAiForm.tsx`: lead dari chat, PDF, atau gambar lewat AI.
+- `lib/briefFiles.ts`, `app/asisten/lead`: lead dari chat, PDF, atau gambar lewat AI (dari chat umum Asisten).
 - `lib/assistant.ts`, `app/projects/[id]/asisten`: Asisten AI per proyek (percakapan tersimpan per proyek, jawaban mengalir). Memanggil AI lewat `streamChat()` di `lib/ai.ts`, jadi ikut pagu dan tercatat di `ai_logs`.
 - `lib/budget.ts`, `app/projects/[id]/anggaran`: RAB dan pembelian WP Build (hitungan bilangan bulat, validasi angka, draf AI tanpa angka, lembar cetak).
 - `lib/moodboard.ts`, `app/projects/[id]/moodboard`: moodboard WP Build (gambar = berkas proyek bertanda `board`, catatan dan tautan, arah konsep dari AI).

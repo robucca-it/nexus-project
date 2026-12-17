@@ -444,6 +444,8 @@ label.cal-more { cursor: pointer; font-size: 12px; font-weight: 500; color: var(
 .chat .alert { margin: 10px 0 0; }
 .chat-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; margin-top: 12px; }
 .chat-form textarea { min-height: 52px; max-height: 40vh; margin: 0; }
+.chat-lead { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chat-lead .upl-list { flex: 1 0 100%; margin: 4px 0 0; }
 .chat-full { margin: 12px 0 0; }
 .chat-note { margin: 12px 0 0; font-size: 13px; }
 @media (max-width: 860px) {
