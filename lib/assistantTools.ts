@@ -1,0 +1,163 @@
+// Alat baca untuk Asisten (tool use Claude). AI memilih alat dan isiannya; servernya yang
+// menjalankan, selalu dengan akun yang sedang login, jadi AI tidak bisa memperluas akses.
+// Semua alat hanya MEMBACA. Tidak bergantung pada Next.js supaya bisa diuji langsung.
+//
+// Batas privasi: to-do pribadi hanya dibaca di chat umum (privat). Chat proyek/brand terlihat
+// oleh seluruh divisi, jadi alat kalender di sana tidak memuat to-do pribadi.
+// Brand Memory sengaja tidak punya alat: hanya masuk lewat konteks chat proyek/brand, supaya
+// pengetahuan antarbrand tidak tercampur di satu percakapan.
+import type { DB } from "./db.ts";
+import { projectContext } from "./assistant.ts";
+import { isMonth, monthItems } from "./calendar.ts";
+import { PROJECT_STATUSES, TASK_STATUSES, type Agency } from "./config.ts";
+import { upcomingTasks } from "./dashboard.ts";
+import { addDays } from "./util.ts";
+
+export type ToolUser = { id: number; name: string; agency: Agency | "ALL" };
+export type ToolDef = { name: string; description: string; input_schema: { type: "object"; properties: Record<string, unknown>; required?: string[] } };
+
+/** Paling banyak putaran alat dalam satu jawaban (pengaman biaya dan loop). */
+export const MAX_TOOL_ROUNDS = 5;
+/** Panjang hasil satu alat yang dikirim ke AI. */
+const MAX_RESULT_CHARS = 12_000;
+
+export const TOOLS: ToolDef[] = [
+  {
+    name: "cari_proyek",
+    description: "Cari proyek yang boleh dilihat pengguna. Mengembalikan kode, judul, klien, status, deadline, dan brand. Pakai sebelum detail_proyek bila kode belum diketahui.",
+    input_schema: {
+      type: "object",
+      properties: {
+        cari: { type: "string", description: "Kata kunci di kode, judul, atau nama klien. Kosongkan untuk semua." },
+        semua_status: { type: "boolean", description: "true = termasuk proyek selesai/batal/ditahan. Bawaan: hanya yang berjalan." },
+      },
+    },
+  },
+  {
+    name: "detail_proyek",
+    description: "Ringkasan satu proyek: divisi, jenis, status, klien, tanggal, scope, strategi konten, model 3D, dan tugas terbuka.",
+    input_schema: { type: "object", properties: { kode: { type: "string", description: "Kode proyek, mis. NRT-2026-001." } }, required: ["kode"] },
+  },
+  {
+    name: "daftar_tugas",
+    description: "Tugas yang belum selesai. Dengan kode_proyek: semua tugas terbuka proyek itu. Tanpa kode_proyek: tugas dengan deadline sampai tanggal tertentu (yang telat ikut).",
+    input_schema: {
+      type: "object",
+      properties: {
+        kode_proyek: { type: "string" },
+        hanya_saya: { type: "boolean", description: "true = hanya tugas yang PIC-nya pengguna." },
+        sampai: { type: "string", description: "Tanggal YYYY-MM-DD. Bawaan: 14 hari dari hari ini." },
+      },
+    },
+  },
+  {
+    name: "kalender",
+    description: "Isi kalender satu bulan: deadline tugas, jadwal terbit konten, deadline proyek (dan to-do pribadi, hanya di chat umum).",
+    input_schema: {
+      type: "object",
+      properties: {
+        bulan: { type: "string", description: "YYYY-MM." },
+        hanya_saya: { type: "boolean", description: "true = hanya tugas milik pengguna (dan to-do pribadinya di chat umum)." },
+      },
+      required: ["bulan"],
+    },
+  },
+];
+
+/** Label singkat yang ditampilkan ke pengguna selama alat berjalan. */
+export const TOOL_LABELS: Record<string, string> = {
+  cari_proyek: "Lagi cari proyek",
+  detail_proyek: "Lagi baca detail proyek",
+  daftar_tugas: "Lagi cek tugas",
+  kalender: "Lagi cek kalender",
+};
+
+export type ToolResult = { text: string; error: boolean };
+
+const str = (v: unknown, max = 100) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const scopeOf = (u: ToolUser) => (u.agency === "ALL" ? null : u.agency);
+const status = (s: string) => PROJECT_STATUSES[s as keyof typeof PROJECT_STATUSES] ?? s;
+const fail = (text: string): ToolResult => ({ text, error: true });
+const DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+
+function projectByCode(conn: DB, u: ToolUser, code: string): { id: number; code: string } | null {
+  const ag = scopeOf(u);
+  return (conn.prepare("SELECT id, code FROM projects WHERE code=? COLLATE NOCASE AND (? IS NULL OR agency=?)").get(code, ag, ag) as { id: number; code: string } | undefined) ?? null;
+}
+
+/**
+ * Jalankan satu alat. `chatKind` = jenis chat tempat alat dipanggil (batas privasi to-do).
+ * Proyek divisi lain dan proyek yang tidak ada dijawab sama ("tidak ditemukan").
+ */
+export function runTool(conn: DB, u: ToolUser, chatKind: "proyek" | "brand" | "umum", name: string, input: unknown, today: string): ToolResult {
+  const i = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const ag = scopeOf(u);
+  let text: string;
+  switch (name) {
+    case "cari_proyek": {
+      const q = str(i.cari);
+      const like = `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+      const rows = conn
+        .prepare(
+          `SELECT p.code, p.title, p.status, p.due_date, c.name AS client, b.name AS brand
+           FROM projects p JOIN clients c ON c.id=p.client_id LEFT JOIN brands b ON b.id=p.brand_id
+           WHERE (? IS NULL OR p.agency=?) AND (? = 1 OR p.status NOT IN ('selesai','batal','ditahan'))
+             AND (? = '' OR p.code LIKE ? ESCAPE '\\' OR p.title LIKE ? ESCAPE '\\' OR c.name LIKE ? ESCAPE '\\')
+           ORDER BY p.id DESC LIMIT 31`,
+        )
+        .all(ag, ag, i.semua_status === true ? 1 : 0, q, like, like, like) as { code: string; title: string; status: string; due_date: string | null; client: string; brand: string | null }[];
+      if (!rows.length) return { text: q ? `Tidak ada proyek yang cocok dengan "${q}".` : "Belum ada proyek.", error: false };
+      text = rows
+        .slice(0, 30)
+        .map((r) => `- ${r.code}: ${r.title} | klien ${r.client} | ${status(r.status)} | deadline ${r.due_date ?? "-"}${r.brand ? ` | brand ${r.brand}` : ""}`)
+        .join("\n");
+      if (rows.length > 30) text += "\n(lebih dari 30 hasil; persempit kata kunci)";
+      break;
+    }
+    case "detail_proyek": {
+      const p = projectByCode(conn, u, str(i.kode, 40));
+      if (!p) return fail("Proyek tidak ditemukan atau tidak bisa diakses pengguna ini.");
+      text = projectContext(conn, p.id) ?? "";
+      break;
+    }
+    case "daftar_tugas": {
+      const code = str(i.kode_proyek, 40);
+      const mine = i.hanya_saya === true;
+      if (code) {
+        const p = projectByCode(conn, u, code);
+        if (!p) return fail("Proyek tidak ditemukan atau tidak bisa diakses pengguna ini.");
+        const rows = conn
+          .prepare(
+            `SELECT t.title, t.status, t.due_date, u.name AS pic FROM tasks t LEFT JOIN users u ON u.id=t.assignee_id
+             WHERE t.project_id=? AND t.status!='selesai' AND (? = 0 OR t.assignee_id=?) ORDER BY t.due_date IS NULL, t.due_date, t.id LIMIT 60`,
+          )
+          .all(p.id, mine ? 1 : 0, u.id) as { title: string; status: string; due_date: string | null; pic: string | null }[];
+        text = rows.length
+          ? rows.map((t) => `- ${t.title} [${TASK_STATUSES[t.status as keyof typeof TASK_STATUSES] ?? t.status}] deadline ${t.due_date ?? "-"}${t.due_date && t.due_date < today ? " (telat)" : ""}, PIC ${t.pic ?? "-"}`).join("\n")
+          : `Tidak ada tugas terbuka di ${p.code}${mine ? " untuk pengguna ini" : ""}.`;
+      } else {
+        const raw = str(i.sampai, 10);
+        const until = DATE_RE.test(raw) ? raw : addDays(today, 14);
+        const rows = upcomingTasks(conn, ag, until, mine ? u.id : null);
+        text = rows.length
+          ? rows.map((t) => `- ${t.due_date}${t.due_date < today ? " (telat)" : ""} ${t.code}: ${t.title}, PIC ${t.assignee ?? "-"}`).join("\n")
+          : `Tidak ada tugas terbuka dengan deadline sampai ${until}.`;
+        text = `Hari ini ${today}. Tugas terbuka sampai ${until}:\n${text}`;
+      }
+      break;
+    }
+    case "kalender": {
+      const month = str(i.bulan, 7);
+      if (!isMonth(month)) return fail("Format bulan harus YYYY-MM.");
+      const items = monthItems(conn, { id: u.id, scope: ag }, month, today, i.hanya_saya === true).filter((x) => chatKind === "umum" || x.kind !== "todo");
+      const KIND = { task: "Tugas", content: "Konten", deadline: "Deadline proyek", todo: "To-do pribadi" } as const;
+      text = items.length
+        ? items.slice(0, 120).map((x) => `- ${x.date} ${KIND[x.kind]}: ${x.title} (${x.sub})${x.done ? " [beres]" : x.late ? " [telat]" : ""}`).join("\n")
+        : `Kalender ${month} kosong.`;
+      break;
+    }
+    default:
+      return fail(`Alat "${name}" tidak ada.`);
+  }
+  return { text: text.length > MAX_RESULT_CHARS ? `${text.slice(0, MAX_RESULT_CHARS)}\n(dipotong)` : text, error: false };
+}
