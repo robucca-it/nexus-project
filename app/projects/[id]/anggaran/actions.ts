@@ -3,9 +3,8 @@
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
-import { AiError, draftPurchaseList, draftRabStructure } from "@/lib/ai";
 import {
-  addRabSection, deletePurchase, deleteRabItem, deleteRabSection, insertPurchaseDraft, insertRabDraft, savePurchase, saveRabSection,
+  addRabSection, deletePurchase, deleteRabItem, deleteRabSection, savePurchase, saveRabSection,
   type RabRowInput,
 } from "@/lib/budget";
 import { db } from "@/lib/db";
@@ -26,12 +25,6 @@ async function gate(fd: FormData): Promise<{ userId: number; p: Proj; path: stri
 /** Kembali ke halaman dengan pesan. `at` = id elemen (mis. "s12", "p7") tempat pesan ditampilkan dan halaman digulir. */
 function back(path: string, kind: "ok" | "err", msg: string, opt: { tab?: "pembelian"; at?: string } = {}): never {
   redirect(`${path}?${opt.tab ? `tab=${opt.tab}&` : ""}${opt.at ? `at=${opt.at}&` : ""}${kind}=${encodeURIComponent(msg)}${opt.at ? `#${opt.at}` : ""}`);
-}
-
-function aiMessage(e: unknown): string {
-  if (e instanceof AiError) return e.message;
-  console.error("[anggaran]", e);
-  return "AI-nya lagi error. Coba lagi sebentar.";
 }
 
 const rowFrom = (fd: FormData, key: string | number): RabRowInput => ({
@@ -83,25 +76,6 @@ export async function removeSection(fd: FormData) {
   back(path, ok ? "ok" : "err", ok ? "Kelompok dihapus." : "Kelompok nggak ketemu.");
 }
 
-const scopeOf = (p: Proj, path: string, tab?: "pembelian"): string => {
-  if (!p.scope || p.scope.length < 20) back(path, "err", "Isi scope proyek dulu, minimal 20 karakter.", { tab });
-  return p.scope;
-};
-
-export async function aiRabDraft(fd: FormData) {
-  const { userId, p, path } = await gate(fd);
-  const scope = scopeOf(p, path);
-  let draft;
-  try {
-    draft = await draftRabStructure({ title: p.title, scope }, userId);
-  } catch (e) {
-    back(path, "err", aiMessage(e));
-  }
-  const r = insertRabDraft(db(), p.id, draft.sections);
-  if (!r.ok) back(path, "err", r.error);
-  back(path, "ok", `Draf AI: ${r.sections} kelompok, ${r.items} baris. Cek lalu isi volume dan harga.`);
-}
-
 // ---------- Pembelian ----------
 
 export async function savePurchaseAction(fd: FormData) {
@@ -119,18 +93,4 @@ export async function removePurchase(fd: FormData) {
   const { p, path } = await gate(fd);
   const ok = deletePurchase(db(), p.id, intOrNull(fd, "id") ?? 0);
   back(path, ok ? "ok" : "err", ok ? "Pembelian dihapus." : "Pembelian nggak ketemu.", { tab: "pembelian" });
-}
-
-export async function aiPurchaseDraft(fd: FormData) {
-  const { userId, p, path } = await gate(fd);
-  const scope = scopeOf(p, path, "pembelian");
-  let draft;
-  try {
-    draft = await draftPurchaseList({ title: p.title, scope }, userId);
-  } catch (e) {
-    back(path, "err", aiMessage(e), { tab: "pembelian" });
-  }
-  const r = insertPurchaseDraft(db(), p.id, draft.items);
-  if (!r.ok) back(path, "err", r.error, { tab: "pembelian" });
-  back(path, "ok", `Draf AI: ${r.items} barang. Cek lalu isi jumlah, harga, dan vendor.`, { tab: "pembelian" });
 }

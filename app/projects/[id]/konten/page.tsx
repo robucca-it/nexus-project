@@ -14,9 +14,10 @@ import { PageHeader } from "@/lib/ui/Page";
 import { Icon } from "@/lib/ui/Icon";
 import { Submit } from "@/lib/ui/Submit";
 import { FileUpload } from "@/lib/ui/FileUpload";
+import { AskAssistant } from "@/lib/ui/AskAssistant";
 import { deleteFile } from "@/app/files/actions";
 import {
-  aiContentPackage, aiPlanContent, aiPlanStrategy, aiSummarizeRevisions, createReviewLink, deleteContent,
+  createReviewLink, deleteContent,
   revokeReviewLink, saveStrategy, submitForReview, updateContent,
 } from "../../../actions";
 
@@ -122,8 +123,8 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
           </>
         )}
         <div className="row" style={{ marginTop: 12 }}>
-          <Submit className="ai" formAction={aiPlanStrategy} pendingText="AI lagi nyusun…"><Icon name="sparkle" />{st ? "Susun ulang" : "Bikin strategi & pilar"}</Submit>
-          {st && <button className="ghost">Simpan strategi</button>}
+          <button className="ghost">{st ? "Simpan strategi" : "Simpan brief"}</button>
+          {st && <AskAssistant projectId={p.id} className="ai" text="Susun strategi & pilar konten dari brief yang tersimpan.">{pillars.length ? "Susun ulang" : "Bikin strategi & pilar"}</AskAssistant>}
         </div>
       </form>
 
@@ -136,19 +137,9 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
             <button className="small ghost">Buka</button>
           </form>
         </div>
-        <form action={aiPlanContent} className="row" style={{ marginTop: 14, alignItems: "flex-end" }}>
-          <input type="hidden" name="project_id" value={p.id} />
-          <input type="hidden" name="month" value={m} />
-          <div style={{ flex: "3 1 320px" }}>
-            <label htmlFor="kb">Arah konten {m}</label>
-            <input id="kb" name="brief" required placeholder="Contoh: buka cabang kedua, perbanyak Reels" />
-          </div>
-          <div style={{ flex: "0 1 110px" }}>
-            <label htmlFor="kc">Jumlah</label>
-            <input id="kc" type="number" name="count" min={1} max={31} defaultValue={12} />
-          </div>
-          <Submit className="ai" pendingText="AI lagi bikin…"><Icon name="sparkle" />Bikin kalender{pillars.length ? " sesuai pilar" : ""}</Submit>
-        </form>
+        <div className="row" style={{ marginTop: 14 }}>
+          <AskAssistant projectId={p.id} className="ai" text={`Bikin kalender konten ${m}${pillars.length ? " sesuai pilar" : ""}. Arahnya: `}>Bikin kalender</AskAssistant>
+        </div>
         {!pillars.length && <p className="muted">Belum ada pilar. Bikin strategi dulu biar kalendernya nyambung.</p>}
 
         <div style={{ marginTop: 16 }}>
@@ -206,10 +197,9 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
                       {Object.entries(CONTENT_STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                     </select>
                     <button className="small">Simpan</button>
-                    <Submit className="ai small" formAction={aiContentPackage} pendingText="AI lagi ngerjain…"><Icon name="sparkle" />{c.package_ai ? "Bikin ulang paket" : "Lengkapi paket"}</Submit>
+                    <AskAssistant projectId={p.id} text={`Lengkapi paket konten id ${c.id} (${c.publish_date}, "${c.idea.slice(0, 80)}").`}>{c.package_ai ? "Bikin ulang paket" : "Lengkapi paket"}</AskAssistant>
                     <Submit className="small danger" formAction={deleteContent} formNoValidate confirmText={`Hapus "${c.idea}"? Nggak bisa dibalikin.`}>Hapus</Submit>
                   </div>
-                  <p className="muted">Paket AI mengisi variasi caption, hashtag, CTA, {isVideo(c.platform) ? "hook, naskah, " : ""}dan shot list. Simpan suntingan dulu sebelum menekannya.</p>
                 </form>
                 {(storageOn || att.length > 0) && (
                   <div className="body att" id={`att${c.id}`}>
@@ -258,10 +248,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
             <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="month" value={m} />
             <button className="small ghost">Bikin link preview</button>
           </form>
-          <form action={aiSummarizeRevisions}>
-            <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="month" value={m} />
-            <Submit className="ai small" disabled={!count("revisi")} pendingText="AI lagi ngeringkas…"><Icon name="sparkle" />Ringkas {count("revisi")} revisi</Submit>
-          </form>
+          {count("revisi") > 0 && <AskAssistant projectId={p.id} text={`Ringkas revisi konten ${m}.`}>Ringkas {count("revisi")} revisi</AskAssistant>}
         </div>
         {links.length > 0 && (
           <table style={{ marginTop: 14 }}>

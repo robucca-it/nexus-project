@@ -10,7 +10,8 @@ import { AgencyTag, type SearchParams } from "@/lib/ui/Flash";
 import { Icon } from "@/lib/ui/Icon";
 import { Empty, PageHeader, StatusTag } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
-import { addSection, aiPurchaseDraft, aiRabDraft, removeItem, removePurchase, removeSection, savePurchaseAction, saveSection } from "./actions";
+import { AskAssistant } from "@/lib/ui/AskAssistant";
+import { addSection, removeItem, removePurchase, removeSection, savePurchaseAction, saveSection } from "./actions";
 
 type Proj = { id: number; code: string; agency: string; title: string; client: string };
 type Member = { id: number; name: string };
@@ -90,10 +91,7 @@ export default async function BudgetPage({ params, searchParams }: { params: Pro
             <div className="panel">
               <div className="ph2">
                 <h2>RAB</h2>
-                <form action={aiRabDraft}>
-                  <input type="hidden" name="project_id" value={p.id} />
-                  <Submit className="ai small" pendingText="AI lagi nyusun…"><Icon name="sparkle" />Draf dari scope</Submit>
-                </form>
+                <AskAssistant projectId={p.id} text="Bikin draf struktur RAB dari scope proyek ini.">Draf dari scope</AskAssistant>
               </div>
               <Empty title="RAB masih kosong" />
             </div>
@@ -156,10 +154,7 @@ export default async function BudgetPage({ params, searchParams }: { params: Pro
             <div className="ph2">
               <h2>Daftar pembelian</h2>
               {pur.rows.length === 0 && (
-                <form action={aiPurchaseDraft}>
-                  <input type="hidden" name="project_id" value={p.id} />
-                  <Submit className="ai small" pendingText="AI lagi nyusun…"><Icon name="sparkle" />Draf dari scope</Submit>
-                </form>
+                <AskAssistant projectId={p.id} text="Bikin draf daftar pembelian dari scope proyek ini.">Draf dari scope</AskAssistant>
               )}
             </div>
             {pur.rows.length === 0 ? (

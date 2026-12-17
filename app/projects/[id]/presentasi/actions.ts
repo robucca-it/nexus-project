@@ -3,10 +3,8 @@
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
-import { AiError, draftDeck } from "@/lib/ai";
-import { projectContext } from "@/lib/assistant";
 import { db } from "@/lib/db";
-import { addSlide, createDeck, deleteDeck, deleteSlide, insertDeckDraft, moveSlide, renameDeck, saveSlide } from "@/lib/decks";
+import { addSlide, createDeck, deleteDeck, deleteSlide, moveSlide, renameDeck, saveSlide } from "@/lib/decks";
 import { intOrNull, str } from "@/lib/util";
 
 // Presentasi dipakai kedua divisi; semua anggota divisi proyek (dan super admin) boleh mengubahnya.
@@ -32,23 +30,6 @@ export async function newDeck(fd: FormData) {
   const r = createDeck(db(), p.id, userId, str(fd, "title", 300));
   if (!r.ok) back(list, "err", r.error);
   back(`${list}/${r.id}`, "ok", "Presentasi dibuat.");
-}
-
-export async function aiDeck(fd: FormData) {
-  const { userId, p, list } = await gate(fd);
-  if (!p.scope || p.scope.length < 20) back(list, "err", "Isi scope proyek dulu, minimal 20 karakter.");
-  const context = projectContext(db(), p.id);
-  if (!context) back(list, "err", "Proyek nggak ketemu.");
-  let draft;
-  try {
-    draft = await draftDeck(context, userId);
-  } catch (e) {
-    if (!(e instanceof AiError)) console.error("[presentasi]", e);
-    back(list, "err", e instanceof AiError ? e.message : "AI-nya lagi error. Coba lagi sebentar.");
-  }
-  const r = insertDeckDraft(db(), p.id, userId, draft);
-  if (!r.ok) back(list, "err", r.error);
-  back(`${list}/${r.id}`, "ok", `AI bikin draf ${r.slides} slide. Cek tiap slide sebelum ditayangkan.`);
 }
 
 export async function renameDeckAction(fd: FormData) {

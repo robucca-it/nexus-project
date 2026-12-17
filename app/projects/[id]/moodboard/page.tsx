@@ -11,7 +11,8 @@ import { Icon } from "@/lib/ui/Icon";
 import { Empty, PageHeader } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
 import { deleteFile } from "../../../files/actions";
-import { addNote, aiConcepts, removeNote } from "./actions";
+import { AskAssistant } from "@/lib/ui/AskAssistant";
+import { addNote, removeNote } from "./actions";
 
 export default async function MoodboardPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
   const user = await requireUser();
@@ -29,10 +30,7 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
     <>
       <PageHeader back={{ href: `/projects/${p.id}`, label: p.title }} title="Moodboard"
         sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>}>
-        <form action={aiConcepts}>
-          <input type="hidden" name="project_id" value={p.id} />
-          <Submit className="ai small" pendingText="AI lagi mikir…"><Icon name="sparkle" />Minta ide konsep</Submit>
-        </form>
+        <AskAssistant projectId={p.id} text="Kasih ide konsep desain dari scope dan moodboard proyek ini.">Minta ide konsep</AskAssistant>
       </PageHeader>
       <Flash searchParams={searchParams} />
 

@@ -1,6 +1,7 @@
-// Alat baca untuk Asisten (tool use Claude). AI memilih alat dan isiannya; servernya yang
+// Alat untuk Asisten (tool use Claude). AI memilih alat dan isiannya; servernya yang
 // menjalankan, selalu dengan akun yang sedang login, jadi AI tidak bisa memperluas akses.
-// Semua alat hanya MEMBACA. Tidak bergantung pada Next.js supaya bisa diuji langsung.
+// Semua alat hanya MEMBACA, kecuali siapkan_draf yang membuat KARTU konfirmasi: draf baru
+// dibuat setelah orang menekan "Jalankan" (lib/assistantActions.ts). Tidak bergantung pada Next.js.
 //
 // Batas privasi: to-do pribadi hanya dibaca di chat umum (privat). Chat proyek/brand terlihat
 // oleh seluruh divisi, jadi alat kalender di sana tidak memuat to-do pribadi.
@@ -12,8 +13,11 @@ import { isMonth, monthItems } from "./calendar.ts";
 import { PROJECT_STATUSES, TASK_STATUSES, type Agency } from "./config.ts";
 import { upcomingTasks } from "./dashboard.ts";
 import { addDays } from "./util.ts";
+import { ACTIONS, ACTION_KINDS, createAction } from "./assistantActions.ts";
 
 export type ToolUser = { id: number; name: string; agency: Agency | "ALL" };
+/** Percakapan tempat alat dipanggil. messageId = pesan pengguna giliran ini (tempat kartu menempel). */
+export type ToolChat = { kind: "proyek" | "brand" | "umum"; chatId: number; messageId: number; projectId: number | null };
 export type ToolDef = { name: string; description: string; input_schema: { type: "object"; properties: Record<string, unknown>; required?: string[] } };
 
 /** Paling banyak putaran alat dalam satu jawaban (pengaman biaya dan loop). */
@@ -51,6 +55,35 @@ export const TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "daftar_konten",
+    description: "Konten satu proyek Studio Narta di satu bulan: id, tanggal, platform, pilar, status, ide. Pakai untuk mencari konten_id sebelum siapkan_draf paket_konten.",
+    input_schema: {
+      type: "object",
+      properties: { kode_proyek: { type: "string", description: "Boleh kosong di chat proyek." }, bulan: { type: "string", description: "YYYY-MM." } },
+      required: ["bulan"],
+    },
+  },
+  {
+    name: "siapkan_draf",
+    description:
+      "Siapkan kartu konfirmasi untuk membuat draf di proyek. Draf BELUM dibuat: pengguna harus menekan Jalankan di kartu. Setelah memanggil alat ini, beri tahu pengguna untuk mengecek kartunya; jangan bilang drafnya sudah jadi. Jenis:\n" +
+      ACTION_KINDS.map((k) => `- ${k}: ${ACTIONS[k].label}. ${ACTIONS[k].note}`).join("\n"),
+    input_schema: {
+      type: "object",
+      properties: {
+        jenis: { type: "string", enum: ACTION_KINDS },
+        kode_proyek: { type: "string", description: "Boleh kosong di chat proyek (dipakai proyek chat ini)." },
+        brief: { type: "string" },
+        arah: { type: "string" },
+        bulan: { type: "string", description: "YYYY-MM." },
+        jumlah: { type: "integer" },
+        periode: { type: "string", description: "YYYY-MM." },
+        konten_id: { type: "integer" },
+      },
+      required: ["jenis"],
+    },
+  },
+  {
     name: "kalender",
     description: "Isi kalender satu bulan: deadline tugas, jadwal terbit konten, deadline proyek (dan to-do pribadi, hanya di chat umum).",
     input_schema: {
@@ -70,6 +103,8 @@ export const TOOL_LABELS: Record<string, string> = {
   detail_proyek: "Lagi baca detail proyek",
   daftar_tugas: "Lagi cek tugas",
   kalender: "Lagi cek kalender",
+  daftar_konten: "Lagi cek konten",
+  siapkan_draf: "Lagi nyiapin kartu draf",
 };
 
 export type ToolResult = { text: string; error: boolean };
@@ -89,9 +124,17 @@ function projectByCode(conn: DB, u: ToolUser, code: string): { id: number; code:
  * Jalankan satu alat. `chatKind` = jenis chat tempat alat dipanggil (batas privasi to-do).
  * Proyek divisi lain dan proyek yang tidak ada dijawab sama ("tidak ditemukan").
  */
-export function runTool(conn: DB, u: ToolUser, chatKind: "proyek" | "brand" | "umum", name: string, input: unknown, today: string): ToolResult {
+export function runTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, input: unknown, today: string): ToolResult {
   const i = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const ag = scopeOf(u);
+  const chatKind = chat.kind;
+  // Proyek dari kode, atau proyek chat ini bila kode kosong.
+  const target = (): { id: number; code: string } | null => {
+    const code = str(i.kode_proyek, 40);
+    if (code) return projectByCode(conn, u, code);
+    if (!chat.projectId) return null;
+    return (conn.prepare("SELECT id, code FROM projects WHERE id=? AND (? IS NULL OR agency=?)").get(chat.projectId, ag, ag) as { id: number; code: string } | undefined) ?? null;
+  };
   let text: string;
   switch (name) {
     case "cari_proyek": {
@@ -154,6 +197,27 @@ export function runTool(conn: DB, u: ToolUser, chatKind: "proyek" | "brand" | "u
       text = items.length
         ? items.slice(0, 120).map((x) => `- ${x.date} ${KIND[x.kind]}: ${x.title} (${x.sub})${x.done ? " [beres]" : x.late ? " [telat]" : ""}`).join("\n")
         : `Kalender ${month} kosong.`;
+      break;
+    }
+    case "daftar_konten": {
+      const p = target();
+      if (!p) return fail("Proyek tidak ditemukan atau tidak bisa diakses pengguna ini. Isi kode_proyek.");
+      const month = str(i.bulan, 7);
+      if (!isMonth(month)) return fail("Format bulan harus YYYY-MM.");
+      const rows = conn
+        .prepare("SELECT id, publish_date, platform, pillar, status, idea FROM content_items WHERE project_id=? AND substr(publish_date,1,7)=? ORDER BY publish_date, id LIMIT 60")
+        .all(p.id, month) as { id: number; publish_date: string; platform: string; pillar: string | null; status: string; idea: string }[];
+      text = rows.length
+        ? rows.map((c) => `- id ${c.id} | ${c.publish_date} | ${c.platform} | ${c.pillar ?? "-"} | ${c.status} | ${c.idea.length > 160 ? `${c.idea.slice(0, 160)}…` : c.idea}`).join("\n")
+        : `Belum ada konten ${p.code} di ${month}.`;
+      break;
+    }
+    case "siapkan_draf": {
+      const p = target();
+      if (!p) return fail("Proyek tidak ditemukan atau tidak bisa diakses pengguna ini. Isi kode_proyek.");
+      const r = createAction(conn, u, { chatId: chat.chatId, messageId: chat.messageId, projectId: p.id, kind: i.jenis, raw: i });
+      if (!r.ok) return fail(r.error);
+      text = `Kartu "${r.summary}" untuk ${r.code} sudah tampil di bawah jawabanmu. Draf baru dibuat setelah pengguna menekan Jalankan.`;
       break;
     }
     default:
