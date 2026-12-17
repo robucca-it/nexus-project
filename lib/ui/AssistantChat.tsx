@@ -41,7 +41,7 @@ async function readEvents(res: Response, onEvent: (ev: { t: string; v?: string; 
 export function AssistantChat({ chatId, projectId, brandId, messages, full, maxChars, me, placeholder }: Props) {
   const router = useRouter();
   const [text, setText] = useState("");
-  const [pending, setPending] = useState<{ question: string; answer: string } | null>(null);
+  const [pending, setPending] = useState<{ question: string; answer: string; status: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
 
@@ -53,7 +53,7 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
     const question = text.trim();
     if (!question || pending) return;
     setError(null);
-    setPending({ question, answer: "" });
+    setPending({ question, answer: "", status: null });
     setText("");
     let doneChat: number | null = null;
     let failed: string | null = null;
@@ -67,7 +67,8 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
         failed = ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "Asisten lagi nggak bisa dihubungi. Coba lagi sebentar.";
       } else {
         await readEvents(res, (ev) => {
-          if (ev.t === "d" && ev.v) setPending((p) => (p ? { ...p, answer: p.answer + ev.v } : p));
+          if (ev.t === "d" && ev.v) setPending((p) => (p ? { ...p, answer: p.answer + ev.v, status: null } : p));
+          else if (ev.t === "tool") setPending((p) => (p ? { ...p, status: ev.v ?? null } : p));
           else if (ev.t === "done") doneChat = ev.chatId ?? null;
           else if (ev.t === "err") failed = ev.v ?? "Asisten gagal jawab. Coba tanya lagi.";
         });
@@ -108,7 +109,10 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
             <div className="msg user"><span className="who">{me}</span><div className="body">{pending.question}</div></div>
             <div className="msg assistant" aria-busy={!pending.answer}>
               <span className="who">Asisten</span>
-              <div className="body">{pending.answer || <span className="typing">Lagi mikir<i /><i /><i /></span>}</div>
+              <div className="body">
+                {pending.answer}
+                {(!pending.answer || pending.status) && <span className="typing">{pending.answer ? "\n" : ""}{pending.status ?? "Lagi mikir"}<i /><i /><i /></span>}
+              </div>
             </div>
           </>
         )}

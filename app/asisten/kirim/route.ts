@@ -1,11 +1,14 @@
 import { z } from "zod";
 import { currentUser } from "@/lib/auth";
 import { AiError, streamChat } from "@/lib/ai";
+import { MAX_TOOL_ROUNDS, TOOLS, TOOL_LABELS, runTool } from "@/lib/assistantTools";
+import { todayWIB } from "@/lib/util";
 import { chatContext, saveReply, startTurn, undoTurn, type Scope } from "@/lib/assistant";
 import { db } from "@/lib/db";
 
 // Kirim satu pesan ke Asisten dan alirkan jawabannya (Server-Sent Events):
 //   {t:"d", v:"potongan teks"}  berkali-kali
+//   {t:"tool", v:"Lagi cek tugas"}  Asisten sedang membaca data (alat, lib/assistantTools.ts)
 //   {t:"done", chatId}          jawaban lengkap sudah tersimpan
 //   {t:"err", v:"pesan"}        gagal; pesan pengguna tadi dibatalkan (tidak tersimpan)
 // Jawaban tetap diselesaikan dan disimpan walau browser menutup sambungan di tengah jalan.
@@ -57,7 +60,14 @@ export async function POST(req: Request) {
       };
       void (async () => {
         try {
-          const r = await streamChat("assistant_chat", user.id, ctx.context, turn.turns, (v) => send({ t: "d", v }), ctx.brand?.text ?? null, ctx.kind);
+          const today = todayWIB();
+          const tools = {
+            defs: TOOLS,
+            maxRounds: MAX_TOOL_ROUNDS,
+            run: (name: string, input: unknown) => runTool(conn, user, ctx.kind, name, input, today),
+            onTool: (name: string) => send({ t: "tool", v: TOOL_LABELS[name] ?? "Lagi cek data" }),
+          };
+          const r = await streamChat("assistant_chat", user.id, ctx.context, turn.turns, (v) => send({ t: "d", v }), ctx.brand?.text ?? null, ctx.kind, tools);
           saveReply(conn, turn.chatId, r.truncated ? `${r.text}\n\n(Jawaban terpotong karena terlalu panjang. Minta asisten melanjutkan bila perlu.)` : r.text);
           send({ t: "done", chatId: turn.chatId });
         } catch (e) {
