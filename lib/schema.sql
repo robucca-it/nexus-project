@@ -194,14 +194,20 @@ CREATE TABLE IF NOT EXISTS todos (
 );
 CREATE INDEX IF NOT EXISTS todos_user_idx ON todos(user_id, done_at);
 
--- Asisten AI per proyek: ruang diskusi bersama anggota divisi proyek itu. Satu proyek bisa
--- punya banyak percakapan; tiap percakapan dibatasi panjangnya (lib/assistant.ts).
+-- Asisten AI: satu asisten untuk seluruh aplikasi. Tiap percakapan punya satu konteks:
+--   proyek (project_id): terlihat oleh divisi proyek itu,
+--   brand  (brand_id):   terlihat oleh divisi brand itu,
+--   umum   (keduanya NULL): privat milik pembuatnya.
+-- Tiap percakapan dibatasi panjangnya (lib/assistant.ts). DB lama (project_id NOT NULL) dibangun
+-- ulang di lib/db.ts rebuildAssistantChats; indeks brand/pembuat juga dibuat di sana.
 CREATE TABLE IF NOT EXISTS assistant_chats (
   id INTEGER PRIMARY KEY,
-  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE,
+  brand_id INTEGER REFERENCES brands(id) ON DELETE CASCADE,
   title TEXT NOT NULL,
   created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  CHECK (project_id IS NULL OR brand_id IS NULL)
 );
 CREATE INDEX IF NOT EXISTS assistant_chats_project_idx ON assistant_chats(project_id);
 

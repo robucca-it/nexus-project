@@ -64,6 +64,46 @@ function migrate(conn: DB) {
       have.add(column);
     }
   }
+  rebuildAssistantChats(conn);
+  conn.exec("CREATE INDEX IF NOT EXISTS assistant_chats_brand_idx ON assistant_chats(brand_id)");
+  conn.exec("CREATE INDEX IF NOT EXISTS assistant_chats_owner_idx ON assistant_chats(created_by) WHERE project_id IS NULL AND brand_id IS NULL");
+}
+
+/**
+ * Sejak asisten tunggal, percakapan tidak wajib terikat proyek. SQLite tidak bisa melonggarkan
+ * NOT NULL atau menambah CHECK lewat ALTER, jadi tabel lama dibangun ulang dan isinya disalin.
+ * foreign_keys dimatikan selama proses: tanpa itu DROP TABLE lama ikut menghapus semua pesan
+ * (ON DELETE CASCADE di assistant_messages). Sebelum commit dicek bahwa semua pesan masih menunjuk percakapan yang ada.
+ */
+function rebuildAssistantChats(conn: DB) {
+  const cols = conn.prepare("PRAGMA table_info(assistant_chats)").all() as { name: string; notnull: number }[];
+  if (cols.some((c) => c.name === "brand_id")) return;
+  const fkWasOn = conn.pragma("foreign_keys", { simple: true }) === 1;
+  conn.pragma("foreign_keys = OFF");
+  try {
+    conn.transaction(() => {
+      conn.exec(`
+        CREATE TABLE assistant_chats_new (
+          id INTEGER PRIMARY KEY,
+          project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE,
+          brand_id INTEGER REFERENCES brands(id) ON DELETE CASCADE,
+          title TEXT NOT NULL,
+          created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          CHECK (project_id IS NULL OR brand_id IS NULL)
+        );
+        INSERT INTO assistant_chats_new (id, project_id, title, created_by, created_at)
+          SELECT id, project_id, title, created_by, created_at FROM assistant_chats;
+        DROP TABLE assistant_chats;
+        ALTER TABLE assistant_chats_new RENAME TO assistant_chats;
+        CREATE INDEX IF NOT EXISTS assistant_chats_project_idx ON assistant_chats(project_id);
+      `);
+      const broken = conn.prepare("PRAGMA foreign_key_check(assistant_messages)").all();
+      if (broken.length) throw new Error(`Migrasi assistant_chats: ${broken.length} referensi rusak, dibatalkan.`);
+    })();
+  } finally {
+    if (fkWasOn) conn.pragma("foreign_keys = ON");
+  }
 }
 
 /** Nilai pengaturan aplikasi (tabel settings), atau undefined bila belum pernah diisi. */
