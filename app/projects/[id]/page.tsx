@@ -13,9 +13,10 @@ import { Icon } from "@/lib/ui/Icon";
 import { Submit } from "@/lib/ui/Submit";
 import { featureHref, featuresFor } from "@/lib/features";
 import { FileUpload } from "@/lib/ui/FileUpload";
+import { AskAssistant } from "@/lib/ui/AskAssistant";
 import { deleteFile } from "../../files/actions";
 import {
-  addTask, aiDraftReport, aiPlanTasks, deleteProjectAction, deleteTask, saveReport, updateProject, updateTask,
+  addTask, deleteProjectAction, deleteTask, saveReport, updateProject, updateTask,
 } from "../../actions";
 import { deleteSummary, mayDeleteProject } from "@/lib/projectDelete";
 import { brandOptionsFor } from "@/lib/brands";
@@ -123,10 +124,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       <div className="panel">
         <div className="ph2">
           <h2>Tugas</h2>
-          <form action={aiPlanTasks}>
-            <input type="hidden" name="project_id" value={p.id} />
-            <Submit className="ai small" pendingText="AI lagi mecah…"><Icon name="sparkle" />Pecah scope jadi tugas</Submit>
-          </form>
+          <AskAssistant projectId={p.id} text="Pecah scope proyek ini jadi daftar tugas.">Pecah scope jadi tugas</AskAssistant>
         </div>
         {tasks.length === 0 ? <Empty title="Belum ada tugas" /> : (
           <>
@@ -213,11 +211,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
 
       <div className="panel" id="laporan">
         <h2>Laporan ke klien</h2>
-        <form action={aiDraftReport} className="row">
-          <input type="hidden" name="project_id" value={p.id} />
-          <input type="month" name="period" defaultValue={thisMonth} required aria-label="Periode laporan" style={{ width: 180 }} />
-          <Submit className="ai small" pendingText="AI lagi nyusun…"><Icon name="sparkle" />Bikin draf laporan</Submit>
-        </form>
+        <AskAssistant projectId={p.id} text={`Bikin draf laporan klien periode ${thisMonth}.`}>Bikin draf laporan</AskAssistant>
         {reports.map((r) => (
           <form key={r.id} action={saveReport} style={{ marginTop: 12 }}>
             <input type="hidden" name="id" value={r.id} />

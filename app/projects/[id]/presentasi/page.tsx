@@ -9,7 +9,8 @@ import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { Icon } from "@/lib/ui/Icon";
 import { Empty, PageHeader } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
-import { aiDeck, newDeck } from "./actions";
+import { AskAssistant } from "@/lib/ui/AskAssistant";
+import { newDeck } from "./actions";
 
 export default async function DecksPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
   const user = await requireUser();
@@ -25,10 +26,7 @@ export default async function DecksPage({ params, searchParams }: { params: Prom
     <>
       <PageHeader back={{ href: `/projects/${p.id}`, label: p.title }} title="Presentasi"
         sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>}>
-        <form action={aiDeck}>
-          <input type="hidden" name="project_id" value={p.id} />
-          <Submit className="ai small" pendingText="AI lagi nyusun…"><Icon name="sparkle" />Bikin kerangka pakai AI</Submit>
-        </form>
+        <AskAssistant projectId={p.id} text="Bikin kerangka presentasi untuk proyek ini.">Bikin kerangka pakai AI</AskAssistant>
       </PageHeader>
       <Flash searchParams={searchParams} />
 

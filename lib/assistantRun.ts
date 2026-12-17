@@ -1,0 +1,180 @@
+import "server-only";
+// Menjalankan kartu draf dari Asisten (lihat lib/assistantActions.ts). Logikanya sama dengan
+// tombol AI lama di tiap halaman: memanggil fungsi AI di lib/ai.ts lalu menyimpan hasilnya
+// sebagai draf berlabel AI. Status, angka, dan keputusan tetap diisi manusia.
+import type { DB } from "./db.ts";
+import {
+  AiError, contentPackage, draftConcepts, draftDeck, draftPurchaseList, draftRabStructure, draftReport, planContent, planStrategy, planTasks,
+  summarizeRevisions,
+} from "./ai.ts";
+import { checkAction, claimAction, finishAction, getAction, type ActionRow } from "./assistantActions.ts";
+import { projectContext } from "./assistant.ts";
+import { insertPurchaseDraft, insertRabDraft } from "./budget.ts";
+import { cleanPillars, normalizeHashtags, parsePillars, toLines } from "./content.ts";
+import { insertDeckDraft } from "./decks.ts";
+import { insertConcepts } from "./moodboard.ts";
+import { addDays, dateInMonth, todayWIB } from "./util.ts";
+import type { Agency } from "./config.ts";
+
+type Who = { id: number; agency: Agency | "ALL" };
+type Done = { ok: true; message: string; href: string } | { ok: false; error: string };
+
+type Proj = { id: number; code: string; agency: string; kind: string; title: string; scope: string | null; start_date: string | null; due_date: string | null; client: string };
+
+function strategyOf(conn: DB, projectId: number) {
+  const r = conn.prepare("SELECT brief, audience, tone, pillars, guardrails FROM content_strategies WHERE project_id=?").get(projectId) as
+    { brief: string; audience: string | null; tone: string | null; pillars: string; guardrails: string | null } | undefined;
+  return r ? { ...r, pillars: parsePillars(r.pillars) } : null;
+}
+
+async function execute(conn: DB, u: Who, a: ActionRow): Promise<Done> {
+  const p = conn
+    .prepare("SELECT p.id, p.code, p.agency, p.kind, p.title, p.scope, p.start_date, p.due_date, c.name AS client FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.id=?")
+    .get(a.project_id) as Proj;
+  const base = `/projects/${p.id}`;
+  const i = a.input;
+  switch (a.kind) {
+    case "tugas": {
+      const plan = await planTasks({ agency: p.agency, kind: p.kind, title: p.title, scope: p.scope, startDate: p.start_date, dueDate: p.due_date }, u.id);
+      const start = p.start_date ?? todayWIB();
+      const ins = conn.prepare("INSERT INTO tasks (project_id, title, due_date, ai_generated) VALUES (?, ?, ?, 1)");
+      const list = plan.tasks.slice(0, 30);
+      conn.transaction(() => {
+        for (const t of list) ins.run(p.id, t.title.slice(0, 300), addDays(start, Math.max(0, t.offset_days)));
+      })();
+      return { ok: true, message: `${list.length} draf tugas masuk. Hapus yang nggak cocok.`, href: base };
+    }
+    case "laporan": {
+      const period = i.periode!;
+      const tasks = conn.prepare("SELECT title, status FROM tasks WHERE project_id=? AND (due_date IS NULL OR substr(due_date,1,7)=?)").all(p.id, period) as { title: string; status: string }[];
+      const content = conn
+        .prepare("SELECT publish_date, platform, idea, status FROM content_items WHERE project_id=? AND substr(publish_date,1,7)=? ORDER BY publish_date")
+        .all(p.id, period) as { publish_date: string; platform: string; idea: string; status: string }[];
+      const r = await draftReport(
+        {
+          code: p.code, title: p.title, clientName: p.client, period,
+          doneTasks: tasks.filter((t) => t.status === "selesai").map((t) => t.title),
+          openTasks: tasks.filter((t) => t.status !== "selesai").map((t) => t.title),
+          content: content.map((c) => `${c.publish_date} ${c.platform} [${c.status}] ${c.idea}`),
+        },
+        u.id,
+      );
+      conn
+        .prepare("INSERT INTO reports (project_id, period, body) VALUES (?, ?, ?) ON CONFLICT(project_id, period) DO UPDATE SET body=excluded.body, created_at=datetime('now')")
+        .run(p.id, period, r.body);
+      return { ok: true, message: `Draf laporan ${period} jadi. Baca ulang sebelum dikirim.`, href: `${base}#laporan` };
+    }
+    case "strategi_konten": {
+      const past = conn.prepare("SELECT idea FROM content_items WHERE project_id=? ORDER BY publish_date DESC LIMIT 40").pluck().all(p.id) as string[];
+      const s = await planStrategy({ clientName: p.client, brief: i.brief!, pastContent: past }, u.id);
+      conn
+        .prepare(
+          `INSERT INTO content_strategies (project_id, brief, audience, tone, pillars, guardrails, open_questions, ai_generated, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 1, datetime('now'))
+           ON CONFLICT(project_id) DO UPDATE SET brief=excluded.brief, audience=excluded.audience, tone=excluded.tone,
+             pillars=excluded.pillars, guardrails=excluded.guardrails, open_questions=excluded.open_questions,
+             ai_generated=1, updated_at=excluded.updated_at`,
+        )
+        .run(p.id, i.brief!, s.audience, s.tone, JSON.stringify(cleanPillars(s.pillars)), toLines(s.guardrails), toLines(s.open_questions));
+      return { ok: true, message: "Draf strategi tersimpan. Cek pilar dan porsinya dulu.", href: `${base}/konten` };
+    }
+    case "rencana_konten": {
+      const month = i.bulan!;
+      const count = i.jumlah ?? 12;
+      const history = conn.prepare("SELECT idea FROM content_items WHERE project_id=? ORDER BY publish_date DESC LIMIT 40").pluck().all(p.id) as string[];
+      const st = strategyOf(conn, p.id);
+      const plan = await planContent({ clientName: p.client, brief: i.arah!, month, count, history, strategy: st && st.pillars.length ? st : null }, u.id);
+      const ins = conn.prepare("INSERT INTO content_items (project_id, publish_date, platform, pillar, idea, caption, status, ai_generated) VALUES (?, ?, ?, ?, ?, ?, 'draf', 1)");
+      const list = plan.items.slice(0, count);
+      conn.transaction(() => {
+        for (const it of list) ins.run(p.id, dateInMonth(month, it.day), it.platform, it.pillar.slice(0, 60), it.idea.slice(0, 500), it.caption.slice(0, 5000));
+      })();
+      return { ok: true, message: `${list.length} draf konten ${month} masuk kalender.`, href: `${base}/konten?m=${month}` };
+    }
+    case "paket_konten": {
+      const c = conn.prepare("SELECT id, publish_date, platform, pillar, idea, caption FROM content_items WHERE id=? AND project_id=?").get(i.konten_id, p.id) as
+        { id: number; publish_date: string; platform: string; pillar: string | null; idea: string; caption: string | null } | undefined;
+      if (!c) return { ok: false, error: "Kontennya udah nggak ada." };
+      const pkg = await contentPackage({ clientName: p.client, platform: c.platform, pillar: c.pillar, idea: c.idea, caption: c.caption, strategy: strategyOf(conn, p.id) }, u.id);
+      const alts = pkg.caption_variants.map((x) => x.trim()).filter(Boolean).slice(0, 5);
+      conn
+        .prepare(
+          `UPDATE content_items SET caption_alts=?, hashtags=?, cta=?, hook=?, script=?, shot_list=?, package_ai=1,
+             caption=COALESCE(NULLIF(caption,''), ?) WHERE id=?`,
+        )
+        .run(JSON.stringify(alts), normalizeHashtags(pkg.hashtags).join(" ") || null, pkg.cta.slice(0, 300) || null, pkg.hook?.slice(0, 500) || null,
+          pkg.script?.slice(0, 5000) || null, toLines(pkg.shot_list), alts[0] ?? null, c.id);
+      return { ok: true, message: "Paket konten masuk. Pilih caption-nya dulu.", href: `${base}/konten?m=${c.publish_date.slice(0, 7)}&open=${c.id}#c${c.id}` };
+    }
+    case "ringkas_revisi": {
+      const month = i.bulan!;
+      const items = conn
+        .prepare("SELECT id, idea, caption FROM content_items WHERE project_id=? AND substr(publish_date,1,7)=? AND status='revisi'")
+        .all(p.id, month) as { id: number; idea: string; caption: string | null }[];
+      if (!items.length) return { ok: false, error: `Nggak ada konten revisi di ${month}.` };
+      const fb = conn.prepare("SELECT body FROM content_feedback WHERE content_id=? AND kind='revisi' AND body IS NOT NULL ORDER BY id DESC LIMIT 3").pluck();
+      const r = await summarizeRevisions({ clientName: p.client, items: items.map((it) => ({ ...it, comments: (fb.all(it.id) as string[]).reverse() })) }, u.id);
+      const valid = new Set(items.map((x) => x.id));
+      const upd = conn.prepare("UPDATE content_items SET revision_todo=? WHERE id=?");
+      let n = 0;
+      conn.transaction(() => {
+        for (const it of r.items) {
+          if (!valid.has(it.content_id)) continue; // abaikan id yang tidak diminta
+          upd.run(toLines([...it.fixes, ...it.unclear.map((x) => `Tanyakan ke klien: ${x}`)]), it.content_id);
+          n++;
+        }
+      })();
+      return { ok: true, message: `Daftar revisi jadi untuk ${n} konten.`, href: `${base}/konten?m=${month}` };
+    }
+    case "rab": {
+      const d = await draftRabStructure({ title: p.title, scope: p.scope! }, u.id);
+      const r = insertRabDraft(conn, p.id, d.sections);
+      if (!r.ok) return { ok: false, error: r.error };
+      return { ok: true, message: `Draf RAB: ${r.sections} kelompok, ${r.items} baris. Volume dan harga diisi tim.`, href: `${base}/anggaran` };
+    }
+    case "pembelian": {
+      const d = await draftPurchaseList({ title: p.title, scope: p.scope! }, u.id);
+      const r = insertPurchaseDraft(conn, p.id, d.items);
+      if (!r.ok) return { ok: false, error: r.error };
+      return { ok: true, message: `Draf pembelian: ${r.items} barang. Jumlah, harga, dan vendor diisi tim.`, href: `${base}/anggaran?tab=pembelian` };
+    }
+    case "konsep": {
+      const d = await draftConcepts({ title: p.title, scope: p.scope! }, u.id);
+      const r = insertConcepts(conn, p.id, u.id, d.directions);
+      if (!r.ok) return { ok: false, error: r.error };
+      return { ok: true, message: `${r.items} arah konsep masuk moodboard sebagai catatan.`, href: `${base}/moodboard` };
+    }
+    case "deck": {
+      const context = projectContext(conn, p.id);
+      if (!context) return { ok: false, error: "Proyek nggak ketemu." };
+      const d = await draftDeck(context, u.id);
+      const r = insertDeckDraft(conn, p.id, u.id, d);
+      if (!r.ok) return { ok: false, error: r.error };
+      return { ok: true, message: `Draf ${r.slides} slide jadi. Cek tiap slide sebelum ditayangkan.`, href: `${base}/presentasi/${r.id}` };
+    }
+  }
+}
+
+/**
+ * Jalankan satu kartu. Pemanggil sudah memastikan user boleh melihat percakapannya. Akses proyek
+ * dan isian diperiksa ulang di sini, karena bisa berubah sejak kartu dibuat.
+ */
+export async function runAction(conn: DB, u: Who, actionId: number): Promise<Done> {
+  const a = getAction(conn, actionId);
+  if (!a) return { ok: false, error: "Kartu nggak ketemu." };
+  const check = checkAction(conn, u, a.kind, a.project_id, a.input as Record<string, unknown>);
+  if (!check.ok) {
+    if (a.status === "menunggu" || a.status === "gagal") finishAction(conn, a.id, check);
+    return check;
+  }
+  if (!claimAction(conn, a.id, u.id)) return { ok: false, error: a.status === "selesai" ? "Draf ini udah dibuat." : "Kartu ini lagi jalan atau udah dibatalkan." };
+  let r: Done;
+  try {
+    r = await execute(conn, u, { ...a, input: check.input });
+  } catch (e) {
+    if (!(e instanceof AiError)) console.error("[asisten draf]", a.kind, e);
+    r = { ok: false, error: e instanceof AiError ? e.message : "AI-nya lagi error. Coba lagi sebentar." };
+  }
+  finishAction(conn, a.id, r);
+  return r;
+}

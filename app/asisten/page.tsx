@@ -11,7 +11,9 @@ import { AssistantChat } from "@/lib/ui/AssistantChat";
 import { Icon } from "@/lib/ui/Icon";
 import { PageHeader } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
-import { deleteChatAction, proposeMemoryAction } from "./actions";
+import { cancelActionAction, deleteChatAction, proposeMemoryAction, runActionAction } from "./actions";
+import { chatActions } from "@/lib/assistantActions";
+import type { Card } from "@/lib/ui/ActionCards";
 
 export const metadata = { title: "Asisten · Narta Dev" };
 
@@ -28,6 +30,15 @@ export default async function AssistantPage({ searchParams }: { searchParams: Se
   const ctx = chatContext(conn, user, scope);
   const messages = chat ? chatMessages(conn, user, chat.id) : [];
   const chats = listChats(conn, user);
+  // Kartu draf tampil di bawah jawaban Asisten untuk pertanyaan yang memicunya.
+  const cards: Record<number, Card[]> = {};
+  if (chat) {
+    for (const a of chatActions(conn, chat.id)) {
+      const at = messages.find((m) => m.role === "assistant" && m.id > a.message_id)?.id ?? a.message_id;
+      (cards[at] ??= []).push({ id: a.id, summary: a.summary, status: a.status, result: a.result, href: a.href, runBy: a.run_by_name });
+    }
+  }
+  const ask = one(sp.tanya)?.slice(0, 500);
 
   const ag = scopeOf(user);
   const projects = conn
@@ -102,6 +113,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Se
           <AssistantChat key={`${chat?.id ?? scopeKey}:${messages.length}`} chatId={chat?.id ?? null}
             projectId={chat ? null : scope.kind === "proyek" ? scope.projectId : null} brandId={chat ? null : scope.kind === "brand" ? scope.brandId : null}
             messages={messages} full={messages.length + 2 > MAX_CHAT_MESSAGES} maxChars={MAX_MESSAGE_CHARS} me={user.name}
+            initialText={chat ? undefined : ask} cards={cards} run={runActionAction} cancel={cancelActionAction}
             placeholder={scope.kind === "proyek" ? "Tanya soal proyek ini" : scope.kind === "brand" ? "Tanya soal brand ini" : "Tanya apa aja"} />
           {chat && brand && messages.length >= 2 && (
             <form action={proposeMemoryAction} className="bm-propose">

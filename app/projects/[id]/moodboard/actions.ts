@@ -3,9 +3,8 @@
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
-import { AiError, draftConcepts } from "@/lib/ai";
 import { db } from "@/lib/db";
-import { addBoardNote, deleteBoardNote, insertConcepts } from "@/lib/moodboard";
+import { addBoardNote, deleteBoardNote } from "@/lib/moodboard";
 import { intOrNull, str } from "@/lib/util";
 
 // Moodboard hanya untuk proyek WP Build; semua anggota divisi proyek (dan super admin) boleh mengubah.
@@ -34,19 +33,4 @@ export async function removeNote(fd: FormData) {
   const { p, path } = await gate(fd);
   const ok = deleteBoardNote(db(), p.id, intOrNull(fd, "id") ?? 0);
   back(path, ok ? "ok" : "err", ok ? "Catatan dihapus." : "Catatan nggak ketemu.");
-}
-
-export async function aiConcepts(fd: FormData) {
-  const { userId, p, path } = await gate(fd);
-  if (!p.scope || p.scope.length < 20) back(path, "err", "Isi scope proyek dulu, minimal 20 karakter.");
-  let draft;
-  try {
-    draft = await draftConcepts({ title: p.title, scope: p.scope }, userId);
-  } catch (e) {
-    if (!(e instanceof AiError)) console.error("[moodboard]", e);
-    back(path, "err", e instanceof AiError ? e.message : "AI-nya lagi error. Coba lagi sebentar.");
-  }
-  const r = insertConcepts(db(), p.id, userId, draft.directions);
-  if (!r.ok) back(path, "err", r.error);
-  back(path, "ok", `${r.items} arah konsep dari AI ditambahkan sebagai catatan. Ini bahan diskusi, bukan keputusan desain.`);
 }

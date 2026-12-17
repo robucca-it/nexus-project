@@ -5,6 +5,8 @@ import { requireUser } from "@/lib/auth";
 import { AiError, proposeBrandMemory } from "@/lib/ai";
 import { chatContext, chatTranscript, deleteChat, getChat, scopeHref } from "@/lib/assistant";
 import { proposalTargets, saveAiProposals } from "@/lib/brands";
+import { cancelAction, getAction } from "@/lib/assistantActions";
+import { runAction } from "@/lib/assistantRun";
 import { db } from "@/lib/db";
 import { intOrNull } from "@/lib/util";
 
@@ -56,4 +58,29 @@ export async function proposeMemoryAction(fd: FormData) {
   const msg = `${made} usulan masuk antrean persetujuan brand${saved.skipped.length ? `; ${saved.skipped.length} dilewati: ${saved.skipped.join("; ")}` : ""}.`;
   if (!made) back("err", msg);
   redirect(`/brands/${brand!.brandId}?tab=usulan&ok=${encodeURIComponent(msg)}`);
+}
+
+/** Kartu draf yang boleh disentuh user: percakapannya harus boleh dilihat. */
+async function actionGate(fd: FormData) {
+  const user = await requireUser();
+  const conn = db();
+  const id = intOrNull(fd, "action_id");
+  const a = id ? getAction(conn, id) : null;
+  const chat = a ? getChat(conn, user, a.chat_id) : null;
+  if (!a || !chat) redirect(`/asisten?err=${encodeURIComponent("Kartu nggak ketemu.")}`);
+  const back = (kind: "ok" | "err", msg: string): never => redirect(`/asisten?c=${chat.id}&${kind}=${encodeURIComponent(msg)}#a${a.id}`);
+  return { user, conn, a, back };
+}
+
+/** Jalankan kartu draf: AI membuat draf dan menyimpannya di proyek (lib/assistantRun.ts). */
+export async function runActionAction(fd: FormData) {
+  const { user, conn, a, back } = await actionGate(fd);
+  const r = await runAction(conn, user, a.id);
+  back(r.ok ? "ok" : "err", r.ok ? r.message : r.error);
+}
+
+export async function cancelActionAction(fd: FormData) {
+  const { conn, a, back } = await actionGate(fd);
+  const done = cancelAction(conn, a.id);
+  back(done ? "ok" : "err", done ? "Kartu dibatalkan." : "Kartu ini nggak bisa dibatalkan.");
 }

@@ -99,9 +99,9 @@ button:hover { background: var(--accent-h); }
 button:active { transform: scale(.97); }
 button.ghost { background: var(--fill); color: var(--link); }
 button.ghost:hover { background: var(--fill-h); }
-button.ai { color: var(--ink); border: 1.5px solid transparent;
+button.ai, a.btn.ai { color: var(--ink); border: 1.5px solid transparent;
   background: linear-gradient(var(--panel), var(--panel)) padding-box, linear-gradient(110deg, #0a84ff, #bf5af2 50%, #ff375f) border-box; }
-button.ai:hover { background: linear-gradient(var(--well), var(--well)) padding-box, linear-gradient(110deg, #0a84ff, #bf5af2 50%, #ff375f) border-box; }
+button.ai:hover, a.btn.ai:hover { background: linear-gradient(var(--well), var(--well)) padding-box, linear-gradient(110deg, #0a84ff, #bf5af2 50%, #ff375f) border-box; }
 button.danger { background: var(--fill); color: var(--warn); }
 button.danger:hover { background: var(--fill-h); }
 button.small { min-height: 34px; padding: 0 14px; font-size: 14px; }
@@ -749,3 +749,15 @@ main:has(> .team) { display: flex; flex-direction: column; height: 100vh; height
   main { padding-bottom: calc(126px + var(--gap) + env(safe-area-inset-bottom)); }
 }
 @media print { .fab { display: none; } }
+.act-cards { display: grid; gap: 8px; margin-top: 6px; }
+.act-card { display: grid; gap: 6px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); scroll-margin-top: 80px; }
+.act-card p { margin: 0; font-size: 13px; white-space: pre-wrap; }
+.act-h { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.act-h svg { width: 16px; height: 16px; flex: none; color: #5856d6; }
+.act-h b { font-weight: 600; font-size: 14px; min-width: 0; flex: 1; }
+.act-st { font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 99px; background: var(--fill); color: var(--muted); white-space: nowrap; }
+.act-st.selesai { color: light-dark(#1d7a35, #30d158); }
+.act-st.gagal { color: light-dark(#d70015, #ff453a); }
+.act-err { color: light-dark(#d70015, #ff453a); }
+.act-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.act-card > .btn { justify-self: start; }

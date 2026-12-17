@@ -61,10 +61,11 @@ export async function POST(req: Request) {
       void (async () => {
         try {
           const today = todayWIB();
+          const chat = { kind: ctx.kind, chatId: turn.chatId, messageId: turn.messageId, projectId: turn.scope.kind === "proyek" ? turn.scope.projectId : null };
           const tools = {
             defs: TOOLS,
             maxRounds: MAX_TOOL_ROUNDS,
-            run: (name: string, input: unknown) => runTool(conn, user, ctx.kind, name, input, today),
+            run: (name: string, input: unknown) => runTool(conn, user, chat, name, input, today),
             onTool: (name: string) => send({ t: "tool", v: TOOL_LABELS[name] ?? "Lagi cek data" }),
           };
           const r = await streamChat("assistant_chat", user.id, ctx.context, turn.turns, (v) => send({ t: "d", v }), ctx.brand?.text ?? null, ctx.kind, tools);

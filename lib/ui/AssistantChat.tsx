@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "./Icon";
+import { ActionCards, type Card } from "./ActionCards";
 
 export type ChatLine = { id: number; role: "user" | "assistant"; author: string | null; body: string; at: string };
 
@@ -16,6 +17,12 @@ type Props = {
   maxChars: number;
   me: string;
   placeholder: string;
+  /** Isi awal kolom tulis (mis. dari tautan "Minta Asisten" di halaman). */
+  initialText?: string;
+  /** Kartu draf, dikelompokkan per id pesan tempat kartu ditampilkan di bawahnya. */
+  cards?: Record<number, Card[]>;
+  run?: (fd: FormData) => Promise<void>;
+  cancel?: (fd: FormData) => Promise<void>;
 };
 
 /** Baca aliran Server-Sent Events dari respons fetch dan panggil onEvent untuk tiap data JSON. */
@@ -38,9 +45,9 @@ async function readEvents(res: Response, onEvent: (ev: { t: string; v?: string; 
 
 // Percakapan dengan Asisten. Pesan yang sudah tersimpan datang dari server (props);
 // komponen ini hanya memegang giliran yang sedang berjalan, lalu meminta server memuat ulang.
-export function AssistantChat({ chatId, projectId, brandId, messages, full, maxChars, me, placeholder }: Props) {
+export function AssistantChat({ chatId, projectId, brandId, messages, full, maxChars, me, placeholder, initialText, cards, run, cancel }: Props) {
   const router = useRouter();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialText ?? "");
   const [pending, setPending] = useState<{ question: string; answer: string; status: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -102,6 +109,7 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
           <div key={m.id} className={`msg ${m.role}`}>
             <span className="who">{m.role === "assistant" ? "Asisten" : m.author ?? "Akun terhapus"}<span className="num"> · {m.at.slice(11)}</span></span>
             <div className="body">{m.body}</div>
+            {cards?.[m.id] && run && cancel && <ActionCards cards={cards[m.id]} run={run} cancel={cancel} />}
           </div>
         ))}
         {pending && (

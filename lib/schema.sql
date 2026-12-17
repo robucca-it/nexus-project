@@ -221,6 +221,29 @@ CREATE TABLE IF NOT EXISTS assistant_messages (
 );
 CREATE INDEX IF NOT EXISTS assistant_messages_chat_idx ON assistant_messages(chat_id);
 
+-- Draf yang disiapkan Asisten lewat chat (lib/assistantActions.ts). AI hanya menyiapkan kartu;
+-- draf baru dibuat setelah orang menekan "Jalankan". Kartu menempel pada pesan pengguna yang
+-- memicunya, jadi ikut terhapus bila giliran itu dibatalkan.
+CREATE TABLE IF NOT EXISTS assistant_actions (
+  id INTEGER PRIMARY KEY,
+  chat_id INTEGER NOT NULL REFERENCES assistant_chats(id) ON DELETE CASCADE,
+  message_id INTEGER NOT NULL REFERENCES assistant_messages(id) ON DELETE CASCADE,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  input TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'menunggu' CHECK (status IN ('menunggu','jalan','selesai','gagal','batal')),
+  result TEXT,
+  href TEXT,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  run_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  started_at TEXT,
+  done_at TEXT
+);
+CREATE INDEX IF NOT EXISTS assistant_actions_chat_idx ON assistant_actions(chat_id);
+CREATE INDEX IF NOT EXISTS assistant_actions_project_idx ON assistant_actions(project_id);
+
 -- Anggaran proyek WP Build: RAB (rencana anggaran biaya) dan daftar pembelian.
 -- Uang disimpan sebagai Rupiah bulat, volume sebagai bilangan bulat seperseribu (qty_milli),
 -- supaya tidak ada pecahan biner. Semua angka diisi manusia; jumlah dan total selalu dihitung
