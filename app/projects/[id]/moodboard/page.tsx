@@ -43,7 +43,7 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
             hint="JPG, PNG, WebP, atau GIF." />
           : <p className="muted">{isSuperAdmin(user)
             ? "Storage belum aktif (lihat README)."
-            : "Storage lagi off. Hubungi admin ya."}</p>}
+            : "Storage lagi off. Kabari admin."}</p>}
         {images.length === 0 ? (storageOn && <Empty title="Belum ada gambar" />) : (
           <ul className="mb-grid">
             {images.map((f) => (

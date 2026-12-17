@@ -46,7 +46,7 @@ function assigneeFor(projectId: number, fd: FormData): number | null {
 function aiMessage(e: unknown): string {
   if (e instanceof AiError) return e.message;
   console.error(e);
-  return "AI lagi error. Coba lagi ya.";
+  return "AI-nya lagi error. Coba lagi sebentar.";
 }
 
 // ---------- Auth ----------
@@ -76,7 +76,7 @@ export async function login(fd: FormData) {
   const emailKey = `e:${email}`;
   const ipKey = ip ? `i:${ip}` : null;
   if (byEmail.blocked(emailKey) || (ipKey && byIp.blocked(ipKey)))
-    fail("/login", "Kebanyakan salah. Coba lagi 15 menit lagi ya.");
+    fail("/login", "Terlalu banyak percobaan gagal. Coba lagi 15 menit lagi.");
   const row = db().prepare("SELECT id, password_hash FROM users WHERE email = ?").get(email) as
     | { id: number; password_hash: string }
     | undefined;
@@ -151,7 +151,7 @@ export async function convertLead(fd: FormData) {
   if (!lead || !canAccess(user, lead.agency as string | null, true)) fail("/leads", "Lead nggak ketemu.");
   const back = `/leads/${id}`;
   if (lead.project_id) redirect(`/projects/${lead.project_id}`);
-  if (!isKey(AGENCIES, lead.agency)) fail(back, "Pilih agency (NRT/WPB) dulu ya.");
+  if (!isKey(AGENCIES, lead.agency)) fail(back, "Pilih agency-nya dulu (NRT/WPB).");
   if (!canAccess(user, lead.agency)) fail(back, "Lead ini punya divisi lain.");
   if (!isKey(PROJECT_KINDS, kind)) fail(back, "Pilih jenis proyek.");
   const agency = lead.agency;
@@ -292,7 +292,7 @@ export async function aiPlanTasks(fd: FormData) {
     | { id: number; agency: string; kind: string; title: string; scope: string | null; start_date: string | null; due_date: string | null }
     | undefined;
   if (!p || !canAccess(user, p.agency)) fail("/projects", "Proyek nggak ketemu.");
-  if (!p.scope || p.scope.length < 20) fail(back, "Isi scope proyek dulu (min. 20 karakter) ya.");
+  if (!p.scope || p.scope.length < 20) fail(back, "Isi scope proyek dulu, minimal 20 karakter.");
   let plan;
   try {
     plan = await planTasks(
@@ -307,7 +307,7 @@ export async function aiPlanTasks(fd: FormData) {
   db().transaction(() => {
     for (const t of plan.tasks.slice(0, 30)) ins.run(p.id, t.title.slice(0, 300), addDays(start, Math.max(0, t.offset_days)));
   })();
-  redirect(`${back}?ok=${encodeURIComponent(`${plan.tasks.length} draf tugas dari AI masuk. Cek dulu ya.`)}`);
+  redirect(`${back}?ok=${encodeURIComponent(`${plan.tasks.length} draf tugas dari AI udah masuk. Hapus yang nggak cocok.`)}`);
 }
 
 // ---------- Konten (Studio Narta) ----------
@@ -346,7 +346,7 @@ export async function aiPlanStrategy(fd: FormData) {
   const id = intOrNull(fd, "project_id");
   const back = kontenPath(id);
   const brief = str(fd, "brief", 8000);
-  if (!brief || brief.length < 30) fail(back, "Isi brief klien dulu (min. 30 karakter) ya.");
+  if (!brief || brief.length < 30) fail(back, "Isi brief klien dulu, minimal 30 karakter.");
   const p = nrtProject(user, id, back);
   const past = db()
     .prepare("SELECT idea FROM content_items WHERE project_id=? ORDER BY publish_date DESC LIMIT 40")
@@ -367,7 +367,7 @@ export async function aiPlanStrategy(fd: FormData) {
          ai_generated=1, updated_at=excluded.updated_at`,
     )
     .run(p.id, brief, s.audience, s.tone, JSON.stringify(cleanPillars(s.pillars)), toLines(s.guardrails), toLines(s.open_questions));
-  redirect(`${back}?ok=${encodeURIComponent("Draf strategi dari AI tersimpan. Cek dulu ya.")}`);
+  redirect(`${back}?ok=${encodeURIComponent("Draf strategi dari AI udah tersimpan. Cek pilar dan porsinya dulu.")}`);
 }
 
 export async function saveStrategy(fd: FormData) {
@@ -420,7 +420,7 @@ export async function aiPlanContent(fd: FormData) {
     for (const it of plan.items.slice(0, count))
       ins.run(p.id, dateInMonth(month, it.day), it.platform, it.pillar.slice(0, 60), it.idea.slice(0, 500), it.caption.slice(0, 5000));
   })();
-  redirect(`${back}&ok=${encodeURIComponent("Draf kalender jadi.")}`);
+  redirect(`${back}&ok=${encodeURIComponent("Draf kalender udah jadi.")}`);
 }
 
 export async function aiContentPackage(fd: FormData) {
@@ -461,7 +461,7 @@ export async function aiContentPackage(fd: FormData) {
       alts[0] ?? null,
       c.id,
     );
-  redirect(`${back}&open=${c.id}&ok=${encodeURIComponent("Paket konten dari AI masuk. Cek dulu ya.")}#c${c.id}`);
+  redirect(`${back}&open=${c.id}&ok=${encodeURIComponent("Paket konten dari AI udah masuk. Pilih caption-nya dulu.")}#c${c.id}`);
 }
 
 export async function updateContent(fd: FormData) {
@@ -611,7 +611,7 @@ export async function aiDraftReport(fd: FormData) {
   conn
     .prepare("INSERT INTO reports (project_id, period, body) VALUES (?, ?, ?) ON CONFLICT(project_id, period) DO UPDATE SET body=excluded.body, created_at=datetime('now')")
     .run(p.id, period, r.body);
-  redirect(`${back}?ok=${encodeURIComponent("Draf laporan jadi. Cek dulu ya.")}#laporan`);
+  redirect(`${back}?ok=${encodeURIComponent("Draf laporan udah jadi. Baca ulang sebelum dikirim.")}#laporan`);
 }
 
 export async function saveReport(fd: FormData) {

@@ -68,7 +68,7 @@ export default async function TourPage({ params, searchParams }: { params: Promi
             hint={`Foto 360 rasio 2:1, maks ${fmtBytes(MAX_PANO_BYTES)}. Satu file per ruang.`} />
           : <p className="muted">{isSuperAdmin(user)
             ? "Storage belum aktif (lihat README)."
-            : "Storage lagi off. Hubungi admin ya."}</p>}
+            : "Storage lagi off. Kabari admin."}</p>}
         {scenes.length === 0 ? (storageOn && <Empty title="Belum ada panorama" />) : (
           <ul className="att-list pano-list">
             {scenes.map((s, i) => (

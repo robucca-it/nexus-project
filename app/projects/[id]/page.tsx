@@ -173,7 +173,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           ? <FileUpload projectId={p.id} maxBytes={MAX_FILE_BYTES} latestId={files.rows[0]?.id ?? 0} />
           : <p className="muted">{isSuperAdmin(user)
             ? "Storage belum aktif. Isi S3_* di server (lihat README)."
-            : "Storage lagi off. Hubungi admin ya."}</p>}
+            : "Storage lagi off. Kabari admin."}</p>}
         {files.count === 0 ? (storageOn && <Empty title="Belum ada file" />) : (
           <table className="rt">
             <thead><tr><th>Berkas</th><th>Ukuran</th><th>Upload oleh</th><th>Tanggal</th><th><span className="sr">Hapus</span></th></tr></thead>

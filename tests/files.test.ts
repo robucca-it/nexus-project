@@ -184,7 +184,7 @@ test("konfirmasi unggahan: objek harus ada dan ukurannya cocok", async () => {
   };
 
   const a = await up("a.png", 100);
-  assert.deepEqual(await finishUpload(db, store, a), { ok: false, error: "Upload belum sampai. Coba upload lagi ya." });
+  assert.deepEqual(await finishUpload(db, store, a), { ok: false, error: "File-nya belum sampai di storage. Upload ulang, ya." });
   assert.equal(statusOf(db, a), "pending");
 
   state.down = true;

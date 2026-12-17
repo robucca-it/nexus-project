@@ -51,12 +51,12 @@ export function LeadAiForm({ accept, maxFiles, maxFileBytes, maxTotalBytes }: Pr
       const res = await fetch("/leads/ekstrak", { method: "POST", body: fd });
       const out = (await res.json().catch(() => null)) as { id?: number; error?: string } | null;
       if (res.ok && out?.id) {
-        router.push(`/leads/${out.id}?ok=${encodeURIComponent("Lead dibuat AI. Cek dulu ya sebelum dipakai.")}`);
+        router.push(`/leads/${out.id}?ok=${encodeURIComponent("Lead diisi AI. Cek dulu sebelum dipakai.")}`);
         return; // tombol tetap terkunci sampai halaman berpindah
       }
-      failed = out?.error ?? "Gagal bikin lead. Coba lagi ya.";
+      failed = out?.error ?? "Lead-nya gagal dibuat. Coba lagi.";
     } catch {
-      failed = navigator.onLine ? "Server lagi nggak bisa dihubungi. Coba lagi ya." : "Kamu lagi offline.";
+      failed = navigator.onLine ? "Server lagi nggak bisa dihubungi. Coba lagi sebentar." : "Kamu lagi offline.";
     }
     setError(failed);
     setPending(false);

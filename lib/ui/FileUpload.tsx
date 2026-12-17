@@ -10,7 +10,7 @@ import { Icon } from "./Icon";
 type State = "antre" | "unggah" | "periksa" | "selesai" | "gagal";
 type Item = { key: number; name: string; size: number; pct: number; state: State; error?: string };
 
-const LABEL: Record<State, string> = { antre: "Antre", unggah: "Uploading…", periksa: "Ngecek…", selesai: "Selesai", gagal: "Gagal" };
+const LABEL: Record<State, string> = { antre: "Antre", unggah: "Lagi upload…", periksa: "Lagi dicek…", selesai: "Selesai", gagal: "Gagal" };
 
 /** Kegagalan yang pesannya layak ditampilkan apa adanya; galat lain dianggap gangguan koneksi ke server. */
 class UploadError extends Error {}

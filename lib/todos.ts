@@ -14,7 +14,7 @@ export function addTodo(conn: DB, userId: number, title: string | null, due: str
   if (!t) return { ok: false, error: "Tulis to-do-nya dulu." };
   if (due !== null && !isIsoDate(due)) return { ok: false, error: "Tanggalnya nggak valid." };
   const open = conn.prepare("SELECT COUNT(*) FROM todos WHERE user_id=? AND done_at IS NULL").pluck().get(userId) as number;
-  if (open >= MAX_OPEN) return { ok: false, error: `To-do udah ${MAX_OPEN}. Beresin atau hapus sebagian dulu ya.` };
+  if (open >= MAX_OPEN) return { ok: false, error: `To-do kamu udah ${MAX_OPEN}. Beresin atau hapus sebagian dulu.` };
   conn.prepare("INSERT INTO todos (user_id, title, due_date) VALUES (?, ?, ?)").run(userId, t, due);
   return { ok: true };
 }

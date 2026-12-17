@@ -22,7 +22,7 @@ export function saveAvatar(conn: DB, userId: number, data: Uint8Array, now = Dat
   if (data.length === 0) return { ok: false, error: "Pilih gambar dulu." };
   if (data.length > MAX_AVATAR_BYTES) return { ok: false, error: "Gambarnya kebesaran (maks 512 KB)." };
   const mime = sniffImage(data);
-  if (!mime) return { ok: false, error: "Format nggak didukung. Pakai PNG, JPG, atau WebP ya." };
+  if (!mime) return { ok: false, error: "Format ini nggak didukung. Pakai PNG, JPG, atau WebP." };
   const tx = conn.transaction(() => {
     const u = conn.prepare("UPDATE users SET avatar=? WHERE id=?").run(now.toString(36), userId);
     if (u.changes === 0) return false;

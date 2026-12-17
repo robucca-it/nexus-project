@@ -20,9 +20,9 @@ const busy = new Set<number>();
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const user = await currentUser();
-  if (!user) return fail(401, "Sesi habis. Refresh lalu login lagi ya.");
+  if (!user) return fail(401, "Sesi kamu udah habis. Refresh, lalu login lagi.");
   // Cookie sesi SameSite=Lax sudah tidak ikut pada POST lintas situs; ini pagar kedua.
-  if ((req.headers.get("sec-fetch-site") ?? "same-origin") !== "same-origin") return fail(403, "Request ditolak.");
+  if ((req.headers.get("sec-fetch-site") ?? "same-origin") !== "same-origin") return fail(403, "Permintaan ditolak.");
   const projectId = Number((await ctx.params).id);
   const conn = db();
   if (!Number.isSafeInteger(projectId) || !canTouch(conn, user, "project", projectId)) return fail(404, "Proyek nggak ketemu.");
@@ -33,7 +33,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   // Pengetahuan resmi brand proyek ini (bila ada). Akses brand diperiksa ulang di brandContext.
   const brandId = (conn.prepare("SELECT brand_id FROM projects WHERE id=?").get(projectId) as { brand_id: number | null }).brand_id;
   const brand = brandId ? brandContext(conn, user, brandId) : null;
-  if (input.data.chatId !== null && busy.has(input.data.chatId)) return fail(409, "Asisten masih jawab. Tunggu bentar ya.");
+  if (input.data.chatId !== null && busy.has(input.data.chatId)) return fail(409, "Asisten masih menjawab. Tunggu sampai selesai.");
   const turn = startTurn(conn, { projectId, chatId: input.data.chatId, userId: user.id, text: input.data.text });
   if (!turn.ok) return fail(400, turn.error);
   busy.add(turn.chatId);
@@ -58,7 +58,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         } catch (e) {
           undoTurn(conn, turn);
           if (!(e instanceof AiError)) console.error("[asisten]", e);
-          send({ t: "err", v: e instanceof AiError ? e.message : "Asisten gagal jawab. Coba lagi ya." });
+          send({ t: "err", v: e instanceof AiError ? e.message : "Asisten gagal jawab. Coba tanya lagi." });
         } finally {
           busy.delete(turn.chatId);
           try {

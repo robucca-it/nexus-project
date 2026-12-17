@@ -9,13 +9,13 @@ const fail = (status: number, error: string) => Response.json({ error }, { statu
 
 export async function GET(req: Request) {
   const user = await currentUser();
-  if (!user) return fail(401, "Sesi habis. Refresh lalu login lagi ya.");
+  if (!user) return fail(401, "Sesi kamu udah habis. Refresh, lalu login lagi.");
   const url = new URL(req.url);
   const conn = db();
   const room = openRoom(conn, user, url.searchParams.get("r"));
   if (!room) return fail(404, "Chat nggak ketemu.");
   const after = Number(url.searchParams.get("after"));
-  if (!Number.isSafeInteger(after) || after < 0) return fail(400, "Request nggak valid.");
+  if (!Number.isSafeInteger(after) || after < 0) return fail(400, "Permintaannya nggak valid.");
   const messages = roomMessages(conn, user.id, room, after);
   if (messages.length) markRead(conn, user.id, room.key, messages[messages.length - 1].id);
   return Response.json({ messages }, { headers: { "Cache-Control": "no-store" } });
@@ -25,9 +25,9 @@ const Input = z.object({ r: z.string().max(20), text: z.string().max(20_000) });
 
 export async function POST(req: Request) {
   const user = await currentUser();
-  if (!user) return fail(401, "Sesi habis. Refresh lalu login lagi ya.");
+  if (!user) return fail(401, "Sesi kamu udah habis. Refresh, lalu login lagi.");
   // Cookie sesi SameSite=Lax sudah tidak ikut pada POST lintas situs; ini pagar kedua.
-  if ((req.headers.get("sec-fetch-site") ?? "same-origin") !== "same-origin") return fail(403, "Request ditolak.");
+  if ((req.headers.get("sec-fetch-site") ?? "same-origin") !== "same-origin") return fail(403, "Permintaan ditolak.");
   const input = Input.safeParse(await req.json().catch(() => null));
   if (!input.success) return fail(400, "Pesan nggak valid.");
   const conn = db();

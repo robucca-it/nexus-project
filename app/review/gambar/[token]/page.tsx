@@ -20,8 +20,8 @@ export default async function DrawingReviewPage({ params, searchParams }: { para
     return (
       <div className="review">
         <div className="panel">
-          <h1>Link sudah nggak aktif</h1>
-          <p>Minta link baru ke tim WP Build ya.</p>
+          <h1>Link-nya udah nggak aktif</h1>
+          <p>Minta link baru ke tim WP Build, ya.</p>
         </div>
       </div>
     );

@@ -12,7 +12,7 @@ async function prepare(file: File): Promise<Blob> {
   try {
     bmp = await createImageBitmap(file);
   } catch {
-    throw new Error("Gambarnya nggak kebaca. Pakai PNG, JPG, atau WebP ya.");
+    throw new Error("Gambarnya nggak kebaca. Pakai PNG, JPG, atau WebP.");
   }
   const k = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
   const w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));

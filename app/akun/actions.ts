@@ -28,7 +28,7 @@ export async function changeOwnPassword(fd: FormData) {
 export async function uploadAvatar(fd: FormData) {
   const user = await requireUser();
   const f = fd.get("photo");
-  if (!(f instanceof File)) redirect(back("err", "Pilih gambar dulu ya."));
+  if (!(f instanceof File)) redirect(back("err", "Pilih gambarnya dulu."));
   const r = saveAvatar(db(), user.id, new Uint8Array(await f.arrayBuffer()));
   if (!r.ok) redirect(back("err", r.error));
   revalidatePath("/", "layout");

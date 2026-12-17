@@ -149,7 +149,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
           </div>
           <Submit className="ai" pendingText="AI lagi bikin…"><Icon name="sparkle" />Bikin kalender{pillars.length ? " sesuai pilar" : ""}</Submit>
         </form>
-        {!pillars.length && <p className="muted">Belum ada pilar. Mending bikin strategi dulu.</p>}
+        {!pillars.length && <p className="muted">Belum ada pilar. Bikin strategi dulu biar kalendernya nyambung.</p>}
 
         <div style={{ marginTop: 16 }}>
           {items.map((c) => {

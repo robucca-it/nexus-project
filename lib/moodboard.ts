@@ -78,7 +78,7 @@ export function insertConcepts(conn: DB, projectId: number, userId: number, dire
       ins.run(projectId, `Arah konsep: ${name}`, body, userId);
       n++;
     }
-    if (n === 0) return { ok: false as const, error: "Hasil AI nggak kepakai. Coba lagi atau lengkapi scope." };
+    if (n === 0) return { ok: false as const, error: "Hasil AI-nya belum bisa dipakai. Coba lagi, atau lengkapi scope-nya." };
     return { ok: true as const, items: n };
   })();
 }

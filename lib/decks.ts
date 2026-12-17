@@ -91,13 +91,13 @@ export function saveSlide(
 ): Result {
   const title = line(input.title, MAX_SLIDE_TITLE);
   const body = block(input.body);
-  if (body.length > MAX_SLIDE_BODY) return { ok: false, error: `Isi slide kepanjangan (${body.length}/${MAX_SLIDE_BODY} karakter). Pecah jadi dua ya.` };
-  if (body.split("\n").length > MAX_SLIDE_LINES) return { ok: false, error: `Maks ${MAX_SLIDE_LINES} baris per slide. Pecah jadi dua ya.` };
+  if (body.length > MAX_SLIDE_BODY) return { ok: false, error: `Isi slide kepanjangan (${body.length}/${MAX_SLIDE_BODY} karakter). Pecah jadi dua slide.` };
+  if (body.split("\n").length > MAX_SLIDE_LINES) return { ok: false, error: `Maks ${MAX_SLIDE_LINES} baris per slide. Pecah jadi dua slide.` };
   return conn.transaction(() => {
     if (!owns(conn, projectId, deckId)) return NOT_FOUND;
     if (input.fileId !== null) {
       const f = conn.prepare("SELECT mime FROM files WHERE id=? AND project_id=? AND status='ready'").get(input.fileId, projectId) as { mime: string } | undefined;
-      if (!f || !IMAGE_MIME.test(f.mime)) return { ok: false as const, error: "Gambarnya nggak ada di proyek ini. Pilih ulang ya." };
+      if (!f || !IMAGE_MIME.test(f.mime)) return { ok: false as const, error: "Gambarnya nggak ada di proyek ini. Pilih ulang." };
     }
     const done = conn.prepare("UPDATE deck_slides SET title=?, body=?, file_id=? WHERE id=? AND deck_id=?").run(title, body, input.fileId, slideId, deckId).changes === 1;
     if (!done) return { ok: false as const, error: "Slide nggak ketemu, mungkin udah dihapus." };
@@ -148,7 +148,7 @@ export function insertDeckDraft(conn: DB, projectId: number, userId: number, dra
       return { title: line(s.title, MAX_SLIDE_TITLE), body: points.map((p) => `- ${p}`).join("\n") };
     })
     .filter((s) => s.title);
-  if (slides.length === 0) return { ok: false, error: "Hasil AI nggak kepakai. Coba lagi atau lengkapi scope." };
+  if (slides.length === 0) return { ok: false, error: "Hasil AI-nya belum bisa dipakai. Coba lagi, atau lengkapi scope-nya." };
   return conn.transaction(() => {
     const count = conn.prepare("SELECT COUNT(*) FROM decks WHERE project_id=?").pluck().get(projectId) as number;
     if (count >= MAX_DECKS) return { ok: false as const, error: `Udah ada ${MAX_DECKS} presentasi. Hapus yang nggak dipakai dulu.` };

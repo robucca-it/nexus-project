@@ -97,11 +97,11 @@ test("media: pagu bulanan, batas per permintaan, dan batas job aktif", async () 
   assert.ok(setMediaBudget(db, "1", user).ok);
 
   s.price = MAX_JOB_USD + 0.01;
-  assert.match(err(await ask()), /per request/);
+  assert.match(err(await ask()), /per permintaan/);
   s.price = 0.4;
   assert.ok((await ask()).ok);
   assert.ok((await ask()).ok);
-  assert.match(err(await ask()), /lewat sisa pagu/, "0,80 + 0,40 > 1,00");
+  assert.match(err(await ask()), /melebihi sisa pagu/, "0,80 + 0,40 > 1,00");
   assert.equal(db.prepare("SELECT COUNT(*) FROM media_jobs").pluck().get(), 2, "permintaan yang ditolak tidak membuat job");
   assert.deepEqual([mediaUsage(db).spentUsd, mediaUsage(db).images, mediaUsage(db).over], [0.8, 2, false]);
 
@@ -121,7 +121,7 @@ test("media: pagu bulanan, batas per permintaan, dan batas job aktif", async () 
   s.price = 0.01;
   db.prepare("DELETE FROM media_jobs").run();
   for (let i = 0; i < MAX_ACTIVE_PER_USER; i++) assert.ok((await ask()).ok);
-  assert.match(err(await ask()), /masih punya 3 request/);
+  assert.match(err(await ask()), /masih punya 3 permintaan/);
   assert.ok((await ask(other)).ok, "batas aktif berlaku per orang");
 });
 

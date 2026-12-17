@@ -54,7 +54,7 @@ export function ModelViewer({ src, name, bytes, auto }: { src: string; name: str
       </div>
       {phase.at === "ready" && (
         <div className="m3d-bar">
-          <span className="muted">Seret buat muter, scroll buat zoom.</span>
+          <span className="muted">Seret untuk memutar, scroll untuk zoom.</span>
           <button type="button" className="small ghost" onClick={() => handle.current?.reset()}>Reset</button>
         </div>
       )}

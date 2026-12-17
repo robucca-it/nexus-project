@@ -29,8 +29,8 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
     return (
       <div className="review">
         <div className="panel">
-          <h1>Link sudah nggak aktif</h1>
-          <p>Minta link baru ke tim Studio Narta ya.</p>
+          <h1>Link-nya udah nggak aktif</h1>
+          <p>Minta link baru ke tim Studio Narta, ya.</p>
         </div>
       </div>
     );

@@ -31,7 +31,7 @@ function back(path: string, kind: "ok" | "err", msg: string, opt: { tab?: "pembe
 function aiMessage(e: unknown): string {
   if (e instanceof AiError) return e.message;
   console.error("[anggaran]", e);
-  return "AI lagi error. Coba lagi ya.";
+  return "AI-nya lagi error. Coba lagi sebentar.";
 }
 
 const rowFrom = (fd: FormData, key: string | number): RabRowInput => ({
@@ -84,7 +84,7 @@ export async function removeSection(fd: FormData) {
 }
 
 const scopeOf = (p: Proj, path: string, tab?: "pembelian"): string => {
-  if (!p.scope || p.scope.length < 20) back(path, "err", "Isi scope proyek dulu (min. 20 karakter) ya.", { tab });
+  if (!p.scope || p.scope.length < 20) back(path, "err", "Isi scope proyek dulu, minimal 20 karakter.", { tab });
   return p.scope;
 };
 

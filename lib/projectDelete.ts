@@ -80,7 +80,7 @@ export async function deleteProject(conn: DB, store: ObjectStore | null, project
   return conn.transaction((): DeleteResult => {
     // Unggahan baru yang masuk selama berkas dibersihkan: jangan tinggalkan objeknya tanpa catatan.
     if ((conn.prepare("SELECT COUNT(*) FROM files WHERE project_id=?").pluck().get(projectId) as number) > 0)
-      return { ok: false, error: "Ada file baru masuk pas lagi dihapus. Tekan hapus sekali lagi ya." };
+      return { ok: false, error: "Ada file baru masuk waktu proyek lagi dihapus. Tekan hapus sekali lagi." };
     if (activeJobs() > 0) return busy(activeJobs());
     conn
       .prepare(

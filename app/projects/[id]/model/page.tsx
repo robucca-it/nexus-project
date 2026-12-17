@@ -76,7 +76,7 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
             hint="File .glb. Dari SketchUp, ekspor ke GLB dulu." />
           : <p className="muted">{isSuperAdmin(user)
             ? "Storage belum aktif (lihat README)."
-            : "Storage lagi off. Hubungi admin ya."}</p>}
+            : "Storage lagi off. Kabari admin."}</p>}
         {models.length === 0 ? (store && <Empty title="Belum ada model" />) : (
           <ul className="att-list">
             {models.map((m) => (

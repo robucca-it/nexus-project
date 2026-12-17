@@ -46,7 +46,7 @@ export default async function GeneratePage({ params, searchParams }: { params: P
           <Empty title="Generate belum aktif">
             {isSuperAdmin(user)
               ? <>{store === null ? "Storage (S3_*) belum aktif. " : ""}{provider === null ? "FAL_KEY belum dipasang." : ""}</>
-              : "Hubungi super admin ya."}
+              : "Kabari super admin untuk mengaktifkannya."}
           </Empty>
         </div>
       ) : (

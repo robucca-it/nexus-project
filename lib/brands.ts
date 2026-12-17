@@ -224,7 +224,7 @@ function cleanRevision(i: RevisionInput): CleanRevision | string {
   if (!title) return "Judul belum diisi.";
   if (title.length > MAX_TITLE) return `Judul maks ${MAX_TITLE} karakter.`;
   if (!body) return "Isinya belum diisi.";
-  if (body.length > MAX_BODY) return `Isi maks ${MAX_BODY.toLocaleString("id-ID")} karakter. Pecah jadi beberapa kartu ya.`;
+  if (body.length > MAX_BODY) return `Isi maks ${MAX_BODY.toLocaleString("id-ID")} karakter. Pecah jadi beberapa kartu.`;
   if (!has(SOURCE_KINDS, i.sourceKind)) return "Pilih sumbernya dulu.";
   return {
     title,
@@ -289,7 +289,7 @@ export function proposeRevision(conn: DB, u: Actor, entryId: number, baseRevisio
     if (!e) return { ok: false, error: "Kartu nggak ketemu." };
     if (e.brand_archived) return { ok: false, error: "Brand ini udah diarsip." };
     if (e.archived_at) return { ok: false, error: "Kartu ini diarsip. Aktifkan dulu sebelum edit." };
-    if (baseRevisionId !== e.head_revision_id) return { ok: false, error: "Kartu ini barusan diubah orang lain. Refresh dulu ya." };
+    if (baseRevisionId !== e.head_revision_id) return { ok: false, error: "Kartu ini barusan diubah orang lain. Refresh dulu." };
     conn.prepare("UPDATE brand_revisions SET decision='diganti', decided_by=?, decided_at=datetime('now') WHERE entry_id=? AND decision IS NULL").run(u.id, entryId);
     const id = insertRevision(conn, u, entryId, e.brand_id, baseRevisionId, r);
     conn.prepare("UPDATE brand_entries SET head_revision_id=? WHERE id=?").run(id, entryId);

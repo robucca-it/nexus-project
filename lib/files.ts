@@ -70,14 +70,14 @@ export async function beginUpload(
     if (mime !== "application/pdf" && previewKind(mime) !== "image") return { ok: false, error: "Harus PDF, JPG, PNG, atau WebP." };
   }
   // Halaman Model 3D hanya bisa menampilkan GLB; isi berkasnya diperiksa saat ringkasan dibuat.
-  if (p.model && (contentId !== null || board || drawingId !== null || !/\.glb$/i.test(name))) return { ok: false, error: "Model 3D harus file .glb. Dari SketchUp, ekspor ke GLB dulu ya." };
+  if (p.model && (contentId !== null || board || drawingId !== null || !/\.glb$/i.test(name))) return { ok: false, error: "Model 3D harus file .glb. Dari SketchUp, ekspor ke GLB dulu." };
   // Panorama tur 360: gambar yang bisa dijadikan tekstur di browser, dengan batas ukuran sendiri.
   const pano = p.pano === true;
   if (pano) {
     if (contentId !== null || board || drawingId !== null || p.model || !/^image\/(jpeg|png|webp)$/.test(mime)) return { ok: false, error: "Panorama harus JPG, PNG, atau WebP." };
     if (p.size > MAX_PANO_BYTES) return { ok: false, error: `Panoramanya kebesaran (maks ${fmtBytes(MAX_PANO_BYTES)}).` };
     const count = conn.prepare("SELECT COUNT(*) FROM files WHERE project_id=? AND pano=1").pluck().get(p.projectId) as number;
-    if (count >= MAX_TOUR_SCENES) return { ok: false, error: `Tur udah ${MAX_TOUR_SCENES} panorama, mentok.` };
+    if (count >= MAX_TOUR_SCENES) return { ok: false, error: `Satu tur maksimal ${MAX_TOUR_SCENES} panorama.` };
   }
   // Kunci acak 128-bit: tidak bisa ditebak dan tidak memuat nama asli (nama bisa berisi nama klien).
   const key = `projects/${p.projectId}/${randomBytes(16).toString("hex")}`;
@@ -101,10 +101,10 @@ export async function finishUpload(conn: DB, store: ObjectStore, id: number): Pr
   if (!f) return { ok: false, error: "File nggak ketemu." };
   if (f.status === "ready") return { ok: true };
   const head = await store.head(f.object_key);
-  if (!head) return { ok: false, error: "Upload belum sampai. Coba upload lagi ya." };
+  if (!head) return { ok: false, error: "File-nya belum sampai di storage. Upload ulang, ya." };
   if (head.size !== f.size_bytes) {
     await store.remove(f.object_key);
-    return { ok: false, error: "Ukuran file nggak cocok. Upload ulang ya." };
+    return { ok: false, error: "Ukuran file-nya nggak cocok. Upload ulang, ya." };
   }
   conn.prepare("UPDATE files SET status='ready' WHERE id=? AND status='pending'").run(id);
   return { ok: true };

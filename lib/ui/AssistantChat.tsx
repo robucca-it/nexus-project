@@ -54,18 +54,18 @@ export function AssistantChat({ projectId, chatId, messages, full, maxChars, me 
         body: JSON.stringify({ chatId, text: question }),
       });
       if (!res.ok || !res.body) {
-        failed = ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "Asisten lagi nggak bisa dihubungi. Coba lagi ya.";
+        failed = ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "Asisten lagi nggak bisa dihubungi. Coba lagi sebentar.";
       } else {
         await readEvents(res, (ev) => {
           if (ev.t === "d" && ev.v) setPending((p) => (p ? { ...p, answer: p.answer + ev.v } : p));
           else if (ev.t === "done") doneChat = ev.chatId ?? null;
-          else if (ev.t === "err") failed = ev.v ?? "Asisten gagal jawab. Coba lagi ya.";
+          else if (ev.t === "err") failed = ev.v ?? "Asisten gagal jawab. Coba tanya lagi.";
         });
         // Aliran berakhir tanpa "done" atau "err": sambungan putus. Jawaban mungkin tetap tersimpan di server.
         if (doneChat === null && failed === null) failed = "Koneksi putus. Refresh buat cek jawabannya.";
       }
     } catch {
-      failed = navigator.onLine ? "Asisten lagi nggak bisa dihubungi. Coba lagi ya." : "Kamu lagi offline.";
+      failed = navigator.onLine ? "Asisten lagi nggak bisa dihubungi. Coba lagi sebentar." : "Kamu lagi offline.";
     }
     if (failed !== null) {
       // Pesan tidak tersimpan di server: kembalikan ke kolom tulis supaya tidak perlu mengetik ulang.
@@ -106,7 +106,7 @@ export function AssistantChat({ projectId, chatId, messages, full, maxChars, me 
       </div>
       {error && <div className="alert err" role="alert">{error}</div>}
       {full ? (
-        <p className="muted chat-full">Chat ini udah penuh. Mulai chat baru ya.</p>
+        <p className="muted chat-full">Chat ini udah penuh. Lanjut di chat baru.</p>
       ) : (
         <form className="chat-form" onSubmit={(e) => { e.preventDefault(); void send(); }}>
           <label className="sr" htmlFor="chat-text">Pesan untuk asisten</label>

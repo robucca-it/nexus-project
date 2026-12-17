@@ -21,7 +21,7 @@ export async function createEmployee(fd: FormData) {
   await requireSuperAdmin();
   const r = createUser(db(), input(fd), pw(fd));
   if (!r.ok) redirect(`/karyawan?${q("err", r.error)}`);
-  redirect(`/karyawan?${q("ok", "Karyawan ditambah. Kasih password awalnya langsung ya.")}`);
+  redirect(`/karyawan?${q("ok", "Karyawan ditambah. Kasih tahu password awalnya secara langsung.")}`);
 }
 
 export async function updateEmployee(fd: FormData) {

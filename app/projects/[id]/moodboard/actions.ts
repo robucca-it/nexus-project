@@ -38,13 +38,13 @@ export async function removeNote(fd: FormData) {
 
 export async function aiConcepts(fd: FormData) {
   const { userId, p, path } = await gate(fd);
-  if (!p.scope || p.scope.length < 20) back(path, "err", "Isi scope proyek dulu (min. 20 karakter) ya.");
+  if (!p.scope || p.scope.length < 20) back(path, "err", "Isi scope proyek dulu, minimal 20 karakter.");
   let draft;
   try {
     draft = await draftConcepts({ title: p.title, scope: p.scope }, userId);
   } catch (e) {
     if (!(e instanceof AiError)) console.error("[moodboard]", e);
-    back(path, "err", e instanceof AiError ? e.message : "AI lagi error. Coba lagi ya.");
+    back(path, "err", e instanceof AiError ? e.message : "AI-nya lagi error. Coba lagi sebentar.");
   }
   const r = insertConcepts(db(), p.id, userId, draft.directions);
   if (!r.ok) back(path, "err", r.error);

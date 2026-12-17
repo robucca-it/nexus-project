@@ -44,7 +44,7 @@ export type Turn = { chatId: number; messageId: number; createdChat: boolean; tu
  */
 export function startTurn(conn: DB, o: { projectId: number; chatId: number | null; userId: number; text: string }): ({ ok: true } & Turn) | { ok: false; error: string } {
   const text = o.text.trim();
-  if (!text) return { ok: false, error: "Tulis pertanyaannya dulu ya." };
+  if (!text) return { ok: false, error: "Tulis pertanyaannya dulu." };
   if (text.length > MAX_MESSAGE_CHARS) return { ok: false, error: `Pesannya kepanjangan (maks ${MAX_MESSAGE_CHARS.toLocaleString("id-ID")} karakter).` };
   return conn.transaction((): ({ ok: true } & Turn) | { ok: false; error: string } => {
     let chatId = o.chatId;
@@ -56,7 +56,7 @@ export function startTurn(conn: DB, o: { projectId: number; chatId: number | nul
       return { ok: false, error: "Chat nggak ketemu." };
     }
     const prior = conn.prepare("SELECT role, body AS content FROM assistant_messages WHERE chat_id=? ORDER BY id").all(chatId) as ChatTurn[];
-    if (prior.length + 2 > MAX_CHAT_MESSAGES) return { ok: false, error: "Chat ini udah panjang. Mulai chat baru ya." };
+    if (prior.length + 2 > MAX_CHAT_MESSAGES) return { ok: false, error: "Chat ini udah panjang. Mulai chat baru biar jawabannya tetap fokus." };
     const messageId = Number(conn.prepare("INSERT INTO assistant_messages (chat_id, role, user_id, body) VALUES (?, 'user', ?, ?)").run(chatId, o.userId, text).lastInsertRowid);
     // Pesan berurutan dari peran yang sama hanya terjadi bila server berhenti di tengah jawaban
     // (pertanyaan tersimpan, jawaban tidak). Digabung supaya riwayat ke AI selalu berselang-seling.

@@ -107,7 +107,7 @@ export function addRabSection(conn: DB, projectId: number, name: string | null):
   const n = clean(name, 120);
   if (!n) return { ok: false, error: "Isi nama kelompoknya dulu." };
   const count = conn.prepare("SELECT COUNT(*) FROM rab_sections WHERE project_id=?").pluck().get(projectId) as number;
-  if (count >= MAX_RAB_SECTIONS) return { ok: false, error: `Kelompok udah ${MAX_RAB_SECTIONS}, mentok.` };
+  if (count >= MAX_RAB_SECTIONS) return { ok: false, error: `RAB maksimal ${MAX_RAB_SECTIONS} kelompok.` };
   return { ok: true, id: Number(conn.prepare("INSERT INTO rab_sections (project_id, name) VALUES (?, ?)").run(projectId, n).lastInsertRowid) };
 }
 
@@ -205,7 +205,7 @@ export function insertRabDraft(conn: DB, projectId: number, sections: { name: st
       ns++;
       for (const i of items) { insI.run(sid, i.d, i.u || null); ni++; }
     }
-    if (ni === 0) return { ok: false as const, error: "Hasil AI nggak kepakai. Coba lagi atau lengkapi scope." };
+    if (ni === 0) return { ok: false as const, error: "Hasil AI-nya belum bisa dipakai. Coba lagi, atau lengkapi scope-nya." };
     return { ok: true as const, sections: ns, items: ni };
   })();
 }
@@ -266,7 +266,7 @@ export function savePurchase(conn: DB, projectId: number, id: number | null, inp
   const vals = [item, clean(input.spec, 500) || null, clean(input.unit, 20) || null, n.qty, n.price, clean(input.vendor, 120) || null, neededBy, status, input.picId];
   if (id === null) {
     const count = conn.prepare("SELECT COUNT(*) FROM purchases WHERE project_id=?").pluck().get(projectId) as number;
-    if (count >= MAX_PURCHASES) return { ok: false, error: `Pembelian udah ${MAX_PURCHASES} baris, mentok.` };
+    if (count >= MAX_PURCHASES) return { ok: false, error: `Daftar pembelian maksimal ${MAX_PURCHASES} baris.` };
     conn.prepare("INSERT INTO purchases (item, spec, unit, qty_milli, unit_price, vendor, needed_by, status, pic_id, project_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(...vals, projectId);
     return { ok: true };
   }
@@ -291,7 +291,7 @@ export function insertPurchaseDraft(conn: DB, projectId: number, items: { item: 
       ins.run(projectId, item, clean(i.spec, 500) || null, clean(i.unit, 20) || null);
       n++;
     }
-    if (n === 0) return { ok: false as const, error: "Hasil AI nggak kepakai. Coba lagi atau lengkapi scope." };
+    if (n === 0) return { ok: false as const, error: "Hasil AI-nya belum bisa dipakai. Coba lagi, atau lengkapi scope-nya." };
     return { ok: true as const, items: n };
   })();
 }

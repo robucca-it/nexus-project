@@ -27,7 +27,7 @@ export async function createDrawing(fd: FormData) {
   const { userId, projectId, path } = await gate(fd);
   const r = addDrawing(db(), projectId, userId, str(fd, "title", 300));
   if (!r.ok) back(path, "err", r.error);
-  back(path, "ok", "Gambar ditambah. Upload versi pertamanya ya.", r.id);
+  back(path, "ok", "Gambar ditambah. Sekarang upload versi pertamanya.", r.id);
 }
 
 export async function removeDrawing(fd: FormData) {
@@ -47,7 +47,7 @@ export async function askReview(fd: FormData) {
 export async function teamNote(kind: "komentar" | "setuju" | "revisi", fd: FormData) {
   const { userId, projectId, path } = await gate(fd);
   const id = intOrNull(fd, "id") ?? 0;
-  if (kind !== "komentar" && kind !== "setuju" && kind !== "revisi") back(path, "err", "Request nggak valid.", id);
+  if (kind !== "komentar" && kind !== "setuju" && kind !== "revisi") back(path, "err", "Permintaannya nggak valid.", id);
   const r = addTeamNote(db(), projectId, id, { userId, kind, body: str(fd, "body", 2100), seen: intOrNull(fd, "v") });
   if (!r.ok) back(path, "err", r.error, id);
   back(path, "ok", kind === "komentar" ? "Komentar masuk." : kind === "setuju" ? "Gambar disetujui." : "Revisi diminta.", id);

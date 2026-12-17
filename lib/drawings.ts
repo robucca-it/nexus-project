@@ -51,7 +51,7 @@ export function addDrawing(conn: DB, projectId: number, userId: number, title: s
   const t = line(title, 160);
   if (!t) return { ok: false, error: "Isi nama gambarnya dulu." };
   const count = conn.prepare("SELECT COUNT(*) FROM drawings WHERE project_id=?").pluck().get(projectId) as number;
-  if (count >= MAX_DRAWINGS) return { ok: false, error: `Gambar kerja udah ${MAX_DRAWINGS}, mentok.` };
+  if (count >= MAX_DRAWINGS) return { ok: false, error: `Maksimal ${MAX_DRAWINGS} gambar kerja per proyek.` };
   return { ok: true, id: Number(conn.prepare("INSERT INTO drawings (project_id, title, created_by) VALUES (?, ?, ?)").run(projectId, t, userId).lastInsertRowid) };
 }
 
@@ -89,12 +89,12 @@ type NoteInput = {
 
 function insertNote(conn: DB, d: Row, p: NoteInput): Result {
   const body = para(p.body, 2000) || null;
-  if (p.kind !== "setuju" && (!body || body.length < 3)) return { ok: false, error: p.kind === "revisi" ? "Tulis catatan revisinya dulu ya." : "Tulis komentarnya dulu." };
+  if (p.kind !== "setuju" && (!body || body.length < 3)) return { ok: false, error: p.kind === "revisi" ? "Tulis catatan revisinya dulu." : "Tulis komentarnya dulu." };
   const decision = p.kind !== "komentar";
   if (decision && (d.status !== "review" || d.review_file_id === null)) return { ok: false, error: "Gambar ini lagi nggak nunggu review." };
   // Keputusan hanya sah untuk versi yang benar-benar dilihat: bila tim mengirim versi lain untuk
   // direview setelah halaman dibuka, pemutus harus melihat versi itu dulu.
-  if (decision && p.seen !== d.review_file_id) return { ok: false, error: "Versinya udah berubah. Refresh dulu ya." };
+  if (decision && p.seen !== d.review_file_id) return { ok: false, error: "Versinya udah berubah. Refresh dulu sebelum memutuskan." };
   const count = conn.prepare("SELECT COUNT(*) FROM drawing_notes WHERE drawing_id=?").pluck().get(d.id) as number;
   if (count >= MAX_DRAWING_NOTES) return { ok: false, error: "Catatan gambar ini udah kebanyakan." };
   conn.prepare("INSERT INTO drawing_notes (drawing_id, file_id, user_id, author, kind, body) VALUES (?, ?, ?, ?, ?, ?)")
@@ -122,7 +122,7 @@ export function addTeamNote(conn: DB, projectId: number, id: number, p: { userId
 export function createShare(conn: DB, projectId: number, id: number, now = new Date()): { ok: true; token: string } | { ok: false; error: string } {
   const d = find(conn, projectId, id);
   if (!d) return { ok: false, error: GONE };
-  if (d.review_file_id === null) return { ok: false, error: "Minta review dulu ya." };
+  if (d.review_file_id === null) return { ok: false, error: "Minta review dulu sebelum bikin link klien." };
   const token = newReviewToken();
   conn.prepare("UPDATE drawings SET share_token=?, share_expires_at=? WHERE id=?").run(token, new Date(now.getTime() + REVIEW_LINK_DAYS * 86_400_000).toISOString(), id);
   return { ok: true, token };
@@ -164,7 +164,7 @@ export function findShared(conn: DB, token: unknown, now = new Date()): SharedDr
 export function clientDrawingDecision(conn: DB, p: { token: unknown; decision: "setuju" | "revisi"; author: string | null; body: string | null; seen?: number | null; now?: Date }): Result {
   return conn.transaction((): Result => {
     const d = findShared(conn, p.token, p.now);
-    if (!d) return { ok: false, error: "Link sudah nggak aktif. Minta link baru ke tim WP Build ya." };
+    if (!d) return { ok: false, error: "Link-nya udah nggak aktif. Minta link baru ke tim WP Build, ya." };
     return insertNote(conn, { id: d.id, status: d.status, review_file_id: d.version?.id ?? null }, { userId: null, author: line(p.author, 80) || "Klien", kind: p.decision, body: p.body, seen: p.seen });
   }).immediate();
 }

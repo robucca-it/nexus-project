@@ -46,7 +46,7 @@ export default async function DrawingsPage({ params, searchParams }: { params: P
       {!known && alert}
       {!storageOn && <div className="panel"><p className="muted" style={{ margin: 0 }}>{isSuperAdmin(user)
         ? "Storage belum aktif (lihat README)."
-        : "Storage lagi off. Hubungi admin ya."}</p></div>}
+        : "Storage lagi off. Kabari admin."}</p></div>}
 
       <div className="panel">
         <div className="ph2"><h2>Gambar kerja</h2>{drawings.length > 0 && <span className="muted num">{drawings.length} gambar</span>}</div>

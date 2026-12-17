@@ -38,7 +38,7 @@ export default async function DeckEditPage({ params, searchParams }: { params: P
         <Link className="btn small" href={`/projects/${p.id}/presentasi/${deck.id}/tayang`}>Tayangkan</Link>
       </PageHeader>
       {!here && <Flash searchParams={searchParams} />}
-      {deck.ai_generated === 1 && <div className="alert note">Draf dari AI, cek tiap slide ya.</div>}
+      {deck.ai_generated === 1 && <div className="alert note">Ini draf dari AI. Cek tiap slide sebelum ditayangkan.</div>}
 
       <ol className="deck-edit">
         {deck.slides.map((s, i) => (

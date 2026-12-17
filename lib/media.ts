@@ -249,14 +249,14 @@ export async function createJob(
     if (e instanceof MediaError || e instanceof MediaRetry) return fail(e.message);
     throw e;
   }
-  if (est > MAX_JOB_USD) return fail(`Estimasi ${usd(est)}, lewat batas ${usd(MAX_JOB_USD)} per request.`);
+  if (est > MAX_JOB_USD) return fail(`Estimasinya ${usd(est)}, lewat batas ${usd(MAX_JOB_USD)} per permintaan.`);
 
   const reserved = conn
     .transaction((): { ok: true; id: number } | Fail => {
       const u = mediaUsage(conn);
-      if (u.spentUsd + est > u.budgetUsd) return fail(`Request ini (${usd(est)}) lewat sisa pagu (${usd(Math.max(0, u.budgetUsd - u.spentUsd))}).`);
+      if (u.spentUsd + est > u.budgetUsd) return fail(`Permintaan ini (${usd(est)}) melebihi sisa pagu (${usd(Math.max(0, u.budgetUsd - u.spentUsd))}).`);
       const mine = conn.prepare(`SELECT COUNT(*) FROM media_jobs WHERE user_id=? AND status IN ${ACTIVE}`).pluck().get(p.userId) as number;
-      if (mine >= MAX_ACTIVE_PER_USER) return fail(`Kamu masih punya ${mine} request jalan. Tunggu salah satu selesai ya.`);
+      if (mine >= MAX_ACTIVE_PER_USER) return fail(`Kamu masih punya ${mine} permintaan yang jalan. Tunggu salah satunya selesai.`);
       const all = conn.prepare(`SELECT COUNT(*) FROM media_jobs WHERE status IN ${ACTIVE}`).pluck().get() as number;
       if (all >= MAX_ACTIVE_TOTAL) return fail("Antrean lagi penuh. Coba lagi beberapa menit lagi.");
       const info = conn
@@ -390,9 +390,9 @@ export async function syncJobs(conn: DB, store: ObjectStore, provider: MediaProv
  */
 export async function cancelJob(conn: DB, provider: MediaProvider, projectId: number, id: number): Promise<{ ok: true } | Fail> {
   const j = conn.prepare("SELECT status, cancel_url FROM media_jobs WHERE id=? AND project_id=?").get(id, projectId) as { status: string; cancel_url: string | null } | undefined;
-  if (!j) return fail("Request nggak ketemu.");
-  if (j.status !== "queued" && j.status !== "running") return fail("Request ini udah selesai atau lagi disimpan.");
-  if (!j.cancel_url) return fail("Belum tercatat di penyedia. Coba lagi bentar ya.");
+  if (!j) return fail("Permintaan nggak ketemu.");
+  if (j.status !== "queued" && j.status !== "running") return fail("Permintaan ini udah selesai atau lagi disimpan.");
+  if (!j.cancel_url) return fail("Belum tercatat di penyedia. Coba lagi sebentar.");
   try {
     if (!(await provider.cancel(j.cancel_url))) return fail("Udah diproses, nggak bisa dibatalin. Hasilnya tetap muncul.");
   } catch (e) {
