@@ -14,14 +14,14 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   const id = Number((await ctx.params).id);
   const f = Number.isSafeInteger(id) && id > 0 ? readyFile(db(), id) : undefined;
   // Berkas divisi lain dijawab sama dengan berkas yang tidak ada.
-  if (!f || !canAccess(user, f.agency)) return new Response("Berkas tidak ditemukan.", { status: 404 });
+  if (!f || !canAccess(user, f.agency)) return new Response("File nggak ketemu.", { status: 404 });
   const store = objectStore();
-  if (!store) return new Response("Penyimpanan berkas belum aktif.", { status: 503 });
+  if (!store) return new Response("Storage belum aktif.", { status: 503 });
   try {
     return new Response(null, { status: 302, headers: { Location: await store.presignGet(f.object_key, previewKind(f.mime) === "video" ? VIDEO_URL_SEC : undefined), "Cache-Control": "no-store" } });
   } catch (e) {
     if (!(e instanceof StoreError)) throw e;
     console.error("[berkas]", e);
-    return new Response("Penyimpanan berkas bermasalah.", { status: 502 });
+    return new Response("Storage lagi bermasalah.", { status: 502 });
   }
 }

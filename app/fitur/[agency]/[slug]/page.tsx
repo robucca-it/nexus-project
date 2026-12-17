@@ -28,13 +28,12 @@ export default async function FeatureIndex({ params }: { params: Promise<{ agenc
   return (
     <>
       <PageHeader title={f.label} icon={f.icon} color={f.color} sub={`${AGENCIES[agency]} · pilih proyek`} />
-      <p className="muted" style={{ margin: "0 0 var(--gap)" }}>{f.note}</p>
       <div className="panel">
         {rows.length === 0 ? (
-          <Empty title={`Belum ada proyek ${AGENCIES[agency]}`}>Buat proyek dulu di halaman <Link href="/projects">Proyek</Link>; {f.label} ada di dalam tiap proyek.</Empty>
+          <Empty title={`Belum ada proyek ${AGENCIES[agency]}`}><Link href="/projects">Bikin proyek dulu</Link></Empty>
         ) : (
           <table className="rt">
-            <thead><tr><th>Proyek</th><th>Klien</th><th>Status</th><th>Tenggat</th></tr></thead>
+            <thead><tr><th>Proyek</th><th>Klien</th><th>Status</th><th>Deadline</th></tr></thead>
             <tbody>
               {rows.map((p) => (
                 <tr key={p.id}>
@@ -44,7 +43,7 @@ export default async function FeatureIndex({ params }: { params: Promise<{ agenc
                   </td>
                   <td data-l="Klien">{p.client}</td>
                   <td data-l="Status"><StatusTag status={p.status} label={isKey(PROJECT_STATUSES, p.status) ? PROJECT_STATUSES[p.status] : p.status} /></td>
-                  <td data-l="Tenggat" className="num">{fmtDate(p.due_date, true)}</td>
+                  <td data-l="Deadline" className="num">{fmtDate(p.due_date, true)}</td>
                 </tr>
               ))}
             </tbody>

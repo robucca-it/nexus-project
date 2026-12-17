@@ -15,13 +15,13 @@ export function PasswordField() {
           id="password"
           name="password"
           type={visible ? "text" : "password"}
-          placeholder="Masukkan password"
+          placeholder="Password kamu"
           required
           autoComplete="current-password"
         />
         <button
           type="button"
-          aria-label={visible ? "Sembunyikan password" : "Tampilkan password"}
+          aria-label={visible ? "Sembunyikan password" : "Lihat password"}
           aria-controls="password"
           onClick={() => setVisible(!visible)}
         >

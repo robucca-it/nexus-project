@@ -7,15 +7,15 @@ import { sharedSceneKey } from "@/lib/tour";
 export async function GET(_req: Request, ctx: { params: Promise<{ token: string; id: string }> }) {
   const { token, id } = await ctx.params;
   const key = /^\d{1,12}$/.test(id) ? sharedSceneKey(db(), token, Number(id)) : null;
-  if (!key) return new Response("Berkas tidak ditemukan.", { status: 404 });
+  if (!key) return new Response("File nggak ketemu.", { status: 404 });
   const store = objectStore();
-  if (!store) return new Response("Penyimpanan berkas belum aktif.", { status: 503 });
+  if (!store) return new Response("Storage belum aktif.", { status: 503 });
   try {
     const url = await store.presignGet(key);
     return new Response(null, { status: 302, headers: { Location: url, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
   } catch (e) {
     if (!(e instanceof StoreError)) throw e;
     console.error("[berkas]", e);
-    return new Response("Penyimpanan berkas bermasalah.", { status: 502 });
+    return new Response("Storage lagi bermasalah.", { status: 502 });
   }
 }

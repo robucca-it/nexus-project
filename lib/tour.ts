@@ -29,7 +29,7 @@ export function renameScene(conn: DB, projectId: number, fileId: number, title: 
   const t = (title ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
   if (!t) return { ok: false, error: "Isi nama ruangnya dulu." };
   const done = conn.prepare("UPDATE files SET pano_title=? WHERE id=? AND project_id=? AND pano=1 AND status='ready'").run(t, fileId, projectId).changes === 1;
-  return done ? { ok: true } : { ok: false, error: "Panorama tidak ditemukan. Mungkin sudah dihapus orang lain." };
+  return done ? { ok: true } : { ok: false, error: "Panorama nggak ketemu, mungkin udah dihapus." };
 }
 
 // ---------- Link klien ----------
@@ -44,7 +44,7 @@ export function tourShare(conn: DB, projectId: number, now = new Date()): TourSh
 
 /** Buat (atau ganti) link klien. Link lama langsung tidak berlaku. Butuh minimal satu panorama. */
 export function createTourShare(conn: DB, projectId: number, now = new Date()): { ok: true; token: string } | { ok: false; error: string } {
-  if (tourScenes(conn, projectId).length === 0) return { ok: false, error: "Unggah dulu minimal satu panorama." };
+  if (tourScenes(conn, projectId).length === 0) return { ok: false, error: "Upload minimal satu panorama dulu." };
   const token = newReviewToken();
   conn.prepare("INSERT INTO tour_shares (project_id, token, expires_at) VALUES (?, ?, ?) ON CONFLICT(project_id) DO UPDATE SET token=excluded.token, expires_at=excluded.expires_at")
     .run(projectId, token, new Date(now.getTime() + REVIEW_LINK_DAYS * 86_400_000).toISOString());

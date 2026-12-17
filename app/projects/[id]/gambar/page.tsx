@@ -45,17 +45,17 @@ export default async function DrawingsPage({ params, searchParams }: { params: P
         sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>} />
       {!known && alert}
       {!storageOn && <div className="panel"><p className="muted" style={{ margin: 0 }}>{isSuperAdmin(user)
-        ? "Penyimpanan berkas belum aktif, jadi versi gambar belum bisa diunggah (lihat README, bagian Berkas proyek)."
-        : "Penyimpanan berkas sedang tidak aktif, jadi versi gambar belum bisa diunggah. Hubungi admin."}</p></div>}
+        ? "Storage belum aktif (lihat README)."
+        : "Storage lagi off. Hubungi admin ya."}</p></div>}
 
       <div className="panel">
         <div className="ph2"><h2>Gambar kerja</h2>{drawings.length > 0 && <span className="muted num">{drawings.length} gambar</span>}</div>
         <form action={createDrawing} className="row dw-new">
           <input type="hidden" name="project_id" value={p.id} />
-          <input name="title" required maxLength={160} placeholder="Gambar baru, mis. Denah lantai 1" aria-label="Nama gambar baru" style={{ flex: "1 1 260px", width: "auto" }} />
-          <Submit className="small" pendingText="Membuat"><Icon name="plus" />Tambah gambar</Submit>
+          <input name="title" required maxLength={160} placeholder="Contoh: Denah lantai 1" aria-label="Nama gambar baru" style={{ flex: "1 1 260px", width: "auto" }} />
+          <Submit className="small" pendingText="Membuat…"><Icon name="plus" />Tambah gambar</Submit>
         </form>
-        {drawings.length === 0 ? <Empty title="Belum ada gambar kerja">Buat satu entri per gambar (denah, tampak, potongan, detail), unggah versinya sebagai PDF atau gambar, lalu minta review. Tiap revisi diunggah sebagai versi baru supaya riwayatnya tetap ada.</Empty>
+        {drawings.length === 0 ? <Empty title="Belum ada gambar kerja" />
           : drawings.map((d) => {
             const latest = d.versions[0];
             const shareOn = !!d.share_token && !!d.share_expires_at && d.share_expires_at > now;
@@ -83,42 +83,42 @@ export default async function DrawingsPage({ params, searchParams }: { params: P
                           <span className="att-n"><a href={`/files/${v.id}`} target="_blank" rel="noopener">{v.name}</a><span className="muted num">{fmtBytes(v.size_bytes)} · {fmtDate(v.uploaded_on, true)}{v.uploader ? ` · ${v.uploader}` : ""}{v.id === latest.id ? " · terbaru" : ""}</span>{v.id === d.review_file_id && reviewed && <span className="tag">{reviewed}</span>}</span>
                           <form action={deleteFile}>
                             <input type="hidden" name="id" value={v.id} /><input type="hidden" name="from" value="gambar" />
-                            <Submit className="ib danger" aria-label={`Hapus versi ${v.no}: ${v.name}`} title="Hapus versi" confirmText={`Hapus versi ${v.no} ("${v.name}")? Berkasnya ikut terhapus dan tidak bisa dikembalikan.${v.id === d.review_file_id && (d.status === "review" || d.status === "disetujui") ? " Status gambar kembali ke Draf." : ""}`}><Icon name="trash" /></Submit>
+                            <Submit className="ib danger" aria-label={`Hapus versi ${v.no}: ${v.name}`} title="Hapus versi" confirmText={`Hapus versi ${v.no} ("${v.name}")? Nggak bisa dibalikin.${v.id === d.review_file_id && (d.status === "review" || d.status === "disetujui") ? " Status balik ke Draf." : ""}`}><Icon name="trash" /></Submit>
                           </form>
                         </li>
                       ))}
                     </ul>
                   )}
-                  {storageOn && <FileUpload projectId={p.id} maxBytes={MAX_FILE_BYTES} latestId={latest?.id ?? 0} drawingId={d.id} label={d.versions.length ? "Unggah versi baru" : "Unggah versi pertama"}
-                    accept="application/pdf,image/jpeg,image/png,image/webp" hint="PDF atau gambar (JPG, PNG, WebP)." />}
+                  {storageOn && <FileUpload projectId={p.id} maxBytes={MAX_FILE_BYTES} latestId={latest?.id ?? 0} drawingId={d.id} label={d.versions.length ? "Upload versi baru" : "Upload versi pertama"}
+                    accept="application/pdf,image/jpeg,image/png,image/webp" hint="PDF, JPG, PNG, atau WebP." />}
 
                   <div className="actions">
                     {canAsk && (
                       <form action={askReview}>
                         <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="id" value={d.id} />
-                        <Submit className="small" pendingText="Mengirim">Minta review versi {latest.no}</Submit>
+                        <Submit className="small" pendingText="Mengirim…">Minta review versi {latest.no}</Submit>
                       </form>
                     )}
                     {shareOn ? (
                       <form action={unshareDrawing}>
                         <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="id" value={d.id} />
-                        <Submit className="small danger" pendingText="Mencabut" confirmText="Cabut link klien? Klien tidak bisa lagi membuka gambar ini lewat link itu.">Cabut link klien</Submit>
+                        <Submit className="small danger" pendingText="Mencabut…" confirmText="Cabut link klien? Link-nya langsung nggak bisa dibuka.">Cabut link klien</Submit>
                       </form>
                     ) : d.review_no !== null && (
                       <form action={shareDrawing}>
                         <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="id" value={d.id} />
-                        <Submit className="small ghost" pendingText="Membuat link">Buat link klien</Submit>
+                        <Submit className="small ghost" pendingText="Membuat…">Bikin link klien</Submit>
                       </form>
                     )}
                   </div>
                   {shareOn && (
                     <p className="dw-link">
-                      <label htmlFor={`lk${d.id}`}>Link klien (berlaku sampai {fmtDate(d.share_expires_at, true)}). Siapa pun yang memegang link ini bisa melihat versi yang dikirim untuk direview dan memberi keputusan. Versi lain dan komentar tim tidak terlihat.</label>
+                      <label htmlFor={`lk${d.id}`}>Link klien (aktif sampai {fmtDate(d.share_expires_at, true)}). Klien cuma lihat versi yang direview.</label>
                       <input id={`lk${d.id}`} readOnly value={`${proto}://${host}/review/gambar/${d.share_token}`} />
                     </p>
                   )}
 
-                  <h3>Catatan dan keputusan</h3>
+                  <h3>Catatan</h3>
                   {d.notes.length === 0 ? <p className="muted">Belum ada catatan.</p> : (
                     <ul className="dw-notes">
                       {d.notes.map((n) => (
@@ -132,17 +132,17 @@ export default async function DrawingsPage({ params, searchParams }: { params: P
                   <form action={teamNote.bind(null, "komentar")}>
                     <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="id" value={d.id} />
                     {inReview && <input type="hidden" name="v" value={d.review_file_id!} />}
-                    <label htmlFor={`nb${d.id}`}>{inReview ? "Komentar atau catatan keputusan" : "Komentar"}</label>
+                    <label htmlFor={`nb${d.id}`}>{inReview ? "Komentar" : "Komentar"}</label>
                     <textarea id={`nb${d.id}`} name="body" rows={3} maxLength={2000} />
                     <div className="actions">
-                      <Submit className="small ghost" pendingText="Mengirim">Kirim komentar</Submit>
-                      {inReview && <Submit className="small" formAction={teamNote.bind(null, "setuju")} pendingText="Menyimpan">Setujui versi {d.review_no}</Submit>}
-                      {inReview && <Submit className="small danger" formAction={teamNote.bind(null, "revisi")} pendingText="Menyimpan">Minta revisi</Submit>}
+                      <Submit className="small ghost" pendingText="Mengirim…">Kirim komentar</Submit>
+                      {inReview && <Submit className="small" formAction={teamNote.bind(null, "setuju")} pendingText="Menyimpan…">Setujui versi {d.review_no}</Submit>}
+                      {inReview && <Submit className="small danger" formAction={teamNote.bind(null, "revisi")} pendingText="Menyimpan…">Minta revisi</Submit>}
                     </div>
                   </form>
                   <form action={removeDrawing} className="dw-del">
                     <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="id" value={d.id} />
-                    <Submit className="small danger" confirmText={`Hapus gambar "${d.title}" beserta catatannya? Berkas versinya tetap ada di panel Berkas proyek.`}>Hapus gambar</Submit>
+                    <Submit className="small danger" confirmText={`Hapus "${d.title}" dan catatannya? File versinya tetap ada di Berkas.`}>Hapus gambar</Submit>
                   </form>
                 </div>
               </details>

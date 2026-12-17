@@ -13,7 +13,7 @@ export function mountPano(canvas: HTMLCanvasElement, cb: Callbacks): PanoHandle 
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   } catch {
-    cb.onError("Browser ini tidak bisa menampilkan tur 360 (WebGL tidak tersedia).");
+    cb.onError("Browser ini nggak support tur 360 (WebGL).");
     return { show() {}, reset() {}, dispose() {} };
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -129,7 +129,7 @@ export function mountPano(canvas: HTMLCanvasElement, cb: Callbacks): PanoHandle 
           cb.onReady({ ratio: img.width / Math.max(img.height, 1) });
         },
         undefined,
-        () => { if (!dead && mine === ticket) cb.onError("Panorama tidak bisa dimuat. Periksa koneksi, lalu coba lagi."); },
+        () => { if (!dead && mine === ticket) cb.onError("Panorama gagal dimuat. Cek koneksi lalu coba lagi."); },
       );
     },
     dispose() {

@@ -17,24 +17,23 @@ export function MediaForm({ action, projectId, models, images, maxPrompt, disabl
   return (
     <form action={action} className="gen-form">
       <input type="hidden" name="project_id" value={projectId} />
-      <label>Jenis hasil
+      <label>Jenis
         <select name="model" value={key} onChange={(e) => setKey(e.target.value)}>
           <optgroup label="Gambar">{models.filter((x) => x.kind === "image").map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</optgroup>
           <optgroup label="Video">{models.filter((x) => x.kind === "video").map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</optgroup>
         </select>
       </label>
-      <p className="muted gen-note">{m.note}</p>
       {m.source && (
-        <label>Gambar acuan dari Berkas proyek
+        <label>Gambar acuan
           <select name="source_file_id" required defaultValue="">
-            <option value="" disabled>{images.length ? "Pilih gambar" : "Belum ada gambar di Berkas proyek"}</option>
+            <option value="" disabled>{images.length ? "Pilih gambar" : "Belum ada gambar di Berkas"}</option>
             {images.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
           </select>
         </label>
       )}
       <label>{m.source ? "Instruksi" : "Deskripsi"}
         <textarea name="prompt" required minLength={3} maxLength={maxPrompt} rows={4}
-          placeholder={m.kind === "video" ? "Mis. kamera bergerak pelan memasuki kafe bergaya industrial saat senja, pengunjung duduk di dekat jendela" : m.source ? "Mis. ganti material dinding menjadi bata ekspos, pencahayaan sore" : "Mis. fasad kafe dua lantai bergaya industrial, kaca besar, tanaman rambat, cahaya senja"} />
+          placeholder={m.kind === "video" ? "Contoh: kamera pelan masuk ke kafe industrial pas senja" : m.source ? "Contoh: dinding jadi bata ekspos, cahaya sore" : "Contoh: fasad kafe industrial dua lantai, kaca besar, cahaya senja"} />
       </label>
       <div className="gen-opts" key={m.key}>
         {m.ratios && (
@@ -48,12 +47,12 @@ export function MediaForm({ action, projectId, models, images, maxPrompt, disabl
           </label>
         )}
         {m.audio && (
-          <label className="gen-check"><input type="checkbox" name="audio" value="1" /> Dengan suara</label>
+          <label className="gen-check"><input type="checkbox" name="audio" value="1" /> Pakai suara</label>
         )}
       </div>
       <div className="row">
-        <Submit className="ai" disabled={disabled || noSource} pendingText="Mengirim ke penyedia"><Icon name="sparkle" />Generate</Submit>
-        <span className="muted gen-note">Harga ditanyakan ke penyedia saat dikirim. Permintaan ditolak bila melewati sisa pagu.</span>
+        <Submit className="ai" disabled={disabled || noSource} pendingText="Mengirim…"><Icon name="sparkle" />Generate</Submit>
+        <span className="muted gen-note">Ditolak kalau lewat sisa pagu.</span>
       </div>
     </form>
   );
@@ -79,5 +78,5 @@ export function MediaPoller({ projectId, active, poll }: { projectId: number; ac
     timer = setTimeout(tick, 3000);
     return () => { stop = true; clearTimeout(timer); };
   }, [active, projectId, poll, router]);
-  return active > 0 ? <p className="muted gen-live" role="status"><span className="spin" aria-hidden="true" />{active} permintaan sedang berjalan. Halaman ini memperbarui diri; Anda boleh meninggalkannya dan kembali nanti.</p> : null;
+  return active > 0 ? <p className="muted gen-live" role="status"><span className="spin" aria-hidden="true" />{active} lagi diproses…</p> : null;
 }

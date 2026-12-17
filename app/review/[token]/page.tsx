@@ -29,8 +29,8 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
     return (
       <div className="review">
         <div className="panel">
-          <h1>Link tidak berlaku</h1>
-          <p>Link pratinjau ini sudah kedaluwarsa atau dicabut. Minta link baru ke tim Studio Narta.</p>
+          <h1>Link sudah nggak aktif</h1>
+          <p>Minta link baru ke tim Studio Narta ya.</p>
         </div>
       </div>
     );
@@ -54,7 +54,7 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
     <div className="review">
       <p className="muted">Studio Narta · pratinjau konten</p>
       <h1>{client} · {monthName(link.month)}</h1>
-      <p>{waiting ? `${waiting} konten menunggu persetujuan Anda.` : "Tidak ada konten yang menunggu persetujuan."} Setujui, atau tulis catatan revisi per konten.</p>
+      <p>{waiting ? `${waiting} konten nunggu approval kamu.` : "Semua konten sudah di-review."}</p>
       <Flash searchParams={searchParams} />
       {items.map((c) => (
         <div className="panel" key={c.id} id={`k${c.id}`}>
@@ -74,17 +74,17 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
               })}
             </div>
           )}
-          {c.hook && <p><span className="muted">Pembuka video</span><br />{c.hook}</p>}
-          {c.script && <details><summary>Naskah video</summary><pre className="report">{c.script}</pre></details>}
+          {c.hook && <p><span className="muted">Hook</span><br />{c.hook}</p>}
+          {c.script && <details><summary>Script video</summary><pre className="report">{c.script}</pre></details>}
           <pre className="report caption">{c.caption ?? ""}{c.hashtags ? `\n\n${c.hashtags}` : ""}</pre>
           {c.status === "review_klien" && (
             <form action={clientDecision} className="decide">
               <input type="hidden" name="token" value={token} />
               <input type="hidden" name="content_id" value={c.id} />
-              <label htmlFor={`b${c.id}`}>Catatan revisi (isi jika minta revisi)</label>
-              <textarea id={`b${c.id}`} name="body" rows={3} maxLength={2000} placeholder="Mis. ganti foto pembuka, caption terlalu panjang" />
+              <label htmlFor={`b${c.id}`}>Catatan revisi</label>
+              <textarea id={`b${c.id}`} name="body" rows={3} maxLength={2000} placeholder="Contoh: ganti foto pertama, caption kepanjangan" />
               <div className="row" style={{ marginTop: 10 }}>
-                <input name="author" placeholder="Nama Anda" maxLength={80} style={{ width: 200 }} aria-label="Nama Anda" />
+                <input name="author" placeholder="Nama kamu" maxLength={80} style={{ width: 200 }} aria-label="Nama kamu" />
                 <button name="decision" value="setuju">Setujui</button>
                 <button name="decision" value="revisi" className="ghost">Minta revisi</button>
               </div>
@@ -92,7 +92,7 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
           )}
         </div>
       ))}
-      {items.length === 0 && <p className="muted">Belum ada konten yang dikirim untuk bulan ini.</p>}
+      {items.length === 0 && <p className="muted">Belum ada konten bulan ini.</p>}
     </div>
   );
 }

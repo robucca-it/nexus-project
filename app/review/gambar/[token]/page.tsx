@@ -20,8 +20,8 @@ export default async function DrawingReviewPage({ params, searchParams }: { para
     return (
       <div className="review">
         <div className="panel">
-          <h1>Link tidak berlaku</h1>
-          <p>Link ini sudah kedaluwarsa atau dicabut. Minta link baru ke tim WP Build.</p>
+          <h1>Link sudah nggak aktif</h1>
+          <p>Minta link baru ke tim WP Build ya.</p>
         </div>
       </div>
     );
@@ -32,7 +32,7 @@ export default async function DrawingReviewPage({ params, searchParams }: { para
       <div className="review">
         <p className="muted">WP Build · review gambar</p>
         <h1>{d.client} · {d.title}</h1>
-        <div className="panel"><p style={{ margin: 0 }}>Belum ada versi yang bisa ditampilkan. Tim WP Build sedang menyiapkan versi berikutnya.</p></div>
+        <div className="panel"><p style={{ margin: 0 }}>Versi barunya masih disiapkan.</p></div>
       </div>
     );
   }
@@ -42,7 +42,7 @@ export default async function DrawingReviewPage({ params, searchParams }: { para
     <div className="review">
       <p className="muted">WP Build · review gambar</p>
       <h1>{d.client} · {d.title}</h1>
-      <p>{inReview ? "Gambar ini menunggu persetujuan Anda. Setujui, atau tulis catatan revisi." : `Status: ${isKey(DRAWING_STATUSES, d.status) ? DRAWING_STATUSES[d.status] : d.status}.`}</p>
+      <p>{inReview ? "Gambar ini nunggu approval kamu." : `Status: ${isKey(DRAWING_STATUSES, d.status) ? DRAWING_STATUSES[d.status] : d.status}.`}</p>
       <Flash searchParams={searchParams} />
       <div className="panel">
         <p className="muted">Versi {v.no} · {v.name}</p>
@@ -58,9 +58,9 @@ export default async function DrawingReviewPage({ params, searchParams }: { para
         {inReview && (
           <form action={clientDrawingAction} className="decide">
             <input type="hidden" name="token" value={token} /><input type="hidden" name="v" value={v.id} />
-            <label htmlFor="rv-a">Nama Anda</label>
+            <label htmlFor="rv-a">Nama kamu</label>
             <input id="rv-a" name="author" maxLength={80} autoComplete="name" />
-            <label htmlFor="rv-b">Catatan (wajib bila minta revisi)</label>
+            <label htmlFor="rv-b">Catatan (wajib kalau minta revisi)</label>
             <textarea id="rv-b" name="body" rows={3} maxLength={2000} />
             <div className="actions">
               <button name="decision" value="setuju">Setujui</button>

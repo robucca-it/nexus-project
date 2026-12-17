@@ -7,12 +7,12 @@ import { Avatar } from "./Avatar";
 const OUT = 256; // px, PNG transparan
 
 async function prepare(file: File): Promise<Blob> {
-  if (file.size > 20 * 1024 * 1024) throw new Error("File terlalu besar (maks 20 MB).");
+  if (file.size > 20 * 1024 * 1024) throw new Error("File kebesaran (maks 20 MB).");
   let bmp: ImageBitmap;
   try {
     bmp = await createImageBitmap(file);
   } catch {
-    throw new Error("Gambar tidak bisa dibaca. Pakai PNG, JPG, atau WebP.");
+    throw new Error("Gambarnya nggak kebaca. Pakai PNG, JPG, atau WebP ya.");
   }
   const k = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
   const w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
@@ -77,7 +77,7 @@ export function AvatarUpload({ name, photo, upload, remove, children }: {
             <input type="file" accept="image/png,image/jpeg,image/webp,image/heic" onChange={pick} disabled={busy || pending} />
             {busy ? "Memproses…" : draft ? "Pilih gambar lain" : "Pilih gambar"}
           </label>
-          {draft && <button type="button" className="small" onClick={save} disabled={pending}>{pending ? "Menyimpan…" : "Simpan foto profil"}</button>}
+          {draft && <button type="button" className="small" onClick={save} disabled={pending}>{pending ? "Menyimpan…" : "Simpan foto"}</button>}
           {draft && <button type="button" className="small ghost" onClick={() => { URL.revokeObjectURL(draft.url); setDraft(null); }} disabled={pending}>Batal</button>}
           {!draft && photo && <button type="button" className="small ghost" onClick={() => start(() => remove())} disabled={pending}>{pending ? "Menghapus…" : "Hapus foto"}</button>}
         </div>

@@ -105,9 +105,9 @@ type Result = { ok: true } | { ok: false; error: string };
 
 export function addRabSection(conn: DB, projectId: number, name: string | null): ({ ok: true; id: number }) | { ok: false; error: string } {
   const n = clean(name, 120);
-  if (!n) return { ok: false, error: "Isi nama kelompok pekerjaan dulu." };
+  if (!n) return { ok: false, error: "Isi nama kelompoknya dulu." };
   const count = conn.prepare("SELECT COUNT(*) FROM rab_sections WHERE project_id=?").pluck().get(projectId) as number;
-  if (count >= MAX_RAB_SECTIONS) return { ok: false, error: `Kelompok pekerjaan sudah ${MAX_RAB_SECTIONS}.` };
+  if (count >= MAX_RAB_SECTIONS) return { ok: false, error: `Kelompok udah ${MAX_RAB_SECTIONS}, mentok.` };
   return { ok: true, id: Number(conn.prepare("INSERT INTO rab_sections (project_id, name) VALUES (?, ?)").run(projectId, n).lastInsertRowid) };
 }
 
@@ -141,7 +141,7 @@ export function saveRabSection(
 ): { ok: true; changed: number; added: number; rejected: string[] } | { ok: false; error: string } {
   return conn.transaction(() => {
     const section = conn.prepare("SELECT id, name FROM rab_sections WHERE id=? AND project_id=?").get(sectionId, projectId) as { id: number; name: string } | undefined;
-    if (!section) return { ok: false as const, error: "Kelompok pekerjaan tidak ditemukan. Mungkin sudah dihapus orang lain." };
+    if (!section) return { ok: false as const, error: "Kelompok nggak ketemu, mungkin udah dihapus." };
     const rejected: string[] = [];
     let changed = 0, added = 0;
     const name = clean(input.name, 120);
@@ -193,7 +193,7 @@ export function saveRabSection(
 export function insertRabDraft(conn: DB, projectId: number, sections: { name: string; items: { description: string; unit: string }[] }[]): { ok: true; sections: number; items: number } | { ok: false; error: string } {
   return conn.transaction(() => {
     if ((conn.prepare("SELECT COUNT(*) FROM rab_sections WHERE project_id=?").pluck().get(projectId) as number) > 0)
-      return { ok: false as const, error: "RAB sudah berisi. Draf AI hanya untuk RAB yang masih kosong." };
+      return { ok: false as const, error: "RAB udah ada isinya. Draf AI cuma buat RAB kosong." };
     const insS = conn.prepare("INSERT INTO rab_sections (project_id, name) VALUES (?, ?)");
     const insI = conn.prepare("INSERT INTO rab_items (section_id, description, unit, ai_generated) VALUES (?, ?, ?, 1)");
     let ns = 0, ni = 0;
@@ -205,7 +205,7 @@ export function insertRabDraft(conn: DB, projectId: number, sections: { name: st
       ns++;
       for (const i of items) { insI.run(sid, i.d, i.u || null); ni++; }
     }
-    if (ni === 0) return { ok: false as const, error: "AI tidak menghasilkan struktur yang bisa dipakai. Coba lagi atau lengkapi scope proyek." };
+    if (ni === 0) return { ok: false as const, error: "Hasil AI nggak kepakai. Coba lagi atau lengkapi scope." };
     return { ok: true as const, sections: ns, items: ni };
   })();
 }
@@ -250,28 +250,28 @@ export type PurchaseInput = {
 /** Tambah (id null) atau ubah satu pembelian. PIC harus anggota divisi proyek atau super admin. */
 export function savePurchase(conn: DB, projectId: number, id: number | null, input: PurchaseInput): Result {
   const item = clean(input.item, 200);
-  if (!item) return { ok: false, error: "Isi nama barang atau jasa dulu." };
+  if (!item) return { ok: false, error: "Isi nama barang/jasa dulu." };
   const n = parseNumbers(input.qty, input.price);
   if (!n.ok) return { ok: false, error: `"${item}": ${n.error}.` };
   const neededBy = input.neededBy?.trim() || null;
-  if (neededBy !== null && !isIsoDate(neededBy)) return { ok: false, error: "Tanggal butuh tidak valid." };
+  if (neededBy !== null && !isIsoDate(neededBy)) return { ok: false, error: "Tanggalnya nggak valid." };
   const status = input.status ?? "rencana";
-  if (!isKey(PURCHASE_STATUSES, status)) return { ok: false, error: "Status tidak dikenal." };
+  if (!isKey(PURCHASE_STATUSES, status)) return { ok: false, error: "Status nggak dikenal." };
   if (input.picId !== null) {
     const okPic = conn
       .prepare("SELECT 1 FROM users u JOIN projects p ON p.id=? WHERE u.id=? AND u.agency IN (p.agency, 'ALL')")
       .get(projectId, input.picId);
-    if (!okPic) return { ok: false, error: "PIC harus anggota divisi proyek ini." };
+    if (!okPic) return { ok: false, error: "PIC harus dari divisi proyek ini." };
   }
   const vals = [item, clean(input.spec, 500) || null, clean(input.unit, 20) || null, n.qty, n.price, clean(input.vendor, 120) || null, neededBy, status, input.picId];
   if (id === null) {
     const count = conn.prepare("SELECT COUNT(*) FROM purchases WHERE project_id=?").pluck().get(projectId) as number;
-    if (count >= MAX_PURCHASES) return { ok: false, error: `Daftar pembelian sudah ${MAX_PURCHASES} baris.` };
+    if (count >= MAX_PURCHASES) return { ok: false, error: `Pembelian udah ${MAX_PURCHASES} baris, mentok.` };
     conn.prepare("INSERT INTO purchases (item, spec, unit, qty_milli, unit_price, vendor, needed_by, status, pic_id, project_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(...vals, projectId);
     return { ok: true };
   }
   const done = conn.prepare("UPDATE purchases SET item=?, spec=?, unit=?, qty_milli=?, unit_price=?, vendor=?, needed_by=?, status=?, pic_id=? WHERE id=? AND project_id=?").run(...vals, id, projectId);
-  return done.changes === 1 ? { ok: true } : { ok: false, error: "Pembelian tidak ditemukan. Mungkin sudah dihapus orang lain." };
+  return done.changes === 1 ? { ok: true } : { ok: false, error: "Pembelian nggak ketemu, mungkin udah dihapus." };
 }
 
 export function deletePurchase(conn: DB, projectId: number, id: number): boolean {
@@ -282,7 +282,7 @@ export function deletePurchase(conn: DB, projectId: number, id: number): boolean
 export function insertPurchaseDraft(conn: DB, projectId: number, items: { item: string; spec: string; unit: string }[]): { ok: true; items: number } | { ok: false; error: string } {
   return conn.transaction(() => {
     if ((conn.prepare("SELECT COUNT(*) FROM purchases WHERE project_id=?").pluck().get(projectId) as number) > 0)
-      return { ok: false as const, error: "Daftar pembelian sudah berisi. Draf AI hanya untuk daftar yang masih kosong." };
+      return { ok: false as const, error: "Pembelian udah ada isinya. Draf AI cuma buat daftar kosong." };
     const ins = conn.prepare("INSERT INTO purchases (project_id, item, spec, unit, ai_generated) VALUES (?, ?, ?, ?, 1)");
     let n = 0;
     for (const i of items.slice(0, 60)) {
@@ -291,7 +291,7 @@ export function insertPurchaseDraft(conn: DB, projectId: number, items: { item: 
       ins.run(projectId, item, clean(i.spec, 500) || null, clean(i.unit, 20) || null);
       n++;
     }
-    if (n === 0) return { ok: false as const, error: "AI tidak menghasilkan daftar yang bisa dipakai. Coba lagi atau lengkapi scope proyek." };
+    if (n === 0) return { ok: false as const, error: "Hasil AI nggak kepakai. Coba lagi atau lengkapi scope." };
     return { ok: true as const, items: n };
   })();
 }

@@ -15,8 +15,8 @@ export default async function SharedTourPage({ params }: { params: Promise<{ tok
     return (
       <div className="review">
         <div className="panel">
-          <h1>Link tidak berlaku</h1>
-          <p>Link ini sudah kedaluwarsa atau dicabut. Minta link baru ke tim WP Build.</p>
+          <h1>Link sudah nggak aktif</h1>
+          <p>Minta link baru ke tim WP Build ya.</p>
         </div>
       </div>
     );
@@ -27,7 +27,7 @@ export default async function SharedTourPage({ params }: { params: Promise<{ tok
       <h1>{t.client} · {t.title}</h1>
       <div className="panel">
         {t.scenes.length === 0
-          ? <p style={{ margin: 0 }}>Belum ada panorama yang bisa ditampilkan. Tim WP Build sedang menyiapkannya.</p>
+          ? <p style={{ margin: 0 }}>Panoramanya masih disiapkan.</p>
           : <PanoViewer scenes={t.scenes.map((s) => ({ id: s.id, title: s.title, src: `/review/tur/${token}/berkas/${s.id}` }))} />}
       </div>
     </div>

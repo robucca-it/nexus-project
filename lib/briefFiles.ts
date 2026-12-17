@@ -40,8 +40,8 @@ export function pdfPagesHint(b: Buffer): number | null {
 }
 
 export function checkBriefFiles(raw: { name: string; data: Buffer }[]): { ok: true; files: BriefFile[] } | { ok: false; error: string } {
-  if (raw.length > MAX_BRIEF_FILES) return { ok: false, error: `Maksimal ${MAX_BRIEF_FILES} berkas sekali kirim.` };
-  if (raw.reduce((n, f) => n + f.data.length, 0) > MAX_BRIEF_TOTAL_BYTES) return { ok: false, error: `Total berkas terlalu besar (maks ${fmtBytes(MAX_BRIEF_TOTAL_BYTES)}).` };
+  if (raw.length > MAX_BRIEF_FILES) return { ok: false, error: `Maks ${MAX_BRIEF_FILES} file sekali kirim.` };
+  if (raw.reduce((n, f) => n + f.data.length, 0) > MAX_BRIEF_TOTAL_BYTES) return { ok: false, error: `Total file kebesaran (maks ${fmtBytes(MAX_BRIEF_TOTAL_BYTES)}).` };
   const files: BriefFile[] = [];
   for (const f of raw) {
     const name = f.name.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 120) || "berkas";

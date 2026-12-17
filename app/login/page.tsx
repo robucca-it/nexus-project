@@ -26,8 +26,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
         <ThemeToggle />
       </header>
       <section className={styles.content}>
-        <h1>Selamat datang<span>.</span></h1>
-        <p>Masuk ke ruang kerja Studio Narta dan WP Build.</p>
+        <h1>Welcome back<span>.</span></h1>
         <div role="status">
           <Flash searchParams={searchParams} />
         </div>
@@ -35,10 +34,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
           <label htmlFor="email">Email</label>
           <div className={styles.field}>
             <Icon name="mail" />
-            <input id="email" name="email" type="email" placeholder="nama@perusahaan.com" required autoComplete="username" />
+            <input id="email" name="email" type="email" placeholder="kamu@email.com" required autoComplete="username" />
           </div>
           <PasswordField />
-          <Submit className={styles.submit} pendingText="Memeriksa">
+          <Submit className={styles.submit} pendingText="Lagi dicek…">
             Masuk <Icon name="arrowRight" />
           </Submit>
         </form>

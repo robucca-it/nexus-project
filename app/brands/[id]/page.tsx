@@ -49,7 +49,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
       <PageHeader back={{ href: "/brands", label: "Brand" }} title={brand.name}
         sub={<><AgencyTag agency={brand.agency} />{brand.client && <span>{brand.client}</span>}{!active && <span className="tag dot t-gray">Diarsipkan</span>}</>} />
       <Flash searchParams={searchParams} />
-      {!active && <div className="alert note">Brand ini diarsipkan: AI tidak membacanya dan isinya tidak bisa diubah. Admin divisi bisa mengaktifkannya lagi di tab Pengaturan.</div>}
+      {!active && <div className="alert note">Brand ini diarsip. AI nggak baca dan isinya terkunci.</div>}
       <nav className="seg" aria-label="Bagian brand">
         {Object.entries(TABS).map(([k, v]) => (
           <Link key={k} href={`/brands/${brand.id}${k === "ringkasan" ? "" : `?tab=${k}`}`} aria-current={tab === k ? "page" : undefined}>
@@ -64,7 +64,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
         <>
           {active && (
             <details className="disc" open={entries.length === 0}>
-              <summary><Icon name="plus" />Kartu baru<span className="muted">Disimpan sebagai draf sampai disetujui admin</span></summary>
+              <summary><Icon name="plus" />Kartu baru</summary>
               <form className="disc-b" action={createEntryAction}>
                 <input type="hidden" name="brand_id" value={brand.id} />
                 <div className="grid2">
@@ -82,7 +82,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
                 <label htmlFor="e-body">Isi</label>
                 <textarea id="e-body" name="body" required maxLength={8000} rows={6} />
                 <SourceFields />
-                <div className="actions"><Submit pendingText="Menyimpan">Simpan sebagai draf</Submit></div>
+                <div className="actions"><Submit pendingText="Menyimpan…">Simpan draf</Submit></div>
               </form>
             </details>
           )}
@@ -92,21 +92,20 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
 
       {tab === "usulan" && (
         <div className="panel">
-          <div className="ph2"><h2>Usulan memori</h2>{pending.length > 0 && <span className="muted num">{pending.length} menunggu</span>}</div>
-          <p className="muted">Kartu baru dan perubahan masuk ke sini. AI hanya memakai versi yang sudah disetujui; {manage ? "Anda bisa menyetujui atau menolak." : "persetujuan dilakukan admin divisi."}</p>
-          {pending.length === 0 ? <Empty title="Tidak ada usulan yang menunggu" /> : (
+          <div className="ph2"><h2>Usulan memori</h2>{pending.length > 0 && <span className="muted num">{pending.length} nunggu</span>}</div>
+          {pending.length === 0 ? <Empty title="Nggak ada usulan baru" /> : (
             <ul className="bm-list">
               {pending.map((p) => (
                 <li key={p.id} className="bm-item">
                   <div className="bm-h">
                     <span className="muted">{categoryLabel(p.category)}</span>
                     <Link href={`/brands/${brand.id}/kartu/${p.entry_id}`}><b>{p.title}</b></Link>
-                    {p.ai_generated ? <span className="tag ai" title="Ditulis asisten AI. Periksa sebelum menyetujui.">AI</span> : null}
+                    {p.ai_generated ? <span className="tag ai" title="Dari AI, cek dulu">AI</span> : null}
                     <span className="tag dot t-orange">{p.current ? "Perubahan" : "Kartu baru"}</span>
                   </div>
                   <div className={p.current ? "grid2 bm-cmp" : undefined}>
                     {p.current && (
-                      <div><span className="muted">Versi resmi sekarang</span><p className="bm-body">{p.current.body}</p></div>
+                      <div><span className="muted">Versi resmi</span><p className="bm-body">{p.current.body}</p></div>
                     )}
                     <div>{p.current && <span className="muted">Usulan</span>}<p className="bm-body">{p.body}</p></div>
                   </div>
@@ -115,9 +114,9 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
                     <form action={decideRevisionAction} className="actions">
                       <input type="hidden" name="brand_id" value={brand.id} />
                       <input type="hidden" name="revision_id" value={p.id} />
-                      <Submit name="decision" value="setujui" className="small" pendingText="Menyetujui"><Icon name="check" />Setujui</Submit>
-                      <Submit name="decision" value="tolak" className="small ghost" pendingText="Menolak">Tolak</Submit>
-                      <Link href={`/brands/${brand.id}/kartu/${p.entry_id}`} className="btn ghost small">Sunting dulu</Link>
+                      <Submit name="decision" value="setujui" className="small" pendingText="Menyetujui…"><Icon name="check" />Setujui</Submit>
+                      <Submit name="decision" value="tolak" className="small ghost" pendingText="Menolak…">Tolak</Submit>
+                      <Link href={`/brands/${brand.id}/kartu/${p.entry_id}`} className="btn ghost small">Edit dulu</Link>
                     </form>
                   )}
                 </li>
@@ -130,9 +129,8 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
       {tab === "proyek" && (
         <div className="panel">
           <div className="ph2"><h2>Proyek</h2>{projects.length > 0 && <span className="muted num">{projects.length} proyek</span>}</div>
-          <p className="muted">Asisten AI di proyek yang terhubung memakai pengetahuan resmi brand ini. Proyek hanya bisa dihubungkan ke brand dari divisi yang sama.</p>
           {active && <LinkForm brandId={brand.id} options={linkableProjects(conn, user, brand.id)} />}
-          {projects.length === 0 ? <Empty title="Belum ada proyek terhubung" /> : (
+          {projects.length === 0 ? <Empty title="Belum ada proyek" /> : (
             <table className="rt">
               <thead><tr><th>Proyek</th><th>Status</th><th /></tr></thead>
               <tbody>
@@ -144,7 +142,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
                       <form action={setProjectBrandAction}>
                         <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="brand_id" value="" />
                         <input type="hidden" name="from" value="brand" /><input type="hidden" name="from_brand_id" value={brand.id} /><input type="hidden" name="tab" value="proyek" />
-                        <Submit className="small ghost" pendingText="Melepas" confirmText={`Lepaskan proyek "${p.title}" dari brand ini? Asisten AI proyek itu tidak lagi memakai pengetahuan brand.`}>Lepaskan</Submit>
+                        <Submit className="small ghost" pendingText="Melepas…" confirmText={`Lepas "${p.title}" dari brand ini?`}>Lepas</Submit>
                       </form>
                     </td>
                   </tr>
@@ -169,13 +167,13 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
                       <option value="">Tanpa klien</option>{clientOptions(conn, user).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                     </select></div>
                 </div>
-                <div className="actions"><Submit pendingText="Menyimpan">Simpan</Submit></div>
+                <div className="actions"><Submit pendingText="Menyimpan…">Simpan</Submit></div>
               </form>
               <form action={archiveBrandAction} className="actions">
                 <input type="hidden" name="brand_id" value={brand.id} /><input type="hidden" name="archived" value={active ? "1" : "0"} />
                 {active
-                  ? <Submit className="ghost danger" pendingText="Mengarsipkan" confirmText={`Arsipkan brand "${brand.name}"? AI berhenti membacanya. Isi dan riwayatnya tetap tersimpan dan bisa diaktifkan lagi.`}>Arsipkan brand</Submit>
-                  : <Submit pendingText="Mengaktifkan">Aktifkan lagi</Submit>}
+                  ? <Submit className="ghost danger" pendingText="Mengarsipkan…" confirmText={`Arsipkan "${brand.name}"? AI nggak akan baca lagi, tapi bisa diaktifkan lagi.`}>Arsipkan brand</Submit>
+                  : <Submit pendingText="Mengaktifkan…">Aktifkan lagi</Submit>}
               </form>
             </>
           )}
@@ -191,19 +189,18 @@ function Summary({ brandId, entries, pending, projects }: { brandId: number; ent
     <>
       <div className="panel">
         <dl className="facts">
-          <div><dt>Kategori terisi resmi</dt><dd className="num">{c.filled} dari {c.total}</dd></div>
+          <div><dt>Kategori terisi</dt><dd className="num">{c.filled} dari {c.total}</dd></div>
           <div><dt>Kartu resmi</dt><dd className="num">{entries.filter((e) => e.verified && e.status !== "arsip").length}</dd></div>
-          <div><dt>Menunggu persetujuan</dt><dd className="num">{pending ? <Link href={`/brands/${brandId}?tab=usulan`}>{pending}</Link> : 0}</dd></div>
+          <div><dt>Nunggu approval</dt><dd className="num">{pending ? <Link href={`/brands/${brandId}?tab=usulan`}>{pending}</Link> : 0}</dd></div>
           <div><dt>Proyek terhubung</dt><dd className="num">{projects}</dd></div>
         </dl>
       </div>
       <div className="panel">
-        <div className="ph2"><h2>Belum ada isi resmi</h2></div>
-        {c.missing.length === 0 ? <p className="muted">Semua kategori pengetahuan brand sudah punya isi resmi.</p> : (
+        <div className="ph2"><h2>Masih kosong</h2></div>
+        {c.missing.length === 0 ? <p className="muted">Semua kategori udah terisi.</p> : (
           <>
-            <p className="muted">AI akan menyatakan informasi ini belum tersedia bila ditanya. Isi dari sumber yang sah, lalu minta admin menyetujuinya.</p>
             <ul className="bm-miss">{c.missing.map((k) => <li key={k}>{categoryLabel(k)}</li>)}</ul>
-            <div className="actions"><Link href={`/brands/${brandId}?tab=pengetahuan`} className="btn ghost">Buka Pengetahuan</Link></div>
+            <div className="actions"><Link href={`/brands/${brandId}?tab=pengetahuan`} className="btn ghost">Isi sekarang</Link></div>
           </>
         )}
       </div>
@@ -212,7 +209,7 @@ function Summary({ brandId, entries, pending, projects }: { brandId: number; ent
 }
 
 function Knowledge({ brandId, entries }: { brandId: number; entries: Entry[] }) {
-  if (entries.length === 0) return <div className="panel"><Empty title="Belum ada kartu">Tambahkan kartu pertama dari sumber yang sah: panduan brand, brief klien, atau keputusan tim.</Empty></div>;
+  if (entries.length === 0) return <div className="panel"><Empty title="Belum ada kartu" /></div>;
   const live = entries.filter((e) => e.status !== "arsip");
   const archived = entries.filter((e) => e.status === "arsip");
   const card = (e: Entry) => {
@@ -239,7 +236,7 @@ function Knowledge({ brandId, entries }: { brandId: number; entries: Entry[] }) 
       })}
       {archived.length > 0 && (
         <details className="disc chev">
-          <summary><Icon name="chevron" />Diarsipkan<span className="muted">{archived.length} kartu, tidak dibaca AI</span></summary>
+          <summary><Icon name="chevron" />Diarsipkan<span className="muted">{archived.length} kartu</span></summary>
           <div className="disc-b"><ul className="bm-list">{archived.map(card)}</ul></div>
         </details>
       )}
@@ -248,17 +245,17 @@ function Knowledge({ brandId, entries }: { brandId: number; entries: Entry[] }) 
 }
 
 function LinkForm({ brandId, options }: { brandId: number; options: { id: number; code: string; title: string }[] }) {
-  if (options.length === 0) return <p className="muted">Semua proyek divisi ini sudah punya brand, atau belum ada proyek.</p>;
+  if (options.length === 0) return <p className="muted">Nggak ada proyek yang bisa dihubungkan.</p>;
   return (
     <form action={setProjectBrandAction} className="bm-link">
       <input type="hidden" name="brand_id" value={brandId} />
       <input type="hidden" name="from" value="brand" /><input type="hidden" name="from_brand_id" value={brandId} /><input type="hidden" name="tab" value="proyek" />
       <label htmlFor="l-p" className="sr">Proyek</label>
       <select id="l-p" name="project_id" required defaultValue="">
-        <option value="" disabled>Pilih proyek untuk dihubungkan</option>
+        <option value="" disabled>Pilih proyek</option>
         {options.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.title}</option>)}
       </select>
-      <Submit className="small" pendingText="Menghubungkan">Hubungkan</Submit>
+      <Submit className="small" pendingText="Menghubungkan…">Hubungkan</Submit>
     </form>
   );
 }

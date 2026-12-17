@@ -24,7 +24,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
   return (
     <>
       <PageHeader back={{ href: "/leads", label: "Lead & brief" }} title={l.client_name}
-        sub={<><StatusTag status={l.status} label={isKey(LEAD_STATUSES, l.status) ? LEAD_STATUSES[l.status] : l.status} />{l.ai_extracted ? <span className="tag ai">diisi AI, perlu dicek</span> : null}</>} />
+        sub={<><StatusTag status={l.status} label={isKey(LEAD_STATUSES, l.status) ? LEAD_STATUSES[l.status] : l.status} />{l.ai_extracted ? <span className="tag ai">diisi AI, cek dulu</span> : null}</>} />
       <Flash searchParams={searchParams} />
       <div className="grid2">
         <form className="panel" action={updateLead} key={`${l.status}|${l.agency}`}>
@@ -43,21 +43,20 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
             <div><label htmlFor="l-deadline_text">Deadline (kata klien)</label><input id="l-deadline_text" name="deadline_text" defaultValue={l.deadline_text ?? ""} /></div>
           </div>
           <label htmlFor="l-summary">Ringkasan kebutuhan</label><textarea id="l-summary" name="summary" defaultValue={l.summary ?? ""} />
-          <label htmlFor="l-missing_info">Info yang belum ada (tanyakan ke klien)</label><textarea id="l-missing_info" name="missing_info" defaultValue={l.missing_info ?? ""} />
-          <div className="actions"><Submit pendingText="Menyimpan">Simpan</Submit></div>
+          <label htmlFor="l-missing_info">Yang perlu ditanya ke klien</label><textarea id="l-missing_info" name="missing_info" defaultValue={l.missing_info ?? ""} />
+          <div className="actions"><Submit pendingText="Menyimpan…">Simpan</Submit></div>
         </form>
         <div>
           <div className="panel">
             <h2>Jadikan proyek</h2>
             {l.project_id ? (
-              <p>Sudah menjadi proyek: <Link href={`/projects/${l.project_id}`}>buka proyek</Link></p>
+              <p>Udah jadi proyek: <Link href={`/projects/${l.project_id}`}>lihat</Link></p>
             ) : (
               <form action={convertLead}>
                 <input type="hidden" name="id" value={l.id} />
-                <p className="muted">Membuat data klien dan proyek dengan kode {l.agency ?? "NRT/WPB"}-{new Date().getFullYear()}-NNN.</p>
                 <label htmlFor="l-kind">Jenis</label>
                 <select id="l-kind" name="kind" defaultValue="proyek">{Object.entries(PROJECT_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-                <div className="actions"><Submit pendingText="Membuat proyek">Buat proyek</Submit></div>
+                <div className="actions"><Submit pendingText="Membuat…">Bikin proyek</Submit></div>
               </form>
             )}
           </div>

@@ -33,7 +33,7 @@ export function LoginSky() {
 
   return (
     <div className={styles.art} data-paused={paused}>
-      <button type="button" className={styles.sky} aria-label="Terbangkan kawanan burung"
+      <button type="button" className={styles.sky} aria-label="Terbangin burungnya"
         disabled={paused} onClick={() => setGust(gust + 1)}
         onPointerMove={steer} onPointerDown={steer}
         onPointerLeave={({ currentTarget }) => {

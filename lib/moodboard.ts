@@ -46,11 +46,11 @@ export function addBoardNote(
   conn: DB, projectId: number, userId: number, input: { title: string | null; body: string | null; url: string | null },
 ): { ok: true } | { ok: false; error: string } {
   const title = text(input.title, 160).replace(/\n/g, " ");
-  if (!title) return { ok: false, error: "Isi judul catatan dulu." };
+  if (!title) return { ok: false, error: "Isi judul catatannya dulu." };
   const url = cleanUrl(input.url);
   if (!url.ok) return { ok: false, error: "Tautan harus alamat web lengkap yang diawali https:// atau http://." };
   const count = conn.prepare("SELECT COUNT(*) FROM moodboard_notes WHERE project_id=?").pluck().get(projectId) as number;
-  if (count >= MAX_BOARD_NOTES) return { ok: false, error: `Catatan moodboard sudah ${MAX_BOARD_NOTES}. Hapus yang tidak dipakai dulu.` };
+  if (count >= MAX_BOARD_NOTES) return { ok: false, error: `Catatan udah ${MAX_BOARD_NOTES}. Hapus yang nggak dipakai dulu.` };
   conn.prepare("INSERT INTO moodboard_notes (project_id, title, body, url, created_by) VALUES (?, ?, ?, ?, ?)").run(projectId, title, text(input.body, 2000) || null, url.url, userId);
   return { ok: true };
 }
@@ -78,7 +78,7 @@ export function insertConcepts(conn: DB, projectId: number, userId: number, dire
       ins.run(projectId, `Arah konsep: ${name}`, body, userId);
       n++;
     }
-    if (n === 0) return { ok: false as const, error: "AI tidak menghasilkan arah konsep yang bisa dipakai. Coba lagi atau lengkapi scope proyek." };
+    if (n === 0) return { ok: false as const, error: "Hasil AI nggak kepakai. Coba lagi atau lengkapi scope." };
     return { ok: true as const, items: n };
   })();
 }

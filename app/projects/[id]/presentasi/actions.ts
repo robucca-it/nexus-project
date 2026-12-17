@@ -31,24 +31,24 @@ export async function newDeck(fd: FormData) {
   const { userId, p, list } = await gate(fd);
   const r = createDeck(db(), p.id, userId, str(fd, "title", 300));
   if (!r.ok) back(list, "err", r.error);
-  back(`${list}/${r.id}`, "ok", "Presentasi dibuat. Isi slide sampulnya, lalu tambah slide berikutnya.");
+  back(`${list}/${r.id}`, "ok", "Presentasi jadi.");
 }
 
 export async function aiDeck(fd: FormData) {
   const { userId, p, list } = await gate(fd);
-  if (!p.scope || p.scope.length < 20) back(list, "err", "Isi scope proyek dulu di halaman proyek (minimal 20 karakter) agar AI punya bahan.");
+  if (!p.scope || p.scope.length < 20) back(list, "err", "Isi scope proyek dulu (min. 20 karakter) ya.");
   const context = projectContext(db(), p.id);
-  if (!context) back(list, "err", "Proyek tidak ditemukan.");
+  if (!context) back(list, "err", "Proyek nggak ketemu.");
   let draft;
   try {
     draft = await draftDeck(context, userId);
   } catch (e) {
     if (!(e instanceof AiError)) console.error("[presentasi]", e);
-    back(list, "err", e instanceof AiError ? e.message : "Terjadi kesalahan saat memanggil AI.");
+    back(list, "err", e instanceof AiError ? e.message : "AI lagi error. Coba lagi ya.");
   }
   const r = insertDeckDraft(db(), p.id, userId, draft);
   if (!r.ok) back(list, "err", r.error);
-  back(`${list}/${r.id}`, "ok", `Kerangka ${r.slides} slide dari AI dibuat. Ini draf: periksa dan lengkapi setiap slide sebelum ditayangkan ke klien.`);
+  back(`${list}/${r.id}`, "ok", `Draf ${r.slides} slide dari AI jadi. Cek dulu ya.`);
 }
 
 export async function renameDeckAction(fd: FormData) {
@@ -60,14 +60,14 @@ export async function renameDeckAction(fd: FormData) {
 export async function removeDeck(fd: FormData) {
   const { p, list, deckId } = await gate(fd);
   const ok = deleteDeck(db(), p.id, deckId);
-  back(list, ok ? "ok" : "err", ok ? "Presentasi dihapus." : "Presentasi tidak ditemukan.");
+  back(list, ok ? "ok" : "err", ok ? "Presentasi dihapus." : "Presentasi nggak ketemu.");
 }
 
 export async function newSlide(fd: FormData) {
   const { p, deckId, deck } = await gate(fd);
   const r = addSlide(db(), p.id, deckId);
   if (!r.ok) back(deck, "err", r.error);
-  back(deck, "ok", "Slide baru ditambahkan di akhir.", `s${r.id}`);
+  back(deck, "ok", "Slide baru ditambah.", `s${r.id}`);
 }
 
 export async function saveSlideAction(fd: FormData) {
@@ -81,7 +81,7 @@ async function move(fd: FormData, dir: -1 | 1) {
   const { p, deckId, deck } = await gate(fd);
   const id = intOrNull(fd, "id") ?? 0;
   const r = moveSlide(db(), p.id, deckId, id, dir);
-  back(deck, r.ok ? "ok" : "err", r.ok ? "Urutan slide diubah." : r.error, `s${id}`);
+  back(deck, r.ok ? "ok" : "err", r.ok ? "Urutan diubah." : r.error, `s${id}`);
 }
 export async function slideUp(fd: FormData) { await move(fd, -1); }
 export async function slideDown(fd: FormData) { await move(fd, 1); }

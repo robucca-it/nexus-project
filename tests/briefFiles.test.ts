@@ -37,11 +37,11 @@ test("pemeriksaan berkas brief: jumlah, ukuran, jenis, halaman", () => {
   assert.deepEqual(checkBriefFiles([]), { ok: true, files: [] });
 
   const many = checkBriefFiles(Array.from({ length: MAX_BRIEF_FILES + 1 }, (_, i) => ({ name: `${i}.png`, data: png })));
-  assert.ok(!many.ok && /Maksimal 5 berkas/.test(many.error));
+  assert.ok(!many.ok && /Maks 5 file/.test(many.error));
   const big = checkBriefFiles([{ name: "besar.pdf", data: pdf(1, MAX_BRIEF_FILE_BYTES) }]);
   assert.ok(!big.ok && /"besar\.pdf" terlalu besar/.test(big.error));
   const total = checkBriefFiles([{ name: "a.pdf", data: pdf(1, 6 * 1024 * 1024) }, { name: "b.pdf", data: pdf(1, MAX_BRIEF_TOTAL_BYTES - 6 * 1024 * 1024) }]);
-  assert.ok(!total.ok && /Total berkas terlalu besar/.test(total.error));
+  assert.ok(!total.ok && /Total file kebesaran/.test(total.error));
   const fake = checkBriefFiles([{ name: "brief.pdf", data: Buffer.from("ini sebenarnya teks") }]);
   assert.ok(!fake.ok && /bukan PDF, JPG, PNG, atau WebP/.test(fake.error));
   const long = checkBriefFiles([{ name: "profil.pdf", data: pdf(MAX_BRIEF_PDF_PAGES + 1) }]);

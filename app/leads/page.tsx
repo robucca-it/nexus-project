@@ -22,10 +22,10 @@ export default async function LeadsPage({ searchParams }: { searchParams: Search
 
   return (
     <>
-      <PageHeader title="Lead & brief" icon="leads" color="#5856d6" sub="Calon klien dari kedua agency, sebelum menjadi proyek." />
+      <PageHeader title="Lead & brief" icon="leads" color="#5856d6" />
       <Flash searchParams={searchParams} />
       <details className="disc" open={leads.length === 0}>
-        <summary><Icon name="plus" />Lead baru<span className="muted">Tempel chat, lampirkan PDF atau gambar, atau isi manual</span></summary>
+        <summary><Icon name="plus" />Lead baru</summary>
         <div className="disc-b grid2">
           <LeadAiForm accept={BRIEF_ACCEPT} maxFiles={MAX_BRIEF_FILES} maxFileBytes={MAX_BRIEF_FILE_BYTES} maxTotalBytes={MAX_BRIEF_TOTAL_BYTES} />
           <form action={createLeadManual}>
@@ -35,12 +35,12 @@ export default async function LeadsPage({ searchParams }: { searchParams: Search
             <select id="ag" name="agency" defaultValue=""><option value="">Belum jelas</option><option value="NRT">Studio Narta</option><option value="WPB">WP Build</option></select>
             <label htmlFor="ph">No. WhatsApp</label><input id="ph" name="phone" type="tel" inputMode="tel" autoComplete="off" />
             <label htmlFor="sm">Ringkasan kebutuhan</label><textarea id="sm" name="summary" rows={3} />
-            <div className="actions"><Submit className="ghost" pendingText="Menyimpan">Simpan lead</Submit></div>
+            <div className="actions"><Submit className="ghost" pendingText="Menyimpan…">Simpan lead</Submit></div>
           </form>
         </div>
       </details>
       <div className="panel">
-        {leads.length === 0 ? <Empty title="Belum ada lead">Tambahkan lead pertama dari chat WhatsApp, berkas brief, atau isi manual di atas.</Empty> : (
+        {leads.length === 0 ? <Empty title="Belum ada lead" /> : (
           <table className="rt">
             <thead><tr><th>Klien</th><th>Agency</th><th>Layanan</th><th>Status</th><th>Masuk</th></tr></thead>
             <tbody>

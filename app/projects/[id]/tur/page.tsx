@@ -43,18 +43,18 @@ export default async function TourPage({ params, searchParams }: { params: Promi
             {share ? (
               <form action={unshareTour}>
                 <input type="hidden" name="project_id" value={p.id} />
-                <Submit className="small danger" pendingText="Mencabut" confirmText="Cabut link klien? Klien tidak bisa lagi membuka tur ini lewat link itu.">Cabut link klien</Submit>
+                <Submit className="small danger" pendingText="Mencabut…" confirmText="Cabut link klien? Link-nya langsung nggak bisa dibuka.">Cabut link klien</Submit>
               </form>
             ) : (
               <form action={shareTour}>
                 <input type="hidden" name="project_id" value={p.id} />
-                <Submit className="small ghost" pendingText="Membuat link">Buat link klien</Submit>
+                <Submit className="small ghost" pendingText="Membuat…">Bikin link klien</Submit>
               </form>
             )}
           </div>
           {share && (
             <p className="dw-link">
-              <label htmlFor="tur-link">Link klien (berlaku sampai {fmtDate(share.expires_at, true)}). Siapa pun yang memegang link ini bisa melihat semua panorama tur, tanpa login. Berkas proyek lain tidak ikut terbuka.</label>
+              <label htmlFor="tur-link">Link klien (aktif sampai {fmtDate(share.expires_at, true)}). Siapa pun yang punya link bisa lihat tur ini.</label>
               <input id="tur-link" readOnly value={`${proto}://${host}/review/tur/${share.token}`} />
             </p>
           )}
@@ -64,12 +64,12 @@ export default async function TourPage({ params, searchParams }: { params: Promi
       <div className="panel">
         <div className="ph2"><h2>Panorama</h2>{scenes.length > 0 && <span className="muted num">{scenes.length} ruang</span>}</div>
         {storageOn
-          ? <FileUpload projectId={p.id} maxBytes={MAX_PANO_BYTES} latestId={scenes.at(-1)?.id ?? 0} pano label="Tambah panorama" accept="image/jpeg,image/png,image/webp"
-            hint={`Foto 360 equirectangular (rasio 2:1) dari mesin render, JPG, PNG, atau WebP, maks ${fmtBytes(MAX_PANO_BYTES)}. Satu berkas per ruang.`} />
+          ? <FileUpload projectId={p.id} maxBytes={MAX_PANO_BYTES} latestId={scenes.at(-1)?.id ?? 0} pano label="Upload panorama" accept="image/jpeg,image/png,image/webp"
+            hint={`Foto 360 rasio 2:1, maks ${fmtBytes(MAX_PANO_BYTES)}. Satu file per ruang.`} />
           : <p className="muted">{isSuperAdmin(user)
-            ? "Penyimpanan berkas belum aktif, jadi panorama belum bisa diunggah atau ditampilkan (lihat README, bagian Berkas proyek)."
-            : "Penyimpanan berkas sedang tidak aktif, jadi panorama belum bisa diunggah atau ditampilkan. Hubungi admin."}</p>}
-        {scenes.length === 0 ? (storageOn && <Empty title="Belum ada panorama">Unggah satu panorama 360 per ruang. Urutan unggah menjadi urutan ruang di tur, dan nama ruang bisa diganti setelah diunggah.</Empty>) : (
+            ? "Storage belum aktif (lihat README)."
+            : "Storage lagi off. Hubungi admin ya."}</p>}
+        {scenes.length === 0 ? (storageOn && <Empty title="Belum ada panorama" />) : (
           <ul className="att-list pano-list">
             {scenes.map((s, i) => (
               <li key={s.id}>
@@ -78,13 +78,13 @@ export default async function TourPage({ params, searchParams }: { params: Promi
                   <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="id" value={s.id} />
                   <span className="row">
                     <input name="title" defaultValue={s.title} required maxLength={80} aria-label={`Nama ruang ${i + 1}`} />
-                    <Submit className="small ghost" pendingText="Menyimpan">Simpan</Submit>
+                    <Submit className="small ghost" pendingText="Menyimpan…">Simpan</Submit>
                   </span>
                   <span className="muted num">{s.name} · {fmtBytes(s.size_bytes)}{s.uploader ? ` · ${s.uploader}` : ""}</span>
                 </form>
                 <form action={deleteFile}>
                   <input type="hidden" name="id" value={s.id} /><input type="hidden" name="from" value="tur" />
-                  <Submit className="ib danger" aria-label={`Hapus panorama ${s.title}`} title="Hapus panorama" confirmText={`Hapus panorama "${s.title}"? Berkasnya ikut terhapus dan tidak bisa dikembalikan.`}><Icon name="trash" /></Submit>
+                  <Submit className="ib danger" aria-label={`Hapus panorama ${s.title}`} title="Hapus panorama" confirmText={`Hapus "${s.title}"? Nggak bisa dibalikin.`}><Icon name="trash" /></Submit>
                 </form>
               </li>
             ))}

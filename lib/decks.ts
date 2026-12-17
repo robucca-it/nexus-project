@@ -49,14 +49,14 @@ export function deckImages(conn: DB, projectId: number, limit = 200): DeckImage[
 
 const touch = (conn: DB, deckId: number) => conn.prepare("UPDATE decks SET updated_at=datetime('now') WHERE id=?").run(deckId);
 const owns = (conn: DB, projectId: number, deckId: number) => conn.prepare("SELECT 1 FROM decks WHERE id=? AND project_id=?").get(deckId, projectId) !== undefined;
-const NOT_FOUND = { ok: false as const, error: "Presentasi tidak ditemukan. Mungkin sudah dihapus orang lain." };
+const NOT_FOUND = { ok: false as const, error: "Presentasi nggak ketemu, mungkin udah dihapus." };
 
 export function createDeck(conn: DB, projectId: number, userId: number, rawTitle: string | null): { ok: true; id: number } | { ok: false; error: string } {
   const title = line(rawTitle, MAX_SLIDE_TITLE);
   if (!title) return { ok: false, error: "Isi judul presentasinya dulu." };
   return conn.transaction(() => {
     const count = conn.prepare("SELECT COUNT(*) FROM decks WHERE project_id=?").pluck().get(projectId) as number;
-    if (count >= MAX_DECKS) return { ok: false as const, error: `Proyek ini sudah punya ${MAX_DECKS} presentasi. Hapus yang tidak dipakai dulu.` };
+    if (count >= MAX_DECKS) return { ok: false as const, error: `Udah ada ${MAX_DECKS} presentasi. Hapus yang nggak dipakai dulu.` };
     const id = Number(conn.prepare("INSERT INTO decks (project_id, title, created_by) VALUES (?, ?, ?)").run(projectId, title, userId).lastInsertRowid);
     // Slide pertama = sampul, supaya dek baru tidak kosong.
     conn.prepare("INSERT INTO deck_slides (deck_id, position, title) VALUES (?, 1, ?)").run(id, title);
@@ -78,7 +78,7 @@ export function addSlide(conn: DB, projectId: number, deckId: number): { ok: tru
   return conn.transaction(() => {
     if (!owns(conn, projectId, deckId)) return NOT_FOUND;
     const s = conn.prepare("SELECT COUNT(*) AS n, COALESCE(MAX(position), 0) AS last FROM deck_slides WHERE deck_id=?").get(deckId) as { n: number; last: number };
-    if (s.n >= MAX_SLIDES) return { ok: false as const, error: `Satu presentasi maksimal ${MAX_SLIDES} slide.` };
+    if (s.n >= MAX_SLIDES) return { ok: false as const, error: `Maks ${MAX_SLIDES} slide per presentasi.` };
     const id = Number(conn.prepare("INSERT INTO deck_slides (deck_id, position) VALUES (?, ?)").run(deckId, s.last + 1).lastInsertRowid);
     touch(conn, deckId);
     return { ok: true as const, id };
@@ -91,16 +91,16 @@ export function saveSlide(
 ): Result {
   const title = line(input.title, MAX_SLIDE_TITLE);
   const body = block(input.body);
-  if (body.length > MAX_SLIDE_BODY) return { ok: false, error: `Isi slide terlalu panjang (${body.length} karakter, maks ${MAX_SLIDE_BODY}). Pecah menjadi dua slide.` };
-  if (body.split("\n").length > MAX_SLIDE_LINES) return { ok: false, error: `Isi slide maksimal ${MAX_SLIDE_LINES} baris supaya muat di layar. Pecah menjadi dua slide.` };
+  if (body.length > MAX_SLIDE_BODY) return { ok: false, error: `Isi slide kepanjangan (${body.length}/${MAX_SLIDE_BODY} karakter). Pecah jadi dua ya.` };
+  if (body.split("\n").length > MAX_SLIDE_LINES) return { ok: false, error: `Maks ${MAX_SLIDE_LINES} baris per slide. Pecah jadi dua ya.` };
   return conn.transaction(() => {
     if (!owns(conn, projectId, deckId)) return NOT_FOUND;
     if (input.fileId !== null) {
       const f = conn.prepare("SELECT mime FROM files WHERE id=? AND project_id=? AND status='ready'").get(input.fileId, projectId) as { mime: string } | undefined;
-      if (!f || !IMAGE_MIME.test(f.mime)) return { ok: false as const, error: "Gambar yang dipilih tidak ada di berkas proyek ini. Pilih ulang gambarnya." };
+      if (!f || !IMAGE_MIME.test(f.mime)) return { ok: false as const, error: "Gambarnya nggak ada di proyek ini. Pilih ulang ya." };
     }
     const done = conn.prepare("UPDATE deck_slides SET title=?, body=?, file_id=? WHERE id=? AND deck_id=?").run(title, body, input.fileId, slideId, deckId).changes === 1;
-    if (!done) return { ok: false as const, error: "Slide tidak ditemukan. Mungkin sudah dihapus orang lain." };
+    if (!done) return { ok: false as const, error: "Slide nggak ketemu, mungkin udah dihapus." };
     touch(conn, deckId);
     return { ok: true as const };
   })();
@@ -112,7 +112,7 @@ export function moveSlide(conn: DB, projectId: number, deckId: number, slideId: 
     if (!owns(conn, projectId, deckId)) return NOT_FOUND;
     const ids = conn.prepare("SELECT id FROM deck_slides WHERE deck_id=? ORDER BY position, id").pluck().all(deckId) as number[];
     const i = ids.indexOf(slideId);
-    if (i < 0) return { ok: false as const, error: "Slide tidak ditemukan. Mungkin sudah dihapus orang lain." };
+    if (i < 0) return { ok: false as const, error: "Slide nggak ketemu, mungkin udah dihapus." };
     const j = i + dir;
     if (j < 0 || j >= ids.length) return { ok: true as const };
     [ids[i], ids[j]] = [ids[j], ids[i]];
@@ -128,8 +128,8 @@ export function deleteSlide(conn: DB, projectId: number, deckId: number, slideId
   return conn.transaction(() => {
     if (!owns(conn, projectId, deckId)) return NOT_FOUND;
     const n = conn.prepare("SELECT COUNT(*) FROM deck_slides WHERE deck_id=?").pluck().get(deckId) as number;
-    if (n <= 1) return { ok: false as const, error: "Presentasi harus punya minimal satu slide. Hapus presentasinya bila memang tidak dipakai." };
-    if (conn.prepare("DELETE FROM deck_slides WHERE id=? AND deck_id=?").run(slideId, deckId).changes !== 1) return { ok: false as const, error: "Slide tidak ditemukan. Mungkin sudah dihapus orang lain." };
+    if (n <= 1) return { ok: false as const, error: "Minimal harus ada satu slide." };
+    if (conn.prepare("DELETE FROM deck_slides WHERE id=? AND deck_id=?").run(slideId, deckId).changes !== 1) return { ok: false as const, error: "Slide nggak ketemu, mungkin udah dihapus." };
     touch(conn, deckId);
     return { ok: true as const };
   })();
@@ -148,10 +148,10 @@ export function insertDeckDraft(conn: DB, projectId: number, userId: number, dra
       return { title: line(s.title, MAX_SLIDE_TITLE), body: points.map((p) => `- ${p}`).join("\n") };
     })
     .filter((s) => s.title);
-  if (slides.length === 0) return { ok: false, error: "AI tidak menghasilkan kerangka yang bisa dipakai. Coba lagi atau lengkapi scope proyek." };
+  if (slides.length === 0) return { ok: false, error: "Hasil AI nggak kepakai. Coba lagi atau lengkapi scope." };
   return conn.transaction(() => {
     const count = conn.prepare("SELECT COUNT(*) FROM decks WHERE project_id=?").pluck().get(projectId) as number;
-    if (count >= MAX_DECKS) return { ok: false as const, error: `Proyek ini sudah punya ${MAX_DECKS} presentasi. Hapus yang tidak dipakai dulu.` };
+    if (count >= MAX_DECKS) return { ok: false as const, error: `Udah ada ${MAX_DECKS} presentasi. Hapus yang nggak dipakai dulu.` };
     const title = line(draft.title, MAX_SLIDE_TITLE) || slides[0].title;
     const id = Number(conn.prepare("INSERT INTO decks (project_id, title, ai_generated, created_by) VALUES (?, ?, 1, ?)").run(projectId, title, userId).lastInsertRowid);
     const ins = conn.prepare("INSERT INTO deck_slides (deck_id, position, title, body) VALUES (?, ?, ?, ?)");

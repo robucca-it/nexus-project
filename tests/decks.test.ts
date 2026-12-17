@@ -47,8 +47,8 @@ test("slide: isi dibatasi, urutan bisa digeser, slide terakhir tidak bisa dihapu
   assert.ok(saveSlide(db, p1, d.id, s3.id, { title: "Langkah berikutnya", body: null, fileId: null }).ok);
   assert.deepEqual(getDeck(db, p1, d.id)!.slides.map((s) => [s.title, s.body]), [["Konsep", ""], ["Latar belakang", "Baris satu\n\n- butir a\n- butir b"], ["Langkah berikutnya", ""]]);
 
-  assert.match((saveSlide(db, p1, d.id, s2.id, { title: "x", body: "a".repeat(MAX_SLIDE_BODY + 1), fileId: null }) as { error: string }).error, /terlalu panjang/);
-  assert.match((saveSlide(db, p1, d.id, s2.id, { title: "x", body: Array(MAX_SLIDE_LINES + 1).fill("- a").join("\n"), fileId: null }) as { error: string }).error, /maksimal 8 baris/);
+  assert.match((saveSlide(db, p1, d.id, s2.id, { title: "x", body: "a".repeat(MAX_SLIDE_BODY + 1), fileId: null }) as { error: string }).error, /kepanjangan/);
+  assert.match((saveSlide(db, p1, d.id, s2.id, { title: "x", body: Array(MAX_SLIDE_LINES + 1).fill("- a").join("\n"), fileId: null }) as { error: string }).error, /Maks 8 baris/);
   assert.equal(getDeck(db, p1, d.id)!.slides[1].title, "Latar belakang", "isi yang ditolak tidak menimpa");
   assert.equal(saveSlide(db, p2, d.id, s2.id, { title: "Dibajak", body: null, fileId: null }).ok, false, "lewat proyek lain ditolak");
   const other = createDeck(db, p1, user, "Dek lain");
@@ -65,7 +65,7 @@ test("slide: isi dibatasi, urutan bisa digeser, slide terakhir tidak bisa dihapu
 
   assert.ok(deleteSlide(db, p1, d.id, cover).ok);
   assert.ok(deleteSlide(db, p1, d.id, s2.id).ok);
-  assert.match((deleteSlide(db, p1, d.id, s3.id) as { error: string }).error, /minimal satu slide/);
+  assert.match((deleteSlide(db, p1, d.id, s3.id) as { error: string }).error, /Minimal harus ada satu slide/);
   for (let i = 1; i < MAX_SLIDES; i++) assert.ok(addSlide(db, p1, d.id).ok);
   assert.equal(addSlide(db, p1, d.id).ok, false, "batas jumlah slide");
 });

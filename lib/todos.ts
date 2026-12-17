@@ -11,10 +11,10 @@ const MAX_OPEN = 200;
 
 export function addTodo(conn: DB, userId: number, title: string | null, due: string | null): { ok: true } | { ok: false; error: string } {
   const t = title?.replace(/\s+/g, " ").trim().slice(0, 300);
-  if (!t) return { ok: false, error: "Tulis dulu apa yang mau dikerjakan." };
-  if (due !== null && !isIsoDate(due)) return { ok: false, error: "Tanggal tidak valid." };
+  if (!t) return { ok: false, error: "Tulis to-do-nya dulu." };
+  if (due !== null && !isIsoDate(due)) return { ok: false, error: "Tanggalnya nggak valid." };
   const open = conn.prepare("SELECT COUNT(*) FROM todos WHERE user_id=? AND done_at IS NULL").pluck().get(userId) as number;
-  if (open >= MAX_OPEN) return { ok: false, error: `To-do terbuka sudah ${MAX_OPEN}. Selesaikan atau hapus sebagian dulu.` };
+  if (open >= MAX_OPEN) return { ok: false, error: `To-do udah ${MAX_OPEN}. Beresin atau hapus sebagian dulu ya.` };
   conn.prepare("INSERT INTO todos (user_id, title, due_date) VALUES (?, ?, ?)").run(userId, t, due);
   return { ok: true };
 }

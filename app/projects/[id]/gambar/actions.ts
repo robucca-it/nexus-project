@@ -27,42 +27,42 @@ export async function createDrawing(fd: FormData) {
   const { userId, projectId, path } = await gate(fd);
   const r = addDrawing(db(), projectId, userId, str(fd, "title", 300));
   if (!r.ok) back(path, "err", r.error);
-  back(path, "ok", "Gambar dibuat. Unggah versi pertamanya, lalu minta review.", r.id);
+  back(path, "ok", "Gambar ditambah. Upload versi pertamanya ya.", r.id);
 }
 
 export async function removeDrawing(fd: FormData) {
   const { projectId, path } = await gate(fd);
   const ok = deleteDrawing(db(), projectId, intOrNull(fd, "id") ?? 0);
-  back(path, ok ? "ok" : "err", ok ? "Gambar dan catatannya dihapus. Berkas versinya tetap ada di panel Berkas proyek." : "Gambar tidak ditemukan.");
+  back(path, ok ? "ok" : "err", ok ? "Gambar dihapus. File versinya tetap ada di Berkas." : "Gambar nggak ketemu.");
 }
 
 export async function askReview(fd: FormData) {
   const { projectId, path } = await gate(fd);
   const id = intOrNull(fd, "id") ?? 0;
   const r = requestReview(db(), projectId, id);
-  back(path, r.ok ? "ok" : "err", r.ok ? "Versi terbaru dikirim untuk direview." : r.error, id);
+  back(path, r.ok ? "ok" : "err", r.ok ? "Versi terbaru dikirim buat review." : r.error, id);
 }
 
 /** Komentar, setuju, atau revisi dari tim. Jenisnya diikat lewat .bind() di halaman dan diperiksa ulang di sini. */
 export async function teamNote(kind: "komentar" | "setuju" | "revisi", fd: FormData) {
   const { userId, projectId, path } = await gate(fd);
   const id = intOrNull(fd, "id") ?? 0;
-  if (kind !== "komentar" && kind !== "setuju" && kind !== "revisi") back(path, "err", "Permintaan tidak valid.", id);
+  if (kind !== "komentar" && kind !== "setuju" && kind !== "revisi") back(path, "err", "Request nggak valid.", id);
   const r = addTeamNote(db(), projectId, id, { userId, kind, body: str(fd, "body", 2100), seen: intOrNull(fd, "v") });
   if (!r.ok) back(path, "err", r.error, id);
-  back(path, "ok", kind === "komentar" ? "Komentar ditambahkan." : kind === "setuju" ? "Gambar disetujui." : "Revisi diminta.", id);
+  back(path, "ok", kind === "komentar" ? "Komentar masuk." : kind === "setuju" ? "Gambar disetujui." : "Revisi diminta.", id);
 }
 
 export async function shareDrawing(fd: FormData) {
   const { projectId, path } = await gate(fd);
   const id = intOrNull(fd, "id") ?? 0;
   const r = createShare(db(), projectId, id);
-  back(path, r.ok ? "ok" : "err", r.ok ? `Link klien dibuat, berlaku ${REVIEW_LINK_DAYS} hari. Salin dan kirim ke klien. Klien hanya melihat versi yang dikirim untuk direview. Link lama, bila ada, tidak berlaku lagi.` : r.error, id);
+  back(path, r.ok ? "ok" : "err", r.ok ? `Link klien jadi, aktif ${REVIEW_LINK_DAYS} hari. Link lama otomatis mati.` : r.error, id);
 }
 
 export async function unshareDrawing(fd: FormData) {
   const { projectId, path } = await gate(fd);
   const id = intOrNull(fd, "id") ?? 0;
   const ok = revokeShare(db(), projectId, id);
-  back(path, ok ? "ok" : "err", ok ? "Link klien dicabut." : "Gambar tidak ditemukan.", id);
+  back(path, ok ? "ok" : "err", ok ? "Link klien dicabut." : "Gambar nggak ketemu.", id);
 }

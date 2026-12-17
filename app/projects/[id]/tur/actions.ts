@@ -21,17 +21,17 @@ const back = (path: string, kind: "ok" | "err", msg: string): never => redirect(
 export async function renameTourScene(fd: FormData) {
   const { projectId, path } = await gate(fd);
   const r = renameScene(db(), projectId, intOrNull(fd, "id") ?? 0, str(fd, "title", 200));
-  back(path, r.ok ? "ok" : "err", r.ok ? "Nama ruang disimpan." : r.error);
+  back(path, r.ok ? "ok" : "err", r.ok ? "Tersimpan." : r.error);
 }
 
 export async function shareTour(fd: FormData) {
   const { projectId, path } = await gate(fd);
   const r = createTourShare(db(), projectId);
-  back(path, r.ok ? "ok" : "err", r.ok ? `Link klien dibuat, berlaku ${REVIEW_LINK_DAYS} hari. Salin dan kirim ke klien. Link lama, bila ada, tidak berlaku lagi.` : r.error);
+  back(path, r.ok ? "ok" : "err", r.ok ? `Link klien jadi, aktif ${REVIEW_LINK_DAYS} hari. Link lama otomatis mati.` : r.error);
 }
 
 export async function unshareTour(fd: FormData) {
   const { projectId, path } = await gate(fd);
   const ok = revokeTourShare(db(), projectId);
-  back(path, ok ? "ok" : "err", ok ? "Link klien dicabut." : "Tidak ada link klien yang aktif.");
+  back(path, ok ? "ok" : "err", ok ? "Link klien dicabut." : "Nggak ada link klien yang aktif.");
 }

@@ -71,7 +71,7 @@ export type SourceKind = keyof typeof SOURCE_KINDS;
 /** Status yang dilihat pengguna, dihitung dari kartu dan versinya (tidak disimpan). */
 export const ENTRY_STATUSES = {
   resmi: "Resmi",
-  menunggu: "Resmi, ada perubahan menunggu",
+  menunggu: "Resmi, ada perubahan nunggu",
   draf: "Draf",
   ditolak: "Ditolak",
   arsip: "Diarsipkan",
@@ -89,7 +89,7 @@ const tidy = (s: string | null | undefined, max: number) => {
   const t = s?.replace(/\r\n/g, "\n").trim();
   return t ? t.slice(0, max) : null;
 };
-const NOT_FOUND = "Brand tidak ditemukan.";
+const NOT_FOUND = "Brand nggak ketemu.";
 
 /** Menyetujui versi, mengarsipkan kartu, membuat dan mengarsipkan brand: admin divisi pemilik atau super admin. */
 export function canManageBrand(u: Actor, brandAgency: string): boolean {
@@ -135,21 +135,21 @@ const isUniqueError = (e: unknown) => e instanceof Error && /UNIQUE/.test(e.mess
 
 function cleanBrand(conn: DB, u: Actor, i: { name: string | null; clientId: number | null }): { name: string; clientId: number | null } | string {
   const name = tidy(i.name?.replace(/\s+/g, " "), MAX_NAME);
-  if (!name) return "Nama brand wajib diisi.";
-  if (i.clientId !== null && !clientOptions(conn, u).some((c) => c.id === i.clientId)) return "Klien tidak ditemukan.";
+  if (!name) return "Nama brand belum diisi.";
+  if (i.clientId !== null && !clientOptions(conn, u).some((c) => c.id === i.clientId)) return "Klien nggak ketemu.";
   return { name, clientId: i.clientId };
 }
 
 export function createBrand(conn: DB, u: Actor, i: { name: string | null; agency: string | null; clientId: number | null }): Result {
-  if (!has(AGENCIES, i.agency)) return { ok: false, error: "Pilih divisi pemilik brand." };
-  if (!canManageBrand(u, i.agency)) return { ok: false, error: "Hanya admin divisi ini yang bisa membuat brand." };
+  if (!has(AGENCIES, i.agency)) return { ok: false, error: "Pilih divisinya dulu." };
+  if (!canManageBrand(u, i.agency)) return { ok: false, error: "Bikin brand khusus admin divisi ini." };
   const c = cleanBrand(conn, u, i);
   if (typeof c === "string") return { ok: false, error: c };
   try {
     const info = conn.prepare("INSERT INTO brands (name, agency, client_id, created_by) VALUES (?, ?, ?, ?)").run(c.name, i.agency, c.clientId, u.id);
     return { ok: true, id: Number(info.lastInsertRowid) };
   } catch (e) {
-    if (isUniqueError(e)) return { ok: false, error: "Nama brand ini sudah ada di divisi tersebut." };
+    if (isUniqueError(e)) return { ok: false, error: "Nama brand ini udah ada di divisi itu." };
     throw e;
   }
 }
@@ -158,14 +158,14 @@ export function createBrand(conn: DB, u: Actor, i: { name: string | null; agency
 export function updateBrand(conn: DB, u: Actor, brandId: number, i: { name: string | null; clientId: number | null }): Result {
   const b = brandFor(conn, u, brandId);
   if (!b) return { ok: false, error: NOT_FOUND };
-  if (!canManageBrand(u, b.agency)) return { ok: false, error: "Hanya admin divisi ini yang bisa mengubah brand." };
+  if (!canManageBrand(u, b.agency)) return { ok: false, error: "Edit brand khusus admin divisi ini." };
   const c = cleanBrand(conn, u, i);
   if (typeof c === "string") return { ok: false, error: c };
   try {
     conn.prepare("UPDATE brands SET name=?, client_id=? WHERE id=?").run(c.name, c.clientId, brandId);
     return { ok: true, id: brandId };
   } catch (e) {
-    if (isUniqueError(e)) return { ok: false, error: "Nama brand ini sudah ada di divisi tersebut." };
+    if (isUniqueError(e)) return { ok: false, error: "Nama brand ini udah ada di divisi itu." };
     throw e;
   }
 }
@@ -174,7 +174,7 @@ export function updateBrand(conn: DB, u: Actor, brandId: number, i: { name: stri
 export function setBrandArchived(conn: DB, u: Actor, brandId: number, archived: boolean): Result {
   const b = brandFor(conn, u, brandId);
   if (!b) return { ok: false, error: NOT_FOUND };
-  if (!canManageBrand(u, b.agency)) return { ok: false, error: "Hanya admin divisi ini yang bisa mengarsipkan brand." };
+  if (!canManageBrand(u, b.agency)) return { ok: false, error: "Arsip brand khusus admin divisi ini." };
   conn.prepare(`UPDATE brands SET archived_at = ${archived ? "COALESCE(archived_at, datetime('now'))" : "NULL"} WHERE id=?`).run(brandId);
   return { ok: true, id: brandId };
 }
@@ -187,13 +187,13 @@ export function setBrandArchived(conn: DB, u: Actor, brandId: number, archived: 
  * ditempel ke brand divisi lain untuk membaca Brand Memory-nya lewat asisten proyek.
  */
 export function setProjectBrand(conn: DB, u: Actor, projectId: number, brandId: number | null): Result {
-  if (!canTouch(conn, u, "project", projectId)) return { ok: false, error: "Proyek tidak ditemukan." };
+  if (!canTouch(conn, u, "project", projectId)) return { ok: false, error: "Proyek nggak ketemu." };
   if (brandId !== null) {
     const b = brandFor(conn, u, brandId);
     if (!b) return { ok: false, error: NOT_FOUND };
-    if (b.archived_at) return { ok: false, error: "Brand ini sudah diarsipkan." };
+    if (b.archived_at) return { ok: false, error: "Brand ini udah diarsip." };
     const agency = conn.prepare("SELECT agency FROM projects WHERE id=?").pluck().get(projectId);
-    if (agency !== b.agency) return { ok: false, error: "Brand dan proyek harus dari divisi yang sama." };
+    if (agency !== b.agency) return { ok: false, error: "Brand dan proyek harus satu divisi." };
   }
   conn.prepare("UPDATE projects SET brand_id=? WHERE id=?").run(brandId, projectId);
   return { ok: true, id: projectId };
@@ -221,11 +221,11 @@ type CleanRevision = { title: string; body: string; sourceKind: SourceKind; sour
 function cleanRevision(i: RevisionInput): CleanRevision | string {
   const title = tidy(i.title?.replace(/\s+/g, " "), MAX_TITLE + 1);
   const body = tidy(i.body, MAX_BODY + 1);
-  if (!title) return "Judul wajib diisi.";
-  if (title.length > MAX_TITLE) return `Judul maksimal ${MAX_TITLE} karakter.`;
-  if (!body) return "Isi wajib diisi.";
-  if (body.length > MAX_BODY) return `Isi maksimal ${MAX_BODY.toLocaleString("id-ID")} karakter. Pecah menjadi beberapa kartu.`;
-  if (!has(SOURCE_KINDS, i.sourceKind)) return "Pilih sumber informasi.";
+  if (!title) return "Judul belum diisi.";
+  if (title.length > MAX_TITLE) return `Judul maks ${MAX_TITLE} karakter.`;
+  if (!body) return "Isinya belum diisi.";
+  if (body.length > MAX_BODY) return `Isi maks ${MAX_BODY.toLocaleString("id-ID")} karakter. Pecah jadi beberapa kartu ya.`;
+  if (!has(SOURCE_KINDS, i.sourceKind)) return "Pilih sumbernya dulu.";
   return {
     title,
     body,
@@ -251,8 +251,8 @@ function insertRevision(conn: DB, u: Actor, entryId: number, brandId: number, ba
 export function createEntry(conn: DB, u: Actor, brandId: number, category: string | null, i: RevisionInput): Result<{ id: number; revisionId: number }> {
   const b = brandFor(conn, u, brandId);
   if (!b) return { ok: false, error: NOT_FOUND };
-  if (b.archived_at) return { ok: false, error: "Brand ini sudah diarsipkan." };
-  if (!has(BRAND_CATEGORIES, category)) return { ok: false, error: "Pilih kategori." };
+  if (b.archived_at) return { ok: false, error: "Brand ini udah diarsip." };
+  if (!has(BRAND_CATEGORIES, category)) return { ok: false, error: "Pilih kategori dulu." };
   const r = cleanRevision(i);
   if (typeof r === "string") return { ok: false, error: r };
   return conn.transaction((): Result<{ id: number; revisionId: number }> => {
@@ -286,10 +286,10 @@ export function proposeRevision(conn: DB, u: Actor, entryId: number, baseRevisio
   if (typeof r === "string") return { ok: false, error: r };
   return conn.transaction((): Result => {
     const e = entryFor(conn, u, entryId);
-    if (!e) return { ok: false, error: "Kartu tidak ditemukan." };
-    if (e.brand_archived) return { ok: false, error: "Brand ini sudah diarsipkan." };
-    if (e.archived_at) return { ok: false, error: "Kartu ini sudah diarsipkan. Aktifkan lagi sebelum menyunting." };
-    if (baseRevisionId !== e.head_revision_id) return { ok: false, error: "Kartu ini baru saja diubah orang lain. Muat ulang, lalu sunting dari versi terbaru." };
+    if (!e) return { ok: false, error: "Kartu nggak ketemu." };
+    if (e.brand_archived) return { ok: false, error: "Brand ini udah diarsip." };
+    if (e.archived_at) return { ok: false, error: "Kartu ini diarsip. Aktifkan dulu sebelum edit." };
+    if (baseRevisionId !== e.head_revision_id) return { ok: false, error: "Kartu ini barusan diubah orang lain. Refresh dulu ya." };
     conn.prepare("UPDATE brand_revisions SET decision='diganti', decided_by=?, decided_at=datetime('now') WHERE entry_id=? AND decision IS NULL").run(u.id, entryId);
     const id = insertRevision(conn, u, entryId, e.brand_id, baseRevisionId, r);
     conn.prepare("UPDATE brand_entries SET head_revision_id=? WHERE id=?").run(id, entryId);
@@ -306,10 +306,10 @@ function pendingFor(conn: DB, u: Actor, revisionId: number): PendingRow | { erro
        FROM brand_revisions r JOIN brand_entries e ON e.id=r.entry_id JOIN brands b ON b.id=e.brand_id WHERE r.id=?`,
     )
     .get(revisionId) as PendingRow | undefined;
-  if (!r || !canAccess(u, r.agency)) return { error: "Usulan tidak ditemukan." };
-  if (!canManageBrand(u, r.agency)) return { error: "Hanya admin divisi ini yang bisa memutuskan usulan." };
-  if (r.decision !== null || r.head_revision_id !== r.id) return { error: "Usulan ini sudah diputuskan atau sudah diganti versi lebih baru." };
-  if (r.entry_archived || r.brand_archived) return { error: "Kartu atau brand ini sudah diarsipkan." };
+  if (!r || !canAccess(u, r.agency)) return { error: "Usulan nggak ketemu." };
+  if (!canManageBrand(u, r.agency)) return { error: "Approval khusus admin divisi ini." };
+  if (r.decision !== null || r.head_revision_id !== r.id) return { error: "Usulan ini udah diputuskan atau ada versi baru." };
+  if (r.entry_archived || r.brand_archived) return { error: "Kartu atau brand ini udah diarsip." };
   return r;
 }
 
@@ -341,8 +341,8 @@ export function rejectRevision(conn: DB, u: Actor, revisionId: number): Result {
 /** Arsipkan kartu (tidak dibaca AI, riwayat tetap ada) atau aktifkan lagi. */
 export function setEntryArchived(conn: DB, u: Actor, entryId: number, archived: boolean): Result {
   const e = entryFor(conn, u, entryId);
-  if (!e) return { ok: false, error: "Kartu tidak ditemukan." };
-  if (!canManageBrand(u, e.agency)) return { ok: false, error: "Hanya admin divisi ini yang bisa mengarsipkan kartu." };
+  if (!e) return { ok: false, error: "Kartu nggak ketemu." };
+  if (!canManageBrand(u, e.agency)) return { ok: false, error: "Arsip kartu khusus admin divisi ini." };
   conn.prepare(`UPDATE brand_entries SET archived_at = ${archived ? "COALESCE(archived_at, datetime('now'))" : "NULL"} WHERE id=?`).run(entryId);
   return { ok: true, id: entryId };
 }

@@ -84,7 +84,7 @@ export function createFalProvider(cfg: FalConfig, fetchFn: typeof fetch = fetch)
     try {
       return await fetchFn(url, { ...init, redirect: "error", signal: AbortSignal.timeout(timeout) });
     } catch (e) {
-      throw new MediaRetry("Penyedia AI media tidak bisa dihubungi.", { cause: e });
+      throw new MediaRetry("Penyedia AI lagi nggak bisa dihubungi.", { cause: e });
     }
   }
 
@@ -99,8 +99,8 @@ export function createFalProvider(cfg: FalConfig, fetchFn: typeof fetch = fetch)
   /** Jawaban bukan 2xx: 5xx dan 429 sementara, sisanya ditolak permanen dengan pesan penyedia. */
   async function refuse(r: Response, what: string): Promise<never> {
     const detail = detailOf(await json(r));
-    if (r.status >= 500 || r.status === 429) throw new MediaRetry(`Penyedia AI media sedang bermasalah (${what} ${r.status}).`);
-    if (r.status === 401) throw new MediaError("Kunci penyedia AI media ditolak. Super admin perlu memasang ulang kuncinya.");
+    if (r.status >= 500 || r.status === 429) throw new MediaRetry(`Penyedia AI lagi bermasalah (${what} ${r.status}).`);
+    if (r.status === 401) throw new MediaError("API key penyedia ditolak. Super admin perlu pasang ulang.");
     throw new MediaError(`Penyedia menolak permintaan (${what} ${r.status})${detail ? `: ${detail}` : "."}`);
   }
 
@@ -117,7 +117,7 @@ export function createFalProvider(cfg: FalConfig, fetchFn: typeof fetch = fetch)
     const unit = money(p?.unit_price);
     const n = input.num_images ?? 1;
     if (!p || p.currency !== "USD" || p.unit !== "image" || !(unit > 0) || !Number.isInteger(n) || (n as number) < 1 || (n as number) > 4) {
-      throw new MediaError("Harga permintaan ini tidak bisa dipastikan dari penyedia, jadi tidak dikirim.");
+      throw new MediaError("Harganya nggak bisa dipastikan, jadi nggak dikirim.");
     }
     return unit * (n as number);
   }
@@ -137,7 +137,7 @@ export function createFalProvider(cfg: FalConfig, fetchFn: typeof fetch = fetch)
       // Gagal tertutup: harga yang tidak lengkap atau tidak terbaca berarti permintaan tidak dikirim.
       const total = money(b?.cost_subtotal);
       const max = money(b?.items?.[0]?.per_request?.maximum);
-      if (!b || b.currency !== "USD" || b.status !== "complete" || b.confidence === "unavailable" || !(total > 0)) throw new MediaError("Harga permintaan ini tidak bisa dipastikan dari penyedia, jadi tidak dikirim.");
+      if (!b || b.currency !== "USD" || b.status !== "complete" || b.confidence === "unavailable" || !(total > 0)) throw new MediaError("Harganya nggak bisa dipastikan, jadi nggak dikirim.");
       return Number.isNaN(max) ? total : Math.max(total, max);
     },
 

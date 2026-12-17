@@ -49,9 +49,9 @@ export function listDrawings(conn: DB, projectId: number): Drawing[] {
 
 export function addDrawing(conn: DB, projectId: number, userId: number, title: string | null): { ok: true; id: number } | { ok: false; error: string } {
   const t = line(title, 160);
-  if (!t) return { ok: false, error: "Isi nama gambar dulu, mis. Denah lantai 1." };
+  if (!t) return { ok: false, error: "Isi nama gambarnya dulu." };
   const count = conn.prepare("SELECT COUNT(*) FROM drawings WHERE project_id=?").pluck().get(projectId) as number;
-  if (count >= MAX_DRAWINGS) return { ok: false, error: `Gambar kerja sudah ${MAX_DRAWINGS}.` };
+  if (count >= MAX_DRAWINGS) return { ok: false, error: `Gambar kerja udah ${MAX_DRAWINGS}, mentok.` };
   return { ok: true, id: Number(conn.prepare("INSERT INTO drawings (project_id, title, created_by) VALUES (?, ?, ?)").run(projectId, t, userId).lastInsertRowid) };
 }
 
@@ -65,7 +65,7 @@ const latestFileId = (conn: DB, drawingId: number) =>
 
 type Row = { id: number; status: string; review_file_id: number | null };
 const find = (conn: DB, projectId: number, id: number) => conn.prepare("SELECT id, status, review_file_id FROM drawings WHERE id=? AND project_id=?").get(id, projectId) as Row | undefined;
-const GONE = "Gambar kerja tidak ditemukan. Mungkin sudah dihapus orang lain.";
+const GONE = "Gambar kerja nggak ketemu, mungkin udah dihapus.";
 
 /** Kirim versi terbaru untuk direview. Butuh minimal satu versi; versi yang sedang direview atau sudah disetujui tidak dikirim lagi. */
 export function requestReview(conn: DB, projectId: number, id: number): Result {
@@ -73,9 +73,9 @@ export function requestReview(conn: DB, projectId: number, id: number): Result {
     const d = find(conn, projectId, id);
     if (!d) return { ok: false, error: GONE };
     const latest = latestFileId(conn, id);
-    if (latest === null) return { ok: false, error: "Unggah dulu minimal satu versi gambar." };
-    if (d.status === "review" && d.review_file_id === latest) return { ok: false, error: "Versi ini sudah menunggu review." };
-    if (d.status === "disetujui" && d.review_file_id === latest) return { ok: false, error: "Versi ini sudah disetujui. Unggah versi baru bila ada perubahan." };
+    if (latest === null) return { ok: false, error: "Upload minimal satu versi dulu." };
+    if (d.status === "review" && d.review_file_id === latest) return { ok: false, error: "Versi ini udah nunggu review." };
+    if (d.status === "disetujui" && d.review_file_id === latest) return { ok: false, error: "Versi ini udah disetujui. Upload versi baru kalau ada perubahan." };
     conn.prepare("UPDATE drawings SET status='review', review_file_id=? WHERE id=?").run(latest, id);
     return { ok: true };
   })();
@@ -89,14 +89,14 @@ type NoteInput = {
 
 function insertNote(conn: DB, d: Row, p: NoteInput): Result {
   const body = para(p.body, 2000) || null;
-  if (p.kind !== "setuju" && (!body || body.length < 3)) return { ok: false, error: p.kind === "revisi" ? "Tulis catatan revisinya." : "Tulis komentarnya dulu." };
+  if (p.kind !== "setuju" && (!body || body.length < 3)) return { ok: false, error: p.kind === "revisi" ? "Tulis catatan revisinya dulu ya." : "Tulis komentarnya dulu." };
   const decision = p.kind !== "komentar";
-  if (decision && (d.status !== "review" || d.review_file_id === null)) return { ok: false, error: "Gambar ini sedang tidak menunggu review, jadi tidak bisa diputuskan." };
+  if (decision && (d.status !== "review" || d.review_file_id === null)) return { ok: false, error: "Gambar ini lagi nggak nunggu review." };
   // Keputusan hanya sah untuk versi yang benar-benar dilihat: bila tim mengirim versi lain untuk
   // direview setelah halaman dibuka, pemutus harus melihat versi itu dulu.
-  if (decision && p.seen !== d.review_file_id) return { ok: false, error: "Versi yang direview sudah berganti sejak halaman ini dibuka. Muat ulang, periksa versinya, lalu putuskan." };
+  if (decision && p.seen !== d.review_file_id) return { ok: false, error: "Versinya udah berubah. Refresh dulu ya." };
   const count = conn.prepare("SELECT COUNT(*) FROM drawing_notes WHERE drawing_id=?").pluck().get(d.id) as number;
-  if (count >= MAX_DRAWING_NOTES) return { ok: false, error: "Catatan untuk gambar ini sudah terlalu banyak." };
+  if (count >= MAX_DRAWING_NOTES) return { ok: false, error: "Catatan gambar ini udah kebanyakan." };
   conn.prepare("INSERT INTO drawing_notes (drawing_id, file_id, user_id, author, kind, body) VALUES (?, ?, ?, ?, ?, ?)")
     .run(d.id, decision ? d.review_file_id : latestFileId(conn, d.id), p.userId, p.author, p.kind, body);
   if (decision) conn.prepare("UPDATE drawings SET status=? WHERE id=?").run(p.kind === "setuju" ? "disetujui" : "revisi", d.id);
@@ -122,7 +122,7 @@ export function addTeamNote(conn: DB, projectId: number, id: number, p: { userId
 export function createShare(conn: DB, projectId: number, id: number, now = new Date()): { ok: true; token: string } | { ok: false; error: string } {
   const d = find(conn, projectId, id);
   if (!d) return { ok: false, error: GONE };
-  if (d.review_file_id === null) return { ok: false, error: "Minta review dulu. Klien hanya melihat versi yang dikirim untuk direview." };
+  if (d.review_file_id === null) return { ok: false, error: "Minta review dulu ya." };
   const token = newReviewToken();
   conn.prepare("UPDATE drawings SET share_token=?, share_expires_at=? WHERE id=?").run(token, new Date(now.getTime() + REVIEW_LINK_DAYS * 86_400_000).toISOString(), id);
   return { ok: true, token };
@@ -164,7 +164,7 @@ export function findShared(conn: DB, token: unknown, now = new Date()): SharedDr
 export function clientDrawingDecision(conn: DB, p: { token: unknown; decision: "setuju" | "revisi"; author: string | null; body: string | null; seen?: number | null; now?: Date }): Result {
   return conn.transaction((): Result => {
     const d = findShared(conn, p.token, p.now);
-    if (!d) return { ok: false, error: "Link ini tidak berlaku lagi. Minta link baru ke tim WP Build." };
+    if (!d) return { ok: false, error: "Link sudah nggak aktif. Minta link baru ke tim WP Build ya." };
     return insertNote(conn, { id: d.id, status: d.status, review_file_id: d.version?.id ?? null }, { userId: null, author: line(p.author, 80) || "Klien", kind: p.decision, body: p.body, seen: p.seen });
   }).immediate();
 }

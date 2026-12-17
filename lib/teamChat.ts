@@ -57,8 +57,8 @@ export function roomMessages(conn: DB, me: number, room: Room, after?: number): 
 
 export function sendTeamMessage(conn: DB, me: number, room: Room, raw: unknown): { ok: true; message: TeamMessage } | { ok: false; error: string } {
   const body = typeof raw === "string" ? raw.replace(/\r\n?/g, "\n").trim() : "";
-  if (!body) return { ok: false, error: "Tulis pesan dulu." };
-  if (body.length > MAX_TEAM_MESSAGE) return { ok: false, error: `Pesan terlalu panjang (maks ${MAX_TEAM_MESSAGE.toLocaleString("id-ID")} karakter).` };
+  if (!body) return { ok: false, error: "Tulis pesannya dulu." };
+  if (body.length > MAX_TEAM_MESSAGE) return { ok: false, error: `Pesannya kepanjangan (maks ${MAX_TEAM_MESSAGE.toLocaleString("id-ID")} karakter).` };
   const id = Number(conn.prepare("INSERT INTO team_messages (scope, project_id, user_id, body) VALUES (?,?,?,?)").run(room.scope, room.projectId, me, body).lastInsertRowid);
   markRead(conn, me, room.key, id);
   const row = conn.prepare(`${MSG_SQL} AND m.id=?`).get(room.scope, room.projectId, id) as Row;

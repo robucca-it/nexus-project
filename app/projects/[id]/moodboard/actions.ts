@@ -27,24 +27,24 @@ export async function addNote(fd: FormData) {
   const { userId, p, path } = await gate(fd);
   const r = addBoardNote(db(), p.id, userId, { title: str(fd, "title", 300), body: str(fd, "body", 3000), url: str(fd, "url", 2100) });
   if (!r.ok) back(path, "err", r.error);
-  back(path, "ok", "Catatan ditambahkan.");
+  back(path, "ok", "Catatan masuk.");
 }
 
 export async function removeNote(fd: FormData) {
   const { p, path } = await gate(fd);
   const ok = deleteBoardNote(db(), p.id, intOrNull(fd, "id") ?? 0);
-  back(path, ok ? "ok" : "err", ok ? "Catatan dihapus." : "Catatan tidak ditemukan.");
+  back(path, ok ? "ok" : "err", ok ? "Catatan dihapus." : "Catatan nggak ketemu.");
 }
 
 export async function aiConcepts(fd: FormData) {
   const { userId, p, path } = await gate(fd);
-  if (!p.scope || p.scope.length < 20) back(path, "err", "Isi scope proyek dulu di halaman proyek (minimal 20 karakter) agar AI punya bahan.");
+  if (!p.scope || p.scope.length < 20) back(path, "err", "Isi scope proyek dulu (min. 20 karakter) ya.");
   let draft;
   try {
     draft = await draftConcepts({ title: p.title, scope: p.scope }, userId);
   } catch (e) {
     if (!(e instanceof AiError)) console.error("[moodboard]", e);
-    back(path, "err", e instanceof AiError ? e.message : "Terjadi kesalahan saat memanggil AI.");
+    back(path, "err", e instanceof AiError ? e.message : "AI lagi error. Coba lagi ya.");
   }
   const r = insertConcepts(db(), p.id, userId, draft.directions);
   if (!r.ok) back(path, "err", r.error);

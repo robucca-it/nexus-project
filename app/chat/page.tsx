@@ -31,7 +31,7 @@ export default async function ChatPage({ searchParams }: { searchParams: SearchP
                   {list.map((r) => (
                     <li key={r.key}>
                       <Link href={`/chat?r=${r.key}`} aria-current={r.key === room.key ? "page" : undefined}>
-                        <b>{r.label}{r.key !== room.key && r.unread > 0 && <span className="badge" aria-label={`${r.unread} pesan belum dibaca`}>{r.unread > 99 ? "99+" : r.unread}</span>}</b>
+                        <b>{r.label}{r.key !== room.key && r.unread > 0 && <span className="badge" aria-label={`${r.unread} chat baru`}>{r.unread > 99 ? "99+" : r.unread}</span>}</b>
                         <span className="muted">{r.sub}{r.lastAt ? ` · ${r.lastAt.slice(11)}` : ""}</span>
                       </Link>
                     </li>
@@ -44,7 +44,7 @@ export default async function ChatPage({ searchParams }: { searchParams: SearchP
         <section className="panel chat-main" aria-label={`Chat: ${room.label}`}>
           <div className="ph2">
             <h2>{room.label}</h2>
-            {room.projectId && <Link className="btn ghost small" href={`/projects/${room.projectId}`}>Buka proyek</Link>}
+            {room.projectId && <Link className="btn ghost small" href={`/projects/${room.projectId}`}>Ke proyek</Link>}
           </div>
           <TeamChat key={room.key} room={room.key} roomLabel={room.label} initial={messages} maxChars={MAX_TEAM_MESSAGE} />
         </section>

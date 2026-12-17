@@ -48,7 +48,7 @@
 }
 
 .content h1 {
-  margin: 0;
+  margin: 0 0 36px;
   font: 490 clamp(42px, 4.1vw, 54px)/1.1 "Source Serif 4 Variable", Georgia, serif;
   letter-spacing: -.055em;
 }
@@ -146,7 +146,7 @@
   .wordmark { font-size: 22px; gap: 9px; }
   .wordmark svg { width: 30px; }
   .content { padding: 28px 0; }
-  .content h1 { font-size: clamp(32px, 10.4vw, 44px); }
+  .content h1 { font-size: clamp(32px, 10.4vw, 44px); margin-bottom: 24px; }
   .content p { margin: 8px 0 24px; font-size: 15px; }
   .field + label { margin-top: 16px; }
   .submit { margin-top: 24px; }
@@ -158,4 +158,5 @@
   .header { padding-bottom: 10px; }
   .content { padding: 16px 0; }
   .content p { margin-bottom: 16px; }
+  .content h1 { margin-bottom: 16px; }
 }

@@ -63,8 +63,8 @@ export const MEDIA_MODELS: readonly MediaModel[] = [
   { key: "nb2-edit", label: "Ubah gambar (Nano Banana 2)", kind: "image", endpoint: "fal-ai/nano-banana-2/edit", source: true, ratios: null, durations: null, audio: false, note: "Mengubah satu gambar dari Berkas proyek mengikuti instruksi; rasio ikut gambar asal." },
   { key: "kling26-t2v", label: "Video dari teks (Kling 2.6 Pro)", kind: "video", endpoint: "fal-ai/kling-video/v2.6/pro/text-to-video", source: false, ratios: ["16:9", "9:16", "1:1"], durations: [5, 10], audio: true, note: "Video 5 atau 10 detik dari deskripsi." },
   { key: "kling26-i2v", label: "Video dari gambar (Kling 2.6 Pro)", kind: "video", endpoint: "fal-ai/kling-video/v2.6/pro/image-to-video", source: true, ratios: null, durations: [5, 10], audio: true, note: "Menggerakkan satu gambar dari Berkas proyek; rasio ikut gambar." },
-  { key: "sd25-t2v", label: "Video dari teks (Seedance 2.5)", kind: "video", endpoint: "bytedance/seedance-2.5/us/text-to-video", source: false, ratios: ["16:9", "9:16", "1:1"], durations: [5, 10], audio: true, note: "Video 720p 5 atau 10 detik dari deskripsi. Jauh lebih mahal dari Kling: kira-kira US$ 0,47 per detik." },
-  { key: "sd25-i2v", label: "Video dari gambar (Seedance 2.5)", kind: "video", endpoint: "bytedance/seedance-2.5/us/image-to-video", source: true, ratios: null, durations: [5, 10], audio: true, note: "Menggerakkan satu gambar dari Berkas proyek, 720p; rasio ikut gambar. Kira-kira US$ 0,47 per detik.",
+  { key: "sd25-t2v", label: "Video dari teks (Seedance 2.5, ±US$ 0,47/detik)", kind: "video", endpoint: "bytedance/seedance-2.5/us/text-to-video", source: false, ratios: ["16:9", "9:16", "1:1"], durations: [5, 10], audio: true, note: "Video 720p 5 atau 10 detik dari deskripsi. Jauh lebih mahal dari Kling: kira-kira US$ 0,47 per detik." },
+  { key: "sd25-i2v", label: "Video dari gambar (Seedance 2.5, ±US$ 0,47/detik)", kind: "video", endpoint: "bytedance/seedance-2.5/us/image-to-video", source: true, ratios: null, durations: [5, 10], audio: true, note: "Menggerakkan satu gambar dari Berkas proyek, 720p; rasio ikut gambar. Kira-kira US$ 0,47 per detik.",
     // fal: "quantity_unavailable" untuk endpoint ini (14 Des 2026). Tarif token sama dengan teks ke video
     // menurut halaman model fal; rasio otomatis dipilih dari 6 rasio ini.
     priceVia: { endpoint: "bytedance/seedance-2.5/us/text-to-video", ratios: ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"] } },
@@ -94,7 +94,7 @@ export function inputFor(m: MediaModel, prompt: string, p: MediaParams, sourceUr
     case "sd25-i2v":
       return { prompt, image_url: sourceUrl, duration: String(p.duration), resolution: "720p", generate_audio: p.audio === true };
     default:
-      throw new MediaError("Model tidak dikenal.");
+      throw new MediaError("Model nggak dikenal.");
   }
 }
 
@@ -125,7 +125,7 @@ export function getMediaBudget(conn: DB): number {
 
 export function setMediaBudget(conn: DB, raw: unknown, userId: number): { ok: true } | { ok: false; error: string } {
   const n = typeof raw === "string" && /^\d{1,5}([.,]\d{1,2})?$/.test(raw.trim()) ? Number(raw.trim().replace(",", ".")) : NaN;
-  if (!Number.isFinite(n) || n < 1 || n > MAX_BUDGET_USD) return { ok: false, error: `Pagu harus angka antara 1 dan ${MAX_BUDGET_USD.toLocaleString("id-ID")} (USD).` };
+  if (!Number.isFinite(n) || n < 1 || n > MAX_BUDGET_USD) return { ok: false, error: `Pagu harus angka 1 sampai ${MAX_BUDGET_USD.toLocaleString("id-ID")} (USD).` };
   setSetting(conn, BUDGET_KEY, String(n), userId);
   return { ok: true };
 }
@@ -210,17 +210,17 @@ export async function createJob(
   p: { projectId: number; userId: number; model: unknown; prompt: string | null; ratio?: string | null; duration?: number | null; audio?: boolean; sourceFileId?: number | null },
 ): Promise<{ ok: true; id: number; estUsd: number } | Fail> {
   const m = mediaModel(p.model);
-  if (!m || m.retired) return fail("Pilih jenis hasil yang tersedia.");
+  if (!m || m.retired) return fail("Pilih jenis yang tersedia.");
   const prompt = (p.prompt ?? "").replace(/\r\n?/g, "\n").trim();
-  if (prompt.length < 3) return fail("Tulis deskripsi dulu.");
-  if (prompt.length > MAX_PROMPT) return fail(`Deskripsi terlalu panjang (maks ${MAX_PROMPT} karakter).`);
+  if (prompt.length < 3) return fail("Tulis deskripsinya dulu.");
+  if (prompt.length > MAX_PROMPT) return fail(`Deskripsi kepanjangan (maks ${MAX_PROMPT} karakter).`);
   const params: MediaParams = {};
   if (m.ratios) {
-    if (!p.ratio || !m.ratios.includes(p.ratio)) return fail("Pilih rasio yang tersedia untuk jenis ini.");
+    if (!p.ratio || !m.ratios.includes(p.ratio)) return fail("Pilih rasio yang tersedia.");
     params.ratio = p.ratio;
   }
   if (m.durations) {
-    if (!p.duration || !m.durations.includes(p.duration)) return fail("Pilih durasi yang tersedia untuk jenis ini.");
+    if (!p.duration || !m.durations.includes(p.duration)) return fail("Pilih durasi yang tersedia.");
     params.duration = p.duration;
   }
   if (m.audio && p.audio) params.audio = true;
@@ -231,7 +231,7 @@ export async function createJob(
     const src = p.sourceFileId
       ? (conn.prepare("SELECT id, object_key FROM files WHERE id=? AND project_id=? AND status='ready' AND mime IN ('image/jpeg','image/png','image/webp')").get(p.sourceFileId, p.projectId) as { id: number; object_key: string } | undefined)
       : undefined;
-    if (!src) return fail("Pilih gambar acuan dari Berkas proyek ini (JPG, PNG, atau WebP).");
+    if (!src) return fail("Pilih gambar acuan dulu (JPG, PNG, atau WebP).");
     sourceId = src.id;
     // Penyedia mengunduh gambar acuan lewat URL sementara; satu jam cukup untuk antrean yang wajar.
     sourceUrl = await store.presignGet(src.object_key, 3600);
@@ -239,7 +239,7 @@ export async function createJob(
 
   // Pemeriksaan murah dulu, supaya pagu yang sudah habis tidak memicu panggilan ke penyedia.
   const pre = mediaUsage(conn);
-  if (pre.over) return fail(`Pagu generate bulan ini (${usd(pre.budgetUsd)}) sudah tercapai. Super admin bisa menaikkannya di halaman Pemakaian AI.`);
+  if (pre.over) return fail(`Pagu generate bulan ini (${usd(pre.budgetUsd)}) udah habis.`);
 
   const input = inputFor(m, prompt, params, sourceUrl);
   let est: number;
@@ -249,16 +249,16 @@ export async function createJob(
     if (e instanceof MediaError || e instanceof MediaRetry) return fail(e.message);
     throw e;
   }
-  if (est > MAX_JOB_USD) return fail(`Perkiraan biaya permintaan ini ${usd(est)}, di atas batas per permintaan ${usd(MAX_JOB_USD)}.`);
+  if (est > MAX_JOB_USD) return fail(`Estimasi ${usd(est)}, lewat batas ${usd(MAX_JOB_USD)} per request.`);
 
   const reserved = conn
     .transaction((): { ok: true; id: number } | Fail => {
       const u = mediaUsage(conn);
-      if (u.spentUsd + est > u.budgetUsd) return fail(`Permintaan ini (${usd(est)}) melewati sisa pagu generate bulan ini (${usd(Math.max(0, u.budgetUsd - u.spentUsd))}).`);
+      if (u.spentUsd + est > u.budgetUsd) return fail(`Request ini (${usd(est)}) lewat sisa pagu (${usd(Math.max(0, u.budgetUsd - u.spentUsd))}).`);
       const mine = conn.prepare(`SELECT COUNT(*) FROM media_jobs WHERE user_id=? AND status IN ${ACTIVE}`).pluck().get(p.userId) as number;
-      if (mine >= MAX_ACTIVE_PER_USER) return fail(`Anda masih punya ${mine} permintaan yang berjalan. Tunggu salah satunya selesai.`);
+      if (mine >= MAX_ACTIVE_PER_USER) return fail(`Kamu masih punya ${mine} request jalan. Tunggu salah satu selesai ya.`);
       const all = conn.prepare(`SELECT COUNT(*) FROM media_jobs WHERE status IN ${ACTIVE}`).pluck().get() as number;
-      if (all >= MAX_ACTIVE_TOTAL) return fail("Antrean generate sedang penuh. Coba lagi beberapa menit lagi.");
+      if (all >= MAX_ACTIVE_TOTAL) return fail("Antrean lagi penuh. Coba lagi beberapa menit lagi.");
       const info = conn
         .prepare("INSERT INTO media_jobs (project_id, user_id, kind, model, prompt, params, source_file_id, est_usd) VALUES (?,?,?,?,?,?,?,?)")
         .run(p.projectId, p.userId, m.kind, m.key, prompt, JSON.stringify(params), sourceId, est);
@@ -271,7 +271,7 @@ export async function createJob(
     const s = await provider.submit(m.endpoint, input);
     conn.prepare("UPDATE media_jobs SET request_id=?, status_url=?, response_url=?, cancel_url=?, polled_at=datetime('now') WHERE id=?").run(s.requestId, s.statusUrl, s.responseUrl, s.cancelUrl, reserved.id);
   } catch (e) {
-    const msg = e instanceof MediaError || e instanceof MediaRetry ? e.message : "Pengiriman ke penyedia gagal.";
+    const msg = e instanceof MediaError || e instanceof MediaRetry ? e.message : "Gagal kirim ke penyedia.";
     finish(conn, reserved.id, "failed", msg);
     if (!(e instanceof MediaError || e instanceof MediaRetry)) console.error("[media] kirim gagal:", e);
     return fail(msg);
@@ -307,11 +307,11 @@ export async function syncJob(conn: DB, store: ObjectStore, provider: MediaProvi
   const j = conn.prepare(`SELECT id, project_id, user_id, kind, status, request_id, status_url, response_url, file_id, attempts FROM media_jobs WHERE id=? AND status IN ${ACTIVE}`).get(id) as JobRow | undefined;
   if (!j) return;
   if (conn.prepare(`SELECT 1 FROM media_jobs WHERE id=? AND created_at < datetime('now','-${STALE_HOURS} hours')`).get(id)) {
-    return finish(conn, id, "failed", "Tidak selesai dalam sehari. Biaya mungkin tetap ditagih penyedia; periksa dasbor penyedia.");
+    return finish(conn, id, "failed", "Nggak selesai dalam sehari. Biaya mungkin tetap ditagih, cek dasbor penyedia.");
   }
   if (!j.request_id || !j.status_url || !j.response_url) {
     // Dicadangkan tetapi tidak pernah tercatat terkirim (proses berhenti di tengah pengiriman).
-    if (conn.prepare("SELECT 1 FROM media_jobs WHERE id=? AND created_at < datetime('now','-2 minutes')").get(id)) finish(conn, id, "failed", "Pengiriman ke penyedia tidak selesai.");
+    if (conn.prepare("SELECT 1 FROM media_jobs WHERE id=? AND created_at < datetime('now','-2 minutes')").get(id)) finish(conn, id, "failed", "Kirim ke penyedia nggak selesai.");
     return;
   }
   // Jangan menanyai penyedia lebih sering dari tiap beberapa detik per job; klaim 'saving' yang macet diambil alih setelah 5 menit.
@@ -370,7 +370,7 @@ export async function syncJob(conn: DB, store: ObjectStore, provider: MediaProvi
     if (e instanceof MediaError) return finish(conn, id, "failed", e.message);
     // Sementara (jaringan, penyedia, storage): kembali ke 'running' supaya dicoba lagi, sampai batas percobaan.
     if (!(e instanceof MediaRetry)) console.error(`[media] job ${id}:`, e);
-    if (j.attempts + 1 >= MAX_ATTEMPTS) return finish(conn, id, "failed", "Hasil tidak berhasil diambil setelah beberapa kali mencoba. Biaya mungkin tetap ditagih penyedia.");
+    if (j.attempts + 1 >= MAX_ATTEMPTS) return finish(conn, id, "failed", "Hasilnya gagal diambil. Biaya mungkin tetap ditagih.");
     conn.prepare(`UPDATE media_jobs SET attempts=attempts+1, status=CASE WHEN status='saving' THEN 'running' ELSE status END, polled_at=datetime('now') WHERE id=? AND status IN ${ACTIVE}`).run(id);
   }
 }
@@ -390,11 +390,11 @@ export async function syncJobs(conn: DB, store: ObjectStore, provider: MediaProv
  */
 export async function cancelJob(conn: DB, provider: MediaProvider, projectId: number, id: number): Promise<{ ok: true } | Fail> {
   const j = conn.prepare("SELECT status, cancel_url FROM media_jobs WHERE id=? AND project_id=?").get(id, projectId) as { status: string; cancel_url: string | null } | undefined;
-  if (!j) return fail("Permintaan tidak ditemukan.");
-  if (j.status !== "queued" && j.status !== "running") return fail("Permintaan ini sudah selesai atau sedang disimpan.");
-  if (!j.cancel_url) return fail("Permintaan ini belum tercatat di penyedia. Coba lagi sebentar lagi.");
+  if (!j) return fail("Request nggak ketemu.");
+  if (j.status !== "queued" && j.status !== "running") return fail("Request ini udah selesai atau lagi disimpan.");
+  if (!j.cancel_url) return fail("Belum tercatat di penyedia. Coba lagi bentar ya.");
   try {
-    if (!(await provider.cancel(j.cancel_url))) return fail("Sudah diproses penyedia, jadi tidak bisa dibatalkan. Hasilnya akan tetap muncul.");
+    if (!(await provider.cancel(j.cancel_url))) return fail("Udah diproses, nggak bisa dibatalin. Hasilnya tetap muncul.");
   } catch (e) {
     if (e instanceof MediaError || e instanceof MediaRetry) return fail(e.message);
     throw e;

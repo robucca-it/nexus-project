@@ -184,7 +184,7 @@ test("konfirmasi unggahan: objek harus ada dan ukurannya cocok", async () => {
   };
 
   const a = await up("a.png", 100);
-  assert.deepEqual(await finishUpload(db, store, a), { ok: false, error: "Unggahan belum sampai di penyimpanan. Coba unggah lagi." });
+  assert.deepEqual(await finishUpload(db, store, a), { ok: false, error: "Upload belum sampai. Coba upload lagi ya." });
   assert.equal(statusOf(db, a), "pending");
 
   state.down = true;
@@ -302,7 +302,7 @@ test("lampiran konten: terikat pada konten proyek yang sama, terbuka untuk klien
 
   // Konten proyek lain atau yang tidak ada ditolak sebelum ada baris maupun URL unggah.
   const otherProject = await beginUpload(db, store, { projectId: wpb, userId: user, name: "a.jpg", mime: "image/jpeg", size: 10, contentId: sent });
-  assert.deepEqual(otherProject, { ok: false, error: "Konten tidak ditemukan." });
+  assert.deepEqual(otherProject, { ok: false, error: "Konten nggak ketemu." });
   assert.equal((await beginUpload(db, store, { projectId: nrt, userId: user, name: "a.jpg", mime: "image/jpeg", size: 10, contentId: 999 })).ok, false);
   assert.equal(db.prepare("SELECT COUNT(*) FROM files").pluck().get(), 0);
 

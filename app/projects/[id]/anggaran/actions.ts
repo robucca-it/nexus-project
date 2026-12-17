@@ -31,7 +31,7 @@ function back(path: string, kind: "ok" | "err", msg: string, opt: { tab?: "pembe
 function aiMessage(e: unknown): string {
   if (e instanceof AiError) return e.message;
   console.error("[anggaran]", e);
-  return "Terjadi kesalahan saat memanggil AI.";
+  return "AI lagi error. Coba lagi ya.";
 }
 
 const rowFrom = (fd: FormData, key: string | number): RabRowInput => ({
@@ -44,13 +44,13 @@ export async function addSection(fd: FormData) {
   const { p, path } = await gate(fd);
   const r = addRabSection(db(), p.id, str(fd, "name", 200));
   if (!r.ok) back(path, "err", r.error);
-  back(path, "ok", "Kelompok pekerjaan ditambahkan. Isi barisnya di bawah.", { at: `s${r.id}` });
+  back(path, "ok", "Kelompok ditambah.", { at: `s${r.id}` });
 }
 
 export async function saveSection(fd: FormData) {
   const { p, path } = await gate(fd);
   const sectionId = intOrNull(fd, "section_id");
-  if (!sectionId) back(path, "err", "Kelompok pekerjaan tidak ditemukan.");
+  if (!sectionId) back(path, "err", "Kelompok nggak ketemu.");
   // Id baris diambil dari nama kolom form; lib hanya memakai id yang memang milik kelompok ini.
   const rows = new Map<number, RabRowInput & { was: string | null }>();
   for (const key of fd.keys()) {
@@ -62,7 +62,7 @@ export async function saveSection(fd: FormData) {
   const at = `s${sectionId}`;
   const done = [r.changed ? `${r.changed} perubahan disimpan` : "", r.added ? "1 baris ditambahkan" : ""].filter(Boolean).join(", ");
   if (r.rejected.length) back(path, "err", `${done ? `${done}, tetapi ` : ""}${r.rejected.length} baris TIDAK disimpan: ${r.rejected.slice(0, 5).join("; ")}${r.rejected.length > 5 ? "; dan lainnya" : ""}.`, { at });
-  back(path, "ok", done ? `${done[0].toUpperCase()}${done.slice(1)}.` : "Tidak ada yang berubah.", { at });
+  back(path, "ok", done ? `${done[0].toUpperCase()}${done.slice(1)}.` : "Nggak ada yang berubah.", { at });
 }
 
 /**
@@ -74,17 +74,17 @@ export async function removeItem(itemId: number, fd: FormData) {
   const { p, path } = await gate(fd);
   const sectionId = intOrNull(fd, "section_id");
   const ok = deleteRabItem(db(), p.id, Number.isSafeInteger(itemId) ? itemId : 0);
-  back(path, ok ? "ok" : "err", ok ? "Baris dihapus." : "Baris tidak ditemukan.", { at: sectionId ? `s${sectionId}` : undefined });
+  back(path, ok ? "ok" : "err", ok ? "Baris dihapus." : "Baris nggak ketemu.", { at: sectionId ? `s${sectionId}` : undefined });
 }
 
 export async function removeSection(fd: FormData) {
   const { p, path } = await gate(fd);
   const ok = deleteRabSection(db(), p.id, intOrNull(fd, "section_id") ?? 0);
-  back(path, ok ? "ok" : "err", ok ? "Kelompok pekerjaan dan semua barisnya dihapus." : "Kelompok pekerjaan tidak ditemukan.");
+  back(path, ok ? "ok" : "err", ok ? "Kelompok dihapus." : "Kelompok nggak ketemu.");
 }
 
 const scopeOf = (p: Proj, path: string, tab?: "pembelian"): string => {
-  if (!p.scope || p.scope.length < 20) back(path, "err", "Isi scope proyek dulu di halaman proyek (minimal 20 karakter) agar AI punya bahan.", { tab });
+  if (!p.scope || p.scope.length < 20) back(path, "err", "Isi scope proyek dulu (min. 20 karakter) ya.", { tab });
   return p.scope;
 };
 
@@ -99,7 +99,7 @@ export async function aiRabDraft(fd: FormData) {
   }
   const r = insertRabDraft(db(), p.id, draft.sections);
   if (!r.ok) back(path, "err", r.error);
-  back(path, "ok", `Kerangka draf dari AI: ${r.sections} kelompok, ${r.items} baris. Periksa, hapus yang tidak sesuai, lalu isi volume dan harga.`);
+  back(path, "ok", `Draf AI: ${r.sections} kelompok, ${r.items} baris. Cek lalu isi volume dan harga.`);
 }
 
 // ---------- Pembelian ----------
@@ -112,13 +112,13 @@ export async function savePurchaseAction(fd: FormData) {
     vendor: str(fd, "vendor", 200), neededBy: str(fd, "needed_by", 10), status: str(fd, "status", 20), picId: intOrNull(fd, "pic_id"),
   });
   if (!r.ok) back(path, "err", r.error, { tab: "pembelian", at: id ? `p${id}` : "baru" });
-  back(path, "ok", id ? "Pembelian disimpan." : "Pembelian ditambahkan.", { tab: "pembelian" });
+  back(path, "ok", id ? "Pembelian disimpan." : "Pembelian ditambah.", { tab: "pembelian" });
 }
 
 export async function removePurchase(fd: FormData) {
   const { p, path } = await gate(fd);
   const ok = deletePurchase(db(), p.id, intOrNull(fd, "id") ?? 0);
-  back(path, ok ? "ok" : "err", ok ? "Pembelian dihapus." : "Pembelian tidak ditemukan.", { tab: "pembelian" });
+  back(path, ok ? "ok" : "err", ok ? "Pembelian dihapus." : "Pembelian nggak ketemu.", { tab: "pembelian" });
 }
 
 export async function aiPurchaseDraft(fd: FormData) {
@@ -132,5 +132,5 @@ export async function aiPurchaseDraft(fd: FormData) {
   }
   const r = insertPurchaseDraft(db(), p.id, draft.items);
   if (!r.ok) back(path, "err", r.error, { tab: "pembelian" });
-  back(path, "ok", `Daftar draf dari AI: ${r.items} barang. Periksa, hapus yang tidak perlu, lalu isi jumlah, harga, dan vendor.`, { tab: "pembelian" });
+  back(path, "ok", `Draf AI: ${r.items} barang. Cek lalu isi jumlah, harga, dan vendor.`, { tab: "pembelian" });
 }

@@ -28,7 +28,7 @@ export async function generate(fd: FormData) {
   const g = await gate(intOrNull(fd, "project_id"));
   const store = objectStore();
   const provider = mediaProvider();
-  if (!store || !provider) back(g.path, "err", "Generate belum aktif di server ini.");
+  if (!store || !provider) back(g.path, "err", "Generate belum aktif.");
   let r;
   try {
     r = await createJob(db(), store, provider, {
@@ -44,18 +44,18 @@ export async function generate(fd: FormData) {
   } catch (e) {
     if (!(e instanceof StoreError)) throw e;
     console.error("[media]", e);
-    back(g.path, "err", "Penyimpanan berkas bermasalah. Coba lagi sebentar lagi.");
+    back(g.path, "err", "Storage lagi bermasalah. Coba lagi nanti.");
   }
   if (!r.ok) back(g.path, "err", r.error);
-  back(g.path, "ok", `Permintaan dikirim (perkiraan biaya ${usd(r.estUsd)}). Hasilnya muncul di bawah dan tersimpan di Berkas proyek.`);
+  back(g.path, "ok", `Terkirim (estimasi ${usd(r.estUsd)}).`);
 }
 
 export async function cancel(fd: FormData) {
   const g = await gate(intOrNull(fd, "project_id"));
   const provider = mediaProvider();
-  if (!provider) back(g.path, "err", "Generate belum aktif di server ini.");
+  if (!provider) back(g.path, "err", "Generate belum aktif.");
   const r = await cancelJob(db(), provider, g.projectId, intOrNull(fd, "id") ?? 0);
-  back(g.path, r.ok ? "ok" : "err", r.ok ? "Permintaan dibatalkan sebelum diproses, jadi tidak ditagih." : r.error);
+  back(g.path, r.ok ? "ok" : "err", r.ok ? "Dibatalin, nggak ditagih." : r.error);
 }
 
 /** Dipanggil berkala oleh halaman selama ada job aktif: majukan job proyek ini, kembalikan sisa yang aktif. */

@@ -74,10 +74,9 @@ export default async function BudgetPage({ params, searchParams }: { params: Pro
         <dl className="facts">
           <div><dt>Total RAB</dt><dd className="num">{fmtRp(rab.total)}</dd></div>
           <div><dt>Total pembelian</dt><dd className="num">{fmtRp(pur.total)}</dd></div>
-          <div><dt>Pembelian sudah diterima</dt><dd className="num">{fmtRp(pur.received)}</dd></div>
+          <div><dt>Pembelian diterima</dt><dd className="num">{fmtRp(pur.received)}</dd></div>
           <div><dt>Baris belum lengkap</dt><dd className="num">{rab.incomplete} RAB · {pur.incomplete} pembelian</dd></div>
         </dl>
-        <p className="muted bnote">Semua angka diisi tim; jumlah dan total dihitung otomatis dari volume kali harga satuan. Baris yang volume atau harganya kosong belum ikut dijumlahkan. Pembelian berstatus batal tidak dihitung.</p>
       </div>
 
       <nav className="seg" aria-label="Bagian anggaran">
@@ -93,10 +92,10 @@ export default async function BudgetPage({ params, searchParams }: { params: Pro
                 <h2>RAB</h2>
                 <form action={aiRabDraft}>
                   <input type="hidden" name="project_id" value={p.id} />
-                  <Submit className="ai small" pendingText="AI menyusun kerangka"><Icon name="sparkle" />Draf kerangka dari scope</Submit>
+                  <Submit className="ai small" pendingText="AI lagi nyusun…"><Icon name="sparkle" />Draf dari scope</Submit>
                 </form>
               </div>
-              <Empty title="RAB masih kosong">Tambah kelompok pekerjaan di bawah, atau minta AI menyusun kerangka dari scope proyek. AI hanya menulis kelompok, uraian, dan satuan. Volume dan harga tetap diisi tim.</Empty>
+              <Empty title="RAB masih kosong" />
             </div>
           )}
           {rab.sections.map((s) => (
@@ -116,28 +115,28 @@ export default async function BudgetPage({ params, searchParams }: { params: Pro
                     <input type="hidden" name={`w_${i.id}`} value={rabSnap(i)} />
                     <span className="bd">
                       <input name={`d_${i.id}`} defaultValue={i.description} required maxLength={300} aria-label="Uraian pekerjaan" />
-                      {i.ai_generated ? <span className="tag ai" title="Baris ini dari draf AI. Periksa sebelum dipakai.">AI</span> : null}
+                      {i.ai_generated ? <span className="tag ai" title="Dari AI, cek dulu">AI</span> : null}
                     </span>
                     <input name={`u_${i.id}`} defaultValue={i.unit ?? ""} maxLength={20} placeholder="Satuan" aria-label={`Satuan: ${i.description}`} />
                     <input name={`q_${i.id}`} defaultValue={qtyInput(i.qty_milli)} {...QTY} placeholder="Volume" aria-label={`Volume: ${i.description}`} />
                     <input name={`p_${i.id}`} defaultValue={i.unit_price ?? ""} {...PRICE} placeholder="Harga satuan" aria-label={`Harga satuan: ${i.description}`} />
                     <span className="num bt">{i.total === null ? <span className="muted">belum lengkap</span> : fmtRp(i.total)}</span>
                     <Submit formAction={removeItem.bind(null, i.id)} formNoValidate className="ib danger del" aria-label={`Hapus baris: ${i.description}`} title="Hapus baris"
-                      confirmText={`Hapus baris "${i.description}"? Perubahan lain di kelompok ini yang belum disimpan ikut hilang.`}><Icon name="trash" /></Submit>
+                      confirmText={`Hapus "${i.description}"? Perubahan yang belum disimpan ikut hilang.`}><Icon name="trash" /></Submit>
                   </div>
                 ))}
                 <div className="brow add">
-                  <span className="bd"><input name="d_new" maxLength={300} placeholder="Baris baru: uraian pekerjaan" aria-label="Uraian baris baru" /></span>
+                  <span className="bd"><input name="d_new" maxLength={300} placeholder="Baris baru" aria-label="Uraian baris baru" /></span>
                   <input name="u_new" maxLength={20} placeholder="Satuan" aria-label="Satuan baris baru" />
                   <input name="q_new" {...QTY} placeholder="Volume" aria-label="Volume baris baru" />
                   <input name="p_new" {...PRICE} placeholder="Harga satuan" aria-label="Harga satuan baris baru" />
                   <span /><span />
                 </div>
                 <div className="actions">
-                  <Submit pendingText="Menyimpan">Simpan kelompok ini</Submit>
+                  <Submit pendingText="Menyimpan…">Simpan</Submit>
                   <Submit className="small danger" formAction={removeSection} formNoValidate
-                    confirmText={`Hapus kelompok "${s.name}" beserta ${s.items.length} barisnya? Tindakan ini tidak bisa dibatalkan.`}>Hapus kelompok</Submit>
-                  <span className="muted">Harga ditulis angka saja, tanpa pemisah ribuan.</span>
+                    confirmText={`Hapus "${s.name}" (${s.items.length} baris)? Nggak bisa dibalikin.`}>Hapus kelompok</Submit>
+                  <span className="muted">Harga angka aja, tanpa titik.</span>
                 </div>
               </form>
             </section>
@@ -146,10 +145,9 @@ export default async function BudgetPage({ params, searchParams }: { params: Pro
             {rab.sections.length > 0 && <div className="btotal"><span>Total RAB</span><b className="num">{fmtRp(rab.total)}</b></div>}
             <form action={addSection} className="row">
               <input type="hidden" name="project_id" value={p.id} />
-              <input name="name" required maxLength={120} placeholder="Kelompok pekerjaan baru, mis. Pekerjaan persiapan" aria-label="Nama kelompok pekerjaan baru" style={{ flex: "1 1 260px", width: "auto" }} />
-              <Submit className="small" pendingText="Menambah"><Icon name="plus" />Tambah kelompok</Submit>
+              <input name="name" required maxLength={120} placeholder="Kelompok baru, contoh: Pekerjaan persiapan" aria-label="Nama kelompok pekerjaan baru" style={{ flex: "1 1 260px", width: "auto" }} />
+              <Submit className="small" pendingText="Menambah…"><Icon name="plus" />Tambah kelompok</Submit>
             </form>
-            <p className="muted bnote">Total di sini hanya penjumlahan baris. Pajak, jasa, dan pembulatan belum diatur karena templat RAB dari klien belum ada.</p>
           </div>
         </>
       ) : (
@@ -160,22 +158,22 @@ export default async function BudgetPage({ params, searchParams }: { params: Pro
               {pur.rows.length === 0 && (
                 <form action={aiPurchaseDraft}>
                   <input type="hidden" name="project_id" value={p.id} />
-                  <Submit className="ai small" pendingText="AI menyusun daftar"><Icon name="sparkle" />Draf daftar dari scope</Submit>
+                  <Submit className="ai small" pendingText="AI lagi nyusun…"><Icon name="sparkle" />Draf dari scope</Submit>
                 </form>
               )}
             </div>
             {pur.rows.length === 0 ? (
-              <Empty title="Belum ada pembelian">Tambah barang atau jasa di bawah, atau minta AI menyusun daftar periksa dari scope proyek. AI hanya menulis nama, spesifikasi, dan satuan. Jumlah, harga, dan vendor tetap diisi tim.</Empty>
+              <Empty title="Belum ada pembelian" />
             ) : pur.rows.map((r) => {
               const late = !!r.needed_by && r.needed_by < today && (r.status === "rencana" || r.status === "dipesan");
               return (
                 <details className={`item pitem${r.status === "batal" ? " off" : ""}`} id={`p${r.id}`} key={r.id} open={at === `p${r.id}` || undefined}>
                   <summary>
-                    <span className="grow"><b>{r.item}</b> {r.ai_generated ? <span className="tag ai" title="Dari draf AI. Periksa sebelum dipakai.">AI</span> : null}
+                    <span className="grow"><b>{r.item}</b> {r.ai_generated ? <span className="tag ai" title="Dari AI, cek dulu">AI</span> : null}
                       {(r.spec || r.vendor || r.pic) && <span className="muted pmeta">{[r.spec, r.vendor, r.pic && `PIC ${r.pic}`].filter(Boolean).join(" · ")}</span>}</span>
                     <span className="num">{r.qty_milli === null ? "" : `${fmtQty(r.qty_milli)} ${r.unit ?? ""}`}</span>
                     <span className="num ptotal">{r.total === null ? <span className="muted">belum lengkap</span> : fmtRp(r.total)}</span>
-                    {r.needed_by && <span className={`num${late ? " overdue" : " muted"}`}>{fmtDate(r.needed_by, r.needed_by.slice(0, 4) !== today.slice(0, 4))}{late ? " · lewat" : ""}</span>}
+                    {r.needed_by && <span className={`num${late ? " overdue" : " muted"}`}>{fmtDate(r.needed_by, r.needed_by.slice(0, 4) !== today.slice(0, 4))}{late ? " · telat" : ""}</span>}
                     <StatusTag status={r.status} label={isKey(PURCHASE_STATUSES, r.status) ? PURCHASE_STATUSES[r.status] : r.status} />
                   </summary>
                   <div className="body flat">
@@ -185,8 +183,8 @@ export default async function BudgetPage({ params, searchParams }: { params: Pro
                       <input type="hidden" name="id" value={r.id} />
                       <PurchaseFields r={r} users={users} n={String(r.id)} />
                       <div className="actions">
-                        <Submit className="small" pendingText="Menyimpan">Simpan</Submit>
-                        <Submit className="small danger" formAction={removePurchase} formNoValidate confirmText={`Hapus pembelian "${r.item}"? Tindakan ini tidak bisa dibatalkan.`}>Hapus</Submit>
+                        <Submit className="small" pendingText="Menyimpan…">Simpan</Submit>
+                        <Submit className="small danger" formAction={removePurchase} formNoValidate confirmText={`Hapus "${r.item}"? Nggak bisa dibalikin.`}>Hapus</Submit>
                       </div>
                     </form>
                   </div>
@@ -201,9 +199,8 @@ export default async function BudgetPage({ params, searchParams }: { params: Pro
               <form action={savePurchaseAction}>
                 <input type="hidden" name="project_id" value={p.id} />
                 <PurchaseFields r={null} users={users} n="baru" />
-                <div className="actions"><Submit pendingText="Menambah">Tambah pembelian</Submit></div>
+                <div className="actions"><Submit pendingText="Menambah…">Tambah pembelian</Submit></div>
               </form>
-              <p className="muted bnote">Status pembelian di sini masih sementara (direncanakan, dipesan, diterima, batal) sampai alur pembelian dari klien diterima.</p>
             </div>
           </details>
         </>

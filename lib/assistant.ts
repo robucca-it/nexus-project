@@ -44,8 +44,8 @@ export type Turn = { chatId: number; messageId: number; createdChat: boolean; tu
  */
 export function startTurn(conn: DB, o: { projectId: number; chatId: number | null; userId: number; text: string }): ({ ok: true } & Turn) | { ok: false; error: string } {
   const text = o.text.trim();
-  if (!text) return { ok: false, error: "Tulis dulu pertanyaannya." };
-  if (text.length > MAX_MESSAGE_CHARS) return { ok: false, error: `Pesan terlalu panjang (maksimal ${MAX_MESSAGE_CHARS.toLocaleString("id-ID")} karakter).` };
+  if (!text) return { ok: false, error: "Tulis pertanyaannya dulu ya." };
+  if (text.length > MAX_MESSAGE_CHARS) return { ok: false, error: `Pesannya kepanjangan (maks ${MAX_MESSAGE_CHARS.toLocaleString("id-ID")} karakter).` };
   return conn.transaction((): ({ ok: true } & Turn) | { ok: false; error: string } => {
     let chatId = o.chatId;
     const createdChat = chatId === null;
@@ -53,10 +53,10 @@ export function startTurn(conn: DB, o: { projectId: number; chatId: number | nul
       const title = text.replace(/\s+/g, " ").slice(0, 80);
       chatId = Number(conn.prepare("INSERT INTO assistant_chats (project_id, title, created_by) VALUES (?, ?, ?)").run(o.projectId, title, o.userId).lastInsertRowid);
     } else if (!conn.prepare("SELECT 1 FROM assistant_chats WHERE id=? AND project_id=?").get(chatId, o.projectId)) {
-      return { ok: false, error: "Percakapan tidak ditemukan." };
+      return { ok: false, error: "Chat nggak ketemu." };
     }
     const prior = conn.prepare("SELECT role, body AS content FROM assistant_messages WHERE chat_id=? ORDER BY id").all(chatId) as ChatTurn[];
-    if (prior.length + 2 > MAX_CHAT_MESSAGES) return { ok: false, error: "Percakapan ini sudah panjang. Mulai percakapan baru supaya jawaban tetap tajam dan hemat." };
+    if (prior.length + 2 > MAX_CHAT_MESSAGES) return { ok: false, error: "Chat ini udah panjang. Mulai chat baru ya." };
     const messageId = Number(conn.prepare("INSERT INTO assistant_messages (chat_id, role, user_id, body) VALUES (?, 'user', ?, ?)").run(chatId, o.userId, text).lastInsertRowid);
     // Pesan berurutan dari peran yang sama hanya terjadi bila server berhenti di tengah jawaban
     // (pertanyaan tersimpan, jawaban tidak). Digabung supaya riwayat ke AI selalu berselang-seling.

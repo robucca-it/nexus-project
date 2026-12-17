@@ -27,7 +27,7 @@ export function ModelViewer({ src, name, bytes, auto }: { src: string; name: str
           onError: (message) => setPhase({ at: "error", message }),
         });
       })
-      .catch(() => { if (!gone) setPhase({ at: "error", message: "Penampil 3D gagal dimuat. Periksa koneksi, lalu muat ulang halaman." }); });
+      .catch(() => { if (!gone) setPhase({ at: "error", message: "Model 3D gagal dimuat. Cek koneksi lalu refresh." }); });
     return () => {
       gone = true;
       handle.current?.dispose();
@@ -43,19 +43,19 @@ export function ModelViewer({ src, name, bytes, auto }: { src: string; name: str
           <div className="m3d-over" role="status">
             {phase.at === "idle" && (
               <>
-                <p>Model ini {fmtBytes(bytes)}. Memuatnya memakai kuota dan memori sebesar itu.</p>
-                <button type="button" className="small" onClick={() => { setPhase({ at: "loading", pct: null }); setStarted(true); }}>Muat model</button>
+                <p>Ukuran model {fmtBytes(bytes)}.</p>
+                <button type="button" className="small" onClick={() => { setPhase({ at: "loading", pct: null }); setStarted(true); }}>Buka model</button>
               </>
             )}
-            {phase.at === "loading" && <p>Memuat model{phase.pct !== null ? ` ${phase.pct}%` : ""}…</p>}
+            {phase.at === "loading" && <p>Lagi dimuat{phase.pct !== null ? ` ${phase.pct}%` : ""}…</p>}
             {phase.at === "error" && <p className="m3d-err">{phase.message}</p>}
           </div>
         )}
       </div>
       {phase.at === "ready" && (
         <div className="m3d-bar">
-          <span className="muted">Seret untuk memutar. Gulir atau cubit untuk memperbesar. Klik kanan atau dua jari untuk menggeser.</span>
-          <button type="button" className="small ghost" onClick={() => handle.current?.reset()}>Tampilan awal</button>
+          <span className="muted">Seret buat muter, scroll buat zoom.</span>
+          <button type="button" className="small ghost" onClick={() => handle.current?.reset()}>Reset</button>
         </div>
       )}
     </div>
