@@ -62,7 +62,7 @@ Mengaktifkan dengan Cloudflare R2 (sekali, di [dashboard Cloudflare](https://das
    ```json
    [
      {
-       "AllowedOrigins": ["https://afifnashan.site"],
+       "AllowedOrigins": ["https://office.studionarta.com"],
        "AllowedMethods": ["PUT", "GET"],
        "AllowedHeaders": ["Content-Type", "Content-Disposition", "If-None-Match"],
        "ExposeHeaders": ["ETag"],
