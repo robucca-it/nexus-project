@@ -5,7 +5,7 @@
 //
 //   Lokal : node --env-file=.env.local --experimental-strip-types scripts/storage-check.ts http://localhost:3000
 //   Server: dijalankan oleh deploy/setup-storage.sh, atau manual dari /opt/narta/app:
-//           runuser -u narta -- node --env-file=/etc/narta.env --experimental-strip-types scripts/storage-check.ts https://afifnashan.site
+//           runuser -u narta -- node --env-file=/etc/narta.env --experimental-strip-types scripts/storage-check.ts https://office.studionarta.com
 import { randomBytes } from "node:crypto";
 import { createStore, storeConfigFromEnv } from "../lib/storage.ts";
 
@@ -80,7 +80,7 @@ if (origin) {
     if (missing.length) throw new Error(`AllowedHeaders belum memuat: ${missing.join(", ")}`);
   });
 } else {
-  console.log("LEWAT  Cek CORS (beri alamat situs sebagai argumen, mis. https://afifnashan.site)");
+  console.log("LEWAT  Cek CORS (beri alamat situs sebagai argumen, mis. https://office.studionarta.com)");
 }
 
 console.log(failed ? `\n${failed} langkah gagal.` : "\nPenyimpanan siap dipakai.");

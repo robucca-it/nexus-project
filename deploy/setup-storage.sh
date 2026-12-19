@@ -8,7 +8,7 @@ set -euo pipefail
 
 ENV_FILE="${ENV_FILE:-/etc/narta.env}"
 APP_DIR="${APP_DIR:-/opt/narta/app}"
-DOMAIN="${DOMAIN:-afifnashan.site}"
+DOMAIN="${DOMAIN:-office.studionarta.com}"
 SITE_URL="${SITE_URL:-https://$DOMAIN}"
 SERVICE=narta
 
