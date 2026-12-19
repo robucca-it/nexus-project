@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Atur domain app di Caddy (HTTPS otomatis). Jalankan sebagai root di server:
 #   bash /opt/narta/app/deploy/setup-domain.sh
-# DOMAIN = alamat utama. REDIRECT_FROM = alamat lama yang dialihkan permanen ke DOMAIN (pisahkan dengan spasi).
+# DOMAIN = alamat app. REDIRECT_FROM (opsional) = alamat lain yang dialihkan permanen ke DOMAIN (pisahkan dengan spasi).
 # Caddyfile lama disimpan sebagai /etc/caddy/Caddyfile.bak. Bila konfigurasi baru tidak valid, Caddy tidak diubah.
 set -euo pipefail
 
 DOMAIN="${DOMAIN:-office.studionarta.com}"
-REDIRECT_FROM="${REDIRECT_FROM:-afifnashan.site www.afifnashan.site app.afifnashan.site}"
+REDIRECT_FROM="${REDIRECT_FROM:-}"
 CADDYFILE=/etc/caddy/Caddyfile
 
 [ "$(id -u)" = 0 ] || { echo "Jalankan sebagai root." >&2; exit 1; }
