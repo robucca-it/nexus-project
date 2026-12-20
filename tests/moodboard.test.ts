@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openDb, createProject } from "../lib/db.ts";
 import { beginUpload, finishUpload, listFiles } from "../lib/files.ts";
-import { MAX_BOARD_NOTES, addBoardNote, boardImages, boardNotes, cleanUrl, deleteBoardNote, insertConcepts } from "../lib/moodboard.ts";
+import { MAX_BOARD_NOTES, addBoardNote, boardBrief, boardImages, boardJobs, boardNotes, cleanUrl, MAX_BRIEF_NOTES, deleteBoardNote, insertConcepts } from "../lib/moodboard.ts";
 import type { ObjectStore } from "../lib/storage.ts";
 
 function seed() {
@@ -85,4 +85,39 @@ test("gambar moodboard: hanya gambar, hanya yang selesai diunggah, tetap berkas 
   assert.deepEqual(boardImages(db, p1).map((i) => [i.name, i.uploader]), [["interior.webp", "Wira"], ["fasad.jpg", "Wira"]]);
   assert.deepEqual(boardImages(db, p2).map((i) => i.name), ["lain.png"]);
   assert.deepEqual(listFiles(db, p1).rows.map((f) => [f.name, f.board]), [["foto-survei.jpg", 0], ["interior.webp", 1], ["fasad.jpg", 1]], "gambar moodboard juga tampil di panel Berkas, bertanda");
+});
+
+test("gambar konsep: bahan prompt hanya dari scope dan catatan proyek sendiri", () => {
+  const { db, wira, p1, p2 } = seed();
+  assert.match((boardBrief(db, p1, []) as { error: string }).error, /catatan moodboard atau isi scope/, "tanpa scope dan catatan: ditolak sebelum memanggil AI");
+  db.prepare("UPDATE projects SET scope='Kafe 2 lantai, rooftop' WHERE id=?").run(p1);
+  addBoardNote(db, p1, wira, { title: "Fasad kaca", body: "lengkung, malam hari", url: "https://contoh.id/x" });
+  addBoardNote(db, p2, wira, { title: "Rahasia proyek lain", body: null, url: null });
+  const mine = boardNotes(db, p1)[0].id, theirs = boardNotes(db, p2)[0].id;
+  const r = boardBrief(db, p1, [mine, theirs, mine, -1]);
+  assert.ok(r.ok);
+  assert.equal(r.notes, 1, "catatan proyek lain dan duplikat diabaikan");
+  assert.match(r.text, /Kafe Baru/);
+  assert.match(r.text, /Scope: Kafe 2 lantai, rooftop/);
+  assert.match(r.text, /- Fasad kaca: lengkung, malam hari/);
+  assert.doesNotMatch(r.text, /Rahasia|contoh\.id/, "tautan dan catatan proyek lain tidak ikut");
+  const only = boardBrief(db, p1, []);
+  assert.ok(only.ok && only.notes === 0 && !/Catatan moodboard/.test(only.text));
+  for (let i = 0; i < MAX_BRIEF_NOTES + 3; i++) addBoardNote(db, p1, wira, { title: `C${i}`, body: null, url: null });
+  const many = boardBrief(db, p1, boardNotes(db, p1).map((n) => n.id));
+  assert.ok(many.ok && many.notes === MAX_BRIEF_NOTES);
+});
+
+test("gambar konsep: daftar permintaan moodboard dan tanda AI di gambar", () => {
+  const { db, wira, p1 } = seed();
+  const job = (status: string, board: number, ago = "0 hours") =>
+    Number(db.prepare("INSERT INTO media_jobs (project_id, user_id, kind, model, prompt, status, est_usd, board, created_at) VALUES (?,?,'image','nb3','p',?,0.05,?,datetime('now', ?))").run(p1, wira, status, board, `-${ago}`).lastInsertRowid);
+  const run = job("running", 1), old = job("failed", 1, "2 days"), fresh = job("failed", 1), other = job("running", 0);
+  job("done", 1);
+  assert.deepEqual(boardJobs(db, p1).map((j) => j.id), [fresh, run], "yang selesai, gagal lama, dan job Generate biasa tidak tampil");
+  assert.ok(old && other);
+  const f = Number(db.prepare("INSERT INTO files (project_id, name, object_key, mime, size_bytes, uploaded_by, status, board) VALUES (?, 'AI gambar 9.png', 'k9', 'image/png', 1, ?, 'ready', 1)").run(p1, wira).lastInsertRowid);
+  const g = Number(db.prepare("INSERT INTO files (project_id, name, object_key, mime, size_bytes, uploaded_by, status, board) VALUES (?, 'foto.png', 'k10', 'image/png', 1, ?, 'ready', 1)").run(p1, wira).lastInsertRowid);
+  db.prepare("UPDATE media_jobs SET file_id=? WHERE id=?").run(f, run);
+  assert.deepEqual(boardImages(db, p1).map((i) => [i.id, i.ai]), [[g, 0], [f, 1]]);
 });

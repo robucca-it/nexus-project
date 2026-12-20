@@ -432,3 +432,19 @@ test("media: harga Seedance gambar ke video = perkiraan tertinggi teks ke video 
   await estimateFor(provider, mediaModel("kling26-i2v")!, { prompt: "a" });
   assert.deepEqual(seen.map(([e]) => e), ["fal-ai/kling-video/v2.6/pro/image-to-video"], "model lain langsung ke endpoint-nya");
 });
+
+test("media: hasil generate untuk moodboard tersimpan sebagai gambar board", async () => {
+  const { db, user, p1, due } = seed();
+  const { store } = fakeStore();
+  const { provider, s } = fakeProvider();
+  const a = await createJob(db, store, provider, { projectId: p1, userId: user, model: "nb3", prompt: "kafe senja", ratio: "16:9", board: true });
+  const b = await createJob(db, store, provider, { projectId: p1, userId: user, model: "nb3", prompt: "kafe pagi", ratio: "16:9" });
+  const v = await createJob(db, store, provider, { projectId: p1, userId: user, model: "kling26-t2v", prompt: "kafe", ratio: "16:9", duration: 5, board: true });
+  assert.ok(a.ok && b.ok && v.ok);
+  assert.deepEqual(db.prepare("SELECT board FROM media_jobs ORDER BY id").pluck().all(), [1, 0, 0], "video tidak pernah masuk moodboard");
+  due();
+  s.state = { state: "done" };
+  await syncJob(db, store, provider, a.id);
+  await syncJob(db, store, provider, b.id);
+  assert.deepEqual(db.prepare("SELECT name, board FROM files ORDER BY id").all().map((f) => Object.values(f as object)), [[`AI gambar ${a.id}.png`, 1], [`AI gambar ${b.id}.png`, 0]]);
+});

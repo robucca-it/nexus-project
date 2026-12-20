@@ -49,6 +49,8 @@ const ADDED_COLUMNS: [table: string, column: string, ddl: string][] = [
   // Token prompt caching (lib/aiUsage.ts menghitung biayanya terpisah). NULL = baris lama / tidak ada cache.
   ["ai_logs", "cache_read_tokens", "INTEGER"],
   ["ai_logs", "cache_write_tokens", "INTEGER"],
+  // 1 = hasil generate ini masuk moodboard proyek (files.board) begitu tersimpan.
+  ["media_jobs", "board", "INTEGER NOT NULL DEFAULT 0"],
 ];
 
 function migrate(conn: DB) {
