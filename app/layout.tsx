@@ -48,6 +48,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script dangerouslySetInnerHTML={{ __html: initScript }} />
       </head>
       <body>
+        {user && <div className="ambient" aria-hidden="true"><i /><i /><i /></div>}
         {user ? (
           <div className="shell">
             <a className="skip" href="#main">Langsung ke konten</a>
