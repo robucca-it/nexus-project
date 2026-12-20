@@ -1,16 +1,31 @@
 import { db } from "../db";
-import { isKey, AGENCIES } from "../config";
+import { currentUser } from "../auth";
+import { canAccess } from "../access";
+import { AGENCIES, AGENCY_CODES, isKey } from "../config";
+import { findFeature } from "../features";
 import { switchableProjects } from "../workspace";
-import { ProjectSelect } from "./ProjectSelect";
+import { ProjectSelect, type ProjectOption } from "./ProjectSelect";
 
 /**
  * Pemilih proyek untuk halaman fitur (server). Ruang umum selalu bisa dipilih: bila belum ada,
- * pilihan "umum" membuatnya lewat halaman /fitur.
+ * pilihan "umum" membuatnya lewat halaman /fitur. Fitur bersama (mis. Generate) untuk admin
+ * menampilkan proyek dua divisi, dikelompokkan per divisi.
  */
-export function FeatureSwitch({ agency, slug, projectId }: { agency: string; slug: string; projectId: number }) {
+export async function FeatureSwitch({ agency, slug, projectId }: { agency: string; slug: string; projectId: number }) {
   if (!isKey(AGENCIES, agency)) return null;
-  const list = switchableProjects(db(), agency);
-  const options = list.map((p) => ({ value: String(p.id), label: p.general ? `${p.title} (ruang umum)` : `${p.title} · ${p.code}` }));
-  if (!list.some((p) => p.general)) options.unshift({ value: "umum", label: `Umum ${AGENCIES[agency]} (ruang umum)` });
-  return <ProjectSelect base={`/fitur/${agency}/${slug}`} current={projectId} options={options} />;
+  const user = await currentUser();
+  const divisions = user ? AGENCY_CODES.filter((a) => a === agency || (canAccess(user, a) && findFeature(a, slug))) : [agency];
+  const grouped = divisions.length > 1;
+  const options: ProjectOption[] = divisions.flatMap((a) => {
+    const base = `/fitur/${a}/${slug}`;
+    const group = grouped ? AGENCIES[a] : undefined;
+    const list = switchableProjects(db(), a);
+    const opts: ProjectOption[] = list.map((p) => ({
+      value: `${a}:${p.id}`, href: `${base}?p=${p.id}`, group,
+      label: p.general ? `${p.title} (ruang umum)` : `${p.title} · ${p.code}`,
+    }));
+    if (!list.some((p) => p.general)) opts.unshift({ value: `${a}:umum`, href: `${base}?p=umum`, group, label: `Umum ${AGENCIES[a]} (ruang umum)` });
+    return opts;
+  });
+  return <ProjectSelect current={`${agency}:${projectId}`} options={options} />;
 }

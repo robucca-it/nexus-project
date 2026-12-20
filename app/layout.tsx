@@ -10,8 +10,9 @@ import { NavLinks, type NavItem } from "@/lib/ui/Nav";
 import { ThemeToggle } from "@/lib/ui/ThemeToggle";
 import { SidebarToggle } from "@/lib/ui/SidebarToggle";
 import { initScript } from "@/lib/ui/initScript";
-import { AGENCIES, type Agency } from "@/lib/config";
-import { featuresFor } from "@/lib/features";
+import { AGENCY_CODES, type Agency } from "@/lib/config";
+import { canAccess } from "@/lib/access";
+import { sidebarFeatures } from "@/lib/features";
 import { db } from "@/lib/db";
 import { unreadTotal } from "@/lib/teamChat";
 import { AssistantFab } from "@/lib/ui/AssistantFab";
@@ -30,12 +31,12 @@ const ADMIN: NavItem[] = [
   { href: "/karyawan", label: "Karyawan", icon: "people", color: "#af52de" },
   { href: "/pemakaian-ai", label: "Pemakaian AI", icon: "sparkle", color: "#30b0c7" },
 ];
-// Menu fitur per divisi: tiap tautan langsung membuka fiturnya (lihat app/fitur/[agency]/[slug]/route.ts).
-const DIVISIONS: Agency[] = ["WPB", "NRT"];
+// Satu menu fitur untuk dua divisi: admin melihat semuanya, staf hanya fitur divisinya.
+// Tiap tautan langsung membuka fiturnya (lihat app/fitur/[agency]/[slug]/route.ts).
 // Menu fitur membuka /projects/<id>/<fitur>; di sidebar yang aktif menu fiturnya, bukan "Proyek".
-const featureNav = (a: Agency): NavItem[] =>
-  featuresFor(a).filter((f) => !f.noSidebar).map((f) => ({ href: `/fitur/${a}/${f.slug}`, label: f.label, icon: f.icon, color: f.color, match: `^/projects/\\d+/${f.slug}(/|$)` }));
-const SIDEBAR_SLUGS = [...new Set(DIVISIONS.flatMap((a) => featuresFor(a).filter((f) => !f.noSidebar).map((f) => f.slug)))];
+const featureNav = (allowed: Agency[]): NavItem[] =>
+  sidebarFeatures(allowed).map(({ feature: f, href }) => ({ href, label: f.label, icon: f.icon, color: f.color, match: `^/projects/\\d+/${f.slug}(/|$)` }));
+const SIDEBAR_SLUGS = sidebarFeatures(AGENCY_CODES).map((s) => s.feature.slug);
 const FEATURE_PATH = `^/projects/\\d+/(${SIDEBAR_SLUGS.join("|")})(/|$)`;
 const ACCOUNT: NavItem = { href: "/akun", label: "Akun", icon: "account", color: "#8e8e93" };
 
@@ -63,12 +64,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </div>
               <div className="sec"><span className="lbl">Workspace</span></div>
               <NavLinks items={nav.map((it) => (it.href === "/projects" ? { ...it, unless: FEATURE_PATH } : it))} />
-              {DIVISIONS.filter((a) => user.agency === "ALL" || user.agency === a).map((a) => (
-                <div key={a} className="side-grp" role="group" aria-label={AGENCIES[a]}>
-                  <div className="sec"><span className="lbl">{AGENCIES[a]}</span></div>
-                  <NavLinks items={featureNav(a)} />
-                </div>
-              ))}
+              <div className="side-grp" role="group" aria-label="Fitur">
+                <div className="sec"><span className="lbl">Fitur</span></div>
+                <NavLinks items={featureNav(AGENCY_CODES.filter((a) => canAccess(user, a)))} />
+              </div>
               {isSuperAdmin(user) && (
                 <>
                   <div className="sec"><span className="lbl">Admin</span></div>
