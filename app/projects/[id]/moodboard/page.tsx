@@ -132,14 +132,10 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
               placeholder={genOn ? "Tulis catatan, tempel link, atau arahan gambar konsep…" : "Tulis catatan atau tempel link…"} />
             <div className="mbc-bar">
               {genOn && usage && (
-                <>
-                  <select name="ratio" defaultValue="16:9" aria-label="Rasio gambar">{RATIOS.map((r) => <option key={r}>{r}</option>)}</select>
-                  {images.length > 0 && (
-                    <select name="source_file_id" defaultValue="" aria-label="Gambar acuan">
-                      <option value="">Tanpa acuan</option>{images.map((f) => <option key={f.id} value={f.id}>Acuan: {f.name}</option>)}
-                    </select>
-                  )}
-                </>
+                <select name="ratio" defaultValue="16:9" aria-label="Rasio gambar">{RATIOS.map((r) => <option key={r}>{r}</option>)}</select>
+              )}
+              {storageOn && (
+                <FileUpload projectId={p.id} maxBytes={MAX_FILE_BYTES} latestId={images[0]?.id ?? 0} board label="Unggah gambar" accept="image/jpeg,image/png,image/webp,image/gif" hint="" />
               )}
               <span className="grow" />
               <Submit className="small ghost" name="do" value="note" pendingText="Menyimpan…">Simpan catatan</Submit>
@@ -150,9 +146,7 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
             </div>
           </form>
           <div className="mbc-foot">
-            {storageOn
-              ? <FileUpload projectId={p.id} maxBytes={MAX_FILE_BYTES} latestId={images[0]?.id ?? 0} board label="Unggah gambar" accept="image/jpeg,image/png,image/webp,image/gif" hint="JPG, PNG, WebP, GIF" />
-              : <span className="muted">{isSuperAdmin(user) ? "Storage belum aktif (lihat README)." : "Storage lagi off. Kabari admin."}</span>}
+            {!storageOn && <span className="muted">{isSuperAdmin(user) ? "Storage belum aktif (lihat README)." : "Storage lagi off. Kabari admin."}</span>}
             {genOn && usage && <span className="muted num mbc-cost">Gambar AI ±US$ 0,05 · bulan ini {usd(usage.spentUsd)} / {usd(usage.budgetUsd)}</span>}
           </div>
         </div>

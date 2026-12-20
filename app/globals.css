@@ -902,6 +902,9 @@ main:has(> .mbc) > .alert { flex: none; }
 .mbc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
 .mbc-bar select { width: auto; min-height: 34px; padding: 4px 30px 4px 12px; font-size: 14px; border-radius: 17px; max-width: 220px; }
 .mbc-bar .grow { flex: 1; }
+.mbc-bar .upl, .mbc-bar .upl > .row { display: contents; }
+.mbc-bar .upl .btn { min-height: 34px; padding: 4px 14px; font-size: 14px; border-radius: 17px; }
+.mbc-bar .upl-list { flex-basis: 100%; order: 10; margin: 4px 0 0; grid-column: 1 / -1; }
 .mbc-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
 .mbc-foot .upl { margin: 0; flex: 1 1 auto; }
 .mbc-cost { font-size: 13px; }
@@ -911,11 +914,9 @@ main:has(> .mbc) > .alert { flex: none; }
   .mbc-img img { max-width: 100%; }
   .mbc-bar select { flex: 1 1 0; min-width: 0; max-width: none; }
   .mbc-bar .grow { display: none; }
-  .mbc-bar button { flex: 1 1 0; justify-content: center; }
   .mbc-form { padding: 8px 8px 8px 12px; }
   .mbc-form textarea { min-height: 40px; }
   .mbc-foot { margin-top: 8px; }
-  .mbc-foot .upl .row > .muted { display: none; }
   .mbc-cost { font-size: 12px; }
   /* Kepala halaman diringkas supaya kotak chat dapat ruang */
   main:has(> .mbc) .ph { margin-bottom: 10px; }
@@ -927,9 +928,8 @@ main:has(> .mbc) > .alert { flex: none; }
   main:has(> .mbc) .ph-act > a.btn { flex: none; }
   .mbc { padding: 10px; }
   .mbc-bar { display: grid; grid-template-columns: 1fr 1fr; }
-  .mbc-bar select, .mbc-bar button { width: 100%; }
-  .mbc-bar select:only-of-type, .mbc-bar button:only-of-type { grid-column: 1 / -1; }
-  .mbc-foot .upl .btn, .mbc-foot .upl button { min-height: 34px; padding: 4px 14px; font-size: 14px; }
+  .mbc-bar > select, .mbc-bar > button, .mbc-bar .upl .btn { width: 100%; justify-content: center; }
+  .mbc-bar > button:only-of-type { grid-column: 1 / -1; }
 }
 /* Kolom tengah seperti aplikasi chat: isi dan kotak tulis selebar maks 900px */
 .mbc-log { padding-inline: max(4px, calc((100% - 900px) / 2)); }
