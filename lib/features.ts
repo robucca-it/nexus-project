@@ -18,7 +18,8 @@ export type Feature = {
 const BOTH: readonly Agency[] = ["WPB", "NRT"];
 
 export const FEATURES: readonly Feature[] = [
-  { slug: "gambar", label: "Review gambar", note: "Versi gambar kerja, catatan tim, dan persetujuan klien lewat link.", agencies: ["WPB"], icon: "drawing", color: "#0071e3" },
+  // Review gambar (/projects/[id]/gambar) disembunyikan dari menu atas permintaan Hans 2026-12-20;
+  // halaman, data, dan link review klien (/review/gambar/[token]) tetap ada.
   { slug: "moodboard", label: "Moodboard", note: "Gambar referensi, catatan, tautan, dan arah konsep dari AI.", agencies: ["WPB"], icon: "photo", color: "#ff2d55" },
   { slug: "model", label: "Model 3D", note: "Model GLB yang bisa diputar di browser, dengan ringkasan ukurannya.", agencies: ["WPB"], icon: "cube", color: "#5856d6" },
   { slug: "tur", label: "Tur 360", note: "Panorama per ruang dan satu link tur untuk klien.", agencies: ["WPB"], icon: "pano", color: "#34c759" },
