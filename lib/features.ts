@@ -43,3 +43,21 @@ export function featureHref(projectId: number, f: Feature, month: string): strin
   const base = `/projects/${projectId}/${f.slug}`;
   return f.slug === "konten" ? `${base}?m=${month}` : base;
 }
+
+/** Satu menu fitur di sidebar untuk semua divisi yang boleh dibuka user (urut seperti FEATURES). */
+export type SidebarFeature = { feature: Feature; href: string };
+export function sidebarFeatures(allowed: readonly Agency[]): SidebarFeature[] {
+  return FEATURES.filter((f) => !f.noSidebar).flatMap((f) => {
+    const own = f.agencies.filter((a) => allowed.includes(a));
+    if (own.length === 0) return [];
+    // Fitur milik satu divisi langsung ke divisinya; fitur bersama (mis. Generate) untuk admin
+    // dibuka lewat /fitur/semua/<fitur>, yang memilih divisi terakhir dipakai.
+    return [{ feature: f, href: `/fitur/${own.length === 1 ? own[0] : "semua"}/${f.slug}` }];
+  });
+}
+
+/** Divisi untuk /fitur/semua/<fitur>: divisi terakhir dipakai bila punya fitur itu, kalau tidak yang pertama. */
+export function divisionFor(slug: string, allowed: readonly Agency[], last: string | undefined): Agency | undefined {
+  const own = allowed.filter((a) => findFeature(a, slug));
+  return own.find((a) => a === last) ?? own[0];
+}
