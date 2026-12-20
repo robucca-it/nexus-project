@@ -9,7 +9,7 @@ import type { DB } from "./db.ts";
 import type { Agency } from "./config.ts";
 
 export type ActionKind =
-  | "tugas" | "laporan" | "strategi_konten" | "rencana_konten" | "paket_konten" | "ringkas_revisi" | "rab" | "pembelian" | "konsep" | "deck";
+  | "tugas" | "laporan" | "strategi_konten" | "rencana_konten" | "paket_konten" | "ringkas_revisi" | "rab" | "pembelian" | "konsep" | "deck" | "media";
 
 type Spec = { label: string; agencies: readonly Agency[]; note: string };
 
@@ -24,6 +24,13 @@ export const ACTIONS: Record<ActionKind, Spec> = {
   pembelian: { label: "Daftar pembelian", agencies: ["WPB"], note: "Daftar barang tanpa jumlah dan harga." },
   konsep: { label: "Arah konsep moodboard", agencies: ["WPB"], note: "Arah konsep sebagai catatan moodboard." },
   deck: { label: "Draf presentasi", agencies: ["NRT", "WPB"], note: "Slide dari ringkasan proyek." },
+  media: {
+    label: "Buat gambar/video",
+    agencies: ["NRT", "WPB"],
+    note: "Gambar (Nano Banana 3, ±US$ 0,05) atau video 5 detik (Kling 2.6 Pro, ±US$ 0,35) lewat fal.ai, dipotong pagu media; hasil masuk halaman Generate proyek. " +
+      "Isi `media` (gambar|video), `rasio` (gambar: 16:9, 9:16, 1:1, 4:3, 3:4, 4:5; video: 16:9, 9:16, 1:1), dan `prompt`: deskripsi visual dalam bahasa Inggris (subjek, komposisi, cahaya, material, warna, suasana; untuk video juga gerak kamera), disusun dari konsep yang sudah DIPILIH pengguna di percakapan dan pengetahuan brand bila ada. " +
+      "Tanpa teks, logo, atau merek di gambar kecuali diminta; jangan meniru orang nyata. Bila ada beberapa konsep yang belum diputuskan, tanyakan dulu konsep mana yang dipakai.",
+  },
 };
 export const ACTION_KINDS = Object.keys(ACTIONS) as ActionKind[];
 
@@ -32,7 +39,11 @@ export const MAX_ACTIONS_PER_TURN = 3;
 /** Kartu yang "jalan" lebih lama dari ini dianggap macet (server berhenti) dan boleh dijalankan lagi. */
 export const STALE_MINUTES = 10;
 
-export type ActionInput = { brief?: string; bulan?: string; jumlah?: number; periode?: string; konten_id?: number; arah?: string };
+export type ActionInput = { brief?: string; bulan?: string; jumlah?: number; periode?: string; konten_id?: number; arah?: string; media?: "gambar" | "video"; rasio?: string; prompt?: string };
+
+/** Rasio per jenis media (sama dengan model Nano Banana 3 dan Kling 2.6 di lib/media.ts). */
+export const MEDIA_RATIOS = { gambar: ["16:9", "9:16", "1:1", "4:3", "3:4", "4:5"], video: ["16:9", "9:16", "1:1"] } as const;
+export const MEDIA_PROMPT_MAX = 1500;
 export type ActionStatus = "menunggu" | "jalan" | "selesai" | "gagal" | "batal";
 export type ActionRow = {
   id: number; chat_id: number; message_id: number; project_id: number; kind: ActionKind; input: ActionInput; summary: string;
@@ -101,6 +112,20 @@ export function checkAction(
       if (!c) return { ok: false, error: "Konten tidak ditemukan di proyek ini. Pakai daftar_konten untuk melihat id-nya." };
       input.konten_id = id;
       detail = `: ${c.publish_date} "${c.idea.length > 60 ? `${c.idea.slice(0, 60)}…` : c.idea}"`;
+      break;
+    }
+    case "media": {
+      const media = raw.media === "video" ? "video" : raw.media === "gambar" ? "gambar" : null;
+      if (!media) return { ok: false, error: "Isi media: gambar atau video." };
+      const rasio = s(raw.rasio, 5) || (media === "video" ? "9:16" : "1:1");
+      if (!(MEDIA_RATIOS[media] as readonly string[]).includes(rasio)) return { ok: false, error: `Rasio ${media} yang tersedia: ${MEDIA_RATIOS[media].join(", ")}.` };
+      const prompt = typeof raw.prompt === "string" ? raw.prompt.replace(/\r\n?/g, "\n").trim() : "";
+      if (prompt.length < 10) return { ok: false, error: "Tulis prompt deskripsi visualnya dulu (bahasa Inggris)." };
+      if (prompt.length > MEDIA_PROMPT_MAX) return { ok: false, error: `Prompt maksimal ${MEDIA_PROMPT_MAX} karakter.` };
+      input.media = media;
+      input.rasio = rasio;
+      input.prompt = prompt;
+      detail = `: ${media}${media === "video" ? " 5 detik" : ""} ${rasio}`;
       break;
     }
     case "ringkas_revisi": {

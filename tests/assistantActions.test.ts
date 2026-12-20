@@ -111,3 +111,20 @@ test("alat siapkan_draf dan daftar_konten", () => {
   assert.equal(none.error, true);
   assert.ok(runTool(db, W, { kind: "umum", chatId: tw.chatId, messageId: tw.messageId, projectId: null }, "siapkan_draf", { jenis: "rab", kode_proyek: w1.code }, "2026-12-17").error === false);
 });
+
+test("checkAction media: jenis, rasio per jenis, prompt wajib; isian lain dibuang", () => {
+  const { db, A, W, n1, w1 } = seed();
+  const err = (r: ReturnType<typeof checkAction>) => (r as { error: string }).error;
+  const prompt = "Flat lay of a latte on a wooden table, soft morning light";
+  assert.match(err(checkAction(db, A, "media", n1.id, { prompt })), /gambar atau video/);
+  assert.match(err(checkAction(db, A, "media", n1.id, { media: "gambar", prompt: "kopi" })), /prompt/);
+  assert.match(err(checkAction(db, A, "media", n1.id, { media: "gambar", prompt: "x".repeat(1501) })), /maksimal 1500/);
+  assert.match(err(checkAction(db, A, "media", n1.id, { media: "video", rasio: "4:5", prompt })), /video yang tersedia: 16:9, 9:16, 1:1/);
+  assert.match(err(checkAction(db, A, "media", w1.id, { media: "gambar", prompt })), /tidak ditemukan/, "proyek divisi lain tetap tertutup");
+  const g = checkAction(db, A, "media", n1.id, { media: "gambar", rasio: "4:5", prompt: `  ${prompt}\r\n`, brief: "dibuang" });
+  assert.ok(g.ok);
+  assert.deepEqual(g.input, { media: "gambar", rasio: "4:5", prompt });
+  assert.equal(g.summary, "Buat gambar/video: gambar 4:5");
+  const v = checkAction(db, W, "media", w1.id, { media: "video", prompt });
+  assert.ok(v.ok && v.input.rasio === "9:16" && v.summary.endsWith("video 5 detik 9:16"), "rasio bawaan video vertikal");
+});
