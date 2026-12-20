@@ -863,3 +863,5 @@ a.kpi:hover { text-decoration: none; background-color: var(--glass-strong); }
   .panel, details.disc, .mods a, nav.side, .kpi, nav.tabs { background-color: light-dark(#fff, #1c1c1e); }
 }
 @media print { .ambient { display: none; } .panel, details.disc { background: #fff; box-shadow: none; border-color: #ddd; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+.psel select { min-width: 200px; max-width: min(340px, 100%); min-height: 36px; padding-top: 6px; padding-bottom: 6px; font-size: 14px; }
+@media (max-width: 860px) { .psel, .psel select { width: 100%; max-width: none; } }

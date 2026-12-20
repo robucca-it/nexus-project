@@ -16,6 +16,7 @@ import { Submit } from "@/lib/ui/Submit";
 import { FileUpload } from "@/lib/ui/FileUpload";
 import { AskAssistant } from "@/lib/ui/AskAssistant";
 import { deleteFile } from "@/app/files/actions";
+import { FeatureSwitch } from "@/lib/ui/FeatureSwitch";
 import {
   createReviewLink, deleteContent,
   revokeReviewLink, saveStrategy, submitForReview, updateContent,
@@ -84,7 +85,9 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
 
   return (
     <>
-      <PageHeader back={{ href: `/projects/${p.id}`, label: p.title }} title="Alur konten" sub={<><span className="num">{p.code}</span><span>{p.client}</span></>} />
+      <PageHeader back={{ href: `/projects/${p.id}`, label: p.title }} title="Alur konten" sub={<><span className="num">{p.code}</span><span>{p.client}</span></>}>
+        <FeatureSwitch agency={p.agency} slug="konten" projectId={p.id} />
+      </PageHeader>
       <Flash searchParams={searchParams} />
 
       {/* 1. Riset & strategi */}

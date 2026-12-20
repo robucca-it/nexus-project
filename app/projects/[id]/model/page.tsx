@@ -14,6 +14,7 @@ import { ModelViewer } from "@/lib/ui/ModelViewer";
 import { Empty, PageHeader } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
 import { deleteFile } from "../../../files/actions";
+import { FeatureSwitch } from "@/lib/ui/FeatureSwitch";
 
 // Model di atas ukuran ini tidak dimuat otomatis: pengguna menekan tombol dulu.
 const AUTOLOAD_BYTES = 40 * 1024 * 1024;
@@ -46,7 +47,9 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
   return (
     <>
       <PageHeader back={{ href: `/projects/${p.id}`, label: p.title }} title="Model 3D"
-        sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>} />
+        sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>}>
+        <FeatureSwitch agency={p.agency} slug="model" projectId={p.id} />
+      </PageHeader>
       <Flash searchParams={searchParams} />
 
       {current && store && (

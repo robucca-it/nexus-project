@@ -13,6 +13,7 @@ import { Submit } from "@/lib/ui/Submit";
 import { deleteFile } from "../../../files/actions";
 import { AskAssistant } from "@/lib/ui/AskAssistant";
 import { addNote, removeNote } from "./actions";
+import { FeatureSwitch } from "@/lib/ui/FeatureSwitch";
 
 export default async function MoodboardPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
   const user = await requireUser();
@@ -30,6 +31,7 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
     <>
       <PageHeader back={{ href: `/projects/${p.id}`, label: p.title }} title="Moodboard"
         sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>}>
+        <FeatureSwitch agency={p.agency} slug="moodboard" projectId={p.id} />
         <AskAssistant projectId={p.id} text="Kasih ide konsep desain dari scope dan moodboard proyek ini.">Minta ide konsep</AskAssistant>
       </PageHeader>
       <Flash searchParams={searchParams} />
