@@ -1,14 +1,14 @@
-// Generate gambar dan video per proyek. Antreannya milik penyedia (lib/mediaProvider.ts): app hanya
+// Generate gambar dan video per proyek. Penyedia (lib/mediaProvider.ts) menjalankan permintaannya; app
 // mencatat job, menanyakan status saat halaman Generate terbuka, lalu menyimpan hasil sebagai berkas
-// proyek di object storage. Tidak ada proses worker sendiri.
+// proyek di object storage.
 //
-// Biaya: sebelum dikirim, harga permintaan ditanyakan ke penyedia (tidak ditagih) dan dicatat sebagai
+// Biaya: sebelum dikirim, harga permintaan dihitung dari harga daftar penyedia dan dicatat sebagai
 // est_usd. Job yang sedang berjalan atau selesai dihitung ke pagu media bulan itu; yang gagal atau
 // dibatalkan sebelum diproses tidak. Angkanya perkiraan harga daftar: tagihan resmi ada di penyedia.
 // Tidak bergantung pada Next.js supaya bisa diuji langsung.
 import { randomBytes } from "node:crypto";
 import { getSetting, setSetting, type DB } from "./db.ts";
-import { MediaError, MediaRetry, type MediaProvider } from "./mediaProvider.ts";
+import { MediaError, MediaRetry, type ImageInput, type MediaProvider } from "./mediaProvider.ts";
 import type { ObjectStore } from "./storage.ts";
 import { todayWIB } from "./util.ts";
 
@@ -42,71 +42,45 @@ export type MediaModel = {
   note: string;
   /** Tidak ditawarkan lagi; tetap di daftar supaya riwayat lama masih berlabel. */
   retired?: true;
-  /**
-   * Bila penyedia tidak bisa memperkirakan harga endpoint ini (mis. butuh ukuran gambar acuan),
-   * harga = perkiraan TERTINGGI dari endpoint lain bertarif sama untuk tiap rasio yang bisa terpilih.
-   */
-  priceVia?: { endpoint: string; ratios: readonly string[] };
 };
 
 const RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4", "4:5"] as const;
 
 /**
- * Model yang ditawarkan. Parameter tiap model mengikuti skema masukan di halaman modelnya di fal.ai
- * (dibaca 2026-12-14). Menambah model = menambah baris di sini dan cabang di `inputFor`.
+ * Model yang ditawarkan. Gambar lewat Google Gemini API langsung (lib/mediaProvider.ts). Model fal.ai
+ * yang dipensiunkan tetap di daftar supaya riwayat lama masih berlabel. Video menunggu adaptor
+ * Higgsfield (keputusan Hans 2026-12-20). Menambah model = menambah baris di sini dan cabang di `inputFor`.
  */
 export const MEDIA_MODELS: readonly MediaModel[] = [
-  { key: "nb3", label: "Gambar dari teks (Nano Banana 3)", kind: "image", endpoint: "google/nano-banana-3", source: false, ratios: RATIOS, durations: null, audio: false, note: "Satu gambar 1K dari deskripsi. Model terbaru; harga dihitung per token, kira-kira US$ 0,05 per gambar." },
-  { key: "nb3-edit", label: "Ubah gambar (Nano Banana 3)", kind: "image", endpoint: "google/nano-banana-3/edit", source: true, ratios: null, durations: null, audio: false, note: "Mengubah satu gambar dari Berkas proyek mengikuti instruksi; rasio ikut gambar asal." },
-  // Dipensiunkan 14 Des 2026: fal belum memberi perkiraan harga dan harga daftarnya bukan per gambar, jadi tidak bisa dibatasi pagu.
-  { key: "nb2", label: "Gambar dari teks (Nano Banana 2)", kind: "image", endpoint: "fal-ai/nano-banana-2", source: false, ratios: RATIOS, durations: null, audio: false, note: "Satu gambar 1K dari deskripsi.", retired: true },
-  { key: "nb2-edit", label: "Ubah gambar (Nano Banana 2)", kind: "image", endpoint: "fal-ai/nano-banana-2/edit", source: true, ratios: null, durations: null, audio: false, note: "Mengubah satu gambar dari Berkas proyek mengikuti instruksi; rasio ikut gambar asal." },
-  { key: "kling26-t2v", label: "Video dari teks (Kling 2.6 Pro)", kind: "video", endpoint: "fal-ai/kling-video/v2.6/pro/text-to-video", source: false, ratios: ["16:9", "9:16", "1:1"], durations: [5, 10], audio: true, note: "Video 5 atau 10 detik dari deskripsi." },
-  { key: "kling26-i2v", label: "Video dari gambar (Kling 2.6 Pro)", kind: "video", endpoint: "fal-ai/kling-video/v2.6/pro/image-to-video", source: true, ratios: null, durations: [5, 10], audio: true, note: "Menggerakkan satu gambar dari Berkas proyek; rasio ikut gambar." },
-  { key: "sd25-t2v", label: "Video dari teks (Seedance 2.5, ±US$ 0,47/detik)", kind: "video", endpoint: "bytedance/seedance-2.5/us/text-to-video", source: false, ratios: ["16:9", "9:16", "1:1"], durations: [5, 10], audio: true, note: "Video 720p 5 atau 10 detik dari deskripsi. Jauh lebih mahal dari Kling: kira-kira US$ 0,47 per detik." },
-  { key: "sd25-i2v", label: "Video dari gambar (Seedance 2.5, ±US$ 0,47/detik)", kind: "video", endpoint: "bytedance/seedance-2.5/us/image-to-video", source: true, ratios: null, durations: [5, 10], audio: true, note: "Menggerakkan satu gambar dari Berkas proyek, 720p; rasio ikut gambar. Kira-kira US$ 0,47 per detik.",
-    // fal: "quantity_unavailable" untuk endpoint ini (14 Des 2026). Tarif token sama dengan teks ke video
-    // menurut halaman model fal; rasio otomatis dipilih dari 6 rasio ini.
-    priceVia: { endpoint: "bytedance/seedance-2.5/us/text-to-video", ratios: ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"] } },
+  { key: "nb3", label: "Gambar dari teks (Nano Banana 3)", kind: "image", endpoint: "gemini-nano-banana-3", source: false, ratios: RATIOS, durations: null, audio: false, note: "Satu gambar 1K dari deskripsi, lewat Google Gemini. Kira-kira US$ 0,05 per gambar." },
+  { key: "nb3-edit", label: "Ubah gambar (Nano Banana 3)", kind: "image", endpoint: "gemini-nano-banana-3", source: true, ratios: null, durations: null, audio: false, note: "Mengubah satu gambar dari Berkas proyek mengikuti instruksi; rasio ikut gambar asal." },
+  // Dipensiunkan: fal.ai tidak dipakai lagi (akun dikunci, 20 Des 2026).
+  { key: "nb2", label: "Gambar dari teks (Nano Banana 2)", kind: "image", endpoint: "fal-ai/nano-banana-2", source: false, ratios: RATIOS, durations: null, audio: false, note: "", retired: true },
+  { key: "nb2-edit", label: "Ubah gambar (Nano Banana 2)", kind: "image", endpoint: "fal-ai/nano-banana-2/edit", source: true, ratios: null, durations: null, audio: false, note: "", retired: true },
+  { key: "kling26-t2v", label: "Video dari teks (Kling 2.6 Pro)", kind: "video", endpoint: "fal-ai/kling-video/v2.6/pro/text-to-video", source: false, ratios: ["16:9", "9:16", "1:1"], durations: [5, 10], audio: true, note: "", retired: true },
+  { key: "kling26-i2v", label: "Video dari gambar (Kling 2.6 Pro)", kind: "video", endpoint: "fal-ai/kling-video/v2.6/pro/image-to-video", source: true, ratios: null, durations: [5, 10], audio: true, note: "", retired: true },
+  { key: "sd25-t2v", label: "Video dari teks (Seedance 2.5)", kind: "video", endpoint: "bytedance/seedance-2.5/us/text-to-video", source: false, ratios: ["16:9", "9:16", "1:1"], durations: [5, 10], audio: true, note: "", retired: true },
+  { key: "sd25-i2v", label: "Video dari gambar (Seedance 2.5)", kind: "video", endpoint: "bytedance/seedance-2.5/us/image-to-video", source: true, ratios: null, durations: [5, 10], audio: true, note: "", retired: true },
 ];
 
 export const mediaModel = (key: unknown): MediaModel | undefined => MEDIA_MODELS.find((m) => m.key === key);
 /** Model yang bisa dipilih untuk permintaan baru. */
 export const OFFERED_MODELS: readonly MediaModel[] = MEDIA_MODELS.filter((m) => !m.retired);
+/** Ada model video yang bisa dipakai (sekarang belum: menunggu Higgsfield). */
+export const VIDEO_ON = OFFERED_MODELS.some((m) => m.kind === "video");
 
 export type MediaParams = { ratio?: string; duration?: number; audio?: boolean };
 
-/** Badan permintaan untuk penyedia. `sourceUrl` = URL unduh sementara gambar acuan. */
-export function inputFor(m: MediaModel, prompt: string, p: MediaParams, sourceUrl: string | null): Record<string, unknown> {
+/** Masukan untuk penyedia. `sourceUrl` = URL unduh sementara gambar acuan di storage proyek. */
+export function inputFor(m: MediaModel, prompt: string, p: MediaParams, sourceUrl: string | null): ImageInput {
   switch (m.key) {
     case "nb3":
-    case "nb2":
-      return { prompt, aspect_ratio: p.ratio, num_images: 1, resolution: "1K" };
+      return { prompt, aspectRatio: p.ratio, imageSize: "1K" };
     case "nb3-edit":
-    case "nb2-edit":
-      return { prompt, image_urls: [sourceUrl], num_images: 1, resolution: "1K" };
-    case "kling26-t2v":
-      return { prompt, duration: String(p.duration), aspect_ratio: p.ratio, generate_audio: p.audio === true };
-    case "kling26-i2v":
-      return { prompt, start_image_url: sourceUrl, duration: String(p.duration), generate_audio: p.audio === true };
-    case "sd25-t2v":
-      return { prompt, duration: String(p.duration), aspect_ratio: p.ratio, resolution: "720p", generate_audio: p.audio === true };
-    case "sd25-i2v":
-      return { prompt, image_url: sourceUrl, duration: String(p.duration), resolution: "720p", generate_audio: p.audio === true };
+      return { prompt, imageSize: "1K", sourceUrl };
     default:
       throw new MediaError("Model nggak dikenal.");
   }
-}
-
-/** Perkiraan biaya satu permintaan (USD). Gagal tertutup: galat penyedia diteruskan. */
-export async function estimateFor(provider: MediaProvider, m: MediaModel, input: Record<string, unknown>): Promise<number> {
-  if (!m.priceVia) return provider.estimate(m.endpoint, input);
-  const { endpoint, ratios } = m.priceVia;
-  const base: Record<string, unknown> = { ...input };
-  delete base.image_url;
-  delete base.end_image_url;
-  const prices = await Promise.all(ratios.map((aspect_ratio) => provider.estimate(endpoint, { ...base, aspect_ratio })));
-  return Math.max(...prices);
 }
 
 // ---- Pagu
@@ -234,7 +208,7 @@ export async function createJob(
       : undefined;
     if (!src) return fail("Pilih gambar acuan dulu (JPG, PNG, atau WebP).");
     sourceId = src.id;
-    // Penyedia mengunduh gambar acuan lewat URL sementara; satu jam cukup untuk antrean yang wajar.
+    // Adaptor mengambil gambar acuan lewat URL sementara; satu jam cukup.
     sourceUrl = await store.presignGet(src.object_key, 3600);
   }
 
@@ -245,7 +219,7 @@ export async function createJob(
   const input = inputFor(m, prompt, params, sourceUrl);
   let est: number;
   try {
-    est = await estimateFor(provider, m, input);
+    est = await provider.estimate(m.endpoint, input);
   } catch (e) {
     if (e instanceof MediaError || e instanceof MediaRetry) return fail(e.message);
     throw e;

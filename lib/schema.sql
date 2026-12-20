@@ -369,7 +369,7 @@ CREATE TABLE IF NOT EXISTS deck_slides (
 CREATE INDEX IF NOT EXISTS deck_slides_deck_idx ON deck_slides(deck_id, position);
 CREATE INDEX IF NOT EXISTS deck_slides_file_idx ON deck_slides(file_id);
 
--- Generate gambar dan video (lib/media.ts): satu baris per permintaan ke penyedia (fal.ai).
+-- Generate gambar dan video (lib/media.ts): satu baris per permintaan ke penyedia (dulu fal.ai, kini Google Gemini).
 -- est_usd = perkiraan biaya dari penyedia saat dikirim; dihitung ke pagu media selama statusnya
 -- bukan failed/cancelled. Hasil disimpan sebagai berkas proyek (file_id); bila berkasnya dihapus,
 -- baris ini tetap ada sebagai riwayat biaya.

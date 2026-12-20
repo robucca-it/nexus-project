@@ -14,7 +14,7 @@ import { cleanPillars, normalizeHashtags, parsePillars, toLines } from "./conten
 import { insertDeckDraft } from "./decks.ts";
 import { insertConcepts } from "./moodboard.ts";
 import { addDays, dateInMonth, todayWIB } from "./util.ts";
-import { createJob } from "./media.ts";
+import { createJob, VIDEO_ON } from "./media.ts";
 import { mediaProvider } from "./mediaProvider.ts";
 import { objectStore, StoreError } from "./storage.ts";
 import type { Agency } from "./config.ts";
@@ -153,6 +153,7 @@ async function execute(conn: DB, u: Who, a: ActionRow): Promise<Done> {
       const provider = mediaProvider();
       if (!store || !provider) return { ok: false, error: "Generate belum aktif. Kabari super admin." };
       const video = i.media === "video";
+      if (video && !VIDEO_ON) return { ok: false, error: "Video belum tersedia. Bikin gambar dulu, ya." };
       try {
         const r = await createJob(conn, store, provider, {
           projectId: p.id, userId: u.id, model: video ? "kling26-t2v" : "nb3", prompt: i.prompt ?? null, ratio: i.rasio ?? null, duration: video ? 5 : null,

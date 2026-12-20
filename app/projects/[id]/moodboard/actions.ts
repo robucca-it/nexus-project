@@ -44,7 +44,7 @@ const usd = (n: number) => `US$ ${n.toLocaleString("id-ID", { minimumFractionDig
 
 /**
  * Gambar konsep dari catatan moodboard: Claude menyusun prompt dari scope + catatan terpilih (+ Brand
- * Memory resmi bila proyeknya punya brand), lalu dikirim ke fal.ai lewat jalur Generate biasa (pagu,
+ * Memory resmi bila proyeknya punya brand), lalu dikirim ke Google Gemini lewat jalur Generate biasa (pagu,
  * batas aktif, simpan ke Berkas). Hasilnya otomatis tampil di Gambar referensi.
  */
 export async function sendBoard(fd: FormData) {

@@ -2,10 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openDb, createProject } from "../lib/db.ts";
 import {
-  cancelJob, createJob, DEFAULT_MEDIA_BUDGET_USD, inputFor, listJobs, MAX_ACTIVE_PER_USER, MAX_JOB_USD, MEDIA_MODELS, mediaModel, OFFERED_MODELS, estimateFor, mediaUsage, setMediaBudget,
-  sniffMedia, sourceImages, syncJob, syncJobs,
+  cancelJob, createJob, DEFAULT_MEDIA_BUDGET_USD, inputFor, listJobs, MAX_ACTIVE_PER_USER, MAX_JOB_USD, MEDIA_MODELS, mediaModel, OFFERED_MODELS, mediaUsage, setMediaBudget,
+  sniffMedia, sourceImages, syncJob, syncJobs, VIDEO_ON,
 } from "../lib/media.ts";
-import { createFalProvider, falConfigFromEnv, MediaError, MediaRetry, type MediaProvider, type RemoteState } from "../lib/mediaProvider.ts";
+import { createGeminiProvider, geminiConfigFromEnv, MediaError, MediaRetry, type MediaProvider, type RemoteState } from "../lib/mediaProvider.ts";
 import type { ObjectStore } from "../lib/storage.ts";
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82, 1, 2, 3, 4]);
@@ -32,7 +32,7 @@ function fakeProvider(o: { price?: number } = {}) {
     async estimate(_e, input) { calls.push("estimate"); inputs.push(input); if (s.estimateErr) throw s.estimateErr; return s.price; },
     async submit(endpoint) { calls.push(`submit ${endpoint}`); if (s.submitErr) throw s.submitErr; s.n++; return { requestId: `r${s.n}`, statusUrl: `q/r${s.n}/status`, responseUrl: `q/r${s.n}`, cancelUrl: `q/r${s.n}/cancel` }; },
     async status() { calls.push("status"); if (s.statusErr) throw s.statusErr; return s.state; },
-    async result(url) { calls.push("result"); return `https://v3.fal.media/${url}`; },
+    async result(url) { calls.push("result"); return url; },
     async cancel() { calls.push("cancel"); return s.cancel; },
     async download() { calls.push("download"); if (s.downloadErr) throw s.downloadErr; return { bytes: s.body, mime: "application/octet-stream" }; },
   };
@@ -50,8 +50,10 @@ function seed() {
     Number(db.prepare("INSERT INTO files (project_id, name, object_key, mime, size_bytes, uploaded_by, status) VALUES (?, ?, ?, ?, 10, ?, ?)").run(projectId, name, `projects/${projectId}/${name.replace(/\W/g, "")}`, mime, user, status).lastInsertRowid);
   // Lewati jeda minimum antarpertanyaan status supaya uji tidak perlu menunggu.
   const due = (minutes = 1) => db.prepare("UPDATE media_jobs SET polled_at=datetime('now', ?)").run(`-${minutes} minutes`);
+  // Job video (belum ada model video yang ditawarkan): dicatat langsung seperti sudah terkirim.
+  const videoJob = () => Number(db.prepare("INSERT INTO media_jobs (project_id, user_id, kind, model, prompt, est_usd, request_id, status_url, response_url, cancel_url) VALUES (?,?,'video','kling26-t2v','kafe',0.35,'rv','q/rv/status','q/rv','q/rv/cancel')").run(p1, user).lastInsertRowid);
   const job = (id: number) => db.prepare("SELECT status, error, attempts, file_id, est_usd FROM media_jobs WHERE id=?").get(id) as { status: string; error: string | null; attempts: number; file_id: number | null; est_usd: number };
-  return { db, user, other, p1, p2, file, due, job };
+  return { db, user, other, p1, p2, file, due, job, videoJob };
 }
 const err = (r: { ok: boolean; error?: string }) => r.error ?? "";
 
@@ -66,23 +68,22 @@ test("media: masukan diperiksa per model sebelum penyedia dihubungi", async () =
   assert.match(err(await createJob(db, store, provider, { ...base, model: "nb3", prompt: "  ", ratio: "16:9" })), /deskripsi/i);
   assert.match(err(await createJob(db, store, provider, { ...base, model: "nb3", prompt: "x".repeat(2001), ratio: "16:9" })), /kepanjangan/);
   assert.match(err(await createJob(db, store, provider, { ...base, model: "nb3", prompt: "kafe senja", ratio: "7:3" })), /rasio/);
-  assert.match(err(await createJob(db, store, provider, { ...base, model: "kling26-t2v", prompt: "kafe senja", ratio: "16:9", duration: 7 })), /durasi/);
+  assert.match(err(await createJob(db, store, provider, { ...base, model: "kling26-t2v", prompt: "kafe senja", ratio: "16:9", duration: 5 })), /jenis yang tersedia/, "video fal.ai dipensiunkan");
+  assert.equal(VIDEO_ON, false, "video menunggu adaptor Higgsfield");
   const pdf = file(p1, "denah.pdf", "application/pdf"), foreign = file(p2, "lain.png", "image/png"), pending = file(p1, "belum.png", "image/png", "pending"), img = file(p1, "fasad.png", "image/png");
-  for (const sourceFileId of [null, pdf, foreign, pending]) assert.match(err(await createJob(db, store, provider, { ...base, model: "nb2-edit", prompt: "ganti dinding", sourceFileId })), /gambar acuan/);
+  for (const sourceFileId of [null, pdf, foreign, pending]) assert.match(err(await createJob(db, store, provider, { ...base, model: "nb3-edit", prompt: "ganti dinding", sourceFileId })), /gambar acuan/);
   assert.deepEqual(calls, [], "penolakan di atas tidak menyentuh penyedia");
   assert.deepEqual(sourceImages(db, p1).map((f) => f.name), ["fasad.png"]);
 
-  const r = await createJob(db, store, provider, { ...base, model: "kling26-i2v", prompt: "kamera maju pelan", duration: 10, audio: true, ratio: "1:1", sourceFileId: img });
+  const r = await createJob(db, store, provider, { ...base, model: "nb3-edit", prompt: "dinding bata ekspos", ratio: "1:1", sourceFileId: img });
   assert.ok(r.ok);
-  assert.deepEqual(inputs[0], { prompt: "kamera maju pelan", start_image_url: "https://bucket.test/projects/1/fasadpng?exp=3600", duration: "10", generate_audio: true }, "rasio diabaikan untuk model yang mengikuti gambar");
-  assert.deepEqual(calls, ["estimate", "submit fal-ai/kling-video/v2.6/pro/image-to-video"]);
-  assert.deepEqual(listJobs(db, p1).map((j) => [j.kind, j.status, j.params, j.source_name, j.user]), [["video", "queued", { duration: 10, audio: true }, "fasad.png", "Wira"]]);
+  assert.deepEqual(inputs[0], { prompt: "dinding bata ekspos", imageSize: "1K", sourceUrl: "https://bucket.test/projects/1/fasadpng?exp=3600" }, "rasio diabaikan untuk model yang mengikuti gambar");
+  assert.deepEqual(calls, ["estimate", "submit gemini-nano-banana-3"]);
+  assert.deepEqual(listJobs(db, p1).map((j) => [j.kind, j.status, j.params, j.source_name, j.user]), [["image", "queued", {}, "fasad.png", "Wira"]]);
   assert.deepEqual(listJobs(db, p2), [], "job tidak terlihat dari proyek lain");
-  assert.deepEqual(inputFor(mediaModel("nb2")!, "a", { ratio: "4:5" }, null), { prompt: "a", aspect_ratio: "4:5", num_images: 1, resolution: "1K" });
-  assert.deepEqual(inputFor(mediaModel("nb3")!, "a", { ratio: "16:9" }, null), { prompt: "a", aspect_ratio: "16:9", num_images: 1, resolution: "1K" });
-  assert.deepEqual(inputFor(mediaModel("nb3-edit")!, "a", {}, "https://x/acuan.png"), { prompt: "a", image_urls: ["https://x/acuan.png"], num_images: 1, resolution: "1K" });
-  assert.deepEqual(inputFor(mediaModel("sd25-t2v")!, "a", { ratio: "9:16", duration: 10, audio: true }, null), { prompt: "a", duration: "10", aspect_ratio: "9:16", resolution: "720p", generate_audio: true });
-  assert.deepEqual(inputFor(mediaModel("sd25-i2v")!, "a", { duration: 5 }, "https://x/acuan.png"), { prompt: "a", image_url: "https://x/acuan.png", duration: "5", resolution: "720p", generate_audio: false });
+  assert.deepEqual(inputFor(mediaModel("nb3")!, "a", { ratio: "16:9" }, null), { prompt: "a", aspectRatio: "16:9", imageSize: "1K" });
+  assert.deepEqual(inputFor(mediaModel("nb3-edit")!, "a", {}, "https://x/acuan.png"), { prompt: "a", imageSize: "1K", sourceUrl: "https://x/acuan.png" });
+  assert.throws(() => inputFor(mediaModel("kling26-t2v")!, "a", {}, null), MediaError);
   assert.equal(new Set(MEDIA_MODELS.map((m) => m.key)).size, MEDIA_MODELS.length);
 });
 
@@ -174,10 +175,10 @@ test("media: hasil diunduh sekali, disimpan sebagai berkas proyek, jenis dari is
 });
 
 test("media: isi yang bukan media ditolak; gangguan sementara dicoba lagi dengan berkas yang sama", async () => {
-  const { db, user, p1, due, job } = seed();
+  const { db, user, p1, due, job, videoJob } = seed();
   const { store, objects, failPuts } = fakeStore();
   const { provider, s } = fakeProvider();
-  const ask = (model = "nb3") => createJob(db, store, provider, { projectId: p1, userId: user, model, prompt: "kafe senja", ratio: "16:9", duration: 5 });
+  const ask = () => createJob(db, store, provider, { projectId: p1, userId: user, model: "nb3", prompt: "kafe senja", ratio: "16:9" });
   s.state = { state: "done" };
 
   const a = await ask();
@@ -188,15 +189,13 @@ test("media: isi yang bukan media ditolak; gangguan sementara dicoba lagi dengan
   assert.deepEqual([job(a.id).status, objects.size], ["failed", 0]);
   assert.match(job(a.id).error!, /bukan format yang didukung/);
 
-  const b = await ask("kling26-t2v");
-  assert.ok(b.ok);
+  const b = { id: videoJob() };
   s.body = PNG;
   due();
   await syncJob(db, store, provider, b.id);
   assert.equal(job(b.id).status, "failed", "gambar untuk job video ditolak");
 
-  const c = await ask("kling26-t2v");
-  assert.ok(c.ok);
+  const c = { id: videoJob() };
   s.body = MP4;
   failPuts(1);
   due();
@@ -268,169 +267,130 @@ test("sniffMedia mengenali hanya format yang ditampilkan app", () => {
   assert.equal(sniffMedia(new Uint8Array(4)), null);
 });
 
-// ---- Adaptor fal.ai dengan fetch tiruan
+// ---- Adaptor Google Gemini dengan fetch tiruan
 
-function falWith(routes: (url: string, init: RequestInit) => Response | Promise<Response>) {
-  const seen: { url: string; method: string; auth: string | null; body: string | null; redirect: string | undefined }[] = [];
+const jsonRes = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+const b64 = (b: Uint8Array) => Buffer.from(b).toString("base64");
+const imageReply = (bytes = PNG) => jsonRes({ candidates: [{ content: { parts: [{ text: "Ini gambarnya." }, { inlineData: { mimeType: "image/png", data: b64(bytes) } }] }, finishReason: "STOP" }] });
+
+function geminiWith(routes: (url: string, init: RequestInit) => Response | Promise<Response>) {
+  const seen: { url: string; method: string; key: string | null; body: string | null; redirect: string | undefined }[] = [];
   const fetchFn = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = String(input);
-    seen.push({ url, method: init.method ?? "GET", auth: new Headers(init.headers).get("authorization"), body: typeof init.body === "string" ? init.body : null, redirect: init.redirect });
+    seen.push({ url, method: init.method ?? "GET", key: new Headers(init.headers).get("x-goog-api-key"), body: typeof init.body === "string" ? init.body : null, redirect: init.redirect });
     return routes(url, init);
   }) as typeof fetch;
-  return { fal: createFalProvider(falConfigFromEnv({ FAL_KEY: "kunci-uji" })!, fetchFn), seen };
+  return { g: createGeminiProvider(geminiConfigFromEnv({ GEMINI_API_KEY: "kunci-uji" })!, fetchFn), seen };
 }
-const jsonRes = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-test("fal: konfigurasi dari env", () => {
-  assert.equal(falConfigFromEnv({}), null);
-  assert.equal(falConfigFromEnv({ FAL_KEY: "  " }), null);
-  assert.equal(falConfigFromEnv({ FAL_KEY: "kunci​selundup" }), null, "karakter tak terlihat ditolak");
-  const c = falConfigFromEnv({ FAL_KEY: " abc:def \n" })!;
-  assert.deepEqual([c.key, c.queue, c.api, c.allowHttp], ["abc:def", "https://queue.fal.run", "https://api.fal.ai", false]);
-  assert.ok(c.mediaHost.test("v3b.fal.media") && c.mediaHost.test("fal.media") && !c.mediaHost.test("fal.media.evil.test") && !c.mediaHost.test("notfal.media"));
+test("gemini: konfigurasi dari env", () => {
+  assert.equal(geminiConfigFromEnv({}), null);
+  assert.equal(geminiConfigFromEnv({ GEMINI_API_KEY: "  " }), null);
+  assert.equal(geminiConfigFromEnv({ GEMINI_API_KEY: "kunci\u200bselundup" }), null, "karakter tak terlihat ditolak");
+  assert.deepEqual(geminiConfigFromEnv({ GEMINI_API_KEY: " AIza-abc \n" }), { key: "AIza-abc", api: "https://generativelanguage.googleapis.com" });
+  assert.deepEqual(geminiConfigFromEnv({ GEMINI_API_KEY: "k", GEMINI_TEST_ORIGIN: "http://127.0.0.1:3398/" }), { key: "k", api: "http://127.0.0.1:3398" });
+  assert.equal(geminiConfigFromEnv({ GEMINI_API_KEY: "k", GEMINI_TEST_ORIGIN: "bukan url" }), null);
 });
 
-test("fal: perkiraan harga gagal tertutup", async () => {
-  let body: unknown = { currency: "USD", status: "complete", confidence: "exact", cost_subtotal: "0.080000000", items: [{ per_request: { maximum: null } }] };
-  const { fal, seen } = falWith(() => jsonRes(body));
-  assert.equal(await fal.estimate("fal-ai/nano-banana-2", { prompt: "a" }), 0.08);
-  assert.deepEqual([seen[0].url, seen[0].method, seen[0].auth, seen[0].body], ["https://api.fal.ai/v1/models/pricing/estimate", "POST", "Key kunci-uji", JSON.stringify({ items: [{ endpoint_id: "fal-ai/nano-banana-2", input: { prompt: "a" } }] })]);
-  body = { currency: "USD", status: "complete", confidence: "approximate", cost_subtotal: "0.35", items: [{ per_request: { maximum: "0.70" } }] };
-  assert.equal(await fal.estimate("x/y", {}), 0.7, "batas atas dipakai bila ada");
-  for (const bad of [
-    { currency: "USD", status: "partial", confidence: "approximate", cost_subtotal: "0.08", items: [] },
-    { currency: "USD", status: "complete", confidence: "unavailable", cost_subtotal: null, items: [] },
-    { currency: "EUR", status: "complete", confidence: "exact", cost_subtotal: "0.08", items: [] },
-    { currency: "USD", status: "complete", confidence: "exact", cost_subtotal: "0", items: [] },
-    { currency: "USD", status: "complete", confidence: "exact", cost_subtotal: "murah", items: [] },
-    null,
-  ]) {
-    body = bad;
-    await assert.rejects(fal.estimate("x/y", {}), (e) => e instanceof MediaError && /nggak bisa dipastikan/.test(e.message));
+test("gemini: harga tetap per model, model lain ditolak", async () => {
+  const { g, seen } = geminiWith(() => imageReply());
+  assert.equal(await g.estimate("gemini-nano-banana-3", { prompt: "a", imageSize: "1K" }), 0.05);
+  await assert.rejects(g.estimate("fal-ai/nano-banana-2", {}), (e) => e instanceof MediaError && /nggak bisa dipastikan/.test(e.message));
+  await assert.rejects(g.submit("fal-ai/nano-banana-2", {}), MediaError);
+  assert.equal(seen.length, 0, "harga tidak memanggil Google");
+});
+
+test("gemini: teks ke gambar berjalan di latar, hasil diambil sekali lewat download", async () => {
+  const { g, seen } = geminiWith(() => imageReply());
+  const s = await g.submit("gemini-nano-banana-3", { prompt: "kafe senja", aspectRatio: "16:9", imageSize: "1K" });
+  assert.match(s.statusUrl, /^gemini:[0-9a-f-]{36}$/);
+  assert.equal(s.responseUrl, s.statusUrl);
+  await g.idle();
+  assert.equal(seen.length, 1);
+  assert.deepEqual([seen[0].url, seen[0].method, seen[0].key, seen[0].redirect], ["https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent", "POST", "kunci-uji", "error"]);
+  assert.deepEqual(JSON.parse(seen[0].body!), { contents: [{ parts: [{ text: "kafe senja" }] }], generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig: { imageSize: "1K", aspectRatio: "16:9" } } });
+  assert.deepEqual(await g.status(s.statusUrl), { state: "done" });
+  const url = await g.result(s.responseUrl, "image");
+  const got = await g.download(url, 1000);
+  assert.deepEqual([got.mime, got.bytes], ["image/png", PNG]);
+  await assert.rejects(g.download(url, 4), (e) => e instanceof MediaError && /terlalu besar/.test(e.message));
+  await assert.rejects(g.result(s.responseUrl, "video"), MediaError);
+  assert.equal(await g.cancel(s.cancelUrl), false, "panggilan Google tidak bisa dibatalkan");
+});
+
+test("gemini: ubah gambar mengirim acuan dari storage tanpa kunci, sebagai inline_data", async () => {
+  const JPG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  const { g, seen } = geminiWith((url) => (url.startsWith("https://bucket.test/") ? new Response(JPG) : imageReply()));
+  const s = await g.submit("gemini-nano-banana-3", { prompt: "dinding bata", imageSize: "1K", sourceUrl: "https://bucket.test/projects/1/a?sig=x" });
+  await g.idle();
+  assert.deepEqual(seen.map((x) => [x.url, x.key]), [["https://bucket.test/projects/1/a?sig=x", null], ["https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent", "kunci-uji"]], "kunci tidak terkirim ke storage");
+  const body = JSON.parse(seen[1].body!);
+  assert.deepEqual(body.contents[0].parts, [{ text: "dinding bata" }, { inline_data: { mime_type: "image/jpeg", data: b64(JPG) } }]);
+  assert.deepEqual(body.generationConfig.imageConfig, { imageSize: "1K" }, "rasio ikut gambar acuan");
+  assert.deepEqual(await g.status(s.statusUrl), { state: "done" });
+
+  const { g: g2, seen: seen2 } = geminiWith((url) => (url.startsWith("https://bucket.test/") ? new Response("<html>bukan gambar</html>") : imageReply()));
+  const s2 = await g2.submit("gemini-nano-banana-3", { prompt: "x", imageSize: "1K", sourceUrl: "https://bucket.test/b" });
+  await g2.idle();
+  assert.deepEqual(await g2.status(s2.statusUrl), { state: "failed", error: "Gambar acuan harus JPG, PNG, atau WebP." });
+  assert.equal(seen2.length, 1, "acuan tidak sah: Google tidak dipanggil");
+});
+
+test("gemini: penolakan, filter keamanan, dan jawaban tanpa gambar jadi kegagalan yang jelas", async () => {
+  const cases: [Response | (() => Response), RegExp][] = [
+    [jsonRes({ error: { code: 400, message: "Invalid value at 'generation_config.image_config'", status: "INVALID_ARGUMENT" } }, 400), /Google menolak permintaan \(400\): Invalid value/],
+    [jsonRes({ error: { code: 403, message: "API key not valid", status: "PERMISSION_DENIED" } }, 403), /API key Gemini ditolak \(403\)/],
+    [jsonRes({ promptFeedback: { blockReason: "SAFETY" } }), /filter keamanan Google \(SAFETY\)/],
+    [jsonRes({ candidates: [{ content: { parts: [] }, finishReason: "IMAGE_SAFETY" }] }), /nggak membuat gambarnya \(IMAGE_SAFETY\)/],
+    [jsonRes({ candidates: [{ content: { parts: [{ text: "Saya tidak bisa membuat gambar itu." }] }, finishReason: "STOP" }] }), /nggak mengembalikan gambar: Saya tidak bisa/],
+    [jsonRes({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: b64(new TextEncoder().encode("<svg>bukan png</svg>")) } }] } }] }), /bukan gambar yang didukung/],
+  ];
+  for (const [res, want] of cases) {
+    let n = 0;
+    const { g } = geminiWith(() => { n++; return typeof res === "function" ? res() : res.clone(); });
+    const s = await g.submit("gemini-nano-banana-3", { prompt: "a", imageSize: "1K" });
+    await g.idle();
+    const st = await g.status(s.statusUrl);
+    assert.equal(st.state, "failed");
+    assert.match((st as { error: string }).error, want);
+    assert.equal(n, 1, "penolakan tidak diulang");
   }
 });
 
-test("fal: endpoint tanpa perkiraan memakai harga daftar per gambar, tetap gagal tertutup", async () => {
-  const notSupported = { currency: "USD", status: "partial", confidence: "unavailable", cost_subtotal: null, items: [{ index: 0, endpoint_id: "fal-ai/nano-banana-2", status: "unavailable", error: { type: "not_supported", message: "The endpoint does not support request estimates yet." }, per_request: null }] };
-  let prices: unknown = { prices: [{ endpoint_id: "fal-ai/nano-banana-2", unit_price: 0.08, unit: "image", currency: "USD" }], next_cursor: null, has_more: false };
-  let priceCode = 200;
-  const { fal, seen } = falWith((url) => (url.includes("/pricing/estimate") ? jsonRes(notSupported) : jsonRes(prices, priceCode)));
-  assert.equal(await fal.estimate("fal-ai/nano-banana-2", { prompt: "a", num_images: 1 }), 0.08);
-  assert.deepEqual([seen[1].url, seen[1].method, seen[1].auth], ["https://api.fal.ai/v1/models/pricing?endpoint_id=fal-ai%2Fnano-banana-2", "GET", "Key kunci-uji"]);
-  assert.ok(Math.abs((await fal.estimate("fal-ai/nano-banana-2", { prompt: "a", num_images: 3 })) - 0.24) < 1e-9, "dikali jumlah gambar");
-  assert.equal(await fal.estimate("fal-ai/nano-banana-2", { prompt: "a" }), 0.08, "bawaan satu gambar");
-  for (const [bad, input] of [
-    [{ prices: [{ endpoint_id: "fal-ai/nano-banana-2", unit_price: 0.02, unit: "megapixel", currency: "USD" }] }, {}],
-    // Bentuk nyata untuk model yang ditagih per token (google/nano-banana-3, 14 Des 2026): bukan harga per gambar.
-    [{ prices: [{ endpoint_id: "fal-ai/nano-banana-2", unit_price: 1, unit: "units", currency: "USD" }] }, {}],
-    [{ prices: [{ endpoint_id: "fal-ai/nano-banana-2", unit_price: 0.08, unit: "image", currency: "EUR" }] }, {}],
-    [{ prices: [{ endpoint_id: "lain/model", unit_price: 0.08, unit: "image", currency: "USD" }] }, {}],
-    [{ prices: [{ endpoint_id: "fal-ai/nano-banana-2", unit_price: 0, unit: "image", currency: "USD" }] }, {}],
-    [{ prices: [] }, {}],
-    [null, {}],
-    [{ prices: [{ endpoint_id: "fal-ai/nano-banana-2", unit_price: 0.08, unit: "image", currency: "USD" }] }, { num_images: 1.5 }],
-    [{ prices: [{ endpoint_id: "fal-ai/nano-banana-2", unit_price: 0.08, unit: "image", currency: "USD" }] }, { num_images: 9 }],
-  ] as [unknown, Record<string, unknown>][]) {
-    prices = bad;
-    await assert.rejects(fal.estimate("fal-ai/nano-banana-2", { prompt: "a", ...input }), (e) => e instanceof MediaError && /nggak bisa dipastikan/.test(e.message), JSON.stringify(bad));
-  }
-  prices = {};
-  priceCode = 503;
-  await assert.rejects(fal.estimate("fal-ai/nano-banana-2", { prompt: "a" }), (e) => e instanceof MediaRetry);
+test("gemini: gangguan sementara dicoba sekali lagi; restart server dan job fal lama jadi gagal", async () => {
+  let n = 0;
+  const { g } = geminiWith(() => (++n === 1 ? jsonRes({ error: { message: "overloaded" } }, 503) : imageReply()));
+  const s = await g.submit("gemini-nano-banana-3", { prompt: "a", imageSize: "1K" });
+  assert.deepEqual(await g.status(s.statusUrl), { state: "running" });
+  await g.idle();
+  assert.deepEqual([n, (await g.status(s.statusUrl)).state], [2, "done"]);
+
+  let m = 0;
+  const { g: g2 } = geminiWith(() => { m++; return jsonRes({ error: { message: "quota" } }, 429); });
+  const s2 = await g2.submit("gemini-nano-banana-3", { prompt: "a", imageSize: "1K" });
+  await g2.idle();
+  const st = await g2.status(s2.statusUrl);
+  assert.deepEqual([m, st.state], [2, "failed"]);
+  assert.match((st as { error: string }).error, /sibuk atau bermasalah \(429\): quota/);
+
+  // Provider baru = proses server baru: hasil di memori proses lama sudah hilang.
+  const { g: fresh } = geminiWith(() => imageReply());
+  assert.match((await fresh.status(s.statusUrl) as { error: string }).error, /server restart/);
+  await assert.rejects(fresh.download(s.responseUrl, 1000), MediaError);
+  assert.match((await fresh.status("https://queue.fal.run/fal-ai/x/requests/abc/status") as { error: string }).error, /fal\.ai/);
 });
 
-test("fal: kirim, status, hasil, batal; kunci tidak pernah keluar dari host antrean", async () => {
-  const Q = "https://queue.fal.run/fal-ai/nano-banana-2/requests/abc";
-  let submitBody: unknown = { request_id: "abc", status_url: `${Q}/status`, response_url: Q, cancel_url: `${Q}/cancel` };
-  let statusBody: unknown = { status: "IN_QUEUE" };
-  let statusCode = 200;
-  let resultBody: unknown = { images: [{ url: "https://v3b.fal.media/files/a/out.png", content_type: "image/png" }] };
-  let cancelCode = 200;
-  const { fal, seen } = falWith((url, init) => {
-    if (url.endsWith("/status")) return jsonRes(statusBody, statusCode);
-    if (url.endsWith("/cancel")) return jsonRes({}, cancelCode);
-    if (init.method === "POST") return jsonRes(submitBody);
-    return jsonRes(resultBody);
-  });
-  const s = await fal.submit("fal-ai/nano-banana-2", { prompt: "a" });
-  assert.deepEqual(s, { requestId: "abc", statusUrl: `${Q}/status`, responseUrl: Q, cancelUrl: `${Q}/cancel` });
-  assert.deepEqual([seen[0].url, seen[0].redirect], ["https://queue.fal.run/fal-ai/nano-banana-2", "error"]);
-  submitBody = { request_id: "abc", status_url: "https://evil.test/status", response_url: Q, cancel_url: `${Q}/cancel` };
-  await assert.rejects(fal.submit("fal-ai/nano-banana-2", {}), MediaError, "URL status di host lain ditolak");
-  await assert.rejects(fal.status("https://evil.test/requests/abc/status"), MediaError);
-  await assert.rejects(fal.status("https://queue.fal.run.evil.test/x/status"), MediaError);
-  assert.ok(seen.every((r) => r.url.startsWith("https://queue.fal.run/")), "tidak ada permintaan ke host lain");
-
-  assert.deepEqual(await fal.status(s.statusUrl), { state: "queued" });
-  statusBody = { status: "IN_PROGRESS" };
-  assert.deepEqual(await fal.status(s.statusUrl), { state: "running" });
-  statusBody = { status: "COMPLETED" };
-  assert.deepEqual(await fal.status(s.statusUrl), { state: "done" });
-  statusBody = { status: "COMPLETED", error: "Content policy violation", error_type: "content_policy" };
-  assert.deepEqual(await fal.status(s.statusUrl), { state: "failed", error: "Content policy violation" });
-  statusCode = 404;
-  assert.equal((await fal.status(s.statusUrl)).state, "failed");
-  statusCode = 401;
-  await assert.rejects(fal.status(s.statusUrl), MediaRetry, "kunci bermasalah tidak menggagalkan job");
-  statusCode = 503;
-  await assert.rejects(fal.status(s.statusUrl), MediaRetry);
-
-  assert.equal(await fal.result(s.responseUrl, "image"), "https://v3b.fal.media/files/a/out.png");
-  await assert.rejects(fal.result(s.responseUrl, "video"), MediaError, "bentuk hasil tidak cocok dengan jenis job");
-  resultBody = { video: { url: "https://v3.fal.media/files/b/out.mp4" } };
-  assert.equal(await fal.result(s.responseUrl, "video"), "https://v3.fal.media/files/b/out.mp4");
-  for (const url of ["http://v3.fal.media/x.mp4", "https://evil.test/x.mp4", "https://fal.media.evil.test/x.mp4", "file:///etc/passwd", "https://127.0.0.1/x.mp4"]) {
-    resultBody = { video: { url } };
-    await assert.rejects(fal.result(s.responseUrl, "video"), MediaError, url);
-  }
-
-  assert.equal(await fal.cancel(s.cancelUrl), true);
-  cancelCode = 202;
-  assert.equal(await fal.cancel(s.cancelUrl), false);
-  cancelCode = 400;
-  assert.equal(await fal.cancel(s.cancelUrl), false);
-});
-
-test("fal: penolakan dan unduhan", async () => {
-  let res: () => Response = () => jsonRes({ detail: [{ msg: "prompt terlalu\npanjang", loc: ["body", "prompt"] }] }, 422);
-  const { fal, seen } = falWith(() => res());
-  await assert.rejects(fal.submit("a/b", {}), (e) => e instanceof MediaError && e.message === "Penyedia menolak permintaan (kirim 422): prompt terlalu panjang");
-  res = () => jsonRes({ detail: "Unauthorized" }, 401);
-  await assert.rejects(fal.submit("a/b", {}), (e) => e instanceof MediaError && /API key penyedia ditolak/.test(e.message));
-  res = () => jsonRes({}, 429);
-  await assert.rejects(fal.submit("a/b", {}), MediaRetry);
-
-  res = () => new Response(new Uint8Array([1, 2, 3, 4, 5]), { headers: { "content-type": "image/png; charset=binary" } });
-  const got = await fal.download("https://v3.fal.media/files/a/out.png", 10);
-  assert.deepEqual([[...got.bytes], got.mime], [[1, 2, 3, 4, 5], "image/png"]);
-  assert.deepEqual([seen.at(-1)!.auth, seen.at(-1)!.redirect], [null, "error"], "unduhan tanpa kunci dan tanpa mengikuti pengalihan");
-  await assert.rejects(fal.download("https://v3.fal.media/files/a/out.png", 4), (e) => e instanceof MediaError && /terlalu besar/.test(e.message));
-  res = () => new Response(new Uint8Array(0));
-  await assert.rejects(fal.download("https://v3.fal.media/x", 10), MediaError);
-  res = () => new Response("hilang", { status: 404 });
-  await assert.rejects(fal.download("https://v3.fal.media/x", 10), MediaError);
-  res = () => new Response("sibuk", { status: 503 });
-  await assert.rejects(fal.download("https://v3.fal.media/x", 10), MediaRetry);
-});
-
-test("media: harga Seedance gambar ke video = perkiraan tertinggi teks ke video di semua rasio, gagal tertutup", async () => {
-  const seen: [string, Record<string, unknown>][] = [];
-  const byRatio: Record<string, number> = { "21:9": 2.31, "16:9": 2.33, "4:3": 2.2, "1:1": 2.1, "3:4": 2.2, "9:16": 2.33 };
-  let fail = false;
-  const { provider } = fakeProvider();
-  provider.estimate = async (endpoint, input) => { seen.push([endpoint, input]); if (fail && input.aspect_ratio === "1:1") throw new MediaError("tidak bisa dipastikan"); return byRatio[input.aspect_ratio as string]; };
-  const m = mediaModel("sd25-i2v")!;
-  const input = inputFor(m, "kamera maju", { duration: 5, audio: true }, "https://x/acuan.png");
-  assert.equal(await estimateFor(provider, m, input), 2.33);
-  assert.equal(seen.length, 6);
-  assert.ok(seen.every(([e, i]) => e === "bytedance/seedance-2.5/us/text-to-video" && !("image_url" in i) && i.duration === "5" && i.resolution === "720p" && i.generate_audio === true));
-  assert.deepEqual(seen.map(([, i]) => i.aspect_ratio).sort(), ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"].sort());
-  fail = true;
-  await assert.rejects(estimateFor(provider, m, input), MediaError, "satu rasio gagal = permintaan tidak dikirim");
-  seen.length = 0;
-  provider.estimate = async (endpoint, input) => { seen.push([endpoint, input]); return 0.35; };
-  await estimateFor(provider, mediaModel("kling26-i2v")!, { prompt: "a" });
-  assert.deepEqual(seen.map(([e]) => e), ["fal-ai/kling-video/v2.6/pro/image-to-video"], "model lain langsung ke endpoint-nya");
+test("gemini: lewat lib/media, hasil tersimpan sebagai berkas proyek", async () => {
+  const { db, user, p1, due, job } = seed();
+  const { store, objects } = fakeStore();
+  const { g } = geminiWith(() => imageReply());
+  const r = await createJob(db, store, g, { projectId: p1, userId: user, model: "nb3", prompt: "kafe senja", ratio: "4:5" });
+  assert.ok(r.ok && r.estUsd === 0.05);
+  await g.idle();
+  due();
+  await syncJob(db, store, g, r.id);
+  assert.deepEqual([job(r.id).status, objects.size], ["done", 1]);
+  assert.equal(db.prepare("SELECT name FROM files").pluck().get(), `AI gambar ${r.id}.png`);
 });
 
 test("media: hasil generate untuk moodboard tersimpan sebagai gambar board", async () => {
@@ -439,9 +399,8 @@ test("media: hasil generate untuk moodboard tersimpan sebagai gambar board", asy
   const { provider, s } = fakeProvider();
   const a = await createJob(db, store, provider, { projectId: p1, userId: user, model: "nb3", prompt: "kafe senja", ratio: "16:9", board: true });
   const b = await createJob(db, store, provider, { projectId: p1, userId: user, model: "nb3", prompt: "kafe pagi", ratio: "16:9" });
-  const v = await createJob(db, store, provider, { projectId: p1, userId: user, model: "kling26-t2v", prompt: "kafe", ratio: "16:9", duration: 5, board: true });
-  assert.ok(a.ok && b.ok && v.ok);
-  assert.deepEqual(db.prepare("SELECT board FROM media_jobs ORDER BY id").pluck().all(), [1, 0, 0], "video tidak pernah masuk moodboard");
+  assert.ok(a.ok && b.ok);
+  assert.deepEqual(db.prepare("SELECT board FROM media_jobs ORDER BY id").pluck().all(), [1, 0]);
   due();
   s.state = { state: "done" };
   await syncJob(db, store, provider, a.id);

@@ -210,29 +210,28 @@ Kartu **Presentasi** di panel "Fitur proyek" halaman proyek (kedua divisi) beris
 
 ## Generate gambar dan video
 
-Kartu **Generate** di panel "Fitur proyek" (kedua divisi) membuat gambar atau video lewat penyedia [fal.ai](https://fal.ai/) dan menyimpan hasilnya sebagai berkas proyek, jadi hasilnya langsung bisa dipakai di moodboard, presentasi, atau lampiran konten.
+Kartu **Generate** (kedua divisi), Moodboard, Alur konten, dan Asisten membuat gambar lewat **Google Gemini API** langsung (model `gemini-nano-banana-3`, Nano Banana 3) dan menyimpan hasilnya sebagai berkas proyek. fal.ai tidak dipakai lagi sejak 20 Des 2026 (akun dikunci). Video belum tersedia: rencananya lewat Higgsfield.
 
-- **Mode** (daftar `MEDIA_MODELS` di `lib/media.ts`): gambar dari teks dan ubah gambar (Nano Banana 3; Nano Banana 2 hanya untuk ubah gambar, karena fal belum memberi harga "gambar dari teks"-nya), video dari teks dan video dari gambar (Kling 2.6 Pro, atau Seedance 2.5 720p yang kira-kira 7 kali lebih mahal; 5 atau 10 detik). Gambar acuan dipilih dari berkas gambar proyek (JPG, PNG, WebP).
-- **Alur**: server menanyakan perkiraan biaya ke penyedia, memeriksa pagu, lalu mengirim permintaan ke antrean penyedia. Tidak ada proses pekerja sendiri di server: status diperiksa selama ada halaman Generate yang terbuka (tiap 5 detik) dan saat halaman dibuka. Bila semua orang menutup halaman, hasil diambil saat halaman berikutnya dibuka; permintaan yang tidak selesai dalam 24 jam ditandai gagal.
-- **Hasil** diunduh server dari penyedia (maks 100 MB), diperiksa bahwa isinya memang gambar atau video, lalu ditulis ke bucket berkas dan muncul di panel Berkas. Hanya hasil yang tersimpan yang berstatus "Selesai".
-- **Pagu media** terpisah dari pagu AI teks: bawaan US$ 30 per bulan kalender WIB, diubah super admin di `/pemakaian-ai` (bagian "Generate gambar dan video"). Batas lain: US$ 5 per permintaan, 3 permintaan aktif per orang, 8 untuk seluruh aplikasi, deskripsi maks 2000 karakter. Permintaan yang perkiraan biayanya tidak bisa dipastikan penyedia ditolak, bukan dikirim.
-- **Angka biaya adalah perkiraan** dari harga daftar penyedia saat permintaan dibuat. Endpoint yang belum mendukung perkiraan harga fal (per 14 Des 2026: `fal-ai/nano-banana-2`) memakai harga daftar per gambar dari API harga fal; bila satuannya bukan per gambar, permintaan ditolak. Nano Banana 3 ditagih per token (termasuk token "berpikir" model), jadi perkiraan fal untuknya berstatus kira-kira dan tagihan nyata bisa sedikit berbeda. Permintaan yang gagal atau dibatalkan tidak dihitung ke pagu; apakah penyedia tetap menagihnya mengikuti aturan mereka. Tagihan resmi dan batas keras tetap di dasbor fal.ai (saldo prabayar: bila saldo habis, permintaan ditolak penyedia).
-- **Privasi**: deskripsi dan gambar acuan dikirim ke fal.ai. Gambar acuan dikirim sebagai URL bertanda tangan yang berlaku 1 jam. Jangan memakai bahan klien yang tidak boleh keluar dari tim.
-- Akses: anggota divisi proyek dan super admin. Semua anggota bisa membatalkan permintaan yang masih antre dan menghapus hasil (lewat panel Berkas).
-- Belum ada: beberapa hasil per permintaan, pilihan resolusi, lebih dari satu gambar acuan, pemberitahuan saat selesai, dan pembatasan per orang selain jumlah permintaan aktif.
+- **Mode** (daftar `MEDIA_MODELS` di `lib/media.ts`): gambar dari teks dan ubah gambar, 1K. Gambar acuan dipilih dari berkas gambar proyek (JPG, PNG, WebP). Model fal.ai lama tetap di daftar sebagai "dipensiunkan" supaya riwayat masih berlabel.
+- **Alur**: server menghitung perkiraan biaya, memeriksa pagu, lalu memanggil Gemini di latar belakang proses server (Gemini menjawab langsung, tanpa antrean). Hasilnya ditahan di memori sampai halaman yang terbuka (Generate, Moodboard, Alur konten) menyimpannya ke bucket berkas. Bila server restart di tengah jalan, permintaan itu ditandai gagal dan perlu dikirim ulang.
+- **Hasil** diperiksa bahwa isinya memang gambar, lalu ditulis ke bucket berkas dan muncul di panel Berkas. Hanya hasil yang tersimpan yang berstatus "Selesai".
+- **Pagu media** terpisah dari pagu AI teks: bawaan US$ 30 per bulan kalender WIB, diubah super admin di `/pemakaian-ai`. Batas lain: US$ 5 per permintaan, 3 permintaan aktif per orang, 8 untuk seluruh aplikasi, deskripsi maks 2000 karakter.
+- **Angka biaya adalah perkiraan**: US$ 0,05 per gambar. Harga daftar Google US$ 0,0336 per gambar 1K, ditambah token masukan dan token "berpikir" model. Tagihan resmi di Google AI Studio / Cloud Billing. Nano Banana 3 tidak punya kuota gratis.
+- **Privasi**: deskripsi dan gambar acuan dikirim ke Google. Gambar acuan diambil server dari bucket lewat URL bertanda tangan (1 jam) lalu dikirim ke Google. Jangan memakai bahan klien yang tidak boleh keluar dari tim. Semua gambar dari Google memuat watermark SynthID.
+- Permintaan yang sudah dikirim ke Google tidak bisa dibatalkan.
 
 Mengaktifkan (sekali; butuh penyimpanan berkas yang sudah aktif):
 
-1. Buat akun di fal.ai, isi saldo, dan buat kunci API di dasbornya. Kunci hanya dimasukkan di server, jangan dikirim lewat chat atau disimpan di repo.
-2. Di server sebagai root: `bash /opt/narta/app/deploy/setup-media.sh`. Skrip meminta kunci (tidak ditampilkan), mengujinya dengan menanyakan harga tiap mode (tidak ditagih), dan hanya bila lulus menulis `FAL_KEY` ke `/etc/narta.env` lalu me-restart layanan.
+1. Buat Gemini API key di [Google AI Studio](https://aistudio.google.com/apikey) dan aktifkan billing di proyek Google Cloud-nya. Kunci hanya dimasukkan di server, jangan dikirim lewat chat atau disimpan di repo.
+2. Di server sebagai root: `bash /opt/narta/app/deploy/setup-media.sh`. Skrip meminta kunci (tidak ditampilkan), mengujinya dengan membaca data model (tidak ditagih), dan hanya bila lulus menulis `GEMINI_API_KEY` ke `/etc/narta.env` (menghapus `FAL_KEY` lama) lalu me-restart layanan.
 
-Tanpa `FAL_KEY` atau tanpa `S3_*`, halaman Generate hanya menampilkan keterangan "belum aktif" dan tidak ada permintaan yang keluar dari server.
+Tanpa `GEMINI_API_KEY` atau tanpa `S3_*`, halaman Generate hanya menampilkan keterangan "belum aktif" dan tidak ada permintaan yang keluar dari server.
 
 Batas yang diketahui:
 
-- Integrasi ditulis dari dokumentasi fal.ai dan diuji dengan penyedia tiruan; belum pernah dijalankan dengan akun fal.ai asli. Uji pertama di produksi: satu gambar (biaya terkecil), lalu cek halaman `/pemakaian-ai` dan dasbor fal.ai.
-- Penyedia dibungkus satu antarmuka (`MediaProvider` di `lib/mediaProvider.ts`: perkiraan, kirim, status, hasil, batal, unduh), jadi pindah penyedia berarti menulis satu adaptor baru dan daftar modenya.
-- `FAL_TEST_ORIGIN` hanya untuk uji lokal dengan penyedia tiruan. Jangan dipasang di server: semua permintaan, termasuk kunci, akan dikirim ke alamat itu.
+- Integrasi ditulis dari dokumentasi Google (Des 2026) dan diuji dengan Gemini tiruan; belum dijalankan dengan kunci asli. Uji pertama di produksi: satu gambar, lalu cek `/pemakaian-ai` dan tagihan Google.
+- Penyedia dibungkus satu antarmuka (`MediaProvider` di `lib/mediaProvider.ts`), jadi menambah Higgsfield untuk video berarti menulis satu adaptor baru dan daftar modenya.
+- `GEMINI_TEST_ORIGIN` hanya untuk uji lokal dengan Gemini tiruan. Jangan dipasang di server: semua permintaan, termasuk kunci, akan dikirim ke alamat itu.
 
 ## Struktur
 
@@ -250,7 +249,7 @@ Batas yang diketahui:
 - `lib/model3d.ts`, `app/projects/[id]/model`, `lib/ui/ModelViewer.tsx`, `lib/ui/modelScene3d.ts`: model 3D WP Build (penampil GLB di browser, ringkasan model dari bagian JSON berkas, konteks untuk Asisten AI).
 - `lib/tour.ts`, `app/projects/[id]/tur`, `app/review/tur`, `lib/ui/PanoViewer.tsx`, `lib/ui/panoScene3d.ts`: tur 360 WP Build (panorama = berkas proyek bertanda `pano`, penampil di browser, link klien bertoken).
 - `lib/decks.ts`, `app/projects/[id]/presentasi`, `lib/ui/SlideView.tsx`, `lib/ui/DeckPlayer.tsx`: presentasi proyek (slide 16:9, mode tayang, cetak PDF, kerangka dari AI lewat `draftDeck()` di `lib/ai.ts`).
-- `lib/media.ts`, `lib/mediaProvider.ts`, `app/projects/[id]/generate`, `lib/ui/MediaForm.tsx`, `scripts/media-check.ts`: generate gambar dan video (job di tabel `media_jobs`, adaptor fal.ai, pagu media, hasil disimpan sebagai berkas proyek).
+- `lib/media.ts`, `lib/mediaProvider.ts`, `app/projects/[id]/generate`, `lib/ui/MediaForm.tsx`, `scripts/media-check.ts`: generate gambar (job di tabel `media_jobs`, adaptor Google Gemini, pagu media, hasil disimpan sebagai berkas proyek).
 - `lib/backup.ts`, `instrumentation.ts`, `scripts/db-backup.ts`: backup harian database ke object storage dan pemulihannya.
 - `lib/content.ts`: logika alur konten (pilar, hashtag, hitung revisi, link pratinjau klien, keputusan klien).
 - `app/review/`: halaman pratinjau untuk klien, satu-satunya halaman tanpa login. Aksesnya lewat token acak 128-bit yang kedaluwarsa (14 hari) dan bisa dicabut.

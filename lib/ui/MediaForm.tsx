@@ -22,7 +22,7 @@ export function MediaForm({ action, projectId, models, images, maxPrompt, disabl
       <div className="mbc-bar">
         <select name="model" value={key} onChange={(e) => setKey(e.target.value)} aria-label="Jenis">
           <optgroup label="Gambar">{models.filter((x) => x.kind === "image").map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</optgroup>
-          <optgroup label="Video">{models.filter((x) => x.kind === "video").map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</optgroup>
+          {models.some((x) => x.kind === "video") && <optgroup label="Video">{models.filter((x) => x.kind === "video").map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</optgroup>}
         </select>
         <Fragment key={m.key}>
         {m.source && (
