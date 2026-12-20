@@ -53,6 +53,8 @@ const ADDED_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["media_jobs", "board", "INTEGER NOT NULL DEFAULT 0"],
   // Butir konten tujuan visual AI (lib/contentMedia.ts). Hasilnya TIDAK otomatis jadi lampiran.
   ["media_jobs", "content_id", "INTEGER REFERENCES content_items(id) ON DELETE SET NULL"],
+  // Arahan pengguna (bahasa sehari-hari) yang menjadi dasar prompt; tampil di percakapan moodboard.
+  ["media_jobs", "request", "TEXT"],
 ];
 
 function migrate(conn: DB) {

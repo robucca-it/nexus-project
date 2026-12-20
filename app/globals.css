@@ -865,10 +865,6 @@ a.kpi:hover { text-decoration: none; background-color: var(--glass-strong); }
 @media print { .ambient { display: none; } .panel, details.disc { background: #fff; box-shadow: none; border-color: #ddd; -webkit-backdrop-filter: none; backdrop-filter: none; } }
 .psel select { min-width: 200px; max-width: min(340px, 100%); min-height: 36px; padding-top: 6px; padding-bottom: 6px; font-size: 14px; }
 @media (max-width: 860px) { .psel, .psel select { width: 100%; max-width: none; } }
-.mb-grid .mb-ai { position: absolute; top: 8px; left: 8px; background: light-dark(#fff, #1c1c1e); }
-.mb-pick { border: 0; padding: 0; margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 0 18px; }
-.mb-gen textarea { min-height: 72px; }
-.mb-pick legend { font-size: 13px; color: var(--muted); padding: 0; margin-bottom: 2px; }
 details.item .body.ai-vis { padding-top: 0; }
 .ai-vis .att-list li { grid-template-columns: 64px minmax(0, 1fr) auto; }
 .ai-vis .att-n .gen-err { color: var(--warn); font-size: 13px; }
@@ -876,3 +872,66 @@ details.item .body.ai-vis { padding-top: 0; }
 .ai-vis-form .gen-note { margin: 0; font-size: 13px; }
 .ai-vis h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
 @media (max-width: 860px) { .ai-vis .att-list li button { width: auto; } }
+
+/* Moodboard bergaya chat: satu kartu setinggi layar, isi digulir, kotak tulis tetap di bawah */
+main:has(> .mbc) { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+main:has(> .mbc) > .alert { flex: none; }
+.mbc { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-bottom: 0; }
+.mbc-log { flex: 1; min-height: 0; max-height: none; padding: 4px 4px 12px; }
+.mbc-log .gen-live { margin: 0; justify-content: center; }
+.mbc-empty { display: grid; justify-items: center; gap: 6px; text-align: center; color: var(--ink); }
+.mbc-empty svg { width: 32px; height: 32px; color: var(--muted); }
+.mbc .msg .body { position: relative; }
+.mbc-note { display: grid; gap: 4px; padding-right: 40px !important; }
+.mbc-note a { color: inherit; text-decoration: underline; overflow-wrap: anywhere; font-size: 14px; }
+.mbc .msg.user .mbc-note a { color: #fff; }
+.mbc-media { padding: 4px !important; background: var(--well) !important; }
+.mbc-img { display: block; }
+.mbc-img img { display: block; max-width: min(420px, 100%); max-height: 420px; width: auto; height: auto; border-radius: 12px; }
+.mbc-src { opacity: .8; font-size: 13px; }
+.mbc-err { color: var(--warn); }
+.mbc-wait { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.mbc-del { position: absolute; top: 6px; right: 6px; opacity: 0; transition: opacity .15s var(--ease); }
+.mbc .msg:hover .mbc-del, .mbc-del:focus-within { opacity: 1; }
+.mbc-del button.ib { background: light-dark(rgba(255,255,255,.9), rgba(28,28,30,.85)); color: var(--ink); }
+.mbc-box { flex: none; margin-top: 8px; }
+.mbc-form { border: 1px solid var(--line); border-radius: 22px; background: var(--well); padding: 10px 10px 8px 14px; }
+.mbc-form:focus-within { border-color: var(--accent); }
+.mbc-form textarea { border: 0; background: none; box-shadow: none; padding: 4px 0; min-height: 48px; max-height: 30vh; margin: 0; }
+.mbc-form textarea:focus { outline: none; box-shadow: none; }
+.mbc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.mbc-bar select { width: auto; min-height: 34px; padding: 4px 30px 4px 12px; font-size: 14px; border-radius: 17px; max-width: 220px; }
+.mbc-bar .grow { flex: 1; }
+.mbc-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+.mbc-foot .upl { margin: 0; flex: 1 1 auto; }
+.mbc-cost { font-size: 13px; }
+@media (max-width: 860px) {
+  main:has(> .mbc) { height: calc(100dvh - 52px - env(safe-area-inset-top)); }
+  .mbc-del { opacity: 1; }
+  .mbc-img img { max-width: 100%; }
+  .mbc-bar select { flex: 1 1 0; min-width: 0; max-width: none; }
+  .mbc-bar .grow { display: none; }
+  .mbc-bar button { flex: 1 1 0; justify-content: center; }
+  .mbc-form { padding: 8px 8px 8px 12px; }
+  .mbc-form textarea { min-height: 40px; }
+  .mbc-foot { margin-top: 8px; }
+  .mbc-foot .upl .row > .muted { display: none; }
+  .mbc-cost { font-size: 12px; }
+  /* Kepala halaman diringkas supaya kotak chat dapat ruang */
+  main:has(> .mbc) .ph { margin-bottom: 10px; }
+  main:has(> .mbc) .ph h1 { font-size: 24px; }
+  main:has(> .mbc) .ph-sub { display: none; }
+  main:has(> .mbc) .ph-act { flex-wrap: nowrap; }
+  main:has(> .mbc) .ph-act > * { width: auto; }
+  main:has(> .mbc) .ph-act > :first-child { flex: 1 1 0; min-width: 0; }
+  main:has(> .mbc) .ph-act > a.btn { flex: none; }
+  .mbc { padding: 10px; }
+  .mbc-bar { display: grid; grid-template-columns: 1fr 1fr; }
+  .mbc-bar select, .mbc-bar button { width: 100%; }
+  .mbc-bar select:only-of-type, .mbc-bar button:only-of-type { grid-column: 1 / -1; }
+  .mbc-foot .upl .btn, .mbc-foot .upl button { min-height: 34px; padding: 4px 14px; font-size: 14px; }
+}
+/* Kolom tengah seperti aplikasi chat: isi dan kotak tulis selebar maks 900px */
+.mbc-log { padding-inline: max(4px, calc((100% - 900px) / 2)); }
+.mbc-box { width: 100%; max-width: 900px; margin-inline: auto; }
+.mbc-media { width: fit-content; }

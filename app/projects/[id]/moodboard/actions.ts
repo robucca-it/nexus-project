@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
-import { addBoardNote, boardBrief, deleteBoardNote } from "@/lib/moodboard";
+import { addBoardNote, boardBrief, deleteBoardNote, MAX_BRIEF_NOTES, noteFromText } from "@/lib/moodboard";
 import { AiError, writeMediaPrompt } from "@/lib/ai";
 import { brandContext } from "@/lib/brands";
 import { createJob, mediaUsage } from "@/lib/media";
@@ -47,7 +47,17 @@ const usd = (n: number) => `US$ ${n.toLocaleString("id-ID", { minimumFractionDig
  * Memory resmi bila proyeknya punya brand), lalu dikirim ke fal.ai lewat jalur Generate biasa (pagu,
  * batas aktif, simpan ke Berkas). Hasilnya otomatis tampil di Gambar referensi.
  */
-export async function generateConcept(fd: FormData) {
+export async function sendBoard(fd: FormData) {
+  if (fd.get("do") === "gambar") return generateConcept(fd);
+  const { userId, p, path } = await gate(fd);
+  const n = noteFromText(str(fd, "text", 4000));
+  if (!n.title) back(path, "err", "Tulis catatannya dulu.");
+  const r = addBoardNote(db(), p.id, userId, n);
+  if (!r.ok) back(path, "err", r.error);
+  redirect(path);
+}
+
+async function generateConcept(fd: FormData) {
   const { user, p, path } = await gate(fd);
   const conn = db();
   const store = objectStore();
@@ -57,9 +67,12 @@ export async function generateConcept(fd: FormData) {
   const pre = mediaUsage(conn);
   if (pre.over) back(path, "err", `Pagu generate bulan ini (${usd(pre.budgetUsd)}) udah habis.`);
 
-  const noteIds = fd.getAll("note").map((v) => Number(v));
+  // Bahan prompt: scope + catatan terbaru (seperti konteks percakapan), tanpa perlu memilih satu per satu.
+  const noteIds = conn.prepare("SELECT id FROM moodboard_notes WHERE project_id=? ORDER BY id DESC LIMIT ?").pluck().all(p.id, MAX_BRIEF_NOTES) as number[];
+  const request = str(fd, "text", 1000);
   const brief = boardBrief(conn, p.id, noteIds);
   if (!brief.ok) back(path, "err", brief.error);
+  if (brief.empty && !request) back(path, "err", "Tulis arahan gambarnya dulu, atau isi scope proyek.");
   const sourceFileId = intOrNull(fd, "source_file_id");
   if (sourceFileId && !conn.prepare("SELECT 1 FROM files WHERE id=? AND project_id=? AND board=1 AND status='ready'").get(sourceFileId, p.id)) back(path, "err", "Gambar acuan nggak ketemu di moodboard.");
   const brand = p.brand_id ? brandContext(conn, user, p.brand_id) : null;
@@ -71,7 +84,7 @@ export async function generateConcept(fd: FormData) {
       purpose: "gambar konsep desain untuk moodboard tim (bahan diskusi, bukan gambar kerja). Gaya visualisasi arsitektur/interior yang realistis.",
       context: brief.text,
       brand: brand?.text ?? null,
-      instruction: str(fd, "instruction", 1000),
+      instruction: request,
       edit: sourceFileId !== null,
     }, user.id)).prompt;
   } catch (e) {
@@ -82,7 +95,7 @@ export async function generateConcept(fd: FormData) {
   let r;
   try {
     r = await createJob(conn, store, provider, {
-      projectId: p.id, userId: user.id, board: true, prompt,
+      projectId: p.id, userId: user.id, board: true, prompt, request,
       model: sourceFileId ? "nb3-edit" : "nb3",
       ratio: str(fd, "ratio", 10),
       sourceFileId,
@@ -93,5 +106,5 @@ export async function generateConcept(fd: FormData) {
     back(path, "err", "Storage lagi bermasalah. Coba lagi nanti.");
   }
   if (!r.ok) back(path, "err", r.error);
-  back(path, "ok", `Gambar konsep lagi dibuat (estimasi ${usd(r.estUsd)}).`);
+  redirect(path);
 }
