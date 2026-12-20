@@ -207,7 +207,7 @@ export async function createJob(
   conn: DB,
   store: ObjectStore,
   provider: MediaProvider,
-  p: { projectId: number; userId: number; model: unknown; prompt: string | null; ratio?: string | null; duration?: number | null; audio?: boolean; sourceFileId?: number | null },
+  p: { projectId: number; userId: number; model: unknown; prompt: string | null; ratio?: string | null; duration?: number | null; audio?: boolean; sourceFileId?: number | null; board?: boolean },
 ): Promise<{ ok: true; id: number; estUsd: number } | Fail> {
   const m = mediaModel(p.model);
   if (!m || m.retired) return fail("Pilih jenis yang tersedia.");
@@ -260,8 +260,8 @@ export async function createJob(
       const all = conn.prepare(`SELECT COUNT(*) FROM media_jobs WHERE status IN ${ACTIVE}`).pluck().get() as number;
       if (all >= MAX_ACTIVE_TOTAL) return fail("Antrean lagi penuh. Coba lagi beberapa menit lagi.");
       const info = conn
-        .prepare("INSERT INTO media_jobs (project_id, user_id, kind, model, prompt, params, source_file_id, est_usd) VALUES (?,?,?,?,?,?,?,?)")
-        .run(p.projectId, p.userId, m.kind, m.key, prompt, JSON.stringify(params), sourceId, est);
+        .prepare("INSERT INTO media_jobs (project_id, user_id, kind, model, prompt, params, source_file_id, est_usd, board) VALUES (?,?,?,?,?,?,?,?,?)")
+        .run(p.projectId, p.userId, m.kind, m.key, prompt, JSON.stringify(params), sourceId, est, p.board && m.kind === "image" ? 1 : 0);
       return { ok: true, id: Number(info.lastInsertRowid) };
     })
     .immediate();
@@ -295,7 +295,7 @@ export function sniffMedia(b: Uint8Array): { mime: string; ext: string } | null 
   return null;
 }
 
-type JobRow = { id: number; project_id: number; user_id: number | null; kind: MediaKind; status: string; request_id: string | null; status_url: string | null; response_url: string | null; file_id: number | null; attempts: number };
+type JobRow = { id: number; project_id: number; user_id: number | null; kind: MediaKind; status: string; request_id: string | null; status_url: string | null; response_url: string | null; file_id: number | null; attempts: number; board: number };
 
 /**
  * Majukan satu job: tanya status ke penyedia, dan bila selesai unduh hasilnya lalu simpan sebagai
@@ -304,7 +304,7 @@ type JobRow = { id: number; project_id: number; user_id: number | null; kind: Me
  * tidak ada objek tanpa catatan bila proses berhenti di tengah.
  */
 export async function syncJob(conn: DB, store: ObjectStore, provider: MediaProvider, id: number): Promise<void> {
-  const j = conn.prepare(`SELECT id, project_id, user_id, kind, status, request_id, status_url, response_url, file_id, attempts FROM media_jobs WHERE id=? AND status IN ${ACTIVE}`).get(id) as JobRow | undefined;
+  const j = conn.prepare(`SELECT id, project_id, user_id, kind, status, request_id, status_url, response_url, file_id, attempts, board FROM media_jobs WHERE id=? AND status IN ${ACTIVE}`).get(id) as JobRow | undefined;
   if (!j) return;
   if (conn.prepare(`SELECT 1 FROM media_jobs WHERE id=? AND created_at < datetime('now','-${STALE_HOURS} hours')`).get(id)) {
     return finish(conn, id, "failed", "Nggak selesai dalam sehari. Biaya mungkin tetap ditagih, cek dasbor penyedia.");
@@ -356,7 +356,7 @@ export async function syncJob(conn: DB, store: ObjectStore, provider: MediaProvi
     } else {
       key = `projects/${j.project_id}/${randomBytes(16).toString("hex")}`;
       fileId = conn.transaction(() => {
-        const info = conn.prepare("INSERT INTO files (project_id, name, object_key, mime, size_bytes, uploaded_by) VALUES (?,?,?,?,?,?)").run(j.project_id, name, key, type.mime, got.bytes.byteLength, j.user_id);
+        const info = conn.prepare("INSERT INTO files (project_id, name, object_key, mime, size_bytes, uploaded_by, board) VALUES (?,?,?,?,?,?,?)").run(j.project_id, name, key, type.mime, got.bytes.byteLength, j.user_id, j.board && type.mime.startsWith("image/") ? 1 : 0);
         conn.prepare("UPDATE media_jobs SET file_id=? WHERE id=?").run(Number(info.lastInsertRowid), id);
         return Number(info.lastInsertRowid);
       })();

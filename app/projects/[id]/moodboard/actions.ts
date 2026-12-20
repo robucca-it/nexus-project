@@ -4,18 +4,23 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
-import { addBoardNote, deleteBoardNote } from "@/lib/moodboard";
+import { addBoardNote, boardBrief, deleteBoardNote } from "@/lib/moodboard";
+import { AiError, writeMediaPrompt } from "@/lib/ai";
+import { brandContext } from "@/lib/brands";
+import { createJob, mediaUsage } from "@/lib/media";
+import { mediaProvider } from "@/lib/mediaProvider";
+import { objectStore, StoreError } from "@/lib/storage";
 import { intOrNull, str } from "@/lib/util";
 
 // Moodboard hanya untuk proyek WP Build; semua anggota divisi proyek (dan super admin) boleh mengubah.
-type Proj = { id: number; agency: string; title: string; scope: string | null };
+type Proj = { id: number; agency: string; title: string; scope: string | null; brand_id: number | null };
 
-async function gate(fd: FormData): Promise<{ userId: number; p: Proj; path: string }> {
+async function gate(fd: FormData) {
   const user = await requireUser();
   const id = intOrNull(fd, "project_id");
-  const p = id ? (db().prepare("SELECT id, agency, title, scope FROM projects WHERE id=?").get(id) as Proj | undefined) : undefined;
+  const p = id ? (db().prepare("SELECT id, agency, title, scope, brand_id FROM projects WHERE id=?").get(id) as Proj | undefined) : undefined;
   if (!p || p.agency !== "WPB" || !canAccess(user, p.agency)) redirect("/projects");
-  return { userId: user.id, p, path: `/projects/${p.id}/moodboard` };
+  return { user, userId: user.id, p, path: `/projects/${p.id}/moodboard` };
 }
 
 function back(path: string, kind: "ok" | "err", msg: string): never {
@@ -33,4 +38,60 @@ export async function removeNote(fd: FormData) {
   const { p, path } = await gate(fd);
   const ok = deleteBoardNote(db(), p.id, intOrNull(fd, "id") ?? 0);
   back(path, ok ? "ok" : "err", ok ? "Catatan dihapus." : "Catatan nggak ketemu.");
+}
+
+const usd = (n: number) => `US$ ${n.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/**
+ * Gambar konsep dari catatan moodboard: Claude menyusun prompt dari scope + catatan terpilih (+ Brand
+ * Memory resmi bila proyeknya punya brand), lalu dikirim ke fal.ai lewat jalur Generate biasa (pagu,
+ * batas aktif, simpan ke Berkas). Hasilnya otomatis tampil di Gambar referensi.
+ */
+export async function generateConcept(fd: FormData) {
+  const { user, p, path } = await gate(fd);
+  const conn = db();
+  const store = objectStore();
+  const provider = mediaProvider();
+  if (!store || !provider) back(path, "err", "Generate belum aktif.");
+  // Pagu media habis: jangan habiskan panggilan Claude untuk prompt yang tidak akan terkirim.
+  const pre = mediaUsage(conn);
+  if (pre.over) back(path, "err", `Pagu generate bulan ini (${usd(pre.budgetUsd)}) udah habis.`);
+
+  const noteIds = fd.getAll("note").map((v) => Number(v));
+  const brief = boardBrief(conn, p.id, noteIds);
+  if (!brief.ok) back(path, "err", brief.error);
+  const sourceFileId = intOrNull(fd, "source_file_id");
+  if (sourceFileId && !conn.prepare("SELECT 1 FROM files WHERE id=? AND project_id=? AND board=1 AND status='ready'").get(sourceFileId, p.id)) back(path, "err", "Gambar acuan nggak ketemu di moodboard.");
+  const brand = p.brand_id ? brandContext(conn, user, p.brand_id) : null;
+
+  let prompt: string;
+  try {
+    prompt = (await writeMediaPrompt({
+      kind: "image",
+      purpose: "gambar konsep desain untuk moodboard tim (bahan diskusi, bukan gambar kerja). Gaya visualisasi arsitektur/interior yang realistis.",
+      context: brief.text,
+      brand: brand?.text ?? null,
+      instruction: str(fd, "instruction", 1000),
+      edit: sourceFileId !== null,
+    }, user.id)).prompt;
+  } catch (e) {
+    if (e instanceof AiError) back(path, "err", e.message);
+    throw e;
+  }
+
+  let r;
+  try {
+    r = await createJob(conn, store, provider, {
+      projectId: p.id, userId: user.id, board: true, prompt,
+      model: sourceFileId ? "nb3-edit" : "nb3",
+      ratio: str(fd, "ratio", 10),
+      sourceFileId,
+    });
+  } catch (e) {
+    if (!(e instanceof StoreError)) throw e;
+    console.error("[moodboard media]", e);
+    back(path, "err", "Storage lagi bermasalah. Coba lagi nanti.");
+  }
+  if (!r.ok) back(path, "err", r.error);
+  back(path, "ok", `Gambar konsep lagi dibuat (estimasi ${usd(r.estUsd)}).`);
 }

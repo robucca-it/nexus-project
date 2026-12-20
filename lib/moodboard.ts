@@ -4,13 +4,13 @@ import type { DB } from "./db.ts";
 
 export const MAX_BOARD_NOTES = 300;
 
-export type BoardImage = { id: number; name: string; uploader: string | null };
+export type BoardImage = { id: number; name: string; uploader: string | null; ai: number };
 export type BoardNote = { id: number; title: string; body: string | null; url: string | null; ai_generated: number; author: string | null };
 
 /** Gambar referensi yang siap tampil, terbaru dulu. */
 export function boardImages(conn: DB, projectId: number, limit = 200): BoardImage[] {
   return conn
-    .prepare(`SELECT f.id, f.name, u.name AS uploader FROM files f LEFT JOIN users u ON u.id=f.uploaded_by
+    .prepare(`SELECT f.id, f.name, u.name AS uploader, EXISTS (SELECT 1 FROM media_jobs j WHERE j.file_id=f.id) AS ai FROM files f LEFT JOIN users u ON u.id=f.uploaded_by
       WHERE f.project_id=? AND f.board=1 AND f.status='ready' ORDER BY f.id DESC LIMIT ?`)
     .all(projectId, limit) as BoardImage[];
 }
@@ -81,4 +81,36 @@ export function insertConcepts(conn: DB, projectId: number, userId: number, dire
     if (n === 0) return { ok: false as const, error: "Hasil AI-nya belum bisa dipakai. Coba lagi, atau lengkapi scope-nya." };
     return { ok: true as const, items: n };
   })();
+}
+
+// ---- Gambar konsep dari AI (lewat lib/media.ts, hasilnya berkas board)
+
+/** Paling banyak catatan yang ikut ke prompt; sisanya diabaikan supaya konteks tetap pendek. */
+export const MAX_BRIEF_NOTES = 8;
+
+/**
+ * Bahan prompt gambar konsep: judul dan scope proyek plus catatan moodboard yang dipilih (hanya milik
+ * proyek ini). Tanpa catatan terpilih, scope saja. Tautan tidak ikut: model tidak membukanya.
+ */
+export function boardBrief(conn: DB, projectId: number, noteIds: number[]): { ok: true; text: string; notes: number } | { ok: false; error: string } {
+  const p = conn.prepare("SELECT title, scope FROM projects WHERE id=?").get(projectId) as { title: string; scope: string | null } | undefined;
+  if (!p) return { ok: false, error: "Proyek nggak ketemu." };
+  const ids = [...new Set(noteIds.filter((n) => Number.isSafeInteger(n) && n > 0))].slice(0, MAX_BRIEF_NOTES);
+  const notes = ids.length
+    ? (conn.prepare(`SELECT title, body FROM moodboard_notes WHERE project_id=? AND id IN (${ids.map(() => "?").join(",")}) ORDER BY id`).all(projectId, ...ids) as { title: string; body: string | null }[])
+    : [];
+  if (!notes.length && !p.scope?.trim()) return { ok: false, error: "Pilih catatan moodboard atau isi scope proyek dulu." };
+  const lines = [`Proyek desain bangunan (WP Build): ${p.title}`, `Scope: ${p.scope?.trim() || "(belum diisi)"}`];
+  if (notes.length) lines.push("Catatan moodboard:", ...notes.map((n) => `- ${n.title}${n.body ? `: ${n.body}` : ""}`));
+  return { ok: true, text: lines.join("\n"), notes: notes.length };
+}
+
+export type BoardJob = { id: number; prompt: string; status: string; error: string | null };
+
+/** Permintaan gambar moodboard yang masih jalan, plus yang gagal dalam sehari terakhir. */
+export function boardJobs(conn: DB, projectId: number): BoardJob[] {
+  return conn
+    .prepare(`SELECT id, prompt, status, error FROM media_jobs WHERE project_id=? AND board=1
+      AND (status IN ('queued','running','saving') OR (status='failed' AND created_at > datetime('now','-1 day'))) ORDER BY id DESC LIMIT 10`)
+    .all(projectId) as BoardJob[];
 }
