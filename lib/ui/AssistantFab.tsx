@@ -7,7 +7,7 @@ import { Icon } from "./Icon";
 // Tombol Asisten melayang di halaman tim. Konteks ikut halaman yang sedang dibuka:
 // halaman proyek -> chat proyek itu, halaman brand -> chat brand itu, selain itu chat umum.
 // Disembunyikan di halaman yang punya kolom tulis sendiri di bawah (chat) atau tampilan penuh.
-const HIDE = [/^\/asisten/, /^\/chat/, /^\/projects\/\d+\/(chat|moodboard)/, /\/tayang/, /\/cetak/];
+const HIDE = [/^\/asisten/, /^\/chat/, /^\/projects\/\d+\/(chat|moodboard|generate|model|tur)/, /\/tayang/, /\/cetak/];
 
 export function AssistantFab() {
   const path = usePathname() ?? "/";

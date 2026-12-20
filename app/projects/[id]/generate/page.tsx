@@ -10,14 +10,14 @@ import { fmtDate } from "@/lib/util";
 import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { MediaForm, MediaPoller } from "@/lib/ui/MediaForm";
 import { Empty, PageHeader } from "@/lib/ui/Page";
+import { Icon } from "@/lib/ui/Icon";
+import { ScrollEnd } from "@/lib/ui/ScrollEnd";
 import { Submit } from "@/lib/ui/Submit";
 import { cancel, generate, pollMedia } from "./actions";
 import { FeatureSwitch } from "@/lib/ui/FeatureSwitch";
 
 const usd = (n: number) => `US$ ${n.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const STATUS: Record<MediaJob["status"], [tone: string, label: string]> = {
-  queued: ["orange", "Antre"], running: ["blue", "Diproses"], saving: ["blue", "Menyimpan"], done: ["green", "Selesai"], failed: ["red", "Gagal"], cancelled: ["gray", "Dibatalkan"],
-};
+const WAIT: Partial<Record<MediaJob["status"], string>> = { queued: "Antre…", running: "Lagi dibuat…", saving: "Menyimpan…" };
 
 export default async function GeneratePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
   const user = await requireUser();
@@ -53,55 +53,67 @@ export default async function GeneratePage({ params, searchParams }: { params: P
           </Empty>
         </div>
       ) : (
-        <div className="panel">
-          <div className="ph2"><h2>Generate baru</h2><span className={usage.over ? "num overdue" : "muted num"}>Bulan ini {usd(usage.spentUsd)} / {usd(usage.budgetUsd)}</span></div>
-          {usage.over && <div className="alert err">Pagu bulan ini udah habis.</div>}
-          <MediaForm action={generate} projectId={p.id} models={OFFERED_MODELS.map(({ key, label, kind, source, ratios, durations, audio, note }) => ({ key, label, kind, source, ratios, durations, audio, note }))} images={sourceImages(conn, p.id)} maxPrompt={MAX_PROMPT} disabled={usage.over} />
-          <p className="muted gen-note">Dikirim ke fal.ai, jangan masukin data rahasia klien.</p>
-        </div>
+        <section className="panel mbc" aria-label="Generate">
+          <div className="chat-log mbc-log">
+            {jobs.length === 0 && (
+              <div className="empty mbc-empty">
+                <Icon name="sparkle" />
+                <b>Belum ada hasil</b>
+                <span className="muted">Tulis deskripsi gambar atau video di bawah.</span>
+              </div>
+            )}
+            {[...jobs].reverse().map((j) => <Job key={j.id} j={j} projectId={p.id} />)}
+            <MediaPoller projectId={p.id} active={active} poll={pollMedia} />
+            <ScrollEnd n={jobs.length} />
+          </div>
+          <div className="mbc-box">
+            {usage.over && <div className="alert err">Pagu bulan ini udah habis.</div>}
+            <MediaForm action={generate} projectId={p.id} models={OFFERED_MODELS.map(({ key, label, kind, source, ratios, durations, audio, note }) => ({ key, label, kind, source, ratios, durations, audio, note }))} images={sourceImages(conn, p.id)} maxPrompt={MAX_PROMPT} disabled={usage.over} />
+            <div className="mbc-foot">
+              <span className="muted mbc-cost">Dikirim ke fal.ai, jangan masukin data rahasia klien.</span>
+              <span className={usage.over ? "num overdue mbc-cost" : "muted num mbc-cost"}>Bulan ini {usd(usage.spentUsd)} / {usd(usage.budgetUsd)}</span>
+            </div>
+          </div>
+        </section>
       )}
+    </>
+  );
+}
 
-      <div className="panel">
-        <div className="ph2"><h2>Riwayat</h2>{jobs.length > 0 && <span className="muted num">{jobs.length} terbaru</span>}</div>
-        {on && <MediaPoller projectId={p.id} active={active} poll={pollMedia} />}
-        {jobs.length === 0 ? (
-          <Empty title="Belum ada hasil" />
+function Job({ j, projectId }: { j: MediaJob; projectId: number }) {
+  const m = mediaModel(j.model);
+  const meta = [m?.label ?? j.model, j.params.ratio, j.params.duration ? `${j.params.duration} detik` : null, j.params.audio ? "dengan suara" : null, j.source_name ? `acuan: ${j.source_name}` : null].filter(Boolean).join(" · ");
+  const wait = WAIT[j.status];
+  return (
+    <>
+      <div className="msg user" id={`g${j.id}`}>
+        <span className="who">{j.user ?? "Akun terhapus"} · {fmtDate(j.created_on, true)} {j.created_time}</span>
+        <div className="body">{j.prompt}<span className="mbc-src">{"\n"}{meta}</span></div>
+      </div>
+      <div className="msg assistant">
+        <span className="who num">AI · perkiraan {usd(j.est_usd)}{j.status === "failed" || j.status === "cancelled" ? " (nggak dihitung)" : ""}</span>
+        {j.file_id !== null ? (
+          <div className="body mbc-media">
+            {j.kind === "image"
+              // eslint-disable-next-line @next/next/no-img-element -- berkas privat lewat /files (redirect bertanda tangan), bukan aset statis
+              ? <a href={`/files/${j.file_id}`} target="_blank" rel="noreferrer" className="mbc-img"><img src={`/files/${j.file_id}`} alt={`Hasil: ${j.prompt.slice(0, 80)}`} loading="lazy" /></a>
+              : <video className="mbc-vid" src={`/files/${j.file_id}`} controls preload="metadata" playsInline />}
+            <div className="mbc-act"><a className="btn ghost small" href={`/files/${j.file_id}`}>Unduh</a></div>
+          </div>
+        ) : wait ? (
+          <div className="body mbc-wait">
+            <span className="spin" aria-hidden="true" />{wait}
+            {(j.status === "queued" || j.status === "running") && (
+              <form action={cancel}>
+                <input type="hidden" name="project_id" value={projectId} /><input type="hidden" name="id" value={j.id} />
+                <Submit className="small ghost" pendingText="Membatalkan…">Batalkan</Submit>
+              </form>
+            )}
+          </div>
+        ) : j.status === "failed" ? (
+          <div className="body mbc-err">Gagal: {j.error ?? "tanpa keterangan"}</div>
         ) : (
-          <ul className="gen-list">
-            {jobs.map((j) => {
-              const [tone, label] = STATUS[j.status];
-              const m = mediaModel(j.model);
-              return (
-                <li key={j.id} id={`g${j.id}`}>
-                  <div className={j.file_id === null ? "gen-prev empty" : "gen-prev"}>
-                    {j.file_id === null ? <span className="muted">{j.status === "done" ? "File sudah dihapus" : j.kind === "image" ? "Gambar" : "Video"}</span>
-                      : j.kind === "image"
-                        // eslint-disable-next-line @next/next/no-img-element -- berkas privat lewat /files (redirect bertanda tangan), bukan aset statis
-                        ? <a href={`/files/${j.file_id}`} target="_blank" rel="noreferrer"><img src={`/files/${j.file_id}`} alt={`Hasil: ${j.prompt.slice(0, 80)}`} loading="lazy" /></a>
-                        : <video src={`/files/${j.file_id}`} controls preload="metadata" playsInline />}
-                  </div>
-                  <div className="gen-info">
-                    <p className="gen-prompt">{j.prompt}</p>
-                    <p className="muted num">
-                      {m?.label ?? j.model}{j.params.ratio ? ` · ${j.params.ratio}` : ""}{j.params.duration ? ` · ${j.params.duration} detik` : ""}{j.params.audio ? " · dengan suara" : ""}{j.source_name ? ` · acuan: ${j.source_name}` : ""}
-                    </p>
-                    <p className="muted num">{j.user ?? "Akun terhapus"} · {fmtDate(j.created_on, true)} {j.created_time} WIB · perkiraan {usd(j.est_usd)}{j.status === "failed" || j.status === "cancelled" ? " (nggak dihitung)" : ""}</p>
-                    {j.error && <p className="gen-err">{j.error}</p>}
-                    <div className="row">
-                      <span className={`tag dot t-${tone}`}>{label}</span>
-                      {j.file_id !== null && <a className="btn ghost small" href={`/files/${j.file_id}`}>Unduh</a>}
-                      {on && (j.status === "queued" || j.status === "running") && (
-                        <form action={cancel}>
-                          <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="id" value={j.id} />
-                          <Submit className="small ghost" pendingText="Membatalkan…">Batalkan</Submit>
-                        </form>
-                      )}
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          <div className="body muted">{j.status === "cancelled" ? "Dibatalkan" : "File sudah dihapus"}</div>
         )}
       </div>
     </>

@@ -57,8 +57,8 @@ export default async function AssistantPage({ searchParams }: { searchParams: Se
       </PageHeader>
       <Flash searchParams={searchParams} />
       {!aiStatus().keySet && <div className="alert err">AI belum aktif di server ini.</div>}
-      <div className="chat-wrap">
-        <aside className="panel chat-list" aria-label="Daftar chat">
+      <section className="panel mbc as-card" aria-label="Asisten">
+        <aside className="chat-list as-list" aria-label="Daftar chat">
           <h2>Percakapan</h2>
           {chats.length === 0 ? <p className="muted">Belum ada chat.</p> : (
             <ul>
@@ -74,7 +74,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Se
             </ul>
           )}
         </aside>
-        <section className="panel chat-main" aria-label={chat ? `Chat: ${chat.title}` : "Chat baru"}>
+        <div className="chat-main as-main" role="region" aria-label={chat ? `Chat: ${chat.title}` : "Chat baru"}>
           <div className="ph2">
             <h2>{chat ? chat.title : "Chat baru"}</h2>
             {chat && (
@@ -126,8 +126,8 @@ export default async function AssistantPage({ searchParams }: { searchParams: Se
               <Submit className="ghost small" pendingText="Lagi nyusun…"><Icon name="sparkle" />Usulkan memori</Submit>
             </form>
           )}
-        </section>
-      </div>
+        </div>
+      </section>
     </>
   );
 }

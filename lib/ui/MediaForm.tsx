@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "./Icon";
 import { Submit } from "./Submit";
 
 export type MediaModelView = { key: string; label: string; kind: "image" | "video"; source: boolean; ratios: readonly string[] | null; durations: readonly number[] | null; audio: boolean; note: string };
 
-// Form generate: kolom yang tampil mengikuti jenis yang dipilih. Server tetap memeriksa semuanya.
+// Kotak tulis Generate (gaya chat): kolom yang tampil mengikuti jenis yang dipilih. Server tetap memeriksa semuanya.
 export function MediaForm({ action, projectId, models, images, maxPrompt, disabled }: {
   action: (fd: FormData) => void | Promise<void>; projectId: number; models: MediaModelView[]; images: { id: number; name: string }[]; maxPrompt: number; disabled?: boolean;
 }) {
@@ -15,44 +15,28 @@ export function MediaForm({ action, projectId, models, images, maxPrompt, disabl
   const m = models.find((x) => x.key === key) ?? models[0];
   const noSource = m.source && images.length === 0;
   return (
-    <form action={action} className="gen-form">
+    <form action={action} className="mbc-form">
       <input type="hidden" name="project_id" value={projectId} />
-      <label>Jenis
-        <select name="model" value={key} onChange={(e) => setKey(e.target.value)}>
+      <textarea name="prompt" required minLength={3} maxLength={maxPrompt} rows={2} aria-label={m.source ? "Instruksi" : "Deskripsi"}
+        placeholder={m.kind === "video" ? "Contoh: kamera pelan masuk ke kafe industrial pas senja" : m.source ? "Contoh: dinding jadi bata ekspos, cahaya sore" : "Contoh: fasad kafe industrial dua lantai, kaca besar, cahaya senja"} />
+      <div className="mbc-bar">
+        <select name="model" value={key} onChange={(e) => setKey(e.target.value)} aria-label="Jenis">
           <optgroup label="Gambar">{models.filter((x) => x.kind === "image").map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</optgroup>
           <optgroup label="Video">{models.filter((x) => x.kind === "video").map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</optgroup>
         </select>
-      </label>
-      {m.source && (
-        <label>Gambar acuan
-          <select name="source_file_id" required defaultValue="">
-            <option value="" disabled>{images.length ? "Pilih gambar" : "Belum ada gambar di Berkas"}</option>
+        <Fragment key={m.key}>
+        {m.source && (
+          <select name="source_file_id" required defaultValue="" aria-label="Gambar acuan">
+            <option value="" disabled>{images.length ? "Pilih acuan" : "Belum ada gambar di Berkas"}</option>
             {images.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
           </select>
-        </label>
-      )}
-      <label>{m.source ? "Instruksi" : "Deskripsi"}
-        <textarea name="prompt" required minLength={3} maxLength={maxPrompt} rows={4}
-          placeholder={m.kind === "video" ? "Contoh: kamera pelan masuk ke kafe industrial pas senja" : m.source ? "Contoh: dinding jadi bata ekspos, cahaya sore" : "Contoh: fasad kafe industrial dua lantai, kaca besar, cahaya senja"} />
-      </label>
-      <div className="gen-opts" key={m.key}>
-        {m.ratios && (
-          <label>Rasio
-            <select name="ratio" defaultValue={m.ratios[0]}>{m.ratios.map((r) => <option key={r} value={r}>{r}</option>)}</select>
-          </label>
         )}
-        {m.durations && (
-          <label>Durasi
-            <select name="duration" defaultValue={m.durations[0]}>{m.durations.map((d) => <option key={d} value={d}>{d} detik</option>)}</select>
-          </label>
-        )}
-        {m.audio && (
-          <label className="gen-check"><input type="checkbox" name="audio" value="1" /> Pakai suara</label>
-        )}
-      </div>
-      <div className="row">
-        <Submit className="ai" disabled={disabled || noSource} pendingText="Mengirim…"><Icon name="sparkle" />Generate</Submit>
-        <span className="muted gen-note">Ditolak kalau lewat sisa pagu.</span>
+        {m.ratios && <select name="ratio" defaultValue={m.ratios[0]} aria-label="Rasio">{m.ratios.map((r) => <option key={r} value={r}>{r}</option>)}</select>}
+        {m.durations && <select name="duration" defaultValue={m.durations[0]} aria-label="Durasi">{m.durations.map((d) => <option key={d} value={d}>{d} detik</option>)}</select>}
+        {m.audio && <label className="gen-check"><input type="checkbox" name="audio" value="1" /> Suara</label>}
+        </Fragment>
+        <span className="grow" />
+        <Submit className="small ai" disabled={disabled || noSource} pendingText="Mengirim…"><Icon name="sparkle" />Generate</Submit>
       </div>
     </form>
   );
