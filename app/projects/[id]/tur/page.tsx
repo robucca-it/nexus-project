@@ -14,6 +14,7 @@ import { PanoViewer } from "@/lib/ui/PanoViewer";
 import { Submit } from "@/lib/ui/Submit";
 import { deleteFile } from "../../../files/actions";
 import { renameTourScene, shareTour, unshareTour } from "./actions";
+import { FeatureSwitch } from "@/lib/ui/FeatureSwitch";
 
 export default async function TourPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
   const user = await requireUser();
@@ -33,7 +34,9 @@ export default async function TourPage({ params, searchParams }: { params: Promi
   return (
     <>
       <PageHeader back={{ href: `/projects/${p.id}`, label: p.title }} title="Tur 360"
-        sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>} />
+        sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>}>
+        <FeatureSwitch agency={p.agency} slug="tur" projectId={p.id} />
+      </PageHeader>
       <Flash searchParams={searchParams} />
 
       {scenes.length > 0 && storageOn && (

@@ -12,6 +12,7 @@ import { MediaForm, MediaPoller } from "@/lib/ui/MediaForm";
 import { Empty, PageHeader } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
 import { cancel, generate, pollMedia } from "./actions";
+import { FeatureSwitch } from "@/lib/ui/FeatureSwitch";
 
 const usd = (n: number) => `US$ ${n.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const STATUS: Record<MediaJob["status"], [tone: string, label: string]> = {
@@ -38,7 +39,9 @@ export default async function GeneratePage({ params, searchParams }: { params: P
   return (
     <>
       <PageHeader back={{ href: `/projects/${p.id}`, label: p.title }} title="Generate" icon="sparkle"
-        sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>} />
+        sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>}>
+        <FeatureSwitch agency={p.agency} slug="generate" projectId={p.id} />
+      </PageHeader>
       <Flash searchParams={searchParams} />
 
       {!on ? (

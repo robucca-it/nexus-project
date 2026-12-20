@@ -30,9 +30,13 @@ const ADMIN: NavItem[] = [
   { href: "/karyawan", label: "Karyawan", icon: "people", color: "#af52de" },
   { href: "/pemakaian-ai", label: "Pemakaian AI", icon: "sparkle", color: "#30b0c7" },
 ];
-// Menu fitur per divisi: tiap tautan membuka daftar proyek divisi itu untuk dipilih.
+// Menu fitur per divisi: tiap tautan langsung membuka fiturnya (lihat app/fitur/[agency]/[slug]/route.ts).
 const DIVISIONS: Agency[] = ["WPB", "NRT"];
-const featureNav = (a: Agency): NavItem[] => featuresFor(a).filter((f) => !f.noSidebar).map((f) => ({ href: `/fitur/${a}/${f.slug}`, label: f.label, icon: f.icon, color: f.color }));
+// Menu fitur membuka /projects/<id>/<fitur>; di sidebar yang aktif menu fiturnya, bukan "Proyek".
+const featureNav = (a: Agency): NavItem[] =>
+  featuresFor(a).filter((f) => !f.noSidebar).map((f) => ({ href: `/fitur/${a}/${f.slug}`, label: f.label, icon: f.icon, color: f.color, match: `^/projects/\\d+/${f.slug}(/|$)` }));
+const SIDEBAR_SLUGS = [...new Set(DIVISIONS.flatMap((a) => featuresFor(a).filter((f) => !f.noSidebar).map((f) => f.slug)))];
+const FEATURE_PATH = `^/projects/\\d+/(${SIDEBAR_SLUGS.join("|")})(/|$)`;
 const ACCOUNT: NavItem = { href: "/akun", label: "Akun", icon: "account", color: "#8e8e93" };
 
 export const metadata: Metadata = { title: "Narta Dev", robots: { index: false, follow: false } };
@@ -58,7 +62,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <SidebarToggle />
               </div>
               <div className="sec"><span className="lbl">Workspace</span></div>
-              <NavLinks items={nav} />
+              <NavLinks items={nav.map((it) => (it.href === "/projects" ? { ...it, unless: FEATURE_PATH } : it))} />
               {DIVISIONS.filter((a) => user.agency === "ALL" || user.agency === a).map((a) => (
                 <div key={a} className="side-grp" role="group" aria-label={AGENCIES[a]}>
                   <div className="sec"><span className="lbl">{AGENCIES[a]}</span></div>

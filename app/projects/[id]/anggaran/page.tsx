@@ -12,6 +12,7 @@ import { Empty, PageHeader, StatusTag } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
 import { AskAssistant } from "@/lib/ui/AskAssistant";
 import { addSection, removeItem, removePurchase, removeSection, savePurchaseAction, saveSection } from "./actions";
+import { FeatureSwitch } from "@/lib/ui/FeatureSwitch";
 
 type Proj = { id: number; code: string; agency: string; title: string; client: string };
 type Member = { id: number; name: string };
@@ -67,6 +68,7 @@ export default async function BudgetPage({ params, searchParams }: { params: Pro
     <>
       <PageHeader back={{ href: `/projects/${p.id}`, label: p.title }} title="Anggaran"
         sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>}>
+        <FeatureSwitch agency={p.agency} slug="anggaran" projectId={p.id} />
         {rab.items > 0 && <Link className="btn ghost small" href={`${base}/cetak`}>Cetak RAB</Link>}
       </PageHeader>
       {!known && alert}
