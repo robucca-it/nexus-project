@@ -27,8 +27,8 @@ export const ACTIONS: Record<ActionKind, Spec> = {
   media: {
     label: "Buat gambar/video",
     agencies: ["NRT", "WPB"],
-    note: "Gambar (Nano Banana 3, ±US$ 0,05) atau video 5 detik (Kling 2.6 Pro, ±US$ 0,35) lewat fal.ai, dipotong pagu media; hasil masuk halaman Generate proyek. " +
-      "Isi `media` (gambar|video), `rasio` (gambar: 16:9, 9:16, 1:1, 4:3, 3:4, 4:5; video: 16:9, 9:16, 1:1), dan `prompt`: deskripsi visual dalam bahasa Inggris (subjek, komposisi, cahaya, material, warna, suasana; untuk video juga gerak kamera), disusun dari konsep yang sudah DIPILIH pengguna di percakapan dan pengetahuan brand bila ada. " +
+    note: "Gambar (Nano Banana 3 lewat Google Gemini, ±US$ 0,05), dipotong pagu media; hasil masuk halaman Generate proyek. Video BELUM tersedia: bila diminta video, bilang belum bisa dan tawarkan gambar. " +
+      "Isi `media` (gambar), `rasio` (16:9, 9:16, 1:1, 4:3, 3:4, 4:5), dan `prompt`: deskripsi visual dalam bahasa Inggris (subjek, komposisi, cahaya, material, warna, suasana), disusun dari konsep yang sudah DIPILIH pengguna di percakapan dan pengetahuan brand bila ada. " +
       "Tanpa teks, logo, atau merek di gambar kecuali diminta; jangan meniru orang nyata. Bila ada beberapa konsep yang belum diputuskan, tanyakan dulu konsep mana yang dipakai.",
   },
 };

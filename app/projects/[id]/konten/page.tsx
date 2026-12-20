@@ -18,7 +18,7 @@ import { AskAssistant } from "@/lib/ui/AskAssistant";
 import { deleteFile } from "@/app/files/actions";
 import { FeatureSwitch } from "@/lib/ui/FeatureSwitch";
 import { contentJobs, defaultRatio } from "@/lib/contentMedia";
-import { mediaUsage } from "@/lib/media";
+import { mediaUsage, VIDEO_ON } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { MediaPoller } from "@/lib/ui/MediaForm";
 import { pollMedia } from "../generate/actions";
@@ -274,8 +274,8 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
                       <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="content_id" value={c.id} />
                       <div className="grid3">
                         <div><label htmlFor={`vk${c.id}`}>Jenis</label>
-                          <select id={`vk${c.id}`} name="kind" defaultValue={isVideo(c.platform) ? "video" : "image"}>
-                            <option value="image">Gambar (±US$ 0,05)</option><option value="video">Video 5 detik (±US$ 0,35)</option>
+                          <select id={`vk${c.id}`} name="kind" defaultValue={VIDEO_ON && isVideo(c.platform) ? "video" : "image"}>
+                            <option value="image">Gambar (±US$ 0,05)</option>{VIDEO_ON && <option value="video">Video 5 detik (±US$ 0,35)</option>}
                           </select></div>
                         <div><label htmlFor={`vr${c.id}`}>Rasio</label>
                           <select id={`vr${c.id}`} name="ratio" defaultValue={defaultRatio(c.platform)}>{RATIOS.map((r) => <option key={r}>{r}</option>)}</select></div>

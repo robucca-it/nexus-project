@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { AiError, writeMediaPrompt } from "@/lib/ai";
 import { brandContext } from "@/lib/brands";
 import { attachResult, contentBrief, contentItem } from "@/lib/contentMedia";
-import { createJob, mediaModel, mediaUsage } from "@/lib/media";
+import { createJob, mediaModel, mediaUsage, VIDEO_ON } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { objectStore, StoreError } from "@/lib/storage";
 import { intOrNull, str } from "@/lib/util";
@@ -51,6 +51,7 @@ export async function generateContentMedia(fd: FormData) {
   if (pre.over) fail(`Pagu generate bulan ini (${usd(pre.budgetUsd)}) udah habis.`);
 
   const video = fd.get("kind") === "video";
+  if (video && !VIDEO_ON) fail("Video belum tersedia.");
   const sourceFileId = intOrNull(fd, "source_file_id");
   if (sourceFileId && !conn.prepare("SELECT 1 FROM files WHERE id=? AND project_id=? AND content_id=? AND status='ready' AND mime IN ('image/jpeg','image/png','image/webp')").get(sourceFileId, p.id, it.id)) {
     fail("Gambar acuan harus lampiran gambar posting ini (JPG, PNG, atau WebP).");

@@ -48,7 +48,7 @@ export default async function GeneratePage({ params, searchParams }: { params: P
         <div className="panel">
           <Empty title="Generate belum aktif">
             {isSuperAdmin(user)
-              ? <>{store === null ? "Storage (S3_*) belum aktif. " : ""}{provider === null ? "FAL_KEY belum dipasang." : ""}</>
+              ? <>{store === null ? "Storage (S3_*) belum aktif. " : ""}{provider === null ? "GEMINI_API_KEY belum dipasang." : ""}</>
               : "Kabari super admin untuk mengaktifkannya."}
           </Empty>
         </div>
@@ -60,7 +60,7 @@ export default async function GeneratePage({ params, searchParams }: { params: P
               <div className="empty mbc-empty">
                 <Icon name="sparkle" />
                 <b>Belum ada hasil</b>
-                <span className="muted">Tulis deskripsi gambar atau video di bawah.</span>
+                <span className="muted">Tulis deskripsi gambar di bawah.</span>
               </div>
             )}
             {[...jobs].reverse().map((j) => <Job key={j.id} j={j} projectId={p.id} />)}
@@ -71,7 +71,7 @@ export default async function GeneratePage({ params, searchParams }: { params: P
             {usage.over && <div className="alert err">Pagu bulan ini udah habis.</div>}
             <MediaForm action={generate} projectId={p.id} models={OFFERED_MODELS.map(({ key, label, kind, source, ratios, durations, audio, note }) => ({ key, label, kind, source, ratios, durations, audio, note }))} images={sourceImages(conn, p.id)} maxPrompt={MAX_PROMPT} disabled={usage.over} />
             <div className="mbc-foot">
-              <span className="muted mbc-cost">Dikirim ke fal.ai, jangan masukin data rahasia klien.</span>
+              <span className="muted mbc-cost">Dikirim ke Google Gemini, jangan masukin data rahasia klien.</span>
               <span className={usage.over ? "num overdue mbc-cost" : "muted num mbc-cost"}>Bulan ini {usd(usage.spentUsd)} / {usd(usage.budgetUsd)}</span>
             </div>
           </div>
