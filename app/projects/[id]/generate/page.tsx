@@ -53,7 +53,7 @@ export default async function GeneratePage({ params, searchParams }: { params: P
           </Empty>
         </div>
       ) : (
-        <section className="panel mbc" aria-label="Generate">
+        <section className="panel mbc room" aria-label="Generate">
           <div className="chat-log mbc-log">
             {jobs.length === 0 && (
               <div className="empty mbc-empty">

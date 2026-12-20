@@ -52,14 +52,15 @@ export default async function AssistantPage({ searchParams }: { searchParams: Se
 
   return (
     <>
-      <PageHeader title="Asisten" icon="sparkle" color="#5856d6">
-        {chat && <Link className="btn ghost small" href={scopeHref(scope)}><Icon name="plus" />Chat baru</Link>}
-      </PageHeader>
+      <PageHeader title="Asisten" icon="sparkle" color="#5856d6" />
       <Flash searchParams={searchParams} />
       {!aiStatus().keySet && <div className="alert err">AI belum aktif di server ini.</div>}
-      <section className="panel mbc as-card" aria-label="Asisten">
+      <section className="panel mbc as-card room" aria-label="Asisten">
         <aside className="chat-list as-list" aria-label="Daftar chat">
-          <h2>Percakapan</h2>
+          <div className="as-head">
+            <h2>Percakapan</h2>
+            {chat && <Link className="btn ghost small" href={scopeHref(scope)}><Icon name="plus" />Chat baru</Link>}
+          </div>
           {chats.length === 0 ? <p className="muted">Belum ada chat.</p> : (
             <ul>
               {chats.map((c) => (

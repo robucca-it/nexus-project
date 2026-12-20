@@ -111,7 +111,7 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
       </PageHeader>
       <Flash searchParams={searchParams} />
 
-      <section className="panel mbc" aria-label="Moodboard">
+      <section className="panel mbc room" aria-label="Moodboard">
         <div className="chat-log mbc-log">
           {feed.length === 0 && (
             <div className="empty mbc-empty">

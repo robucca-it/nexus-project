@@ -917,10 +917,19 @@ main:has(> .mbc) > .alert { flex: none; }
   .mbc-bar > select, .mbc-bar > button, .mbc-bar .upl .btn { width: 100%; justify-content: center; }
   .mbc-bar > button:only-of-type { grid-column: 1 / -1; }
 }
+/* Ruang chat (Moodboard, Generate, Asisten): tanpa teks kepala halaman, kartu memenuhi layar.
+   Judul tetap ada untuk pembaca layar; tombol kepala (pilih proyek, dll.) tetap tampil di kanan. */
+main:has(> .room) { padding-top: var(--gap); }
+main:has(> .room) .ph { margin-bottom: 8px; }
+main:has(> .room) .crumb, main:has(> .room) .ph-sub { display: none; }
+main:has(> .room) .ph-t, main:has(> .room) .ph:not(:has(.ph-act)) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+main:has(> .room) .ph-row { justify-content: flex-end; }
 /* Asisten: daftar chat jadi kolom kiri di dalam kartu, percakapan di kanan */
 .as-card { display: grid; grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); padding: 0; overflow: hidden; }
 .as-list { min-height: 0; overflow-y: auto; padding: 18px 12px 18px 16px; border-right: 1px solid var(--line); }
-.as-list h2 { margin: 0 0 10px 4px; }
+.as-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px 4px; }
+.as-head h2 { margin: 0; }
+.as-head a.btn { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 16px; color: var(--accent); font-size: 14px; }
 .as-list ul { max-height: none; margin: 0; }
 .as-main { display: flex; flex-direction: column; min-height: 0; padding: 18px 22px 16px; }
 .as-main > .ph2, .as-main > .chat-ctx { flex: none; }
@@ -936,6 +945,8 @@ main:has(> .mbc) > .alert { flex: none; }
   .as-card { display: flex; flex-direction: column; padding: 10px; }
   .as-list { flex: none; display: flex; overflow: auto hidden; padding: 0 0 8px; border: 0; scrollbar-width: none; }
   .as-list h2, .as-list a span.muted, .as-list > p { display: none; }
+  .as-head { margin: 0 6px 0 0; }
+  .as-list .as-head .btn { min-height: 34px; padding: 0 12px; border-radius: 17px; background: var(--well); }
   .as-list ul { display: flex; gap: 6px; margin: 0; }
   .as-list a { display: flex; align-items: center; min-height: 34px; padding: 0 14px; border-radius: 17px; background: var(--well); white-space: nowrap; max-width: 220px; }
   .as-list a[aria-current=page] { background: var(--accent); }
