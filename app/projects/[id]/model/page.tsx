@@ -11,7 +11,7 @@ import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { FileUpload } from "@/lib/ui/FileUpload";
 import { Icon } from "@/lib/ui/Icon";
 import { ModelViewer } from "@/lib/ui/ModelViewer";
-import { Empty, PageHeader } from "@/lib/ui/Page";
+import { PageHeader } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
 import { deleteFile } from "../../../files/actions";
 import { FeatureSwitch } from "@/lib/ui/FeatureSwitch";
@@ -52,52 +52,57 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
       </PageHeader>
       <Flash searchParams={searchParams} />
 
-      {current && store && (
-        <div className="panel">
-          <div className="ph2"><h2 className="fname">{current.name}</h2><a className="btn ghost small" href={`/files/${current.id}`}>Unduh</a></div>
-          <ModelViewer key={current.id} src={`/files/${current.id}`} name={current.name} bytes={current.size_bytes} auto={current.size_bytes <= AUTOLOAD_BYTES} />
-          {info?.ok ? (
-            <>
-              <dl className="facts m3d-facts">
-                <div><dt>Ukuran model</dt><dd>{info.size ? sizeLabel(info.size) : "nggak diketahui"}</dd></div>
-                <div><dt>Objek</dt><dd className="num">{info.meshes.toLocaleString("id-ID")}</dd></div>
-                <div><dt>Segitiga</dt><dd className="num">{info.triangles.toLocaleString("id-ID")}</dd></div>
-                {info.generator && <div><dt>Dibuat dengan</dt><dd>{info.generator}</dd></div>}
-              </dl>
-              {info.needs.length > 0 && <p className="muted m3d-note">Butuh ekstensi: {info.needs.join(", ")}. Kalau nggak muncul, ekspor ulang tanpa kompresi.</p>}
-              {info.parts.length > 0 && <details className="disc"><summary>Komponen tingkat atas ({info.parts.length})</summary><p className="m3d-names">{info.parts.join(" · ")}</p></details>}
-              {info.materials.length > 0 && <details className="disc"><summary>Material ({info.materials.length})</summary><p className="m3d-names">{info.materials.join(" · ")}</p></details>}
-            </>
-          ) : info ? <p className="muted m3d-note">Ringkasan nggak tersedia: {info.error}</p> : null}
+      <section className="panel mbc vc" aria-label="Model 3D">
+        <div className="vc-stage">
+          {current && store ? (
+            <ModelViewer key={current.id} src={`/files/${current.id}`} name={current.name} bytes={current.size_bytes} auto={current.size_bytes <= AUTOLOAD_BYTES} />
+          ) : (
+            <div className="empty mbc-empty">
+              <Icon name="cube" />
+              <b>Belum ada model</b>
+              <span className="muted">Upload file .glb. Dari SketchUp, ekspor ke GLB dulu.</span>
+            </div>
+          )}
         </div>
-      )}
 
-      <div className="panel">
-        <div className="ph2"><h2>Model</h2>{models.length > 0 && <span className="muted num">{models.length} model</span>}</div>
-        {store
-          ? <FileUpload projectId={p.id} maxBytes={MAX_FILE_BYTES} latestId={models[0]?.id ?? 0} model label="Upload model" accept=".glb,model/gltf-binary"
-            hint="File .glb. Dari SketchUp, ekspor ke GLB dulu." />
-          : <p className="muted">{isSuperAdmin(user)
-            ? "Storage belum aktif (lihat README)."
-            : "Storage lagi off. Kabari admin."}</p>}
-        {models.length === 0 ? (store && <Empty title="Belum ada model" />) : (
-          <ul className="att-list">
-            {models.map((m) => (
-              <li key={m.id}>
-                <span className="att-thumb" aria-hidden="true">3D</span>
-                <span className="att-n">
-                  {m.id === current?.id ? <b>{m.name}</b> : <Link href={`/projects/${p.id}/model?f=${m.id}`}>{m.name}</Link>}
-                  <span className="muted num">{fmtBytes(m.size_bytes)} · {fmtDate(m.uploaded_on, true)}{m.uploader ? ` · ${m.uploader}` : ""}{m.id === current?.id ? " · sedang ditampilkan" : ""}</span>
-                </span>
-                <form action={deleteFile}>
-                  <input type="hidden" name="id" value={m.id} /><input type="hidden" name="from" value="model" />
-                  <Submit className="ib danger" aria-label={`Hapus model ${m.name}`} title="Hapus model" confirmText={`Hapus "${m.name}"? Nggak bisa dibalikin.`}><Icon name="trash" /></Submit>
-                </form>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+        <div className="mbc-box">
+          <div className="mbc-form vc-box">
+            {models.length > 0 && (
+              <nav className="vc-tabs" aria-label="Pilih model">
+                {models.map((m) => (
+                  <Link key={m.id} href={`/projects/${p.id}/model?f=${m.id}`} aria-current={m.id === current?.id ? "page" : undefined} title={`${m.name} · ${fmtBytes(m.size_bytes)} · ${fmtDate(m.uploaded_on, true)}${m.uploader ? ` · ${m.uploader}` : ""}`}>{m.name}</Link>
+                ))}
+              </nav>
+            )}
+            {current && info?.ok && (
+              <details className="vc-info">
+                <summary className="muted num">
+                  {info.size ? sizeLabel(info.size) : "Ukuran nggak diketahui"} · {info.meshes.toLocaleString("id-ID")} objek · {info.triangles.toLocaleString("id-ID")} segitiga{info.generator ? ` · ${info.generator}` : ""}
+                </summary>
+                {info.needs.length > 0 && <p className="muted m3d-note">Butuh ekstensi: {info.needs.join(", ")}. Kalau nggak muncul, ekspor ulang tanpa kompresi.</p>}
+                {info.parts.length > 0 && <p className="m3d-names"><b>Komponen ({info.parts.length}):</b> {info.parts.join(" · ")}</p>}
+                {info.materials.length > 0 && <p className="m3d-names"><b>Material ({info.materials.length}):</b> {info.materials.join(" · ")}</p>}
+              </details>
+            )}
+            {current && info && !info.ok && <p className="muted m3d-note">Ringkasan nggak tersedia: {info.error}</p>}
+            <div className="mbc-bar">
+              {store
+                ? <FileUpload projectId={p.id} maxBytes={MAX_FILE_BYTES} latestId={models[0]?.id ?? 0} model label="Upload model" accept=".glb,model/gltf-binary" hint="" />
+                : <span className="muted">{isSuperAdmin(user) ? "Storage belum aktif (lihat README)." : "Storage lagi off. Kabari admin."}</span>}
+              <span className="grow" />
+              {current && (
+                <>
+                  <a className="btn ghost small" href={`/files/${current.id}`}>Unduh</a>
+                  <form action={deleteFile}>
+                    <input type="hidden" name="id" value={current.id} /><input type="hidden" name="from" value="model" />
+                    <Submit className="small danger" aria-label={`Hapus model ${current.name}`} confirmText={`Hapus "${current.name}"? Nggak bisa dibalikin.`}><Icon name="trash" />Hapus</Submit>
+                  </form>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
     </>
   );
 }

@@ -635,30 +635,10 @@ main.bare:has(> .review.wide) { max-width: 1100px; }
 @media (max-width: 860px) { .mods { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .mods a { padding: 12px 14px; } }
 @media print { .mods { display: none; } }
 
-/* Generate gambar dan video: form dan riwayat per proyek. */
-.gen-form label:first-of-type { margin-top: 0; }
+/* Generate gambar dan video (form ada di kartu chat .mbc di bawah) */
 .gen-note { font-size: 13px; margin: 8px 0 0; }
-.gen-opts { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: end; }
-.gen-opts > label { flex: 0 1 180px; }
-.gen-opts > label.gen-check { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; color: var(--ink); }
 .gen-check input { width: 20px; height: 20px; min-height: 0; padding: 0; margin: 0; }
-.gen-form > .row { margin-top: 16px; } .gen-form > .row .gen-note { margin: 0; flex: 1 1 240px; }
 .gen-live { display: flex; align-items: center; gap: 10px; font-size: 14px; margin: 0 0 12px; }
-.gen-list { list-style: none; margin: 0; padding: 0; }
-.gen-list li { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 18px; padding: 16px 0; border-top: 1px solid var(--line); }
-.gen-prev { aspect-ratio: 16 / 10; background: var(--fill); border-radius: var(--r2); overflow: hidden; display: grid; place-items: center; font-size: 13px; }
-.gen-prev a { display: block; width: 100%; height: 100%; }
-.gen-prev img, .gen-prev video { width: 100%; height: 100%; object-fit: contain; display: block; }
-.gen-info { min-width: 0; }
-.gen-info p { margin: 0 0 6px; font-size: 13px; overflow-wrap: anywhere; }
-.gen-info p.gen-prompt { font-size: 15px; color: var(--ink); white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-.gen-info p.gen-err { color: var(--warn); }
-.gen-info .row { margin-top: 10px; }
-@media (max-width: 860px) {
-  .gen-list li { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .gen-prev.empty { display: none; }
-  .gen-opts > label { flex: 1 1 140px; }
-}
 
 /* Chat tim */
 .badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
@@ -873,7 +853,7 @@ details.item .body.ai-vis { padding-top: 0; }
 .ai-vis h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
 @media (max-width: 860px) { .ai-vis .att-list li button { width: auto; } }
 
-/* Moodboard bergaya chat: satu kartu setinggi layar, isi digulir, kotak tulis tetap di bawah */
+/* Kartu chat setinggi layar (Moodboard, Generate, Asisten, Model 3D, Tur 360): isi digulir, kotak tulis tetap di bawah */
 main:has(> .mbc) { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 main:has(> .mbc) > .alert { flex: none; }
 .mbc { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-bottom: 0; }
@@ -887,7 +867,7 @@ main:has(> .mbc) > .alert { flex: none; }
 .mbc .msg.user .mbc-note a { color: #fff; }
 .mbc-media { padding: 4px !important; background: var(--well) !important; }
 .mbc-img { display: block; }
-.mbc-img img { display: block; max-width: min(420px, 100%); max-height: 420px; width: auto; height: auto; border-radius: 12px; }
+.mbc-img img { display: block; max-width: 420px; max-height: 420px; width: auto; height: auto; border-radius: 12px; }
 .mbc-src { opacity: .8; font-size: 13px; }
 .mbc-err { color: var(--warn); }
 .mbc-wait { display: flex; align-items: center; gap: 10px; color: var(--muted); }
@@ -908,6 +888,12 @@ main:has(> .mbc) > .alert { flex: none; }
 .mbc-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
 .mbc-foot .upl { margin: 0; flex: 1 1 auto; }
 .mbc-cost { font-size: 13px; }
+.mbc-vid { display: block; width: 420px; max-width: 100%; max-height: 420px; border-radius: 12px; background: #000; }
+.mbc-act { display: flex; gap: 8px; padding: 6px 2px 2px; }
+.mbc-wait form { margin-left: 8px; }
+.mbc-box > .alert { margin: 0 0 8px; }
+.mbc-bar .gen-check { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; color: var(--ink); }
+.mbc-bar .gen-check input { width: 18px; height: 18px; }
 @media (max-width: 860px) {
   main:has(> .mbc) { height: calc(100dvh - 52px - env(safe-area-inset-top)); }
   .mbc-del { opacity: 1; }
@@ -930,6 +916,82 @@ main:has(> .mbc) > .alert { flex: none; }
   .mbc-bar { display: grid; grid-template-columns: 1fr 1fr; }
   .mbc-bar > select, .mbc-bar > button, .mbc-bar .upl .btn { width: 100%; justify-content: center; }
   .mbc-bar > button:only-of-type { grid-column: 1 / -1; }
+}
+/* Ruang chat (Moodboard, Generate, Asisten): tanpa teks kepala halaman, kartu memenuhi layar.
+   Judul tetap ada untuk pembaca layar; tombol kepala (pilih proyek, dll.) tetap tampil di kanan. */
+main:has(> .room) { padding-top: var(--gap); }
+main:has(> .room) .ph { margin-bottom: 8px; }
+main:has(> .room) .crumb, main:has(> .room) .ph-sub { display: none; }
+main:has(> .room) .ph-t, main:has(> .room) .ph:not(:has(.ph-act)) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+main:has(> .room) .ph-row { justify-content: flex-end; }
+/* Tombol kepala (pilih proyek, minta ide) menempel di pojok kanan atas kartu */
+.room { position: relative; }
+.room-top { position: absolute; top: 12px; right: 12px; z-index: 2; display: flex; align-items: center; gap: 8px; }
+.room-top .psel select { background-color: var(--panel); box-shadow: var(--shadow); }
+.room > .mbc-log { padding-top: 56px; }
+@media (max-width: 860px) {
+  .room-top { position: static; flex: none; margin-bottom: 8px; }
+  .room-top > :first-child { flex: 1 1 0; min-width: 0; }
+  .room-top .psel select { min-width: 0; }
+  .room-top > a.btn { flex: none; }
+  .room > .mbc-log { padding-top: 4px; }
+}
+/* Asisten: daftar chat jadi kolom kiri di dalam kartu, percakapan di kanan */
+.as-card { display: grid; grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); padding: 0; overflow: hidden; }
+.as-list { min-height: 0; overflow-y: auto; padding: 18px 12px 18px 16px; border-right: 1px solid var(--line); }
+.as-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px 4px; }
+.as-head h2 { margin: 0; }
+.as-head a.btn { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 16px; color: var(--accent); font-size: 14px; }
+.as-list ul { max-height: none; margin: 0; }
+.as-main { display: flex; flex-direction: column; min-height: 0; padding: 18px 22px 16px; }
+.as-main > .ph2, .as-main > .chat-ctx { flex: none; }
+.as-main .chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.as-main .chat-log { flex: 1; min-height: 0; max-height: none; padding-inline: max(4px, calc((100% - 900px) / 2)); }
+.as-main .chat-form, .as-main .chat-full, .as-main > .bm-propose, .as-main .chat > .alert { width: 100%; max-width: 900px; margin-inline: auto; }
+.as-main .chat-form { border: 1px solid var(--line); border-radius: 22px; background: var(--well); padding: 8px 8px 8px 14px; align-items: end; gap: 8px; }
+.as-main .chat-form:focus-within { border-color: var(--accent); }
+.as-main .chat-form textarea { border: 0; background: none; box-shadow: none; padding: 6px 0; min-height: 44px; }
+.as-main .chat-form textarea:focus { outline: none; box-shadow: none; }
+.as-main .chat-form > button { min-height: 36px; }
+@media (max-width: 860px) {
+  .as-card { display: flex; flex-direction: column; padding: 10px; }
+  .as-list { flex: none; display: flex; overflow: auto hidden; padding: 0 0 8px; border: 0; scrollbar-width: none; }
+  .as-list h2, .as-list a span.muted, .as-list > p { display: none; }
+  .as-head { margin: 0 6px 0 0; }
+  .as-list .as-head .btn { min-height: 34px; padding: 0 12px; border-radius: 17px; background: var(--well); }
+  .as-list ul { display: flex; gap: 6px; margin: 0; }
+  .as-list a { display: flex; align-items: center; min-height: 34px; padding: 0 14px; border-radius: 17px; background: var(--well); white-space: nowrap; max-width: 220px; }
+  .as-list a[aria-current=page] { background: var(--accent); }
+  .as-list a[aria-current=page] b { color: #fff; }
+  .as-main { padding: 0; }
+  .as-main .chat-form { grid-template-columns: minmax(0, 1fr) auto; padding: 6px 6px 6px 12px; }
+  .as-main .chat-form textarea { min-height: 40px; }
+}
+/* Model 3D dan Tur 360: penampil mengisi kartu, kotak kontrol di bawah */
+.vc-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.vc-stage > .mbc-empty { margin: auto; }
+.vc-stage .m3d, .vc-stage .pano { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.vc-stage .m3d-stage, .vc-stage .pano-stage { flex: 1; min-height: 200px; aspect-ratio: auto; max-height: none; }
+.vc-stage .pano-stage:fullscreen { min-height: 0; }
+/* Kanvas dilepas dari alur supaya ukurannya mengikuti kotak, bukan sebaliknya (ResizeObserver tidak berputar) */
+.vc-stage .m3d-stage canvas, .vc-stage .pano-stage canvas { position: absolute; inset: 0; }
+.vc-stage .m3d-bar, .vc-stage .pano-rooms, .vc-stage .pano-note { flex: none; }
+.vc .mbc-box { max-width: none; }
+.vc-box { display: grid; gap: 8px; padding: 10px; }
+.vc-box .mbc-bar { margin-top: 0; }
+.vc-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.vc-tabs a { flex: none; max-width: 260px; padding: 6px 14px; border-radius: 17px; background: var(--fill); color: var(--ink); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vc-tabs a:hover { background: var(--fill-h); text-decoration: none; }
+.vc-tabs a[aria-current=page] { background: var(--accent); color: #fff; }
+.vc-info { padding: 0 4px; }
+.vc-info summary { cursor: pointer; font-size: 13px; }
+.vc-info[open] { max-height: 40vh; overflow-y: auto; }
+.vc-info .att-list { margin-top: 8px; }
+.vc-box .m3d-note, .vc-box .m3d-names { margin: 6px 0 0; padding: 0 4px; }
+.vc-link { margin: 0; padding: 0 4px; }
+@media (max-width: 860px) {
+  .vc .mbc-bar { display: flex; }
+  .vc-stage .m3d-stage, .vc-stage .pano-stage { min-height: 160px; }
 }
 /* Kolom tengah seperti aplikasi chat: isi dan kotak tulis selebar maks 900px */
 .mbc-log { padding-inline: max(4px, calc((100% - 900px) / 2)); }

@@ -105,13 +105,14 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
   return (
     <>
       <PageHeader back={{ href: `/projects/${p.id}`, label: p.title }} title="Moodboard"
-        sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>}>
-        <FeatureSwitch agency={p.agency} slug="moodboard" projectId={p.id} />
-        <AskAssistant projectId={p.id} text="Kasih ide konsep desain dari scope dan moodboard proyek ini.">Minta ide konsep</AskAssistant>
-      </PageHeader>
+        sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>} />
       <Flash searchParams={searchParams} />
 
-      <section className="panel mbc" aria-label="Moodboard">
+      <section className="panel mbc room" aria-label="Moodboard">
+        <div className="room-top">
+          <FeatureSwitch agency={p.agency} slug="moodboard" projectId={p.id} />
+          <AskAssistant projectId={p.id} text="Kasih ide konsep desain dari scope dan moodboard proyek ini.">Minta ide konsep</AskAssistant>
+        </div>
         <div className="chat-log mbc-log">
           {feed.length === 0 && (
             <div className="empty mbc-empty">

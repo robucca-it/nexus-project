@@ -9,7 +9,7 @@ import { fmtBytes, fmtDate } from "@/lib/util";
 import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { FileUpload } from "@/lib/ui/FileUpload";
 import { Icon } from "@/lib/ui/Icon";
-import { Empty, PageHeader } from "@/lib/ui/Page";
+import { PageHeader } from "@/lib/ui/Page";
 import { PanoViewer } from "@/lib/ui/PanoViewer";
 import { Submit } from "@/lib/ui/Submit";
 import { deleteFile } from "../../../files/actions";
@@ -39,61 +39,71 @@ export default async function TourPage({ params, searchParams }: { params: Promi
       </PageHeader>
       <Flash searchParams={searchParams} />
 
-      {scenes.length > 0 && storageOn && (
-        <div className="panel">
-          <PanoViewer scenes={scenes.map((s) => ({ id: s.id, title: s.title, src: `/files/${s.id}` }))} />
-          <div className="actions pano-share">
-            {share ? (
-              <form action={unshareTour}>
-                <input type="hidden" name="project_id" value={p.id} />
-                <Submit className="small danger" pendingText="Mencabut…" confirmText="Cabut link klien? Link-nya langsung nggak bisa dibuka.">Cabut link klien</Submit>
-              </form>
-            ) : (
-              <form action={shareTour}>
-                <input type="hidden" name="project_id" value={p.id} />
-                <Submit className="small ghost" pendingText="Membuat…">Bikin link klien</Submit>
-              </form>
-            )}
-          </div>
-          {share && (
-            <p className="dw-link">
-              <label htmlFor="tur-link">Link klien (aktif sampai {fmtDate(share.expires_at, true)}). Siapa pun yang punya link bisa lihat tur ini.</label>
-              <input id="tur-link" readOnly value={`${proto}://${host}/review/tur/${share.token}`} />
-            </p>
+      <section className="panel mbc vc" aria-label="Tur 360">
+        <div className="vc-stage">
+          {scenes.length > 0 && storageOn ? (
+            <PanoViewer scenes={scenes.map((s) => ({ id: s.id, title: s.title, src: `/files/${s.id}` }))} />
+          ) : (
+            <div className="empty mbc-empty">
+              <Icon name="pano" />
+              <b>Belum ada panorama</b>
+              <span className="muted">Foto 360 rasio 2:1, maks {fmtBytes(MAX_PANO_BYTES)}. Satu file per ruang.</span>
+            </div>
           )}
         </div>
-      )}
 
-      <div className="panel">
-        <div className="ph2"><h2>Panorama</h2>{scenes.length > 0 && <span className="muted num">{scenes.length} ruang</span>}</div>
-        {storageOn
-          ? <FileUpload projectId={p.id} maxBytes={MAX_PANO_BYTES} latestId={scenes.at(-1)?.id ?? 0} pano label="Upload panorama" accept="image/jpeg,image/png,image/webp"
-            hint={`Foto 360 rasio 2:1, maks ${fmtBytes(MAX_PANO_BYTES)}. Satu file per ruang.`} />
-          : <p className="muted">{isSuperAdmin(user)
-            ? "Storage belum aktif (lihat README)."
-            : "Storage lagi off. Kabari admin."}</p>}
-        {scenes.length === 0 ? (storageOn && <Empty title="Belum ada panorama" />) : (
-          <ul className="att-list pano-list">
-            {scenes.map((s, i) => (
-              <li key={s.id}>
-                <span className="att-thumb" aria-hidden="true">{i + 1}</span>
-                <form action={renameTourScene} className="att-n pano-name">
-                  <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="id" value={s.id} />
-                  <span className="row">
-                    <input name="title" defaultValue={s.title} required maxLength={80} aria-label={`Nama ruang ${i + 1}`} />
-                    <Submit className="small ghost" pendingText="Menyimpan…">Simpan</Submit>
-                  </span>
-                  <span className="muted num">{s.name} · {fmtBytes(s.size_bytes)}{s.uploader ? ` · ${s.uploader}` : ""}</span>
+        <div className="mbc-box">
+          <div className="mbc-form vc-box">
+            {scenes.length > 0 && (
+              <details className="vc-info">
+                <summary className="muted">Atur ruang ({scenes.length})</summary>
+                <ul className="att-list pano-list">
+                  {scenes.map((s, i) => (
+                    <li key={s.id}>
+                      <span className="att-thumb" aria-hidden="true">{i + 1}</span>
+                      <form action={renameTourScene} className="att-n pano-name">
+                        <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="id" value={s.id} />
+                        <span className="row">
+                          <input name="title" defaultValue={s.title} required maxLength={80} aria-label={`Nama ruang ${i + 1}`} />
+                          <Submit className="small ghost" pendingText="Menyimpan…">Simpan</Submit>
+                        </span>
+                        <span className="muted num">{s.name} · {fmtBytes(s.size_bytes)}{s.uploader ? ` · ${s.uploader}` : ""}</span>
+                      </form>
+                      <form action={deleteFile}>
+                        <input type="hidden" name="id" value={s.id} /><input type="hidden" name="from" value="tur" />
+                        <Submit className="ib danger" aria-label={`Hapus panorama ${s.title}`} title="Hapus panorama" confirmText={`Hapus "${s.title}"? Nggak bisa dibalikin.`}><Icon name="trash" /></Submit>
+                      </form>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            {share && (
+              <p className="dw-link vc-link">
+                <label htmlFor="tur-link">Link klien (aktif sampai {fmtDate(share.expires_at, true)}). Siapa pun yang punya link bisa lihat tur ini.</label>
+                <input id="tur-link" readOnly value={`${proto}://${host}/review/tur/${share.token}`} />
+              </p>
+            )}
+            <div className="mbc-bar">
+              {storageOn
+                ? <FileUpload projectId={p.id} maxBytes={MAX_PANO_BYTES} latestId={scenes.at(-1)?.id ?? 0} pano label="Upload panorama" accept="image/jpeg,image/png,image/webp" hint="" />
+                : <span className="muted">{isSuperAdmin(user) ? "Storage belum aktif (lihat README)." : "Storage lagi off. Kabari admin."}</span>}
+              <span className="grow" />
+              {scenes.length > 0 && storageOn && (share ? (
+                <form action={unshareTour}>
+                  <input type="hidden" name="project_id" value={p.id} />
+                  <Submit className="small danger" pendingText="Mencabut…" confirmText="Cabut link klien? Link-nya langsung nggak bisa dibuka.">Cabut link klien</Submit>
                 </form>
-                <form action={deleteFile}>
-                  <input type="hidden" name="id" value={s.id} /><input type="hidden" name="from" value="tur" />
-                  <Submit className="ib danger" aria-label={`Hapus panorama ${s.title}`} title="Hapus panorama" confirmText={`Hapus "${s.title}"? Nggak bisa dibalikin.`}><Icon name="trash" /></Submit>
+              ) : (
+                <form action={shareTour}>
+                  <input type="hidden" name="project_id" value={p.id} />
+                  <Submit className="small ghost" pendingText="Membuat…">Bikin link klien</Submit>
                 </form>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
     </>
   );
 }
