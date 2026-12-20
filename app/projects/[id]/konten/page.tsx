@@ -17,6 +17,12 @@ import { FileUpload } from "@/lib/ui/FileUpload";
 import { AskAssistant } from "@/lib/ui/AskAssistant";
 import { deleteFile } from "@/app/files/actions";
 import { FeatureSwitch } from "@/lib/ui/FeatureSwitch";
+import { contentJobs, defaultRatio } from "@/lib/contentMedia";
+import { mediaUsage } from "@/lib/media";
+import { mediaProvider } from "@/lib/mediaProvider";
+import { MediaPoller } from "@/lib/ui/MediaForm";
+import { pollMedia } from "../generate/actions";
+import { attachContentMedia, generateContentMedia } from "./actions";
 import {
   createReviewLink, deleteContent,
   revokeReviewLink, saveStrategy, submitForReview, updateContent,
@@ -33,6 +39,10 @@ type LinkRow = { id: number; token: string; expires_at: string; revoked: number;
 type Feedback = { content_id: number; kind: string; author: string | null; body: string | null; created_at: string };
 
 const isVideo = (platform: string) => /reels|tiktok/i.test(platform);
+const RATIOS = ["4:5", "1:1", "9:16", "16:9", "3:4", "4:3"];
+const JOB_LABEL: Record<string, [tone: string, label: string]> = {
+  queued: ["orange", "Antre"], running: ["blue", "Diproses"], saving: ["blue", "Menyimpan"], failed: ["red", "Gagal"],
+};
 
 /** Kotak kecil di depan nama lampiran: gambar tampil langsung (dimuat hanya saat butirnya dibuka), lainnya berlabel. */
 function Thumb({ f }: { f: Attachment }) {
@@ -64,6 +74,10 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
   const revs = revisionCounts(conn, items.map((i) => i.id));
   const attachments = attachmentsFor(conn, p.id, items.map((i) => i.id));
   const storageOn = objectStore() !== null;
+  const genOn = storageOn && mediaProvider() !== null;
+  const mediaOver = genOn && mediaUsage(conn).over;
+  const aiJobs = genOn ? contentJobs(conn, p.id, items.map((i) => i.id)) : new Map<number, never[]>();
+  const activeAi = [...aiJobs.values()].flat().filter((j) => j.status === "queued" || j.status === "running" || j.status === "saving").length;
   const feedback = items.length
     ? (conn
         .prepare(
@@ -145,12 +159,15 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
         </div>
         {!pillars.length && <p className="muted">Belum ada pilar. Bikin strategi dulu biar kalendernya nyambung.</p>}
 
+        {genOn && <div style={{ marginTop: 12 }}><MediaPoller projectId={p.id} active={activeAi} poll={pollMedia} /></div>}
         <div style={{ marginTop: 16 }}>
           {items.map((c) => {
             const rs = revisionState(revs.get(c.id) ?? 0, p.revision_limit);
             const alts = parseCaptionAlts(c.caption_alts);
             const fb = feedback.filter((f) => f.content_id === c.id);
             const att = attachments.get(c.id) ?? [];
+            const jobs = aiJobs.get(c.id) ?? [];
+            const attImages = att.filter((f) => /^image\/(jpeg|png|webp)$/.test(f.mime));
             return (
               <details key={c.id} id={`c${c.id}`} className="item" open={openId === c.id}>
                 <summary>
@@ -223,6 +240,55 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
                     )}
                     {storageOn && <FileUpload projectId={p.id} contentId={c.id} maxBytes={MAX_FILE_BYTES} latestId={att.at(-1)?.id ?? 0} label="Lampirin visual"
                       hint="Gambar atau video." />}
+                  </div>
+                )}
+                {genOn && (
+                  <div className="body ai-vis" id={`ai${c.id}`}>
+                    <h3>Visual AI</h3>
+                    {jobs.length > 0 && (
+                      <ul className="att-list">
+                        {jobs.map((j) => (
+                          <li key={j.id}>
+                            {j.file_id !== null
+                              ? (j.kind === "image"
+                                // eslint-disable-next-line @next/next/no-img-element -- berkas privat lewat /files (redirect bertanda tangan)
+                                ? <a href={`/files/${j.file_id}`} className="att-thumb"><img src={`/files/${j.file_id}`} alt="" loading="lazy" /></a>
+                                : <a href={`/files/${j.file_id}`} className="att-thumb">Video</a>)
+                              : <span className="att-thumb" aria-hidden="true">{j.kind === "image" ? "Gambar" : "Video"}</span>}
+                            <span className="att-n">
+                              {j.file_id !== null ? <a href={`/files/${j.file_id}`}>{j.kind === "image" ? "Gambar" : "Video"} AI #{j.id}</a> : <span>{j.kind === "image" ? "Gambar" : "Video"} AI #{j.id}</span>}
+                              {j.status === "failed" ? <span className="gen-err">{j.error ?? "Gagal"}</span> : j.status !== "done" ? <span className={`tag dot t-${JOB_LABEL[j.status]?.[0] ?? "gray"}`}>{JOB_LABEL[j.status]?.[1] ?? j.status}</span> : null}
+                            </span>
+                            {j.status === "done" && j.file_id !== null && (j.attached
+                              ? <span className="muted">Terlampir</span>
+                              : <form action={attachContentMedia}>
+                                  <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="job_id" value={j.id} />
+                                  <input type="hidden" name="content_id" value={c.id} /><input type="hidden" name="month" value={m} />
+                                  <Submit className="small ghost" pendingText="Melampirkan…">Lampirin</Submit>
+                                </form>)}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <form action={generateContentMedia} className="ai-vis-form">
+                      <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="content_id" value={c.id} />
+                      <div className="grid3">
+                        <div><label htmlFor={`vk${c.id}`}>Jenis</label>
+                          <select id={`vk${c.id}`} name="kind" defaultValue={isVideo(c.platform) ? "video" : "image"}>
+                            <option value="image">Gambar (±US$ 0,05)</option><option value="video">Video 5 detik (±US$ 0,35)</option>
+                          </select></div>
+                        <div><label htmlFor={`vr${c.id}`}>Rasio</label>
+                          <select id={`vr${c.id}`} name="ratio" defaultValue={defaultRatio(c.platform)}>{RATIOS.map((r) => <option key={r}>{r}</option>)}</select></div>
+                        <div><label htmlFor={`vs${c.id}`}>Acuan (opsional)</label>
+                          <select id={`vs${c.id}`} name="source_file_id" defaultValue=""><option value="">Tanpa acuan</option>{attImages.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></div>
+                      </div>
+                      <label htmlFor={`vi${c.id}`}>Arahan tambahan (opsional)</label>
+                      <textarea id={`vi${c.id}`} name="instruction" rows={2} maxLength={1000} placeholder="Contoh: flat lay di meja kayu, cahaya pagi" />
+                      <div className="row" style={{ marginTop: 10 }}>
+                        <Submit className="small" pendingText="Mengirim…" disabled={mediaOver}><Icon name="sparkle" />Buat visual</Submit>
+                        <span className="muted gen-note">{mediaOver ? "Pagu generate bulan ini udah habis." : "Dibuat dari ide, caption, dan strategi. Hasilnya nggak langsung jadi lampiran."}</span>
+                      </div>
+                    </form>
                   </div>
                 )}
               </details>

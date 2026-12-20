@@ -92,17 +92,16 @@ export const MAX_BRIEF_NOTES = 8;
  * Bahan prompt gambar konsep: judul dan scope proyek plus catatan moodboard yang dipilih (hanya milik
  * proyek ini). Tanpa catatan terpilih, scope saja. Tautan tidak ikut: model tidak membukanya.
  */
-export function boardBrief(conn: DB, projectId: number, noteIds: number[]): { ok: true; text: string; notes: number } | { ok: false; error: string } {
+export function boardBrief(conn: DB, projectId: number, noteIds: number[]): { ok: true; text: string; notes: number; empty: boolean } | { ok: false; error: string } {
   const p = conn.prepare("SELECT title, scope FROM projects WHERE id=?").get(projectId) as { title: string; scope: string | null } | undefined;
   if (!p) return { ok: false, error: "Proyek nggak ketemu." };
   const ids = [...new Set(noteIds.filter((n) => Number.isSafeInteger(n) && n > 0))].slice(0, MAX_BRIEF_NOTES);
   const notes = ids.length
     ? (conn.prepare(`SELECT title, body FROM moodboard_notes WHERE project_id=? AND id IN (${ids.map(() => "?").join(",")}) ORDER BY id`).all(projectId, ...ids) as { title: string; body: string | null }[])
     : [];
-  if (!notes.length && !p.scope?.trim()) return { ok: false, error: "Pilih catatan moodboard atau isi scope proyek dulu." };
   const lines = [`Proyek desain bangunan (WP Build): ${p.title}`, `Scope: ${p.scope?.trim() || "(belum diisi)"}`];
   if (notes.length) lines.push("Catatan moodboard:", ...notes.map((n) => `- ${n.title}${n.body ? `: ${n.body}` : ""}`));
-  return { ok: true, text: lines.join("\n"), notes: notes.length };
+  return { ok: true, text: lines.join("\n"), notes: notes.length, empty: !notes.length && !p.scope?.trim() };
 }
 
 export type BoardJob = { id: number; prompt: string; status: string; error: string | null };
@@ -113,4 +112,51 @@ export function boardJobs(conn: DB, projectId: number): BoardJob[] {
     .prepare(`SELECT id, prompt, status, error FROM media_jobs WHERE project_id=? AND board=1
       AND (status IN ('queued','running','saving') OR (status='failed' AND created_at > datetime('now','-1 day'))) ORDER BY id DESC LIMIT 10`)
     .all(projectId) as BoardJob[];
+}
+
+// ---- Percakapan moodboard: catatan, unggahan, dan gambar AI dalam satu urutan waktu
+
+export const FEED_LIMIT = 150;
+
+export type FeedEntry =
+  | { t: "note"; id: number; title: string; body: string | null; url: string | null; ai: number; author: string | null; at: string }
+  | { t: "image"; id: number; name: string; author: string | null; at: string }
+  | { t: "gen"; id: number; request: string | null; status: string; error: string | null; fileId: number | null; source: string | null; author: string | null; at: string };
+
+/**
+ * Isi moodboard sebagai percakapan, terlama dulu (yang terbaru di bawah, dekat kotak tulis).
+ * Gambar hasil AI tampil lewat permintaannya, bukan dua kali sebagai unggahan. Permintaan yang
+ * dibatalkan, atau yang selesai tetapi gambarnya sudah dihapus, tidak tampil.
+ */
+export function boardFeed(conn: DB, projectId: number, limit = FEED_LIMIT): FeedEntry[] {
+  const notes = conn
+    .prepare(`SELECT 'note' AS t, n.id, n.title, n.body, n.url, n.ai_generated AS ai, u.name AS author, n.created_at AS at
+      FROM moodboard_notes n LEFT JOIN users u ON u.id=n.created_by WHERE n.project_id=? ORDER BY n.id DESC LIMIT ?`)
+    .all(projectId, limit) as FeedEntry[];
+  const images = conn
+    .prepare(`SELECT 'image' AS t, f.id, f.name, u.name AS author, f.created_at AS at FROM files f LEFT JOIN users u ON u.id=f.uploaded_by
+      WHERE f.project_id=? AND f.board=1 AND f.status='ready' AND NOT EXISTS (SELECT 1 FROM media_jobs j WHERE j.file_id=f.id) ORDER BY f.id DESC LIMIT ?`)
+    .all(projectId, limit) as FeedEntry[];
+  const gens = conn
+    .prepare(`SELECT 'gen' AS t, j.id, j.request, j.status, j.error, f.id AS fileId, s.name AS source, u.name AS author, j.created_at AS at
+      FROM media_jobs j LEFT JOIN users u ON u.id=j.user_id LEFT JOIN files f ON f.id=j.file_id AND f.status='ready' LEFT JOIN files s ON s.id=j.source_file_id
+      WHERE j.project_id=? AND j.board=1 AND j.status <> 'cancelled' AND NOT (j.status='done' AND f.id IS NULL) ORDER BY j.id DESC LIMIT ?`)
+    .all(projectId, limit) as FeedEntry[];
+  return [...notes, ...images, ...gens].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).slice(-limit);
+}
+
+/**
+ * Teks dari kotak tulis menjadi catatan: baris pertama = judul, sisanya isi, tautan http(s) pertama
+ * diambil sebagai link (dan dibuang dari isi).
+ */
+export function noteFromText(raw: string | null): { title: string | null; body: string | null; url: string | null } {
+  const t = (raw ?? "").replace(/\r\n?/g, "\n").trim();
+  const m = /https?:\/\/[^\s<>"']+/.exec(t);
+  const rest = (m ? t.replace(m[0], "") : t).split("\n").map((l) => l.trim());
+  const first = rest.findIndex((l) => l.length > 0);
+  if (first < 0) return { title: m ? new URL(m[0]).hostname : null, body: null, url: m?.[0] ?? null };
+  const line = rest[first];
+  const title = line.length > 160 ? `${line.slice(0, 157)}…` : line;
+  const body = [line.length > 160 ? line : "", ...rest.slice(first + 1)].join("\n").trim() || null;
+  return { title, body, url: m?.[0] ?? null };
 }

@@ -89,7 +89,8 @@ test("gambar moodboard: hanya gambar, hanya yang selesai diunggah, tetap berkas 
 
 test("gambar konsep: bahan prompt hanya dari scope dan catatan proyek sendiri", () => {
   const { db, wira, p1, p2 } = seed();
-  assert.match((boardBrief(db, p1, []) as { error: string }).error, /catatan moodboard atau isi scope/, "tanpa scope dan catatan: ditolak sebelum memanggil AI");
+  const none = boardBrief(db, p1, []);
+  assert.ok(none.ok && none.empty, "tanpa scope dan catatan: ditandai kosong (aksi menolak bila arahan juga kosong)");
   db.prepare("UPDATE projects SET scope='Kafe 2 lantai, rooftop' WHERE id=?").run(p1);
   addBoardNote(db, p1, wira, { title: "Fasad kaca", body: "lengkung, malam hari", url: "https://contoh.id/x" });
   addBoardNote(db, p2, wira, { title: "Rahasia proyek lain", body: null, url: null });
@@ -102,7 +103,7 @@ test("gambar konsep: bahan prompt hanya dari scope dan catatan proyek sendiri", 
   assert.match(r.text, /- Fasad kaca: lengkung, malam hari/);
   assert.doesNotMatch(r.text, /Rahasia|contoh\.id/, "tautan dan catatan proyek lain tidak ikut");
   const only = boardBrief(db, p1, []);
-  assert.ok(only.ok && only.notes === 0 && !/Catatan moodboard/.test(only.text));
+  assert.ok(only.ok && only.notes === 0 && !only.empty && !/Catatan moodboard/.test(only.text));
   for (let i = 0; i < MAX_BRIEF_NOTES + 3; i++) addBoardNote(db, p1, wira, { title: `C${i}`, body: null, url: null });
   const many = boardBrief(db, p1, boardNotes(db, p1).map((n) => n.id));
   assert.ok(many.ok && many.notes === MAX_BRIEF_NOTES);

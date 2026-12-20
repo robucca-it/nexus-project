@@ -14,6 +14,9 @@ import { cleanPillars, normalizeHashtags, parsePillars, toLines } from "./conten
 import { insertDeckDraft } from "./decks.ts";
 import { insertConcepts } from "./moodboard.ts";
 import { addDays, dateInMonth, todayWIB } from "./util.ts";
+import { createJob } from "./media.ts";
+import { mediaProvider } from "./mediaProvider.ts";
+import { objectStore, StoreError } from "./storage.ts";
 import type { Agency } from "./config.ts";
 
 type Who = { id: number; agency: Agency | "ALL" };
@@ -143,6 +146,25 @@ async function execute(conn: DB, u: Who, a: ActionRow): Promise<Done> {
       const r = insertConcepts(conn, p.id, u.id, d.directions);
       if (!r.ok) return { ok: false, error: r.error };
       return { ok: true, message: `${r.items} arah konsep masuk moodboard sebagai catatan.`, href: `${base}/moodboard` };
+    }
+    case "media": {
+      // Dikirim lewat jalur Generate biasa: pagu media, batas aktif, simpan ke Berkas proyek.
+      const store = objectStore();
+      const provider = mediaProvider();
+      if (!store || !provider) return { ok: false, error: "Generate belum aktif. Kabari super admin." };
+      const video = i.media === "video";
+      try {
+        const r = await createJob(conn, store, provider, {
+          projectId: p.id, userId: u.id, model: video ? "kling26-t2v" : "nb3", prompt: i.prompt ?? null, ratio: i.rasio ?? null, duration: video ? 5 : null,
+        });
+        if (!r.ok) return { ok: false, error: r.error };
+        const est = `US$ ${r.estUsd.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        return { ok: true, message: `${video ? "Video" : "Gambar"} lagi dibuat (estimasi ${est}). Hasilnya muncul di Generate.`, href: `${base}/generate#g${r.id}` };
+      } catch (e) {
+        if (!(e instanceof StoreError)) throw e;
+        console.error("[asisten media]", e);
+        return { ok: false, error: "Storage lagi bermasalah. Coba lagi nanti." };
+      }
     }
     case "deck": {
       const context = projectContext(conn, p.id);
