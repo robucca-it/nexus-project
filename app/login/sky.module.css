@@ -4,7 +4,10 @@
   --y: 40%;
   grid-column: 2;
   grid-row: 1 / -1;
-  border-radius: 24px;
+  z-index: 1;
+  border-radius: var(--radius);
+  border: 1px solid var(--glass-line);
+  box-shadow: var(--glass-hi), var(--shadow);
   container-type: size;
   position: relative;
   overflow: clip;
@@ -133,11 +136,10 @@
   .art {
     --x: 50%;
     --y: 24%;
-    grid-area: 2 / 1;
-    width: min(100%, 460px);
+    grid-area: 1 / 1;
+    width: min(100%, 480px);
     margin-inline: auto;
     height: min(26svh, 340px);
-    border-radius: 18px;
   }
   .art .pause { bottom: 6px; right: 6px; }
 }
