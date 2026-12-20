@@ -40,7 +40,7 @@ export default async function GeneratePage({ params, searchParams }: { params: P
     <>
       <PageHeader back={{ href: `/projects/${p.id}`, label: p.title }} title="Generate" icon="sparkle"
         sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>}>
-        <FeatureSwitch agency={p.agency} slug="generate" projectId={p.id} />
+        {!on && <FeatureSwitch agency={p.agency} slug="generate" projectId={p.id} />}
       </PageHeader>
       <Flash searchParams={searchParams} />
 
@@ -54,6 +54,7 @@ export default async function GeneratePage({ params, searchParams }: { params: P
         </div>
       ) : (
         <section className="panel mbc room" aria-label="Generate">
+          <div className="room-top"><FeatureSwitch agency={p.agency} slug="generate" projectId={p.id} /></div>
           <div className="chat-log mbc-log">
             {jobs.length === 0 && (
               <div className="empty mbc-empty">

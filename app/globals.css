@@ -924,6 +924,18 @@ main:has(> .room) .ph { margin-bottom: 8px; }
 main:has(> .room) .crumb, main:has(> .room) .ph-sub { display: none; }
 main:has(> .room) .ph-t, main:has(> .room) .ph:not(:has(.ph-act)) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 main:has(> .room) .ph-row { justify-content: flex-end; }
+/* Tombol kepala (pilih proyek, minta ide) menempel di pojok kanan atas kartu */
+.room { position: relative; }
+.room-top { position: absolute; top: 12px; right: 12px; z-index: 2; display: flex; align-items: center; gap: 8px; }
+.room-top .psel select { background-color: var(--panel); box-shadow: var(--shadow); }
+.room > .mbc-log { padding-top: 56px; }
+@media (max-width: 860px) {
+  .room-top { position: static; flex: none; margin-bottom: 8px; }
+  .room-top > :first-child { flex: 1 1 0; min-width: 0; }
+  .room-top .psel select { min-width: 0; }
+  .room-top > a.btn { flex: none; }
+  .room > .mbc-log { padding-top: 4px; }
+}
 /* Asisten: daftar chat jadi kolom kiri di dalam kartu, percakapan di kanan */
 .as-card { display: grid; grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); padding: 0; overflow: hidden; }
 .as-list { min-height: 0; overflow-y: auto; padding: 18px 12px 18px 16px; border-right: 1px solid var(--line); }
