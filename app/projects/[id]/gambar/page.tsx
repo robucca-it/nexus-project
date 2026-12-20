@@ -14,7 +14,6 @@ import { Empty, PageHeader, StatusTag } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
 import { deleteFile } from "../../../files/actions";
 import { askReview, createDrawing, removeDrawing, shareDrawing, teamNote, unshareDrawing } from "./actions";
-import { FeatureSwitch } from "@/lib/ui/FeatureSwitch";
 
 const NOTE_LABEL = { komentar: "Komentar", setuju: "Disetujui", revisi: "Minta revisi" } as const;
 
@@ -44,7 +43,6 @@ export default async function DrawingsPage({ params, searchParams }: { params: P
     <>
       <PageHeader back={{ href: `/projects/${p.id}`, label: p.title }} title="Review gambar"
         sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>}>
-        <FeatureSwitch agency={p.agency} slug="gambar" projectId={p.id} />
       </PageHeader>
       {!known && alert}
       {!storageOn && <div className="panel"><p className="muted" style={{ margin: 0 }}>{isSuperAdmin(user)
