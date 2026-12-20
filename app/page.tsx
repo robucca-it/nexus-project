@@ -9,6 +9,7 @@ import { Empty, PageHeader } from "@/lib/ui/Page";
 import { Named } from "@/lib/ui/Avatar";
 import { avatarUrl } from "@/lib/avatars";
 import type { SearchParams } from "@/lib/ui/Flash";
+import { Icon } from "@/lib/ui/Icon";
 
 // Dashboard sengaja TANPA AI: "apa yang terlambat/menunggu" adalah query pasti,
 // lebih cepat, gratis, dan tidak bisa berhalusinasi.
@@ -45,6 +46,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
 
   const tm = team.reduce((a, m) => ({ d: a.d + m.done, o: a.o + m.ongoing, l: a.l + m.late }), { d: 0, o: 0, l: 0 });
   const total = tm.d + tm.o + tm.l;
+  const lateDue = tasks.filter((t) => t.due_date < today).length;
   const bar = (m: { d: number; o: number; l: number }) => {
     const t = m.d + m.o + m.l;
     return (
@@ -60,6 +62,30 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
     <>
       <PageHeader title="Dashboard" icon="dashboard" color="#0071e3"
         sub={new Date(`${today}T00:00:00Z`).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })} />
+
+      <section className="kpis" aria-label="Ringkasan">
+        <a className="kpi" href="#dd" style={{ "--c": "#0071e3" } as React.CSSProperties}>
+          <span className="kpi-l"><Icon name="calendar" />Deadline 7 hari</span>
+          <b className="kpi-v">{tasks.length}</b>
+          <span className="kpi-s" style={lateDue ? ({ "--c": "var(--warn)" } as React.CSSProperties) : undefined}>{lateDue ? `${lateDue} udah telat` : "Aman semua"}</span>
+        </a>
+        <div className="kpi" style={{ "--c": "#34c759" } as React.CSSProperties}>
+          <span className="kpi-l"><Icon name="check" />Tugas selesai</span>
+          <b className="kpi-v">{total ? Math.round((tm.d / total) * 100) : 0}<small>%</small></b>
+          <div className="kpi-bar" aria-hidden="true"><i style={{ width: `${total ? (tm.d / total) * 100 : 0}%` }} /></div>
+          <span className="kpi-s">{tm.d} dari {total} tugas</span>
+        </div>
+        <div className={`kpi${tm.l ? " warn" : ""}`} style={{ "--c": tm.l ? "var(--warn)" : "#8e8e93" } as React.CSSProperties}>
+          <span className="kpi-l"><Icon name="tasks" />Tugas telat</span>
+          <b className="kpi-v">{tm.l}</b>
+          <span className="kpi-s">{tm.o} lagi on progress</span>
+        </div>
+        <div className="kpi" style={{ "--c": "#5856d6" } as React.CSSProperties}>
+          <span className="kpi-l"><Icon name="post" />Konten bulan ini</span>
+          <b className="kpi-v">{items.length}</b>
+          <span className="kpi-s" style={{ "--c": "#ff9500" } as React.CSSProperties}>{count("review_klien")} nunggu review klien</span>
+        </div>
+      </section>
 
       <div className="grid2 eq">
         <div className="panel" id="dd">
