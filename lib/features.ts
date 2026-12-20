@@ -24,7 +24,8 @@ export const FEATURES: readonly Feature[] = [
   { slug: "tur", label: "Tur 360", note: "Panorama per ruang dan satu link tur untuk klien.", agencies: ["WPB"], icon: "pano", color: "#34c759" },
   { slug: "anggaran", label: "Anggaran", note: "RAB dan daftar pembelian; semua angka diisi tim.", agencies: ["WPB"], icon: "receipt", color: "#ff9500" },
   { slug: "konten", label: "Alur konten", note: "Strategi, kalender bulanan, paket konten, dan approval klien.", agencies: ["NRT"], icon: "post", color: "#ff2d55" },
-  { slug: "presentasi", label: "Presentasi", note: "Slide untuk klien: tayang dari aplikasi atau simpan sebagai PDF.", agencies: BOTH, icon: "slides", color: "#007aff" },
+  // Presentasi (/projects/[id]/presentasi) disembunyikan dari menu atas permintaan Hans 2026-12-20;
+  // halaman, data, dan draf dari Asisten tetap ada.
   { slug: "generate", label: "Generate", note: "Gambar dan video dari deskripsi atau gambar acuan; hasil masuk Berkas.", agencies: BOTH, icon: "sparkle", color: "#af52de", ai: true },
   { slug: "chat", label: "Chat tim", note: "Obrolan tim untuk proyek ini; pesan baru muncul sendiri.", agencies: BOTH, icon: "chats", color: "#34c759", noSidebar: true },
   // Menu sidebar-nya "Asisten" (global); dari proyek dibuka dengan konteks proyek itu.

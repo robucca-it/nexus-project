@@ -4,10 +4,11 @@ import { existsSync } from "node:fs";
 import { FEATURES, featureHref, featuresFor, findFeature } from "../lib/features.ts";
 
 test("fitur per divisi: WP Build dan Studio Narta, yang bersama muncul di keduanya", () => {
-  assert.deepEqual(featuresFor("WPB").map((f) => f.slug), ["gambar", "moodboard", "model", "tur", "anggaran", "presentasi", "generate", "chat", "asisten"]);
-  assert.deepEqual(featuresFor("NRT").map((f) => f.slug), ["konten", "presentasi", "generate", "chat", "asisten"]);
+  assert.deepEqual(featuresFor("WPB").map((f) => f.slug), ["gambar", "moodboard", "model", "tur", "anggaran", "generate", "chat", "asisten"]);
+  assert.deepEqual(featuresFor("NRT").map((f) => f.slug), ["konten", "generate", "chat", "asisten"]);
   assert.equal(findFeature("NRT", "gambar"), undefined, "fitur WP Build tidak bisa dibuka lewat divisi lain");
   assert.equal(findFeature("WPB", "konten"), undefined);
+  assert.equal(findFeature("WPB", "presentasi"), undefined, "presentasi tidak ada di menu");
 });
 
 test("fitur: alamat per proyek ada rutenya; alur konten dibuka di bulan berjalan", () => {
