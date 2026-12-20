@@ -51,6 +51,8 @@ const ADDED_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["ai_logs", "cache_write_tokens", "INTEGER"],
   // 1 = hasil generate ini masuk moodboard proyek (files.board) begitu tersimpan.
   ["media_jobs", "board", "INTEGER NOT NULL DEFAULT 0"],
+  // Butir konten tujuan visual AI (lib/contentMedia.ts). Hasilnya TIDAK otomatis jadi lampiran.
+  ["media_jobs", "content_id", "INTEGER REFERENCES content_items(id) ON DELETE SET NULL"],
 ];
 
 function migrate(conn: DB) {

@@ -207,7 +207,7 @@ export async function createJob(
   conn: DB,
   store: ObjectStore,
   provider: MediaProvider,
-  p: { projectId: number; userId: number; model: unknown; prompt: string | null; ratio?: string | null; duration?: number | null; audio?: boolean; sourceFileId?: number | null; board?: boolean },
+  p: { projectId: number; userId: number; model: unknown; prompt: string | null; ratio?: string | null; duration?: number | null; audio?: boolean; sourceFileId?: number | null; board?: boolean; contentId?: number | null },
 ): Promise<{ ok: true; id: number; estUsd: number } | Fail> {
   const m = mediaModel(p.model);
   if (!m || m.retired) return fail("Pilih jenis yang tersedia.");
@@ -224,6 +224,7 @@ export async function createJob(
     params.duration = p.duration;
   }
   if (m.audio && p.audio) params.audio = true;
+  if (p.contentId != null && !conn.prepare("SELECT 1 FROM content_items WHERE id=? AND project_id=?").get(p.contentId, p.projectId)) return fail("Kontennya nggak ketemu.");
 
   let sourceId: number | null = null;
   let sourceUrl: string | null = null;
@@ -260,8 +261,8 @@ export async function createJob(
       const all = conn.prepare(`SELECT COUNT(*) FROM media_jobs WHERE status IN ${ACTIVE}`).pluck().get() as number;
       if (all >= MAX_ACTIVE_TOTAL) return fail("Antrean lagi penuh. Coba lagi beberapa menit lagi.");
       const info = conn
-        .prepare("INSERT INTO media_jobs (project_id, user_id, kind, model, prompt, params, source_file_id, est_usd, board) VALUES (?,?,?,?,?,?,?,?,?)")
-        .run(p.projectId, p.userId, m.kind, m.key, prompt, JSON.stringify(params), sourceId, est, p.board && m.kind === "image" ? 1 : 0);
+        .prepare("INSERT INTO media_jobs (project_id, user_id, kind, model, prompt, params, source_file_id, est_usd, board, content_id) VALUES (?,?,?,?,?,?,?,?,?,?)")
+        .run(p.projectId, p.userId, m.kind, m.key, prompt, JSON.stringify(params), sourceId, est, p.board && m.kind === "image" ? 1 : 0, p.contentId ?? null);
       return { ok: true, id: Number(info.lastInsertRowid) };
     })
     .immediate();

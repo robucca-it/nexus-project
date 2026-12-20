@@ -869,3 +869,10 @@ a.kpi:hover { text-decoration: none; background-color: var(--glass-strong); }
 .mb-pick { border: 0; padding: 0; margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 0 18px; }
 .mb-gen textarea { min-height: 72px; }
 .mb-pick legend { font-size: 13px; color: var(--muted); padding: 0; margin-bottom: 2px; }
+details.item .body.ai-vis { padding-top: 0; }
+.ai-vis .att-list li { grid-template-columns: 64px minmax(0, 1fr) auto; }
+.ai-vis .att-n .gen-err { color: var(--warn); font-size: 13px; }
+.ai-vis-form textarea { min-height: 64px; }
+.ai-vis-form .gen-note { margin: 0; font-size: 13px; }
+.ai-vis h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+@media (max-width: 860px) { .ai-vis .att-list li button { width: auto; } }
