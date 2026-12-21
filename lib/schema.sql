@@ -579,3 +579,16 @@ CREATE TABLE IF NOT EXISTS petty_cash (
 );
 CREATE INDEX IF NOT EXISTS petty_cash_agency_date_idx ON petty_cash(agency, entry_date);
 CREATE INDEX IF NOT EXISTS petty_cash_project_idx ON petty_cash(project_id);
+
+-- WhatsApp Sora (lib/whatsapp.ts): nomor WA yang terhubung ke akun. Satu nomor satu akun.
+-- Terhubung lewat kode: pengguna membuat kode di halaman Akun lalu mengirimnya dari WA-nya ke nomor Sora,
+-- jadi nomor terbukti milik pengirim. jid NULL = kode masih menunggu. chat_id = chat umum Sora yang dipakai WA.
+CREATE TABLE IF NOT EXISTS wa_links (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  jid TEXT UNIQUE,
+  jid_alt TEXT UNIQUE,
+  code TEXT UNIQUE,
+  code_expires TEXT,
+  chat_id INTEGER REFERENCES assistant_chats(id) ON DELETE SET NULL,
+  linked_at TEXT
+);

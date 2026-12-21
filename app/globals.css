@@ -316,6 +316,7 @@ nav.side .who .av { --s: 32px; }
 .avup .hint { margin-top: 18px; max-width: 420px; }
 .avup .hint .row { justify-content: center; }
 .akun .me dl.facts { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.wa-code { font: 600 28px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.06em; margin: 12px 0 0; user-select: all; }
 .me-foot { display: flex; gap: 10px; flex-wrap: wrap; margin-top: auto; padding-top: 22px; }
 .avup input[type=file] { position: absolute; opacity: 0; width: 1px; height: 1px; }
 label.btn { position: relative; display: inline-flex; align-items: center; min-height: 34px; margin: 0; padding: 0 14px; border-radius: 99px; font: 500 14px/1.2 var(--font); background: var(--accent); color: #fff; cursor: pointer; transition: background .15s var(--ease); }

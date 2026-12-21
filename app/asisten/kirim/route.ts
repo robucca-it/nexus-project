@@ -3,7 +3,7 @@ import { currentUser } from "@/lib/auth";
 import { AiError, streamChat } from "@/lib/ai";
 import { MAX_TOOL_ROUNDS, TOOLS, TOOL_LABELS, runTool } from "@/lib/assistantTools";
 import { todayWIB } from "@/lib/util";
-import { chatContext, saveReply, startTurn, undoTurn, type Scope } from "@/lib/assistant";
+import { busyChats as busy, chatContext, saveReply, startTurn, undoTurn, type Scope } from "@/lib/assistant";
 import { db } from "@/lib/db";
 
 // Kirim satu pesan ke Asisten dan alirkan jawabannya (Server-Sent Events):
@@ -21,9 +21,6 @@ const Input = z.object({
   text: z.string().max(20_000),
 });
 const fail = (status: number, error: string) => Response.json({ error }, { status });
-
-// Satu jawaban pada satu waktu per percakapan (app berjalan sebagai satu proses).
-const busy = new Set<number>();
 
 export async function POST(req: Request) {
   const user = await currentUser();

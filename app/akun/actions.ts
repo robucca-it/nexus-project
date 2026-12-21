@@ -7,6 +7,7 @@ import { requireUser, startSession } from "@/lib/auth";
 import { verifyPassword } from "@/lib/password";
 import { setPassword } from "@/lib/users";
 import { removeAvatar, saveAvatar } from "@/lib/avatars";
+import { newLinkCode, soraNumber, unlink } from "@/lib/whatsapp";
 
 const back = (k: "ok" | "err", m: string) => `/akun?${k}=${encodeURIComponent(m)}`;
 
@@ -40,4 +41,17 @@ export async function deleteAvatar() {
   removeAvatar(db(), user.id);
   revalidatePath("/", "layout");
   redirect(back("ok", "Foto profil dihapus."));
+}
+
+export async function makeWaCode() {
+  const user = await requireUser();
+  if (!soraNumber()) redirect(back("err", "WhatsApp Sora belum aktif."));
+  newLinkCode(db(), user.id);
+  redirect(back("ok", "Kode dibuat."));
+}
+
+export async function unlinkWa() {
+  const user = await requireUser();
+  unlink(db(), user.id);
+  redirect(back("ok", "WhatsApp diputus."));
 }

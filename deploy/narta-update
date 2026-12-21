@@ -20,7 +20,14 @@ echo "Versi: $before -> $after"
 
 as_app bash -c "cd '$APP_DIR' && npm ci && npm run build"
 
+# Jembatan WhatsApp Sora (deploy/setup-whatsapp.sh), bila sudah dipasang.
+WA_UNIT=/etc/systemd/system/narta-wa.service
+if [ -f "$WA_UNIT" ]; then
+  as_app bash -c "cd '$APP_DIR/wa-bridge' && npm ci --omit=dev" || echo "Peringatan: dependensi jembatan WhatsApp gagal dipasang."
+fi
+
 systemctl restart "$SERVICE"
+if [ -f "$WA_UNIT" ]; then systemctl try-restart narta-wa || echo "Peringatan: narta-wa gagal dinyalakan ulang. Cek: journalctl -u narta-wa -n 50"; fi
 
 # Tunggu sampai app menjawab (kode HTTP apa pun di bawah 500 dianggap hidup).
 for _ in $(seq 1 20); do

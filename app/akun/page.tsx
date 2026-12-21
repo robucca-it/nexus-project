@@ -10,7 +10,8 @@ import { BACKUP_KEEP_DAYS, backupStatus } from "@/lib/backup";
 import { db } from "@/lib/db";
 import { objectStore } from "@/lib/storage";
 import { addDays, fmtBytes, todayWIB } from "@/lib/util";
-import { changeOwnPassword, deleteAvatar, uploadAvatar } from "./actions";
+import { changeOwnPassword, deleteAvatar, makeWaCode, unlinkWa, uploadAvatar } from "./actions";
+import { getLink, linkedNumber, soraNumber } from "@/lib/whatsapp";
 import { logout } from "../actions";
 
 export const metadata = { title: "Akun · Narta Dev" };
@@ -37,6 +38,36 @@ function BackupPanel() {
         <p className="muted">Belum ada backup ke luar server.</p>
       )}
       {on && s.error && <div className="alert err">Backup terakhir gagal{s.errorAt ? ` (${wib(s.errorAt)} WIB)` : ""}: {s.error} Dicoba lagi tiap jam.</div>}
+    </section>
+  );
+}
+
+/** Sora lewat WhatsApp: tautkan nomor dengan mengirim kode dari WA sendiri (lib/whatsapp.ts). */
+function WaPanel({ userId }: { userId: number }) {
+  const sora = soraNumber();
+  if (!sora) return null;
+  const l = getLink(db(), userId);
+  const code = l?.code && l.code_expires && new Date(`${l.code_expires.replace(" ", "T")}Z`) > new Date() ? `SORA-${l.code}` : null;
+  const chat = `https://wa.me/${sora}`;
+  return (
+    <section className="panel wa" id="wa" aria-label="WhatsApp Sora">
+      <h2>Sora di WhatsApp</h2>
+      {l?.jid && <p>Terhubung{linkedNumber(l) ? ` ke ${linkedNumber(l)}` : ""}. Chat Sora di <a href={chat} target="_blank" rel="noreferrer">+{sora}</a>.</p>}
+      {code ? (
+        <>
+          <p>Kirim kode ini ke Sora dari WhatsApp kamu. Berlaku 15 menit.</p>
+          <p className="wa-code">{code}</p>
+          <div className="actions">
+            <a className="btn" href={`${chat}?text=${encodeURIComponent(code)}`} target="_blank" rel="noreferrer">Kirim lewat WhatsApp</a>
+            <form action={makeWaCode}><Submit className="ghost" pendingText="Membuat…">Kode baru</Submit></form>
+          </div>
+        </>
+      ) : (
+        <div className="actions">
+          <form action={makeWaCode}><Submit className={l?.jid ? "ghost small" : undefined} pendingText="Membuat…">{l?.jid ? "Ganti nomor" : "Hubungkan WhatsApp"}</Submit></form>
+          {l?.jid && <form action={unlinkWa}><Submit className="ghost small" pendingText="Memutus…">Putuskan</Submit></form>}
+        </div>
+      )}
     </section>
   );
 }
@@ -74,6 +105,7 @@ export default async function AkunPage({ searchParams }: { searchParams: SearchP
           <div className="actions"><Submit pendingText="Mengganti…">Ganti password</Submit></div>
         </form>
       </div>
+      <WaPanel userId={u.id} />
       {isSuperAdmin(u) && <BackupPanel />}
     </>
   );
