@@ -22,14 +22,17 @@ import { removeNote, sendBoard } from "./actions";
 import { ImagePreview } from "@/lib/ui/ImagePreview";
 import { IconSelect } from "@/lib/ui/IconSelect";
 import { BoardAttach } from "@/lib/ui/BoardAttach";
+import { TypingTextarea } from "@/lib/ui/TypingTextarea";
 
 // Rasio yang didukung Nano Banana 3 (lib/media.ts); Seedream tanpa 4:5 (jatuh ke 9:16). Diabaikan bila memakai gambar acuan.
+// Contoh arahan yang "diketik" bergantian di kotak tulis saat generate aktif.
+const PROMPT_EXAMPLES = [
+  "Fasad villa tropis dua lantai, atap landai, kayu dan batu alam…",
+  "Ruang tamu minimalis gaya Jepang, cahaya pagi, lantai kayu terang…",
+  "Kafe industrial dengan bata ekspos, lampu gantung, dan banyak tanaman…",
+  "Kamar tidur hangat nuansa earthy, tekstur linen, jendela besar…",
+];
 const RATIOS = ["16:9", "4:3", "1:1", "3:4", "4:5", "9:16"];
-// created_at disimpan UTC; tampil dalam WIB.
-const wib = (at: string) => {
-  const d = new Date(`${at.replace(" ", "T")}Z`);
-  return Number.isNaN(d.getTime()) ? "" : d.toLocaleString("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-};
 
 function Img({ id, alt }: { id: number; alt: string }) {
   return <ImagePreview id={id} alt={alt} className="mbc-img" />;
@@ -45,11 +48,9 @@ function DelFile({ id, name }: { id: number; name: string }) {
 }
 
 function Entry({ e, projectId }: { e: FeedEntry; projectId: number }) {
-  const meta = (who: string | null) => <span className="who">{who ?? "Akun terhapus"} · {wib(e.at)}</span>;
   if (e.t === "note") {
     return (
       <div className={e.ai ? "msg assistant" : "msg user"}>
-        {meta(e.ai ? `AI · diminta ${e.author ?? "akun terhapus"}` : e.author)}
         <div className="body mbc-note">
           <b>{e.title}</b>
           {e.body && <span>{e.body}</span>}
@@ -65,7 +66,6 @@ function Entry({ e, projectId }: { e: FeedEntry; projectId: number }) {
   if (e.t === "image") {
     return (
       <div className="msg user">
-        {meta(e.author)}
         <div className="body mbc-media"><Img id={e.id} alt={e.name} /><DelFile id={e.id} name={e.name} /></div>
       </div>
     );
@@ -73,12 +73,10 @@ function Entry({ e, projectId }: { e: FeedEntry; projectId: number }) {
   return (
     <>
       <div className="msg user">
-        {meta(e.author)}
         {e.sourceId !== null && <div className="body mbc-media mbc-att"><Img id={e.sourceId} alt={e.source ?? "Gambar acuan"} /></div>}
         <div className="body">{e.request ?? "Buat gambar konsep dari scope dan catatan."}{e.source && e.sourceId === null ? <span className="mbc-src"> · acuan: {e.source}</span> : null}</div>
       </div>
       <div className="msg assistant">
-        <span className="who">AI</span>
         {e.status === "done" && e.fileId !== null
           ? <div className="body mbc-media"><Img id={e.fileId} alt={e.request ?? "Gambar konsep AI"} /><DelFile id={e.fileId} name={`Gambar AI ${e.id}`} /></div>
           : e.status === "failed"
@@ -113,7 +111,6 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
 
       <section className="panel mbc room" aria-label="Moodboard">
         <div className="room-top">
-          <FeatureSwitch agency={p.agency} slug="moodboard" projectId={p.id} icon />
           <AskAssistant projectId={p.id} text="Kasih ide konsep desain dari scope dan moodboard proyek ini." icon>Minta ide konsep</AskAssistant>
         </div>
         <div className="chat-log mbc-log">
@@ -132,9 +129,11 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
         <div className="mbc-box">
           <form action={sendBoard} className="mbc-form">
             <input type="hidden" name="project_id" value={p.id} />
-            <textarea name="text" rows={2} maxLength={4000} aria-label="Tulis catatan atau arahan gambar"
-              placeholder={genOn && usage ? "Tulis arahan gambar konsep…" : "Tulis catatan atau tempel link…"} />
+            <TypingTextarea name="text" rows={2} maxLength={4000} aria-label="Tulis catatan atau arahan gambar"
+              placeholder={genOn && usage ? "Tulis arahan gambar konsep…" : "Tulis catatan atau tempel link…"}
+              examples={genOn && usage ? PROMPT_EXAMPLES : []} />
             <div className="mbc-bar ic">
+              <FeatureSwitch agency={p.agency} slug="moodboard" projectId={p.id} icon />
               {genOn && usage && <IconSelect name="ratio" options={RATIOS} defaultValue="16:9" icon="ratio" label="Rasio gambar" />}
               {/* Generate aktif: gambar jadi lampiran prompt (dikirim bersama). Tanpa generate: unggah langsung ke moodboard. */}
               {storageOn && genOn && usage && <BoardAttach projectId={p.id} maxBytes={MAX_FILE_BYTES} sent={lastJob} />}
