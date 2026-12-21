@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHiggsfieldProvider, higgsfieldConfigFromEnv } from "../lib/higgsfield.ts";
 import { createGeminiProvider, createMediaRouter, geminiConfigFromEnv, MediaError, MediaRetry, type MediaProvider } from "../lib/mediaProvider.ts";
-import { createJob, syncJob, mediaModel, inputFor } from "../lib/media.ts";
+import { createJob, syncJob, mediaModel, inputFor, MAX_JOB_USD } from "../lib/media.ts";
 import { openDb, createProject } from "../lib/db.ts";
 import type { ObjectStore } from "../lib/storage.ts";
 
@@ -45,6 +45,9 @@ test("higgsfield: harga per gambar dan per detik; model lain ditolak", async () 
   assert.equal(await hf.estimate(T2V, { duration: 5 }), 1.32);
   assert.equal(await hf.estimate(T2V, { duration: 10 }), 2.64);
   await assert.rejects(hf.estimate(T2V, { duration: 60 }), MediaError);
+  // Semua durasi gambar ke video yang ditawarkan lolos estimasi dan batas per permintaan.
+  for (const d of mediaModel("hsd25-i2v")!.durations!) assert.ok((await hf.estimate("bytedance/seedance-2.5/image-to-video", { duration: d })) <= MAX_JOB_USD, `${d} detik`);
+  assert.equal(await hf.estimate("bytedance/seedance-2.5/image-to-video", { duration: 30 }), 7.92);
   await assert.rejects(hf.estimate("gemini-nano-banana-3", {}), MediaError);
   await assert.rejects(hf.submit("gemini-nano-banana-3", {}), MediaError);
   assert.equal(hf.has(T2V), true);

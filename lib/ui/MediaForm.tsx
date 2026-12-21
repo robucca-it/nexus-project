@@ -52,7 +52,7 @@ export function MediaForm({ action, projectId, models, images, maxPrompt, disabl
             options={images.map((f) => ({ value: String(f.id), label: f.name }))} />
         )}
         {m.ratios && <IconSelect name="ratio" defaultValue={m.ratios[0]} icon="ratio" label="Rasio" options={[...m.ratios]} />}
-        {m.durations && <IconSelect name="duration" defaultValue={String(m.durations[0])} icon="clock" label="Durasi"
+        {m.durations && <IconSelect name="duration" defaultValue={String(m.durations.includes(5) ? 5 : m.durations[0])} icon="clock" label="Durasi"
           options={m.durations.map((d) => ({ value: String(d), label: `${d} detik` }))} />}
         {m.audio && (
           <label className={`icsel${audio ? " on" : ""}`} title={audio ? "Dengan suara" : "Tanpa suara"}>
