@@ -32,7 +32,7 @@ a:hover { text-decoration: underline; }
 .brand:hover { text-decoration: none; }
 .logo { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 8px; background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 700; }
 nav.side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 2px; padding: 14px 10px 10px; border-right: 1px solid var(--line); background: light-dark(#fbfbfd, #161617); overflow-y: auto; }
-nav.side .side-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 0 6px; }
+nav.side .side-top { display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 0 0 6px; }
 nav.side .brand { padding: 4px 8px; min-width: 0; }
 nav.side .brand:hover { text-decoration: none; }
 nav.side .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -54,7 +54,7 @@ main > :last-child, main > :last-child > :last-child { margin-bottom: 0; }
 @media (max-width: 860px) {
   .shell { display: block; }
   nav.side { display: none; }
-  .topbar { display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 10; height: 52px; padding: 0 8px 0 16px; padding-top: env(safe-area-inset-top);
+  .topbar { display: flex; align-items: center; justify-content: flex-end; position: sticky; top: 0; z-index: 10; height: 52px; padding: 0 8px 0 16px; padding-top: env(safe-area-inset-top);
     box-sizing: content-box; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid var(--line); }
   .topbar .ib { width: 44px; min-height: 44px; }
   nav.tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
