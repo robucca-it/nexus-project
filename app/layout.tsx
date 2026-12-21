@@ -17,17 +17,17 @@ import { db } from "@/lib/db";
 import { unreadTotal } from "@/lib/teamChat";
 import { AssistantFab } from "@/lib/ui/AssistantFab";
 
-// Urutan menu dari Hans (2026-12-22). "Tugas saya" tidak disebut Hans, ditaruh paling bawah.
+// Urutan menu dari Hans (2026-12-22).
 const NAV: NavItem[] = [
   { href: "/", label: "Dashboard", icon: "dashboard", color: "#0071e3" },
   { href: "/brands", label: "Brand", icon: "brand", color: "#ff2d55" },
   { href: "/projects", label: "Proyek", icon: "projects", color: "#ff9500" },
   { href: "/leads", label: "Lead & brief", short: "Lead", icon: "leads", color: "#5856d6" },
+  { href: "/tasks", label: "Tugas saya", short: "Tugas", icon: "tasks", color: "#28a745" },
   { href: "/kalender", label: "Kalender", icon: "calendar", color: "#ff3b30" },
   { href: "/invoice", label: "Invoice", icon: "receipt", color: "#ff9500" },
   { href: "/chat", label: "Chat", icon: "chats", color: "#34c759" },
   { href: "/asisten", label: "Asisten", icon: "sparkle", color: "#5856d6" },
-  { href: "/tasks", label: "Tugas saya", short: "Tugas", icon: "tasks", color: "#28a745" },
 ];
 const ADMIN: NavItem[] = [
   { href: "/karyawan", label: "Karyawan", icon: "people", color: "#af52de" },
