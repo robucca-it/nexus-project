@@ -12,7 +12,7 @@ import { getSetting, setSetting, type DB } from "./db.ts";
 import { MediaError, MediaRetry, type ImageInput, type MediaProvider } from "./mediaProvider.ts";
 import type { ObjectStore } from "./storage.ts";
 import { todayWIB } from "./util.ts";
-import { TRIPO_IMAGE_TO_3D } from "./tripo.ts";
+import { TRIPO_IMAGE_TO_3D, TRIPO_MAX_PROMPT, TRIPO_TEXT_TO_3D } from "./tripo.ts";
 
 export const MAX_PROMPT = 2000;
 /** Job aktif (antre, diproses, disimpan) per orang dan seluruh aplikasi. */
@@ -42,6 +42,8 @@ export type MediaModel = {
   /** Bisa membuat suara (video). */
   audio: boolean;
   note: string;
+  /** Batas panjang deskripsi bila penyedia lebih ketat dari MAX_PROMPT. */
+  maxPrompt?: number;
   /** Tidak ditawarkan lagi; tetap di daftar supaya riwayat lama masih berlabel. */
   retired?: true;
 };
@@ -65,6 +67,7 @@ export const MEDIA_MODELS: readonly MediaModel[] = [
   { key: "hsd25-i2v", label: "Video dari gambar (Seedance 2.5)", kind: "video", endpoint: "bytedance/seedance-2.5/image-to-video", source: true, ratios: null, durations: [5, 10], audio: true, note: "Menggerakkan satu gambar dari Berkas proyek, 720p lewat Higgsfield." },
   // Model 3D (GLB) dari satu gambar lewat Tripo; ditawarkan di halaman Model 3D, bukan di Generate.
   { key: "tripo-i23d", label: "Model 3D dari gambar (Tripo 3.1)", kind: "model", endpoint: TRIPO_IMAGE_TO_3D, source: true, ratios: null, durations: null, audio: false, note: "Satu model GLB bertekstur dari satu gambar, lewat Tripo." },
+  { key: "tripo-t23d", label: "Model 3D dari teks (Tripo 3.1)", kind: "model", endpoint: TRIPO_TEXT_TO_3D, source: false, ratios: null, durations: null, audio: false, maxPrompt: TRIPO_MAX_PROMPT, note: "Satu model GLB bertekstur dari deskripsi, lewat Tripo." },
   // Dipensiunkan: fal.ai tidak dipakai lagi (akun dikunci, 20 Des 2026).
   { key: "nb2", label: "Gambar dari teks (Nano Banana 2)", kind: "image", endpoint: "fal-ai/nano-banana-2", source: false, ratios: RATIOS, durations: null, audio: false, note: "", retired: true },
   { key: "nb2-edit", label: "Ubah gambar (Nano Banana 2)", kind: "image", endpoint: "fal-ai/nano-banana-2/edit", source: true, ratios: null, durations: null, audio: false, note: "", retired: true },
@@ -127,6 +130,8 @@ export function inputFor(m: MediaModel, prompt: string, p: MediaParams, sourceUr
     case "tripo-i23d":
       // Tripo tidak memakai prompt; tekstur PBR supaya material tampil wajar di penampil.
       return { input: sourceUrl, model: "v3.1-20260211", texture: true, pbr: true, texture_quality: "standard" };
+    case "tripo-t23d":
+      return { prompt, model: "v3.1-20260211", texture: true, pbr: true, texture_quality: "standard" };
     default:
       throw new MediaError("Model nggak dikenal.");
   }
@@ -238,7 +243,8 @@ export async function createJob(
   if (!m || m.retired) return fail("Pilih jenis yang tersedia.");
   const prompt = (p.prompt ?? "").replace(/\r\n?/g, "\n").trim();
   if (prompt.length < 3) return fail("Tulis deskripsinya dulu.");
-  if (prompt.length > MAX_PROMPT) return fail(`Deskripsi kepanjangan (maks ${MAX_PROMPT} karakter).`);
+  const maxPrompt = m.maxPrompt ?? MAX_PROMPT;
+  if (prompt.length > maxPrompt) return fail(`Deskripsi kepanjangan (maks ${maxPrompt} karakter).`);
   const params: MediaParams = {};
   if (m.ratios) {
     if (!p.ratio || !m.ratios.includes(p.ratio)) return fail("Pilih rasio yang tersedia.");

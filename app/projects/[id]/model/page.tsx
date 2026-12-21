@@ -18,7 +18,8 @@ import { FeatureSwitch } from "@/lib/ui/FeatureSwitch";
 import { listJobs, mediaUsage, modelOn, sourceImages } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { GenLoading } from "@/lib/ui/GenLoading";
-import { IconSelect } from "@/lib/ui/IconSelect";
+import { Model3dForm } from "@/lib/ui/Model3dForm";
+import { TRIPO_MAX_PROMPT } from "@/lib/tripo";
 import { MediaPoller } from "@/lib/ui/MediaForm";
 import { pollMedia } from "../generate/actions";
 import { generate3d } from "./actions";
@@ -107,30 +108,17 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
             {current && info && !info.ok && <p className="muted m3d-note">Ringkasan nggak tersedia: {info.error}</p>}
             {lastFailed && <p className="m3d-note err-text" role="alert">Generate 3D gagal: {lastFailed.error ?? "alasan nggak diketahui."}</p>}
             {genOn && <MediaPoller projectId={p.id} active={active} poll={pollMedia} />}
-            <div className="mbc-bar">
-              {store
+            <Model3dForm action={generate3d} projectId={p.id} genOn={genOn} images={images} disabled={over} maxPrompt={TRIPO_MAX_PROMPT}
+              hidden={current && <><input type="hidden" name="id" value={current.id} /><input type="hidden" name="from" value="model" /></>}
+              upload={store
                 ? <FileUpload projectId={p.id} maxBytes={MAX_FILE_BYTES} latestId={models[0]?.id ?? 0} model label="Upload model" accept=".glb,model/gltf-binary" hint="" />
                 : <span className="muted">{isSuperAdmin(user) ? "Storage belum aktif (lihat README)." : "Storage lagi off. Kabari admin."}</span>}
-              {genOn && (
-                <form action={generate3d} className="mbc-gen3d">
-                  <input type="hidden" name="project_id" value={p.id} />
-                  <IconSelect name="source_file_id" required defaultValue="" icon="photo" label="Gambar"
-                    placeholder={images.length ? "Pilih gambar" : "Belum ada gambar di Berkas"}
-                    options={images.map((f) => ({ value: String(f.id), label: f.name }))} />
-                  <Submit className="small" disabled={over || images.length === 0} title={over ? "Pagu generate bulan ini habis" : undefined}><Icon name="sparkle" />Generate 3D</Submit>
-                </form>
-              )}
-              <span className="grow" />
-              {current && (
+              tail={current && (
                 <>
                   <a className="btn ghost small" href={`/files/${current.id}`}>Unduh</a>
-                  <form action={deleteFile}>
-                    <input type="hidden" name="id" value={current.id} /><input type="hidden" name="from" value="model" />
-                    <Submit className="small danger" aria-label={`Hapus model ${current.name}`} confirmText={`Hapus "${current.name}"? Nggak bisa dibalikin.`}><Icon name="trash" />Hapus</Submit>
-                  </form>
+                  <Submit className="small danger" formAction={deleteFile} formNoValidate aria-label={`Hapus model ${current.name}`} confirmText={`Hapus "${current.name}"? Nggak bisa dibalikin.`}><Icon name="trash" />Hapus</Submit>
                 </>
-              )}
-            </div>
+              )} />
           </div>
         </div>
       </section>

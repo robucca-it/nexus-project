@@ -1028,11 +1028,12 @@ a.btn.icx:hover .icx-t, a.btn.icx:focus-visible .icx-t { max-width: 220px; opaci
 .vc-box .m3d-note, .vc-box .m3d-names { margin: 6px 0 0; padding: 0 4px; }
 .vc-box .m3d-note.err-text { color: var(--warn); }
 .vc-box .gen-live { margin: 0; padding: 0 4px; font-size: 13px; }
-.mbc-gen3d { display: flex; align-items: center; gap: 8px; }
+.m3d-form { display: grid; gap: 8px; }
 .vc-wait { padding: 16px; }
 .vc-link { margin: 0; padding: 0 4px; }
 @media (max-width: 860px) {
   .vc .mbc-bar { display: flex; }
+  .vc .mbc-bar > button, .vc .mbc-bar .upl .btn { width: auto; }
   .vc-stage .m3d-stage, .vc-stage .pano-stage { min-height: 160px; }
 }
 /* Kolom tengah seperti aplikasi chat: isi dan kotak tulis selebar maks 900px */
