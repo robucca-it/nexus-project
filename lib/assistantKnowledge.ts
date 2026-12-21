@@ -10,7 +10,7 @@
 // Angka uang dikutip apa adanya dari data; jumlah dan total dihitung kode (lib/budget.ts, lib/invoices.ts).
 import type { DB } from "./db.ts";
 import { AGENCIES, LEAD_STATUSES, PURCHASE_STATUSES, type Agency } from "./config.ts";
-import { brandContext, listBrands, BRAND_CATEGORIES } from "./brands.ts";
+import { brandContext, listBrands, saveAiProposals, proposalTargets, BRAND_CATEGORIES } from "./brands.ts";
 import { INVOICE_STATUSES, getInvoice, listInvoices } from "./invoices.ts";
 import { PETTY_KINDS, listPetty, summarize } from "./pettyCash.ts";
 import { fmtQty, fmtRp, getRab, listPurchases } from "./budget.ts";
@@ -243,7 +243,7 @@ export function readBudget(conn: DB, u: KnowledgeUser, chat: KnowledgeChat, inpu
     buy.rows.length
       ? `Pembelian: total ${fmtRp(buy.total)} (tidak termasuk batal), sudah diterima ${fmtRp(buy.received)}${buy.incomplete ? `, ${buy.incomplete} baris angkanya belum lengkap` : ""}.\n${buy.rows
           .slice(0, 80)
-          .map((r) => `- ${r.item}${r.spec ? ` (${cut(r.spec, 60)})` : ""} | ${PURCHASE_STATUSES[r.status as keyof typeof PURCHASE_STATUSES] ?? r.status} | ${r.qty_milli === null ? "jumlah -" : `${fmtQty(r.qty_milli)} ${r.unit ?? ""}`} x ${fmtRp(r.unit_price)} = ${fmtRp(r.total)}${r.vendor ? ` | vendor ${r.vendor}` : ""}${r.needed_by ? ` | butuh ${r.needed_by}` : ""}${r.pic ? ` | PIC ${r.pic}` : ""}`)
+          .map((r) => `- id ${r.id}: ${r.item}${r.spec ? ` (${cut(r.spec, 60)})` : ""} | ${PURCHASE_STATUSES[r.status as keyof typeof PURCHASE_STATUSES] ?? r.status} | ${r.qty_milli === null ? "jumlah -" : `${fmtQty(r.qty_milli)} ${r.unit ?? ""}`} x ${fmtRp(r.unit_price)} = ${fmtRp(r.total)}${r.vendor ? ` | vendor ${r.vendor}` : ""}${r.needed_by ? ` | butuh ${r.needed_by}` : ""}${r.pic ? ` | PIC ${r.pic}` : ""}`)
           .join("\n")}`
       : "Pembelian: belum ada.",
   );
@@ -262,4 +262,29 @@ export function readFiles(conn: DB, u: KnowledgeUser, chat: KnowledgeChat, input
       .map((r) => `- ${r.name} | ${where(r)} | ${fmtBytes(r.size_bytes)} | ${r.uploaded_on}${r.uploader ? ` oleh ${r.uploader}` : ""}`)
       .join("\n")}`,
   );
+}
+
+/**
+ * Usulan kartu Brand Memory dari percakapan: masuk antrean persetujuan brand yang sudah ada
+ * (draf, tidak pernah langsung resmi). Brand = brand chat ini; di chat umum, brand yang dibaca di
+ * jawaban ini atau yang disebut namanya (satu brand per jawaban).
+ */
+export function proposeBrandCard(conn: DB, u: KnowledgeUser, chat: KnowledgeChat, input: Record<string, unknown>): Result {
+  let brandId = chat.kind !== "umum" ? chat.brandId ?? null : null;
+  if (chat.kind !== "umum" && !brandId) return fail("Chat proyek ini tidak terhubung ke brand. Hubungkan proyek ke brand dulu, atau usulkan dari chat umum.");
+  if (chat.kind === "umum") {
+    const name = str(input.brand, 120).toLowerCase();
+    const b = listBrands(conn, actor(u)).find((x) => x.name.toLowerCase() === name);
+    if (!b) return fail("Isi nama brand persis (lihat baca_brand tanpa nama).");
+    if (chat.brandRead && chat.brandRead !== b.id) return fail("Satu jawaban hanya boleh memakai satu brand.");
+    brandId = b.id;
+    chat.brandRead = b.id;
+  }
+  const category = str(input.kategori, 40);
+  if (!(category in BRAND_CATEGORIES)) return fail(`Kategori: ${Object.keys(BRAND_CATEGORIES).join(", ")}.`);
+  const entryId = typeof input.kartu_id === "number" && Number.isSafeInteger(input.kartu_id) ? input.kartu_id : null;
+  if (entryId !== null && !proposalTargets(conn, actor(u), brandId!).some((t) => t.id === entryId)) return fail("Kartu tidak ditemukan atau sedang menunggu persetujuan perubahan lain.");
+  const r = saveAiProposals(conn, actor(u), brandId!, [{ entryId, category, title: str(input.judul, 200), body: typeof input.isi === "string" ? input.isi.trim().slice(0, 8000) : "", reason: str(input.alasan, 300) }], "Chat Sora");
+  if (!r.created && !r.revised) return fail(`Usulan ditolak: ${r.skipped.join("; ") || "isian tidak lengkap"}.`);
+  return ok(`Usulan kartu masuk antrean persetujuan brand (tab Usulan di halaman Brand, id brand ${brandId}). Belum jadi pengetahuan resmi sampai admin menyetujui.`);
 }

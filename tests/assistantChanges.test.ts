@@ -132,3 +132,109 @@ test("alat usulkan_perubahan lewat runTool", () => {
   assert.match(runTool(db, A, ch, "daftar_tugas", { sampai: "2026-12-31" }, "2026-12-17").text, new RegExp(`id ${task}:`));
   assert.equal(runTool(db, A, ch, "usulkan_perubahan", { jenis: "ubah_tugas", tugas_id: 999 }, "2026-12-17").error, true);
 });
+
+// ---------------------------------------------------------------- PR 3: lead, konten, pembelian, invoice, petty cash, brand
+
+function seed3() {
+  const base = seed();
+  const { db, n1, w1 } = base;
+  const lead = Number(db.prepare("INSERT INTO leads (agency, client_name, status) VALUES ('NRT', 'Teh Senja', 'baru')").run().lastInsertRowid);
+  const loose = Number(db.prepare("INSERT INTO leads (agency, client_name, status) VALUES (NULL, 'Belum dipilah', 'baru')").run().lastInsertRowid);
+  const wlead = Number(db.prepare("INSERT INTO leads (agency, client_name, status) VALUES ('WPB', 'Pabrik', 'baru')").run().lastInsertRowid);
+  const content = Number(db.prepare("INSERT INTO content_items (project_id, publish_date, platform, idea, status) VALUES (?, '2026-12-20', 'IG', 'Reels kopi', 'ide')").run(n1.id).lastInsertRowid);
+  const buy = Number(db.prepare("INSERT INTO purchases (project_id, item, status) VALUES (?, 'Besi 10mm', 'rencana')").run(w1.id).lastInsertRowid);
+  return { ...base, lead, loose, wlead, content, buy };
+}
+
+test("lead: tambah dan ubah, divisi, lead belum dipilah", () => {
+  const { db, A, AD, WA, S, lead, loose, wlead, chat } = seed3();
+  const ch = chat(A.id);
+  const add = createChange(db, A, ch, "tambah_lead", { nama_klien: "Kopi Baru", layanan: "SMM", budget: "sekitar 5 juta" });
+  assert.ok(add.ok);
+  assert.ok(approveChange(db, AD, add.id).ok);
+  assert.deepEqual(db.prepare("SELECT agency, services, budget_text, owner_id FROM leads WHERE client_name='Kopi Baru'").get(), { agency: "NRT", services: "SMM", budget_text: "sekitar 5 juta", owner_id: A.id });
+  assert.equal(createChange(db, S, chat(S.id), "tambah_lead", { nama_klien: "X" }).ok, false, "super admin wajib isi divisi");
+  assert.equal(createChange(db, A, ch, "ubah_lead", { lead_id: wlead, status: "deal" }).ok, false, "lead WPB tidak terlihat");
+  assert.equal(createChange(db, A, ch, "ubah_lead", { lead_id: lead, status: "aneh" }).ok, false);
+  const up = createChange(db, A, ch, "ubah_lead", { lead_id: lead, status: "dihubungi", ringkasan: "Sudah telepon" });
+  assert.ok(up.ok);
+  assert.equal(approveChange(db, WA, up.id).ok, false);
+  assert.ok(approveChange(db, AD, up.id).ok);
+  assert.deepEqual(db.prepare("SELECT status, summary FROM leads WHERE id=?").get(lead), { status: "dihubungi", summary: "Sudah telepon" });
+  const pick = createChange(db, A, ch, "ubah_lead", { lead_id: loose, status: "dihubungi" });
+  assert.ok(pick.ok);
+  assert.equal(getChange(db, pick.id)!.agency, "NRT", "lead belum dipilah ikut divisi pengusul");
+  assert.ok(approveChange(db, AD, pick.id).ok);
+  assert.equal(db.prepare("SELECT agency FROM leads WHERE id=?").pluck().get(loose), "NRT");
+});
+
+test("konten: status klien tidak bisa diusulkan, konflik dicek", () => {
+  const { db, A, AD, content, chat } = seed3();
+  const ch = chat(A.id);
+  assert.match((createChange(db, A, ch, "ubah_konten", { konten_id: content, status: "disetujui" }) as { error: string }).error, /hanya dari klien/);
+  const r = createChange(db, A, ch, "ubah_konten", { konten_id: content, tanggal: "2026-12-22", caption: "Ngopi dulu", status: "draf" });
+  assert.ok(r.ok);
+  assert.ok(approveChange(db, AD, r.id).ok);
+  assert.deepEqual(db.prepare("SELECT publish_date, caption, status FROM content_items WHERE id=?").get(content), { publish_date: "2026-12-22", caption: "Ngopi dulu", status: "draf" });
+  const r2 = createChange(db, A, ch, "ubah_konten", { konten_id: content, status: "review_klien" });
+  db.prepare("UPDATE content_items SET status='revisi' WHERE id=?").run(content);
+  assert.ok(r2.ok);
+  assert.equal(approveChange(db, AD, r2.id).ok, false, "klien sudah minta revisi: usulan gagal");
+});
+
+test("pembelian: tambah dan ubah di proyek WPB, angka dari isian", () => {
+  const { db, A, WA, w1, buy, chat } = seed3();
+  const W = { id: WA.id, agency: "WPB" as const, role: "staff" as const };
+  const ch = chat(W.id);
+  assert.equal(createChange(db, A, chat(A.id), "tambah_pembelian", { kode_proyek: w1.code, barang: "x" }).ok, false, "NRT tidak bisa");
+  const add = createChange(db, W, ch, "tambah_pembelian", { kode_proyek: w1.code, barang: "Semen", jumlah: 20, satuan: "sak", harga: 65000, vendor: "TB Jaya" });
+  assert.ok(add.ok, JSON.stringify(add));
+  assert.match(getChange(db, add.id)!.detail, /Harga satuan: Rp 65.000/);
+  assert.equal(createChange(db, W, ch, "tambah_pembelian", { kode_proyek: w1.code, barang: "Pasir", harga: "65.000" }).ok, false, "harga harus bulat");
+  assert.ok(approveChange(db, WA, add.id).ok);
+  assert.deepEqual(db.prepare("SELECT qty_milli, unit_price, unit, vendor FROM purchases WHERE item='Semen'").get(), { qty_milli: 20000, unit_price: 65000, unit: "sak", vendor: "TB Jaya" });
+  const up = createChange(db, W, ch, "ubah_pembelian", { pembelian_id: buy, status: "dipesan", jumlah: 1.5 });
+  assert.ok(up.ok);
+  assert.ok(approveChange(db, WA, up.id).ok);
+  assert.deepEqual(db.prepare("SELECT status, qty_milli, item FROM purchases WHERE id=?").get(buy), { status: "dipesan", qty_milli: 1500, item: "Besi 10mm" });
+});
+
+test("invoice: draf dengan nomor otomatis, tidak terkirim; petty cash per divisi", () => {
+  const { db, A, AD, n1, chat } = seed3();
+  const ch = chat(A.id);
+  assert.equal(createChange(db, A, ch, "buat_invoice", { ditagih_ke: "Robucca", baris: [] }).ok, false);
+  assert.equal(createChange(db, A, ch, "buat_invoice", { ditagih_ke: "Robucca", baris: [{ uraian: "SMM", jumlah: 1 }] }).ok, false, "harga wajib");
+  const inv = createChange(db, A, ch, "buat_invoice", { kode_proyek: n1.code, ditagih_ke: "Robucca", perihal: "SMM Desember", tanggal: "2026-12-20", baris: [{ uraian: "SMM", jumlah: 1, satuan: "bulan", harga: 4500000 }] });
+  assert.ok(inv.ok, JSON.stringify(inv));
+  assert.equal(db.prepare("SELECT COUNT(*) FROM invoices").pluck().get(), 0, "belum dibuat sebelum disetujui");
+  const ok = approveChange(db, AD, inv.id);
+  assert.ok(ok.ok);
+  assert.match((ok as { message: string }).message, /NRT-INV-0001-2026/);
+  assert.deepEqual(db.prepare("SELECT status, share_token, project_id, created_by FROM invoices").get(), { status: "draf", share_token: null, project_id: n1.id, created_by: A.id });
+
+  assert.equal(createChange(db, A, ch, "catat_petty_cash", { jenis: "keluar", nominal: 50000, keperluan: "Parkir" }).ok, false, "kategori wajib untuk keluar");
+  assert.equal(createChange(db, A, ch, "catat_petty_cash", { jenis: "keluar", nominal: 50000, keperluan: "Parkir", kategori: "Parkir & tol", tanggal: "2999-01-01" }).ok, false, "tanggal masa depan");
+  const pc = runTool(db, A, { ...ch, brandId: null }, "usulkan_perubahan", { jenis: "catat_petty_cash", jenis_kas: "keluar", nominal: 50000, keperluan: "Parkir shooting", kategori: "Parkir & tol", tanggal: "2026-12-20" }, "2026-12-21");
+  assert.equal(pc.error, false, pc.text);
+  assert.equal(db.prepare("SELECT COUNT(*) FROM petty_cash").pluck().get(), 0, "validasi tidak menyimpan");
+  const id = (db.prepare("SELECT id FROM assistant_changes WHERE kind='catat_petty_cash'").pluck().get() as number);
+  assert.ok(approveChange(db, AD, id).ok);
+  assert.deepEqual(db.prepare("SELECT agency, kind, amount, category, created_by FROM petty_cash").get(), { agency: "NRT", kind: "keluar", amount: 50000, category: "Parkir & tol", created_by: A.id });
+});
+
+test("usulkan_memori: masuk antrean brand sebagai draf, satu brand per jawaban", async () => {
+  const { db, A, AD, chat } = seed3();
+  const { createBrand, listEntries } = await import("../lib/brands.ts");
+  const b1 = createBrand(db, AD, { name: "Robucca", agency: "NRT", clientId: null });
+  const b2 = createBrand(db, AD, { name: "Lain", agency: "NRT", clientId: null });
+  assert.ok(b1.ok && b2.ok);
+  const ch = { ...chat(A.id), brandId: null, brandRead: null as number | null };
+  assert.equal(runTool(db, A, ch, "usulkan_memori", { brand: "Robucca", kategori: "aneh", judul: "x", isi: "y" }, "2026-12-21").error, true);
+  const r = runTool(db, A, ch, "usulkan_memori", { brand: "Robucca", kategori: "tone_of_voice", judul: "Tone", isi: "Hangat dan santai" }, "2026-12-21");
+  assert.equal(r.error, false, r.text);
+  const e = listEntries(db, AD, b1.id);
+  assert.equal(e.length, 1);
+  assert.equal(e[0].status, "draf");
+  assert.equal(runTool(db, A, ch, "usulkan_memori", { brand: "Lain", kategori: "tone_of_voice", judul: "T", isi: "Formal" }, "2026-12-21").error, true, "brand kedua di jawaban yang sama ditolak");
+  assert.equal(runTool(db, A, { ...chat(A.id), kind: "proyek" as const, brandId: null }, "usulkan_memori", { kategori: "tone_of_voice", judul: "T", isi: "x" }, "2026-12-21").error, true, "chat proyek tanpa brand");
+});

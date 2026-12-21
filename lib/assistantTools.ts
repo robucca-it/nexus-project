@@ -14,10 +14,11 @@ import { PROJECT_STATUSES, TASK_STATUSES, type Agency } from "./config.ts";
 import { upcomingTasks } from "./dashboard.ts";
 import { addDays } from "./util.ts";
 import { ACTIONS, ACTION_KINDS, createAction } from "./assistantActions.ts";
-import { readBrand, readBudget, readFiles, readInvoices, readLeads, readPetty, searchKnowledge } from "./assistantKnowledge.ts";
+import { proposeBrandCard, readBrand, readBudget, readFiles, readInvoices, readLeads, readPetty, searchKnowledge } from "./assistantKnowledge.ts";
 import { INVOICE_STATUSES } from "./invoices.ts";
 import { CHANGES, CHANGE_KINDS, createChange } from "./assistantChanges.ts";
 import { LEAD_STATUSES } from "./config.ts";
+import { BRAND_CATEGORIES } from "./brands.ts";
 
 export type ToolUser = { id: number; name: string; agency: Agency | "ALL"; role?: "admin" | "staff" };
 /**
@@ -111,9 +112,39 @@ export const TOOLS: ToolDef[] = [
         mulai: { type: "string", description: "YYYY-MM-DD atau \"kosong\"." },
         pic: { type: "string", description: "Nama anggota tim, atau \"kosong\"." },
         scope: { type: "string" },
+        lead_id: { type: "integer" }, konten_id: { type: "integer" }, pembelian_id: { type: "integer" },
+        divisi: { type: "string", enum: ["NRT", "WPB"] },
+        nama_klien: { type: "string" }, kontak: { type: "string" }, telepon: { type: "string" }, kota: { type: "string" },
+        ringkasan: { type: "string" }, layanan: { type: "string" }, budget: { type: "string" }, deadline_klien: { type: "string" }, info_kurang: { type: "string" },
+        tanggal: { type: "string", description: "YYYY-MM-DD." }, ide: { type: "string" }, caption: { type: "string" },
+        barang: { type: "string" }, spesifikasi: { type: "string" }, satuan: { type: "string" }, jumlah: { type: "number" },
+        harga: { type: "integer", description: "Rupiah bulat, hanya dari pengguna." }, vendor: { type: "string" }, butuh: { type: "string", description: "YYYY-MM-DD." },
+        ditagih_ke: { type: "string" }, perihal: { type: "string" }, jatuh_tempo: { type: "string", description: "YYYY-MM-DD." },
+        baris: {
+          type: "array",
+          items: { type: "object", properties: { uraian: { type: "string" }, jumlah: { type: "number" }, satuan: { type: "string" }, harga: { type: "integer" } }, required: ["uraian", "jumlah", "harga"] },
+        },
+        jenis_kas: { type: "string", enum: ["keluar", "isi"] }, nominal: { type: "integer", description: "Rupiah bulat, hanya dari pengguna." }, keperluan: { type: "string" }, kategori: { type: "string" },
         alasan: { type: "string", description: "Kenapa perubahan ini diusulkan, singkat. Tampil untuk admin." },
       },
       required: ["jenis"],
+    },
+  },
+  {
+    name: "usulkan_memori",
+    description:
+      "Usulkan kartu Brand Memory baru atau perubahan kartu (kartu_id). Masuk antrean persetujuan di halaman Brand sebagai draf, belum jadi pengetahuan resmi. Pakai hanya untuk fakta yang disampaikan atau disetujui pengguna, bukan asumsimu. Di chat umum isi `brand`; di chat proyek/brand dipakai brand chat itu.",
+    input_schema: {
+      type: "object",
+      properties: {
+        brand: { type: "string" },
+        kategori: { type: "string", enum: Object.keys(BRAND_CATEGORIES) },
+        judul: { type: "string" },
+        isi: { type: "string" },
+        kartu_id: { type: "integer", description: "Id kartu yang diubah; kosongkan untuk kartu baru." },
+        alasan: { type: "string" },
+      },
+      required: ["kategori", "judul", "isi"],
     },
   },
   {
@@ -186,6 +217,7 @@ export const TOOL_LABELS: Record<string, string> = {
   daftar_konten: "Lagi cek konten",
   siapkan_draf: "Lagi nyiapin kartu draf",
   usulkan_perubahan: "Lagi nyiapin usulan",
+  usulkan_memori: "Lagi nyiapin usulan memori",
   cari_pengetahuan: "Lagi cari di pengetahuan",
   baca_brand: "Lagi baca Brand Memory",
   daftar_lead: "Lagi cek lead",
@@ -309,9 +341,16 @@ export function runTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, inp
       break;
     }
     case "usulkan_perubahan": {
-      const r = createChange(conn, u, chat, i.jenis, i);
+      // jenis_kas dipisah dari jenis (jenis = jenis usulan); petty cash memakai `jenis` keluar/isi.
+      const r = createChange(conn, u, chat, i.jenis, i.jenis === "catat_petty_cash" ? { ...i, jenis: i.jenis_kas } : i);
       if (!r.ok) return fail(r.error);
       text = `Kartu usulan "${r.summary}" sudah tampil di bawah jawabanmu. Data baru berubah setelah ${r.approver} menekan Setujui.`;
+      break;
+    }
+    case "usulkan_memori": {
+      const r = proposeBrandCard(conn, u, chat, i);
+      if (r.error) return r;
+      text = r.text;
       break;
     }
     case "cari_pengetahuan":

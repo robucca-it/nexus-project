@@ -31,7 +31,7 @@ const C = (kind: "umum" | "proyek" | "brand") => ({ kind, chatId: 0, messageId: 
 
 test("definisi alat: nama unik, skema objek", () => {
   assert.deepEqual(TOOLS.map((t) => t.name), [
-    "cari_proyek", "detail_proyek", "daftar_tugas", "daftar_konten", "siapkan_draf", "usulkan_perubahan",
+    "cari_proyek", "detail_proyek", "daftar_tugas", "daftar_konten", "siapkan_draf", "usulkan_perubahan", "usulkan_memori",
     "cari_pengetahuan", "baca_brand", "daftar_lead", "daftar_invoice", "petty_cash", "anggaran_proyek", "daftar_berkas", "kalender",
   ]);
   for (const t of TOOLS) assert.equal(t.input_schema.type, "object");
