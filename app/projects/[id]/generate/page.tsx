@@ -45,7 +45,7 @@ export default async function GeneratePage({ params, searchParams }: { params: P
         sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>}>
         {!on && <FeatureSwitch agency={p.agency} slug="generate" projectId={p.id} />}
       </PageHeader>
-      <Flash searchParams={searchParams} />
+      <Flash searchParams={searchParams} errorsOnly />
 
       {!on ? (
         <div className="panel">
