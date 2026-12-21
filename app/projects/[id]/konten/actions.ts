@@ -1,5 +1,6 @@
 "use server";
 
+import { getKurs, rp } from "@/lib/money";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
@@ -21,7 +22,6 @@ async function gate(fd: FormData) {
   return { user, p };
 }
 
-const usd = (n: number) => `US$ ${n.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 function back(projectId: number, month: string | null, contentId: number | null, kind: "ok" | "err", msg: string): never {
   const q = new URLSearchParams();
@@ -48,7 +48,7 @@ export async function generateContentMedia(fd: FormData) {
   const provider = mediaProvider();
   if (!store || !provider) fail("Generate belum aktif.");
   const pre = mediaUsage(conn);
-  if (pre.over) fail(`Pagu generate bulan ini (${usd(pre.budgetUsd)}) udah habis.`);
+  if (pre.over) fail(`Pagu generate bulan ini (${rp(pre.budgetUsd, getKurs(conn))}) udah habis.`);
 
   const video = fd.get("kind") === "video";
   const sourceFileId = intOrNull(fd, "source_file_id");
@@ -86,7 +86,7 @@ export async function generateContentMedia(fd: FormData) {
     fail("Storage lagi bermasalah. Coba lagi nanti.");
   }
   if (!r!.ok) return fail(r!.error);
-  back(p.id, month, it.id, "ok", `${video ? "Video" : "Gambar"} lagi dibuat (estimasi ${usd(r!.estUsd)}).`);
+  back(p.id, month, it.id, "ok", `${video ? "Video" : "Gambar"} lagi dibuat (estimasi ${rp(r!.estUsd, getKurs(conn))}).`);
 }
 
 /** Pakai hasil AI sebagai lampiran posting (lampiran bisa terlihat klien lewat link pratinjau). */

@@ -2,6 +2,7 @@ import "server-only";
 // Menjalankan kartu draf dari Asisten (lihat lib/assistantActions.ts). Logikanya sama dengan
 // tombol AI lama di tiap halaman: memanggil fungsi AI di lib/ai.ts lalu menyimpan hasilnya
 // sebagai draf berlabel AI. Status, angka, dan keputusan tetap diisi manusia.
+import { getKurs, rp } from "./money.ts";
 import type { DB } from "./db.ts";
 import {
   AiError, contentPackage, draftConcepts, draftDeck, draftPurchaseList, draftRabStructure, draftReport, planContent, planStrategy, planTasks,
@@ -160,7 +161,7 @@ async function execute(conn: DB, u: Who, a: ActionRow): Promise<Done> {
           projectId: p.id, userId: u.id, model, prompt: i.prompt ?? null, ratio: fitRatio(model, i.rasio ?? null), duration: video ? 5 : null,
         });
         if (!r.ok) return { ok: false, error: r.error };
-        const est = `US$ ${r.estUsd.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        const est = rp(r.estUsd, getKurs(conn));
         return { ok: true, message: `${video ? "Video" : "Gambar"} lagi dibuat (estimasi ${est}). Hasilnya muncul di Generate.`, href: `${base}/generate#g${r.id}` };
       } catch (e) {
         if (!(e instanceof StoreError)) throw e;

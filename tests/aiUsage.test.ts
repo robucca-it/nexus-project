@@ -37,7 +37,11 @@ test("pagu: bawaan, simpan, dan validasi", () => {
   assert.deepEqual(setBudget(db, " 12,5 ", ana), { ok: true });
   assert.equal(getBudget(db), 12.5);
   assert.equal(db.prepare("SELECT COUNT(*) FROM settings").pluck().get(), 1);
-  for (const bad of ["0", "0.5", "-5", "10001", "abc", "1e3", "12.345", "", null, undefined, 20]) {
+  // Pagu diisi dalam Rupiah lalu diubah ke USD 6 desimal (lib/money.ts rupiahToUsdInput).
+  assert.deepEqual(setBudget(db, "27.144408", ana), { ok: true });
+  assert.equal(getBudget(db), 27.144408);
+  assert.deepEqual(setBudget(db, "12.5", ana), { ok: true });
+  for (const bad of ["0", "0.5", "-5", "10001", "abc", "1e3", "12.1234567", "", null, undefined, 20]) {
     assert.equal(setBudget(db, bad, ana).ok, false, `harus ditolak: ${String(bad)}`);
   }
   assert.equal(getBudget(db), 12.5);

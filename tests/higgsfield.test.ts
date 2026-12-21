@@ -42,8 +42,8 @@ test("higgsfield: konfigurasi dari env", () => {
 test("higgsfield: harga per gambar dan per detik; model lain ditolak", async () => {
   const { hf, seen } = fake({});
   assert.equal(await hf.estimate(T2I, {}), 0.054);
-  assert.equal(await hf.estimate(T2V, { duration: 5 }), 1.5);
-  assert.equal(await hf.estimate(T2V, { duration: 10 }), 3);
+  assert.equal(await hf.estimate(T2V, { duration: 5 }), 1.32);
+  assert.equal(await hf.estimate(T2V, { duration: 10 }), 2.64);
   await assert.rejects(hf.estimate(T2V, { duration: 60 }), MediaError);
   await assert.rejects(hf.estimate("gemini-nano-banana-3", {}), MediaError);
   await assert.rejects(hf.submit("gemini-nano-banana-3", {}), MediaError);
@@ -166,7 +166,7 @@ test("higgsfield: lewat lib/media, video tersimpan sebagai berkas proyek", async
   });
   const router = createMediaRouter(createGeminiProvider(geminiConfigFromEnv({ GEMINI_API_KEY: "g" })!), hf);
   const r = await createJob(db, store, router, { projectId: p, userId: user, model: "hsd25-t2v", prompt: "kafe senja", ratio: "16:9", duration: 5 });
-  assert.ok(r.ok && r.estUsd === 1.5);
+  assert.ok(r.ok && r.estUsd === 1.32);
   const id = (r as { id: number }).id;
   await syncJob(db, store, router, id);
   assert.equal((db.prepare("SELECT status FROM media_jobs WHERE id=?").pluck().get(id)), "queued");

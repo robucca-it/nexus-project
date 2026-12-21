@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getKurs, rp } from "@/lib/money";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -77,6 +78,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
   const provider = mediaProvider();
   const genOn = storageOn && provider !== null;
   const vidOn = videoOn(provider);
+  const kurs = getKurs(conn);
   const mediaOver = genOn && mediaUsage(conn).over;
   const aiJobs = genOn ? contentJobs(conn, p.id, items.map((i) => i.id)) : new Map<number, never[]>();
   const activeAi = [...aiJobs.values()].flat().filter((j) => j.status === "queued" || j.status === "running" || j.status === "saving").length;
@@ -277,7 +279,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
                       <div className="grid3">
                         <div><label htmlFor={`vk${c.id}`}>Jenis</label>
                           <select id={`vk${c.id}`} name="kind" defaultValue={vidOn && isVideo(c.platform) ? "video" : "image"}>
-                            <option value="image">Gambar (±US$ 0,05)</option>{vidOn && <option value="video">Video 5 detik (±US$ 1,50)</option>}
+                            <option value="image">Gambar (±{rp(0.05, kurs)})</option>{vidOn && <option value="video">Video 5 detik (±{rp(1.32, kurs)})</option>}
                           </select></div>
                         <div><label htmlFor={`vr${c.id}`}>Rasio</label>
                           <select id={`vr${c.id}`} name="ratio" defaultValue={defaultRatio(c.platform)}>{RATIOS.map((r) => <option key={r}>{r}</option>)}</select></div>

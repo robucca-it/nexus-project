@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { getKurs, rp } from "@/lib/money";
 import { isSuperAdmin, requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { MAX_FILE_BYTES } from "@/lib/config";
@@ -20,7 +21,6 @@ import { deleteFile } from "../../../files/actions";
 import { pollMedia } from "../generate/actions";
 import { removeNote, sendBoard } from "./actions";
 
-const usd = (n: number) => `US$ ${n.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 // Rasio yang didukung Nano Banana 3 (lib/media.ts); Seedream tanpa 4:5 (jatuh ke 9:16). Diabaikan bila memakai gambar acuan.
 const RATIOS = ["16:9", "4:3", "1:1", "3:4", "4:5", "9:16"];
 // created_at disimpan UTC; tampil dalam WIB.
@@ -100,6 +100,7 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
   const storageOn = objectStore() !== null;
   const genOn = storageOn && mediaProvider() !== null;
   const usage = genOn ? mediaUsage(conn) : null;
+  const kurs = getKurs(conn);
   const active = feed.filter((e) => e.t === "gen" && (e.status === "queued" || e.status === "running" || e.status === "saving")).length;
 
   return (
@@ -148,7 +149,7 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
           </form>
           <div className="mbc-foot">
             {!storageOn && <span className="muted">{isSuperAdmin(user) ? "Storage belum aktif (lihat README)." : "Storage lagi off. Kabari admin."}</span>}
-            {genOn && usage && <span className="muted num mbc-cost">Gambar AI ±US$ 0,05 · bulan ini {usd(usage.spentUsd)} / {usd(usage.budgetUsd)}</span>}
+            {genOn && usage && <span className="muted num mbc-cost">Gambar AI ±{rp(0.05, kurs)} · bulan ini {rp(usage.spentUsd, kurs)} / {rp(usage.budgetUsd, kurs)}</span>}
           </div>
         </div>
       </section>

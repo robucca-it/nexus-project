@@ -4,7 +4,8 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { db } from "./db.ts";
 import { CONTENT_PLATFORMS } from "./config.ts";
-import { budgetState, fmtUsd } from "./aiUsage.ts";
+import { budgetState } from "./aiUsage.ts";
+import { getKurs, rp } from "./money.ts";
 import type { BriefFile } from "./briefFiles.ts";
 import { BRAND_CATEGORIES } from "./brands.ts";
 
@@ -49,8 +50,9 @@ function getClient(): Anthropic {
 
 /** Ditolak sebelum ada panggilan ke API, jadi tidak dicatat sebagai kegagalan di ai_logs. */
 function assertWithinBudget() {
-  const budget = budgetState(db());
-  if (budget.over) throw new AiError(`Pagu biaya AI bulan ini (${fmtUsd(budget.budgetUsd)}) sudah tercapai. Minta admin menaikkannya di halaman Pemakaian AI.`);
+  const conn = db();
+  const budget = budgetState(conn);
+  if (budget.over) throw new AiError(`Pagu biaya AI bulan ini (${rp(budget.budgetUsd, getKurs(conn))}) sudah tercapai. Minta admin menaikkannya di halaman Pemakaian AI.`);
 }
 
 type Used = { model: string; input: number; output: number; cacheRead: number; cacheWrite: number };

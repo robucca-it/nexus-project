@@ -27,7 +27,7 @@ export const ACTIONS: Record<ActionKind, Spec> = {
   media: {
     label: "Buat gambar/video",
     agencies: ["NRT", "WPB"],
-    note: "Gambar (Nano Banana 3 lewat Google Gemini atau Seedream 5.0 Pro lewat Higgsfield, ±US$ 0,05) atau video 5 detik (Seedance 2.5 lewat Higgsfield, ±US$ 1,50), dipotong pagu media; hasil masuk halaman Generate proyek. Bila video ditolak karena belum tersedia, tawarkan gambar. " +
+    note: "Gambar (Nano Banana 3 lewat Google Gemini atau Seedream 5.0 Pro lewat Higgsfield, ±Rp 1.000) atau video 5 detik (Seedance 2.5 lewat Higgsfield, ±Rp 24.000), dipotong pagu media; hasil masuk halaman Generate proyek. Bila video ditolak karena belum tersedia, tawarkan gambar. " +
       "Isi `media` (gambar atau video), `rasio` (gambar: 16:9, 9:16, 1:1, 4:3, 3:4, 4:5; video: 16:9, 9:16, 1:1, 4:3, 3:4), dan `prompt`: deskripsi visual dalam bahasa Inggris (subjek, komposisi, cahaya, material, warna, suasana), disusun dari konsep yang sudah DIPILIH pengguna di percakapan dan pengetahuan brand bila ada. " +
       "Tanpa teks, logo, atau merek di gambar kecuali diminta; jangan meniru orang nyata. Bila ada beberapa konsep yang belum diputuskan, tanyakan dulu konsep mana yang dipakai.",
   },
