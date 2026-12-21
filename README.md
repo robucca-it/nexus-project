@@ -142,6 +142,20 @@ Kartu **Asisten AI** di panel "Fitur proyek" halaman proyek membuka ruang diskus
 - Satu percakapan dibatasi 30 pesan dan satu pesan 4.000 karakter, supaya biaya per jawaban tetap kecil (seluruh riwayat dikirim ulang tiap giliran). Setelah itu mulai percakapan baru.
 - Jawaban dialirkan lewat Server-Sent Events dari `/projects/[id]/asisten/kirim`. Bila browser ditutup di tengah jawaban, jawaban tetap diselesaikan dan disimpan. Bila gagal, pertanyaan tidak disimpan dan dikembalikan ke kolom tulis.
 
+## Sora di WhatsApp
+
+Jembatan di `wa-bridge/` (paket terpisah, Baileys = WhatsApp Web, jalur tidak resmi) menyambung ke nomor khusus Sora sebagai perangkat tertaut dan meneruskan pesan teks pribadi ke `POST /api/wa` (hanya dari 127.0.0.1, wajib `WA_TOKEN`).
+
+Pasang sekali di server (nomor sudah aktif di aplikasi WhatsApp di HP):
+
+```
+bash /opt/narta/app/deploy/setup-whatsapp.sh 6281234567890
+```
+
+Skrip mengisi `WA_NUMBER`, `WA_TOKEN`, `APP_URL` di `/etc/narta.env`, memasang layanan `narta-wa`, lalu mencetak kode pairing. Di HP Sora: WhatsApp > Perangkat tertaut > Tautkan perangkat > Tautkan dengan nomor telepon. Log: `journalctl -u narta-wa -f`. Sesi tersimpan di `/var/lib/narta-wa`.
+
+Tiap orang menautkan nomornya sendiri di halaman Akun (kode `SORA-XXXXXX` dikirim dari WA-nya, berlaku 15 menit). Nomor yang belum terhubung tidak dilayani. Ketik `baru` untuk chat baru. Kartu Jalankan/Setujui tetap di web; balasan WA memberi tautannya. Baru pesan teks.
+
 ## Anggaran: RAB dan pembelian (WP Build)
 
 Kartu **Anggaran** di panel "Fitur proyek" halaman proyek WP Build membuka dua tab: RAB dan Pembelian. Proyek Studio Narta tidak punya halaman ini.

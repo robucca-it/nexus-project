@@ -17,6 +17,12 @@ export const MAX_CHAT_MESSAGES = 30;
 export type Viewer = { id: number; agency: Agency | "ALL" };
 
 /**
+ * Percakapan yang sedang dijawab: satu jawaban pada satu waktu per percakapan. Dipakai bersama oleh
+ * web (app/asisten/kirim) dan WhatsApp (app/api/wa); disimpan di globalThis supaya satu Set untuk semua rute.
+ */
+export const busyChats: Set<number> = ((globalThis as { __soraBusy?: Set<number> }).__soraBusy ??= new Set<number>());
+
+/**
  * Konteks satu percakapan. proyek: terlihat oleh divisi proyek itu. brand: terlihat oleh divisi
  * brand itu. umum: privat milik pembuatnya (termasuk terhadap super admin).
  */
