@@ -8,8 +8,12 @@
 // Tidak bergantung pada Next.js supaya bisa diuji langsung.
 import { getKurs, rp } from "./money.ts";
 import { randomBytes } from "node:crypto";
+import { open as openFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { MAX_FILE_BYTES } from "./config.ts";
 import { getSetting, setSetting, type DB } from "./db.ts";
-import { MediaError, MediaRetry, type ImageInput, type MediaProvider } from "./mediaProvider.ts";
+import { MediaError, MediaRetry, TOO_LARGE, type ImageInput, type MediaProvider } from "./mediaProvider.ts";
 import type { ObjectStore } from "./storage.ts";
 import { todayWIB } from "./util.ts";
 import { TRIPO_IMAGE_TO_3D, TRIPO_MAX_PROMPT, TRIPO_TEXT_TO_3D, TRIPO_VARIANTS, tripoBody, tripoVariant } from "./tripo.ts";
@@ -322,6 +326,31 @@ export async function createJob(
   return { ok: true, id: reserved.id, estUsd: est };
 }
 
+const SAVE_FAILED = "Hasilnya gagal diambil. Biaya mungkin tetap ditagih.";
+/**
+ * Job model 3D yang sudah jadi di Tripo tetapi gagal disimpan (kebesaran atau unduhan putus). Tripo
+ * menyimpan hasil 7 hari dan sudah menagihnya, jadi menyimpan ulang tidak membuat model baru.
+ */
+const RETRYABLE = `kind='model' AND status='failed' AND status_url LIKE 'tripo:%' AND error IN ('${TOO_LARGE}','${SAVE_FAILED}') AND created_at > datetime('now','-6 days')`;
+
+export const canRetrySave = (conn: DB, id: number): boolean => Boolean(conn.prepare(`SELECT 1 FROM media_jobs WHERE id=? AND ${RETRYABLE}`).get(id));
+
+/** Simpan ulang hasil job (lihat RETRYABLE). Biayanya dicatat lagi ke pagu karena Tripo sudah menagih. */
+export function retrySave(conn: DB, id: number, projectId: number, userId: number): { ok: true } | Fail {
+  return conn
+    .transaction((): { ok: true } | Fail => {
+      const j = conn.prepare(`SELECT est_usd FROM media_jobs WHERE id=? AND project_id=? AND ${RETRYABLE}`).get(id, projectId) as { est_usd: number } | undefined;
+      if (!j) return fail("Hasil ini nggak bisa diambil lagi.");
+      const u = mediaUsage(conn);
+      if (u.spentUsd + j.est_usd > u.budgetUsd) return fail(`Sisa pagu generate (${usd(Math.max(0, u.budgetUsd - u.spentUsd), conn)}) nggak cukup.`);
+      const mine = conn.prepare(`SELECT COUNT(*) FROM media_jobs WHERE user_id=? AND status IN ${ACTIVE}`).pluck().get(userId) as number;
+      if (mine >= MAX_ACTIVE_PER_USER) return fail(`Kamu masih punya ${mine} permintaan yang jalan. Tunggu salah satunya selesai.`);
+      conn.prepare("UPDATE media_jobs SET status='running', error=NULL, finished_at=NULL, attempts=0, retried_at=datetime('now'), polled_at=datetime('now','-1 minutes') WHERE id=?").run(id);
+      return { ok: true };
+    })
+    .immediate();
+}
+
 function finish(conn: DB, id: number, status: "failed" | "cancelled", error: string | null) {
   conn.prepare(`UPDATE media_jobs SET status=?, error=?, finished_at=datetime('now') WHERE id=? AND status IN ${ACTIVE}`).run(status, error ? error.slice(0, 500) : null, id);
 }
@@ -350,7 +379,7 @@ type JobRow = { id: number; project_id: number; user_id: number | null; kind: Me
 export async function syncJob(conn: DB, store: ObjectStore, provider: MediaProvider, id: number): Promise<void> {
   const j = conn.prepare(`SELECT id, project_id, user_id, kind, status, request_id, status_url, response_url, file_id, attempts, board FROM media_jobs WHERE id=? AND status IN ${ACTIVE}`).get(id) as JobRow | undefined;
   if (!j) return;
-  if (conn.prepare(`SELECT 1 FROM media_jobs WHERE id=? AND created_at < datetime('now','-${STALE_HOURS} hours')`).get(id)) {
+  if (conn.prepare(`SELECT 1 FROM media_jobs WHERE id=? AND COALESCE(retried_at, created_at) < datetime('now','-${STALE_HOURS} hours')`).get(id)) {
     return finish(conn, id, "failed", "Nggak selesai dalam sehari. Biaya mungkin tetap ditagih, cek dasbor penyedia.");
   }
   if (!j.request_id || !j.status_url || !j.response_url) {
@@ -379,6 +408,7 @@ export async function syncJob(conn: DB, store: ObjectStore, provider: MediaProvi
       return;
     }
   }
+  let tmp: string | null = null;
   try {
     const claim = conn
       .prepare("UPDATE media_jobs SET status='saving', polled_at=datetime('now') WHERE id=? AND (status IN ('queued','running') OR (status='saving' AND polled_at <= datetime('now','-5 minutes')))")
@@ -386,8 +416,24 @@ export async function syncJob(conn: DB, store: ObjectStore, provider: MediaProvi
     if (claim.changes !== 1) return;
 
     const url = await provider.result(j.response_url, j.kind);
-    const got = await provider.download(url, MAX_RESULT_BYTES);
-    const type = sniffMedia(got.bytes);
+    // Model 3D bisa ratusan MB: dialirkan lewat berkas sementara di disk, tidak ditampung di memori.
+    let got: { bytes: Uint8Array; size: number } | { file: string; size: number; head: Uint8Array };
+    if (j.kind === "model" && provider.downloadFile) {
+      tmp = join(tmpdir(), `narta-media-${id}-${randomBytes(6).toString("hex")}`);
+      const { size } = await provider.downloadFile(url, MAX_FILE_BYTES, tmp);
+      const fh = await openFile(tmp, "r");
+      const head = new Uint8Array(64);
+      try {
+        await fh.read(head, 0, head.length, 0);
+      } finally {
+        await fh.close();
+      }
+      got = { file: tmp, size, head: head.subarray(0, Math.min(size, head.length)) };
+    } else {
+      const d = await provider.download(url, MAX_RESULT_BYTES);
+      got = { bytes: d.bytes, size: d.bytes.byteLength };
+    }
+    const type = sniffMedia("file" in got ? got.head : got.bytes);
     if (!type || !type.mime.startsWith(`${j.kind}/`)) throw new MediaError("Berkas hasil dari penyedia bukan format yang didukung.");
     const name = `AI ${j.kind === "image" ? "gambar" : j.kind === "video" ? "video" : "model 3D"} ${id}.${type.ext}`;
 
@@ -396,16 +442,17 @@ export async function syncJob(conn: DB, store: ObjectStore, provider: MediaProvi
     let key: string;
     if (fileId) {
       key = conn.prepare("SELECT object_key FROM files WHERE id=?").pluck().get(fileId) as string;
-      conn.prepare("UPDATE files SET name=?, mime=?, size_bytes=? WHERE id=?").run(name, type.mime, got.bytes.byteLength, fileId);
+      conn.prepare("UPDATE files SET name=?, mime=?, size_bytes=? WHERE id=?").run(name, type.mime, got.size, fileId);
     } else {
       key = `projects/${j.project_id}/${randomBytes(16).toString("hex")}`;
       fileId = conn.transaction(() => {
-        const info = conn.prepare("INSERT INTO files (project_id, name, object_key, mime, size_bytes, uploaded_by, board) VALUES (?,?,?,?,?,?,?)").run(j.project_id, name, key, type.mime, got.bytes.byteLength, j.user_id, j.board && type.mime.startsWith("image/") ? 1 : 0);
+        const info = conn.prepare("INSERT INTO files (project_id, name, object_key, mime, size_bytes, uploaded_by, board) VALUES (?,?,?,?,?,?,?)").run(j.project_id, name, key, type.mime, got.size, j.user_id, j.board && type.mime.startsWith("image/") ? 1 : 0);
         conn.prepare("UPDATE media_jobs SET file_id=? WHERE id=?").run(Number(info.lastInsertRowid), id);
         return Number(info.lastInsertRowid);
       })();
     }
-    await store.put(key, got.bytes, { mime: type.mime, filename: name });
+    if ("file" in got) await store.putFile(key, got.file, got.size, { mime: type.mime, filename: name });
+    else await store.put(key, got.bytes, { mime: type.mime, filename: name });
     conn.transaction(() => {
       conn.prepare("UPDATE files SET status='ready' WHERE id=?").run(fileId);
       conn.prepare("UPDATE media_jobs SET status='done', error=NULL, finished_at=datetime('now') WHERE id=? AND status='saving'").run(id);
@@ -414,8 +461,10 @@ export async function syncJob(conn: DB, store: ObjectStore, provider: MediaProvi
     if (e instanceof MediaError) return finish(conn, id, "failed", e.message);
     // Sementara (jaringan, penyedia, storage): kembali ke 'running' supaya dicoba lagi, sampai batas percobaan.
     if (!(e instanceof MediaRetry)) console.error(`[media] job ${id}:`, e);
-    if (j.attempts + 1 >= MAX_ATTEMPTS) return finish(conn, id, "failed", "Hasilnya gagal diambil. Biaya mungkin tetap ditagih.");
+    if (j.attempts + 1 >= MAX_ATTEMPTS) return finish(conn, id, "failed", SAVE_FAILED);
     conn.prepare(`UPDATE media_jobs SET attempts=attempts+1, status=CASE WHEN status='saving' THEN 'running' ELSE status END, polled_at=datetime('now') WHERE id=? AND status IN ${ACTIVE}`).run(id);
+  } finally {
+    if (tmp) await rm(tmp, { force: true }).catch(() => {});
   }
 }
 

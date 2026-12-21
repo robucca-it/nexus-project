@@ -17,7 +17,7 @@
 //   melanggar), 429 batas laju/konkurensi, 5xx gangguan. Tidak ada endpoint pembatalan.
 // Harga per model: lihat TRIPO_VARIANTS.
 import { MediaError, MediaRetry, type MediaProvider } from "./mediaProvider.ts";
-import { downloadLimited } from "./mediaFetch.ts";
+import { downloadLimited, downloadToFile } from "./mediaFetch.ts";
 
 export type TripoConfig = { auth: string; api: string };
 
@@ -189,5 +189,6 @@ export function createTripoProvider(cfg: TripoConfig, fetchFn: typeof fetch = fe
     cancel: async () => false,
 
     download: (url, maxBytes) => downloadLimited(fetchFn, url, maxBytes, "Tripo", `${cfg.api}/`),
+    downloadFile: (url, maxBytes, dest) => downloadToFile(fetchFn, url, maxBytes, "Tripo", dest, `${cfg.api}/`),
   };
 }

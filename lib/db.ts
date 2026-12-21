@@ -55,6 +55,8 @@ const ADDED_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["media_jobs", "content_id", "INTEGER REFERENCES content_items(id) ON DELETE SET NULL"],
   // Arahan pengguna (bahasa sehari-hari) yang menjadi dasar prompt; tampil di percakapan moodboard.
   ["media_jobs", "request", "TEXT"],
+  // Waktu hasil yang gagal disimpan diambil ulang (lib/media.ts `retrySave`); batas "sehari" dihitung dari sini.
+  ["media_jobs", "retried_at", "TEXT"],
 ];
 
 function migrate(conn: DB) {

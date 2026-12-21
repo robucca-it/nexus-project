@@ -15,7 +15,7 @@
 // URL status dan batal disusun ulang dari request_id, bukan diambil dari jawaban, supaya kunci hanya
 // pernah dikirim ke {api}. Hasil diunduh dari CDN mereka tanpa kunci.
 import { MediaError, MediaRetry, type Downloaded, type MediaProvider } from "./mediaProvider.ts";
-import { downloadLimited } from "./mediaFetch.ts";
+import { downloadLimited, downloadToFile } from "./mediaFetch.ts";
 
 export type HiggsfieldConfig = { auth: string; api: string };
 
@@ -165,5 +165,6 @@ export function createHiggsfieldProvider(cfg: HiggsfieldConfig, fetchFn: typeof 
     },
 
     download: (url, maxBytes): Promise<Downloaded> => downloadLimited(fetchFn, url, maxBytes, "Higgsfield", `${cfg.api}/`),
+    downloadFile: (url, maxBytes, dest) => downloadToFile(fetchFn, url, maxBytes, "Higgsfield", dest, `${cfg.api}/`),
   };
 }

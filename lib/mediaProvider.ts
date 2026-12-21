@@ -30,6 +30,8 @@ export class MediaRetry extends Error {}
 export type Submitted = { requestId: string; statusUrl: string; responseUrl: string; cancelUrl: string };
 export type RemoteState = { state: "queued" | "running" | "done" } | { state: "failed"; error: string };
 export type Downloaded = { bytes: Uint8Array; mime: string };
+/** Pesan bila hasil melewati batas ukuran. Job dengan pesan ini boleh dicoba simpan ulang (lib/media.ts `retryJob`). */
+export const TOO_LARGE = "Berkas hasil terlalu besar untuk disimpan.";
 
 export type MediaProvider = {
   /** Model (endpoint) ini bisa dipakai karena kunci penyedianya terpasang. */
@@ -43,6 +45,11 @@ export type MediaProvider = {
   /** true = dibatalkan sebelum diproses (tidak ditagih); false = sudah berjalan atau selesai. */
   cancel(cancelUrl: string): Promise<boolean>;
   download(url: string, maxBytes: number): Promise<Downloaded>;
+  /**
+   * Unduh langsung ke berkas `dest` di disk, tanpa memuat isinya ke memori (hasil besar seperti model 3D).
+   * Hanya penyedia yang hasilnya berupa URL CDN; `dest` dihapus bila gagal.
+   */
+  downloadFile?(url: string, maxBytes: number, dest: string): Promise<{ size: number }>;
 };
 
 /** Masukan satu permintaan gambar (dibentuk lib/media.ts `inputFor`). */
@@ -228,7 +235,7 @@ export function createGeminiProvider(cfg: GeminiConfig, fetchFn: typeof fetch = 
       const id = local(url);
       const r = id === null ? undefined : runs.get(id);
       if (!r || r.state !== "done") throw new MediaError("Hasilnya udah nggak ada di server. Kirim ulang.");
-      if (r.bytes.byteLength > maxBytes) throw new MediaError("Berkas hasil terlalu besar untuk disimpan.");
+      if (r.bytes.byteLength > maxBytes) throw new MediaError(TOO_LARGE);
       // Dihapus setelah lib/media.ts selesai menyimpan: bila penyimpanan gagal, percobaan ulang masih menemukannya.
       setTimeout(() => runs.delete(id!), 10 * 60 * 1000).unref?.();
       return { bytes: r.bytes, mime: r.mime };
@@ -281,6 +288,12 @@ export function createMediaRouter(gemini: MediaProvider | null, higgsfield: Medi
       owner.delete(url);
       if (!p) throw new MediaError(gone);
       return p.download(url, maxBytes);
+    },
+    async downloadFile(url, maxBytes, dest) {
+      const p = url.startsWith(LOCAL) ? null : (owner.get(url) ?? higgsfield ?? tripo);
+      owner.delete(url);
+      if (!p?.downloadFile) throw new MediaError(gone);
+      return p.downloadFile(url, maxBytes, dest);
     },
   };
 }

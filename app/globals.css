@@ -1033,6 +1033,9 @@ a.btn.icx:hover .icx-t, a.btn.icx:focus-visible .icx-t { max-width: 220px; opaci
 .vc-info .att-list { margin-top: 8px; }
 .vc-box .m3d-note, .vc-box .m3d-names { margin: 6px 0 0; padding: 0 4px; }
 .vc-box .m3d-note.err-text { color: var(--warn); }
+.vc-box .m3d-fail { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.vc-box .m3d-fail .m3d-note { margin: 0; }
+.vc-box .m3d-fail form { margin: 0; }
 .vc-box .gen-live { margin: 0; padding: 0 4px; font-size: 13px; }
 .m3d-form { display: grid; gap: 8px; }
 .vc-wait { padding: 16px; }

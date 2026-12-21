@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openDb, createProject } from "../lib/db.ts";
@@ -98,6 +99,7 @@ function seed() {
   const objects = new Map<string, Uint8Array>();
   const state = { reads: 0, down: false };
   const store: ObjectStore = {
+    async putFile(key: string, path: string, _size: number, o: { mime: string; filename: string }) { return this.put(key, new Uint8Array(readFileSync(path)), o); },
     async presignPut(key) { return { url: `https://bucket.test/${key}`, headers: {} }; },
     async presignGet(key) { return `https://bucket.test/${key}`; },
     async head(key) { const o = objects.get(key); return o ? { size: o.length } : null; },
