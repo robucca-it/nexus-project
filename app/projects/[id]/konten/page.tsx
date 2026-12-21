@@ -277,7 +277,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
                       <div className="grid3">
                         <div><label htmlFor={`vk${c.id}`}>Jenis</label>
                           <select id={`vk${c.id}`} name="kind" defaultValue={vidOn && isVideo(c.platform) ? "video" : "image"}>
-                            <option value="image">Gambar (±US$ 0,05)</option>{vidOn && <option value="video">Video 5 detik (±US$ 1,50)</option>}
+                            <option value="image">Gambar (±US$ 0,05)</option>{vidOn && <option value="video">Video 5 detik (±US$ 1,32)</option>}
                           </select></div>
                         <div><label htmlFor={`vr${c.id}`}>Rasio</label>
                           <select id={`vr${c.id}`} name="ratio" defaultValue={defaultRatio(c.platform)}>{RATIOS.map((r) => <option key={r}>{r}</option>)}</select></div>

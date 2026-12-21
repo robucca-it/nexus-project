@@ -27,13 +27,14 @@ const DOWNLOAD_TIMEOUT_MS = 180_000;
 /**
  * Harga perkiraan (USD). Seedream 5.0 Pro: US$ 0,054 per gambar 1.5K (harga di halaman model).
  * Seedance 2.5 720p: harga per detik belum tercantum di dokumentasi (hanya 480p US$ 0,1177/detik dan
- * 1080p US$ 0,6518/detik), jadi dipakai perkiraan US$ 0,30/detik. Cocokkan dengan tagihan Higgsfield.
+ * 1080p US$ 0,6518/detik). Angka US$ 0,264/detik dari tagihan asli: video uji 5 detik 720p dengan suara
+ * ditagih US$ 1,32 (dilaporkan Hans, 21 Des 2026). Tanpa suara mungkin lebih murah; belum dicek.
  */
 export const HF_PRICES: Readonly<Record<string, { perImage: number } | { perSecond: number }>> = {
   "bytedance/seedream/v5.0/pro/text-to-image": { perImage: 0.054 },
   "bytedance/seedream/v5.0/pro/edit": { perImage: 0.054 },
-  "bytedance/seedance-2.5/text-to-video": { perSecond: 0.3 },
-  "bytedance/seedance-2.5/image-to-video": { perSecond: 0.3 },
+  "bytedance/seedance-2.5/text-to-video": { perSecond: 0.264 },
+  "bytedance/seedance-2.5/image-to-video": { perSecond: 0.264 },
 };
 
 /**
