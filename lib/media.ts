@@ -45,15 +45,22 @@ export type MediaModel = {
 };
 
 const RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4", "4:5"] as const;
+/** Rasio yang diterima Seedream 5.0 Pro dan Seedance 2.5 (keduanya tanpa 4:5). */
+const HF_RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4"] as const;
 
 /**
- * Model yang ditawarkan. Gambar lewat Google Gemini API langsung (lib/mediaProvider.ts). Model fal.ai
- * yang dipensiunkan tetap di daftar supaya riwayat lama masih berlabel. Video menunggu adaptor
- * Higgsfield (keputusan Hans 2026-12-20). Menambah model = menambah baris di sini dan cabang di `inputFor`.
+ * Model yang ditawarkan, dua jalur (keputusan Hans 2026-12-21): Nano Banana 3 lewat Google Gemini API,
+ * Seedream 5.0 Pro dan Seedance 2.5 lewat Higgsfield API (lib/mediaProvider.ts memilih jalurnya). Model
+ * hanya muncul bila kunci penyedianya terpasang (`availableModels`). Model fal.ai yang dipensiunkan tetap
+ * di daftar supaya riwayat lama masih berlabel. Menambah model = menambah baris di sini dan cabang di `inputFor`.
  */
 export const MEDIA_MODELS: readonly MediaModel[] = [
   { key: "nb3", label: "Gambar dari teks (Nano Banana 3)", kind: "image", endpoint: "gemini-nano-banana-3", source: false, ratios: RATIOS, durations: null, audio: false, note: "Satu gambar 1K dari deskripsi, lewat Google Gemini. Kira-kira US$ 0,05 per gambar." },
   { key: "nb3-edit", label: "Ubah gambar (Nano Banana 3)", kind: "image", endpoint: "gemini-nano-banana-3", source: true, ratios: null, durations: null, audio: false, note: "Mengubah satu gambar dari Berkas proyek mengikuti instruksi; rasio ikut gambar asal." },
+  { key: "sdr5", label: "Gambar dari teks (Seedream 5.0 Pro)", kind: "image", endpoint: "bytedance/seedream/v5.0/pro/text-to-image", source: false, ratios: HF_RATIOS, durations: null, audio: false, note: "Satu gambar 1.5K lewat Higgsfield. Kira-kira US$ 0,05 per gambar." },
+  { key: "sdr5-edit", label: "Ubah gambar (Seedream 5.0 Pro)", kind: "image", endpoint: "bytedance/seedream/v5.0/pro/edit", source: true, ratios: null, durations: null, audio: false, note: "Mengubah satu gambar dari Berkas proyek lewat Higgsfield; rasio ikut gambar asal." },
+  { key: "hsd25-t2v", label: "Video dari teks (Seedance 2.5)", kind: "video", endpoint: "bytedance/seedance-2.5/text-to-video", source: false, ratios: HF_RATIOS, durations: [5, 10], audio: true, note: "Video 720p lewat Higgsfield. Perkiraan US$ 0,30 per detik." },
+  { key: "hsd25-i2v", label: "Video dari gambar (Seedance 2.5)", kind: "video", endpoint: "bytedance/seedance-2.5/image-to-video", source: true, ratios: null, durations: [5, 10], audio: true, note: "Menggerakkan satu gambar dari Berkas proyek, 720p lewat Higgsfield. Perkiraan US$ 0,30 per detik." },
   // Dipensiunkan: fal.ai tidak dipakai lagi (akun dikunci, 20 Des 2026).
   { key: "nb2", label: "Gambar dari teks (Nano Banana 2)", kind: "image", endpoint: "fal-ai/nano-banana-2", source: false, ratios: RATIOS, durations: null, audio: false, note: "", retired: true },
   { key: "nb2-edit", label: "Ubah gambar (Nano Banana 2)", kind: "image", endpoint: "fal-ai/nano-banana-2/edit", source: true, ratios: null, durations: null, audio: false, note: "", retired: true },
@@ -66,18 +73,49 @@ export const MEDIA_MODELS: readonly MediaModel[] = [
 export const mediaModel = (key: unknown): MediaModel | undefined => MEDIA_MODELS.find((m) => m.key === key);
 /** Model yang bisa dipilih untuk permintaan baru. */
 export const OFFERED_MODELS: readonly MediaModel[] = MEDIA_MODELS.filter((m) => !m.retired);
-/** Ada model video yang bisa dipakai (sekarang belum: menunggu Higgsfield). */
-export const VIDEO_ON = OFFERED_MODELS.some((m) => m.kind === "video");
+/** Model yang bisa dipilih dengan kunci penyedia yang terpasang. */
+export const availableModels = (provider: Pick<MediaProvider, "has"> | null): MediaModel[] => (provider ? OFFERED_MODELS.filter((m) => provider.has(m.endpoint)) : []);
+/** Video bisa dibuat (kunci Higgsfield terpasang). */
+export const videoOn = (provider: Pick<MediaProvider, "has"> | null): boolean => availableModels(provider).some((m) => m.kind === "video");
+
+/**
+ * Model bawaan untuk fitur yang memilih sendiri (Moodboard, Alur konten, Asisten): gambar pakai
+ * Nano Banana 3 bila Gemini terpasang, kalau tidak Seedream 5.0 Pro; video pakai Seedance 2.5.
+ * undefined = tidak ada model yang aktif untuk jenis itu.
+ */
+export function defaultModel(provider: Pick<MediaProvider, "has"> | null, kind: MediaKind, withSource: boolean): string | undefined {
+  const order = kind === "video" ? (withSource ? ["hsd25-i2v"] : ["hsd25-t2v"]) : withSource ? ["nb3-edit", "sdr5-edit"] : ["nb3", "sdr5"];
+  const ok = new Set(availableModels(provider).map((m) => m.key));
+  return order.find((k) => ok.has(k));
+}
 
 export type MediaParams = { ratio?: string; duration?: number; audio?: boolean };
 
-/** Masukan untuk penyedia. `sourceUrl` = URL unduh sementara gambar acuan di storage proyek. */
-export function inputFor(m: MediaModel, prompt: string, p: MediaParams, sourceUrl: string | null): ImageInput {
+/** Rasio yang dikirim: yang diminta bila model menerimanya, kalau tidak vertikal 9:16 (format Reels/TikTok); null bila model mengikuti gambar acuan. */
+export function fitRatio(key: string | undefined, asked: string | null | undefined): string | null {
+  const ratios = mediaModel(key)?.ratios ?? null;
+  if (!ratios) return null;
+  return asked && ratios.includes(asked) ? asked : "9:16";
+}
+
+/**
+ * Masukan untuk penyedia. `sourceUrl` = URL unduh sementara gambar acuan di storage proyek. Untuk
+ * Higgsfield, ini persis badan JSON yang dikirim (nama parameter dari halaman API model).
+ */
+export function inputFor(m: MediaModel, prompt: string, p: MediaParams, sourceUrl: string | null): ImageInput | Record<string, unknown> {
   switch (m.key) {
     case "nb3":
       return { prompt, aspectRatio: p.ratio, imageSize: "1K" };
     case "nb3-edit":
       return { prompt, imageSize: "1K", sourceUrl };
+    case "sdr5":
+      return { prompt, resolution: "1.5k", aspect_ratio: p.ratio };
+    case "sdr5-edit":
+      return { prompt, image_urls: [sourceUrl], resolution: "1.5k", aspect_ratio: "auto" };
+    case "hsd25-t2v":
+      return { prompt, duration: p.duration, resolution: "720p", aspect_ratio: p.ratio, output_format: "mp4", generate_audio: Boolean(p.audio) };
+    case "hsd25-i2v":
+      return { prompt, image_url: sourceUrl, duration: p.duration, resolution: "720p", output_format: "mp4", generate_audio: Boolean(p.audio) };
     default:
       throw new MediaError("Model nggak dikenal.");
   }

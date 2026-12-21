@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { AiError, writeMediaPrompt } from "@/lib/ai";
 import { brandContext } from "@/lib/brands";
 import { attachResult, contentBrief, contentItem } from "@/lib/contentMedia";
-import { createJob, mediaModel, mediaUsage, VIDEO_ON } from "@/lib/media";
+import { createJob, defaultModel, fitRatio, mediaUsage } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { objectStore, StoreError } from "@/lib/storage";
 import { intOrNull, str } from "@/lib/util";
@@ -32,7 +32,7 @@ function back(projectId: number, month: string | null, contentId: number | null,
 }
 
 /**
- * Visual AI untuk satu posting: gambar (Nano Banana 3, atau /edit dari lampiran gambar posting itu)
+ * Visual AI untuk satu posting: gambar (Nano Banana 3 atau Seedream, atau ubah dari lampiran gambar posting itu)
  * atau video 5 detik (Kling 2.6 Pro, dari teks atau dari lampiran gambar). Claude menyusun prompt dari
  * strategi + isi posting (+ Brand Memory resmi bila proyek punya brand).
  */
@@ -51,16 +51,13 @@ export async function generateContentMedia(fd: FormData) {
   if (pre.over) fail(`Pagu generate bulan ini (${usd(pre.budgetUsd)}) udah habis.`);
 
   const video = fd.get("kind") === "video";
-  if (video && !VIDEO_ON) fail("Video belum tersedia.");
   const sourceFileId = intOrNull(fd, "source_file_id");
   if (sourceFileId && !conn.prepare("SELECT 1 FROM files WHERE id=? AND project_id=? AND content_id=? AND status='ready' AND mime IN ('image/jpeg','image/png','image/webp')").get(sourceFileId, p.id, it.id)) {
     fail("Gambar acuan harus lampiran gambar posting ini (JPG, PNG, atau WebP).");
   }
-  const model = video ? (sourceFileId ? "kling26-i2v" : "kling26-t2v") : sourceFileId ? "nb3-edit" : "nb3";
-  // Rasio yang tidak didukung model video (mis. 4:5) jatuh ke vertikal, format Reels/TikTok.
-  const ratios = mediaModel(model)?.ratios ?? null;
-  const asked = str(fd, "ratio", 10);
-  const ratio = ratios ? (asked && ratios.includes(asked) ? asked : "9:16") : null;
+  const model = defaultModel(provider, video ? "video" : "image", sourceFileId !== null);
+  if (!model) fail(video ? "Video belum tersedia." : "Gambar belum tersedia.");
+  const ratio = fitRatio(model, str(fd, "ratio", 10));
 
   const brand = p.brand_id ? brandContext(conn, user, p.brand_id) : null;
   let prompt: string;

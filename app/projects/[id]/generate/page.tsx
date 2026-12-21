@@ -3,7 +3,7 @@ import { after } from "next/server";
 import { isSuperAdmin, requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
-import { activeJobs, listJobs, MAX_PROMPT, mediaModel, OFFERED_MODELS, mediaUsage, sourceImages, syncJobs, type MediaJob } from "@/lib/media";
+import { activeJobs, availableModels, listJobs, MAX_PROMPT, mediaModel, mediaUsage, sourceImages, syncJobs, type MediaJob } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { objectStore } from "@/lib/storage";
 import { fmtDate } from "@/lib/util";
@@ -48,7 +48,7 @@ export default async function GeneratePage({ params, searchParams }: { params: P
         <div className="panel">
           <Empty title="Generate belum aktif">
             {isSuperAdmin(user)
-              ? <>{store === null ? "Storage (S3_*) belum aktif. " : ""}{provider === null ? "GEMINI_API_KEY belum dipasang." : ""}</>
+              ? <>{store === null ? "Storage (S3_*) belum aktif. " : ""}{provider === null ? "GEMINI_API_KEY atau HF_CREDENTIALS belum dipasang." : ""}</>
               : "Kabari super admin untuk mengaktifkannya."}
           </Empty>
         </div>
@@ -69,9 +69,9 @@ export default async function GeneratePage({ params, searchParams }: { params: P
           </div>
           <div className="mbc-box">
             {usage.over && <div className="alert err">Pagu bulan ini udah habis.</div>}
-            <MediaForm action={generate} projectId={p.id} models={OFFERED_MODELS.map(({ key, label, kind, source, ratios, durations, audio, note }) => ({ key, label, kind, source, ratios, durations, audio, note }))} images={sourceImages(conn, p.id)} maxPrompt={MAX_PROMPT} disabled={usage.over} />
+            <MediaForm action={generate} projectId={p.id} models={availableModels(provider).map(({ key, label, kind, source, ratios, durations, audio, note }) => ({ key, label, kind, source, ratios, durations, audio, note }))} images={sourceImages(conn, p.id)} maxPrompt={MAX_PROMPT} disabled={usage.over} />
             <div className="mbc-foot">
-              <span className="muted mbc-cost">Dikirim ke Google Gemini, jangan masukin data rahasia klien.</span>
+              <span className="muted mbc-cost">Dikirim ke Google atau Higgsfield sesuai model, jangan masukin data rahasia klien.</span>
               <span className={usage.over ? "num overdue mbc-cost" : "muted num mbc-cost"}>Bulan ini {usd(usage.spentUsd)} / {usd(usage.budgetUsd)}</span>
             </div>
           </div>

@@ -1,7 +1,9 @@
-// Penyedia generate gambar: Google Gemini API langsung (Nano Banana 3). fal.ai tidak dipakai lagi
-// (akun dikunci, permintaan Hans 2026-12-20). Lapisan ini sengaja tipis (harga, kirim, status, hasil,
-// batal, unduh) supaya penyedia bisa diganti tanpa menyentuh lib/media.ts. Tidak bergantung pada
-// Next.js supaya bisa diuji langsung.
+// Penyedia generate gambar dan video, dua jalur (keputusan Hans 2026-12-21):
+//   - Google Gemini API langsung: Nano Banana 3 (gambar).
+//   - Higgsfield API: Seedream 5.0 Pro (gambar) dan Seedance 2.5 (video). Lihat lib/higgsfield.ts.
+// fal.ai tidak dipakai lagi (akun dikunci, 2026-12-20). Lapisan ini sengaja tipis (harga, kirim, status,
+// hasil, batal, unduh) supaya penyedia bisa diganti tanpa menyentuh lib/media.ts. `mediaProvider()`
+// memilih jalur per model. Tidak bergantung pada Next.js supaya bisa diuji langsung.
 //
 // Gemini menjawab generateContent secara langsung (tanpa antrean), jadi "kirim" menjalankan panggilan
 // di latar belakang proses ini dan menyimpan hasilnya di memori sampai lib/media.ts mengambilnya.
@@ -16,6 +18,7 @@
 // Model gemini-nano-banana-3: hanya tier berbayar, US$ 0,0336 per gambar 1K + token masukan dan thinking.
 
 import { randomUUID } from "node:crypto";
+import { createHiggsfieldProvider, higgsfieldConfigFromEnv, HF_PREFIX } from "./higgsfield.ts";
 
 /** Kegagalan yang tidak akan membaik bila diulang (ditolak penyedia, hasil tidak sah). Pesannya boleh ditampilkan. */
 export class MediaError extends Error {}
@@ -27,6 +30,8 @@ export type RemoteState = { state: "queued" | "running" | "done" } | { state: "f
 export type Downloaded = { bytes: Uint8Array; mime: string };
 
 export type MediaProvider = {
+  /** Model (endpoint) ini bisa dipakai karena kunci penyedianya terpasang. */
+  has(endpoint: string): boolean;
   /** Perkiraan biaya (USD) untuk masukan yang persis akan dikirim. Tidak ditagih. */
   estimate(endpoint: string, input: Record<string, unknown>): Promise<number>;
   submit(endpoint: string, input: Record<string, unknown>): Promise<Submitted>;
@@ -177,6 +182,8 @@ export function createGeminiProvider(cfg: GeminiConfig, fetchFn: typeof fetch = 
   const local = (url: string): string | null => (url.startsWith(LOCAL) ? url.slice(LOCAL.length) : null);
 
   return {
+    has: (endpoint) => endpoint in PRICES,
+
     async estimate(endpoint) {
       const usd = PRICES[endpoint];
       if (!(usd > 0)) throw new MediaError("Harganya nggak bisa dipastikan, jadi nggak dikirim.");
@@ -232,13 +239,49 @@ export function createGeminiProvider(cfg: GeminiConfig, fetchFn: typeof fetch = 
   };
 }
 
+/** Gabungkan dua jalur: tiap model ke penyedianya, tiap job ke penyedia yang menerimanya (dari awalan URL-nya). */
+export function createMediaRouter(gemini: MediaProvider | null, higgsfield: MediaProvider | null): MediaProvider {
+  const forEndpoint = (endpoint: string): MediaProvider => {
+    if (higgsfield?.has(endpoint)) return higgsfield;
+    if (gemini?.has(endpoint)) return gemini;
+    throw new MediaError("Model ini belum aktif: kunci penyedianya belum dipasang.");
+  };
+  const forJob = (url: string): MediaProvider | null => (url.startsWith(HF_PREFIX) ? higgsfield : gemini);
+  const gone = "Kunci penyedia untuk permintaan ini sudah dilepas.";
+  return {
+    has: (endpoint) => Boolean(higgsfield?.has(endpoint) || gemini?.has(endpoint)),
+    estimate: async (endpoint, input) => forEndpoint(endpoint).estimate(endpoint, input),
+    submit: async (endpoint, input) => forEndpoint(endpoint).submit(endpoint, input),
+    async status(url) {
+      const p = forJob(url);
+      return p ? p.status(url) : { state: "failed", error: gone };
+    },
+    async result(url, kind) {
+      const p = forJob(url);
+      if (!p) throw new MediaError(gone);
+      return p.result(url, kind);
+    },
+    async cancel(url) {
+      const p = forJob(url);
+      return p ? p.cancel(url) : false;
+    },
+    async download(url, maxBytes) {
+      // Hasil Higgsfield berupa URL https di CDN mereka; hasil Gemini ada di memori ("gemini:").
+      const p = url.startsWith(LOCAL) ? gemini : higgsfield;
+      if (!p) throw new MediaError(gone);
+      return p.download(url, maxBytes);
+    },
+  };
+}
+
 let cached: MediaProvider | null | undefined;
 
-/** Penyedia dari env; null bila GEMINI_API_KEY belum diisi (halaman Generate menampilkan "belum aktif"). */
+/** Penyedia dari env; null bila GEMINI_API_KEY dan HF_CREDENTIALS sama-sama belum diisi (halaman Generate menampilkan "belum aktif"). */
 export function mediaProvider(): MediaProvider | null {
   if (cached === undefined) {
-    const cfg = geminiConfigFromEnv();
-    cached = cfg ? createGeminiProvider(cfg) : null;
+    const g = geminiConfigFromEnv();
+    const h = higgsfieldConfigFromEnv();
+    cached = g || h ? createMediaRouter(g ? createGeminiProvider(g) : null, h ? createHiggsfieldProvider(h) : null) : null;
   }
   return cached;
 }

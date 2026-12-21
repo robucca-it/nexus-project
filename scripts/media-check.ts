@@ -1,38 +1,60 @@
-// Uji kunci Google Gemini (GEMINI_API_KEY) dengan konfigurasi yang sama seperti aplikasi: membaca data
-// model Nano Banana 3 (GET models/<model>). Tidak membuat gambar, tidak ditagih, tidak menyentuh
-// database, dan tidak mencetak kunci. Billing tidak bisa diperiksa dengan cara ini: gambar pertama
-// yang ditolak karena billing akan menampilkan pesan Google di halaman Generate.
+// Uji kunci penyedia generate dengan konfigurasi yang sama seperti aplikasi. Tidak membuat gambar atau
+// video, tidak ditagih, tidak menyentuh database, dan tidak mencetak kunci. Hanya penyedia yang kuncinya
+// diisi yang diuji.
+//   - Google Gemini (GEMINI_API_KEY): membaca data model Nano Banana 3 (GET models/<model>).
+//   - Higgsfield (HF_CREDENTIALS): menanyakan status request acak yang pasti tidak ada. Kunci sah dijawab
+//     404, kunci salah 401. Saldo tidak bisa diperiksa dengan cara ini: permintaan pertama yang ditolak
+//     karena saldo akan menampilkan pesannya di halaman Generate.
 //
 //   Lokal : node --env-file=.env.local --experimental-strip-types scripts/media-check.ts
 //   Server: dijalankan oleh deploy/setup-media.sh, atau manual dari /opt/narta/app:
 //           runuser -u narta -- node --env-file=/etc/narta.env --experimental-strip-types scripts/media-check.ts
+import { randomUUID } from "node:crypto";
 import { OFFERED_MODELS } from "../lib/media.ts";
 import { geminiConfigFromEnv } from "../lib/mediaProvider.ts";
+import { higgsfieldConfigFromEnv } from "../lib/higgsfield.ts";
 
-const cfg = geminiConfigFromEnv();
-if (!cfg) {
-  console.error("GEMINI_API_KEY belum diisi atau berisi karakter yang tidak sah.");
+const gemini = geminiConfigFromEnv();
+const hf = higgsfieldConfigFromEnv();
+if (process.env.GEMINI_API_KEY?.trim() && !gemini) console.log("GAGAL  GEMINI_API_KEY berisi karakter yang tidak sah.");
+if (process.env.HF_CREDENTIALS?.trim() && !hf) console.log("GAGAL  HF_CREDENTIALS harus berformat KEY_ID:KEY_SECRET.");
+if (!gemini && !hf) {
+  console.error("Belum ada kunci yang sah: isi GEMINI_API_KEY dan/atau HF_CREDENTIALS.");
   process.exit(1);
 }
 let failed = 0;
-for (const model of new Set(OFFERED_MODELS.map((m) => m.endpoint))) {
-  try {
-    const r = await fetch(`${cfg.api}/v1beta/models/${model}`, { headers: { "x-goog-api-key": cfg.key }, redirect: "error", signal: AbortSignal.timeout(20_000) });
-    const b = (await r.json().catch(() => null)) as { name?: unknown; error?: { message?: unknown } } | null;
-    if (r.ok && typeof b?.name === "string") {
-      console.log(`OK     ${model}: model tersedia untuk kunci ini`);
-    } else {
-      failed++;
+const say = (ok: boolean, what: string, msg: string) => {
+  if (!ok) failed++;
+  console.log(`${ok ? "OK   " : "GAGAL"}  ${what}: ${msg}`);
+};
+
+if (gemini) {
+  for (const model of new Set(OFFERED_MODELS.filter((m) => m.endpoint.startsWith("gemini-")).map((m) => m.endpoint))) {
+    try {
+      const r = await fetch(`${gemini.api}/v1beta/models/${model}`, { headers: { "x-goog-api-key": gemini.key }, redirect: "error", signal: AbortSignal.timeout(20_000) });
+      const b = (await r.json().catch(() => null)) as { name?: unknown; error?: { message?: unknown } } | null;
       const msg = typeof b?.error?.message === "string" ? b.error.message.replace(/\s+/g, " ").slice(0, 200) : "";
-      console.log(`GAGAL  ${model}: HTTP ${r.status}${msg ? ` ${msg}` : ""}`);
+      say(r.ok && typeof b?.name === "string", `Gemini ${model}`, r.ok ? "model tersedia untuk kunci ini" : `HTTP ${r.status}${msg ? ` ${msg}` : ""}`);
+    } catch (e) {
+      say(false, `Gemini ${model}`, e instanceof Error ? e.message : String(e));
     }
-  } catch (e) {
-    failed++;
-    console.log(`GAGAL  ${model}: ${e instanceof Error ? e.message : String(e)}`);
   }
 }
+
+if (hf) {
+  try {
+    const r = await fetch(`${hf.api}/requests/${randomUUID()}/status`, { headers: { Authorization: hf.auth }, redirect: "error", signal: AbortSignal.timeout(20_000) });
+    await r.body?.cancel().catch(() => {});
+    if (r.status === 404) say(true, "Higgsfield", "kunci diterima");
+    else if (r.status === 401 || r.status === 403) say(false, "Higgsfield", `kunci ditolak (HTTP ${r.status})`);
+    else say(false, "Higgsfield", `jawaban tak terduga HTTP ${r.status}`);
+  } catch (e) {
+    say(false, "Higgsfield", e instanceof Error ? e.message : String(e));
+  }
+}
+
 if (failed) {
-  console.error("\nKunci belum bisa dipakai. Periksa kunci di Google AI Studio.");
+  console.error("\nKunci belum bisa dipakai. Periksa kunci di Google AI Studio atau konsol API Higgsfield.");
   process.exit(1);
 }
-console.log("\nKunci siap. Pastikan billing aktif di Google AI Studio: Nano Banana 3 tidak punya kuota gratis.");
+console.log("\nKunci siap. Gemini butuh billing aktif; Higgsfield butuh saldo API (prabayar).");
