@@ -11,7 +11,7 @@ import { ProjectSelect, type ProjectOption } from "./ProjectSelect";
  * pilihan "umum" membuatnya lewat halaman /fitur. Fitur bersama (mis. Generate) untuk admin
  * menampilkan proyek dua divisi, dikelompokkan per divisi.
  */
-export async function FeatureSwitch({ agency, slug, projectId }: { agency: string; slug: string; projectId: number }) {
+export async function FeatureSwitch({ agency, slug, projectId, icon }: { agency: string; slug: string; projectId: number; icon?: boolean }) {
   if (!isKey(AGENCIES, agency)) return null;
   const user = await currentUser();
   const divisions = user ? AGENCY_CODES.filter((a) => a === agency || (canAccess(user, a) && findFeature(a, slug))) : [agency];
@@ -27,5 +27,5 @@ export async function FeatureSwitch({ agency, slug, projectId }: { agency: strin
     if (!list.some((p) => p.general)) opts.unshift({ value: `${a}:umum`, href: `${base}?p=umum`, group, label: `Umum ${AGENCIES[a]} (ruang umum)` });
     return opts;
   });
-  return <ProjectSelect current={`${agency}:${projectId}`} options={options} />;
+  return <ProjectSelect current={`${agency}:${projectId}`} options={options} icon={icon} />;
 }

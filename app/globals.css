@@ -918,20 +918,30 @@ main:has(> .mbc) > .alert { flex: none; }
   .mbc-bar > button:only-of-type { grid-column: 1 / -1; }
 }
 /* Ruang chat (Moodboard, Generate, Asisten): tanpa teks kepala halaman, kartu memenuhi layar.
-   Judul tetap ada untuk pembaca layar; tombol kepala (pilih proyek, dll.) tetap tampil di kanan. */
+   Judul tetap ada untuk pembaca layar. */
 main:has(> .room) { padding-top: var(--gap); }
 main:has(> .room) .ph { margin-bottom: 8px; }
 main:has(> .room) .crumb, main:has(> .room) .ph-sub { display: none; }
 main:has(> .room) .ph-t, main:has(> .room) .ph:not(:has(.ph-act)) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 main:has(> .room) .ph-row { justify-content: flex-end; }
-/* Tombol kepala (pilih proyek, minta ide) menempel di pojok kanan atas kartu */
+/* Pemilih proyek di pojok kiri atas kartu, tombol lain (minta ide) di kanan atas.
+   Baris membentang selebar kartu tetapi hanya tombolnya yang menangkap klik. */
 .room { position: relative; }
-.room-top { position: absolute; top: 12px; right: 12px; z-index: 2; display: flex; align-items: center; gap: 8px; }
+.room-top { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }
+.room-top > * { pointer-events: auto; }
 .room-top .psel select { background-color: var(--panel); box-shadow: var(--shadow); }
+/* Pemilih proyek sebagai satu tombol ikon: select asli transparan menutupi ikon */
+.psel.psel-ic { position: relative; display: grid; place-items: center; width: 36px; height: 36px; flex: none; margin: 0; border-radius: 50%; background: var(--panel); box-shadow: var(--shadow); color: var(--ink); cursor: pointer; }
+.psel.psel-ic:hover { background: var(--fill-h); }
+.psel.psel-ic:focus-within { box-shadow: 0 0 0 3px rgba(0,113,227,.35); }
+.psel.psel-ic svg { width: 18px; height: 18px; pointer-events: none; }
+.psel.psel-ic select, .room-top .psel.psel-ic select { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; max-width: none; min-height: 0; padding: 0; opacity: 0; cursor: pointer; box-shadow: none; }
 .room > .mbc-log { padding-top: 56px; }
 @media (max-width: 860px) {
   .room-top { position: static; flex: none; margin-bottom: 8px; }
-  .room-top > :first-child { flex: 1 1 0; min-width: 0; }
+  .room-top > :first-child:not(.psel-ic) { flex: 1 1 0; min-width: 0; }
+  .room-top { justify-content: space-between; }
+  .psel.psel-ic { width: 44px; height: 44px; }
   .room-top .psel select { min-width: 0; }
   .room-top > a.btn { flex: none; }
   .room > .mbc-log { padding-top: 4px; }
