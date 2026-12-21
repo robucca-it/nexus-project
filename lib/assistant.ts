@@ -209,7 +209,7 @@ export const MAX_TRANSCRIPT_CHARS = 30_000;
 export function chatTranscript(conn: DB, u: Viewer, chatId: number): { text: string; messages: number } | null {
   const msgs = chatMessages(conn, u, chatId);
   if (!msgs.length) return null;
-  let text = msgs.map((m) => `${m.role === "assistant" ? "Asisten" : `${m.author ?? "Anggota tim"} (tim)`}: ${m.body}`).join("\n\n");
+  let text = msgs.map((m) => `${m.role === "assistant" ? "Sora" : `${m.author ?? "Anggota tim"} (tim)`}: ${m.body}`).join("\n\n");
   if (text.length > MAX_TRANSCRIPT_CHARS) text = `(bagian awal percakapan dipotong)\n\n${text.slice(-MAX_TRANSCRIPT_CHARS)}`;
   return { text, messages: msgs.length };
 }

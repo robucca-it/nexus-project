@@ -16,7 +16,7 @@ import { cancelActionAction, deleteChatAction, proposeMemoryAction, runActionAct
 import { chatActions } from "@/lib/assistantActions";
 import type { Card } from "@/lib/ui/ActionCards";
 
-export const metadata = { title: "Asisten · Narta Dev" };
+export const metadata = { title: "Sora · Narta Dev" };
 
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
 
@@ -52,10 +52,10 @@ export default async function AssistantPage({ searchParams }: { searchParams: Se
 
   return (
     <>
-      <PageHeader title="Asisten" icon="sparkle" color="#5856d6" />
+      <PageHeader title="Sora" icon="sparkle" color="#5856d6" />
       <Flash searchParams={searchParams} />
       {!aiStatus().keySet && <div className="alert err">AI belum aktif di server ini.</div>}
-      <section className="panel mbc as-card room" aria-label="Asisten">
+      <section className="panel mbc as-card room" aria-label="Sora">
         <aside className="chat-list as-list" aria-label="Daftar chat">
           <div className="as-head">
             <h2>Percakapan</h2>

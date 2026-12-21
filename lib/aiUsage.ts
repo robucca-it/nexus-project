@@ -123,7 +123,7 @@ export const AI_FEATURE_LABELS: Record<string, string> = {
   content_package: "Paket konten per post",
   revision_summary: "Ringkasan revisi klien",
   monthly_report: "Draf laporan bulanan",
-  assistant_chat: "Asisten AI (percakapan)",
+  assistant_chat: "Sora (percakapan)",
   rab_structure: "Draf kerangka RAB",
   purchase_list: "Draf daftar pembelian",
   concept_directions: "Arah konsep moodboard",

@@ -28,7 +28,7 @@ const NAV: NavItem[] = [
   { href: "/invoice", label: "Invoice", icon: "receipt", color: "#ff9500" },
   { href: "/petty-cash", label: "Petty cash", icon: "wallet", color: "#00c7be" },
   { href: "/chat", label: "Chat", icon: "chats", color: "#34c759" },
-  { href: "/asisten", label: "Asisten", icon: "sparkle", color: "#5856d6" },
+  { href: "/asisten", label: "Sora", icon: "sparkle", color: "#5856d6" },
 ];
 const ADMIN: NavItem[] = [
   { href: "/karyawan", label: "Karyawan", icon: "people", color: "#af52de" },

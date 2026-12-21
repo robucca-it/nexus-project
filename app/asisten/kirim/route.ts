@@ -35,7 +35,7 @@ export async function POST(req: Request) {
   const { chatId, projectId, brandId, text } = input.data;
   const scope: Scope = projectId ? { kind: "proyek", projectId } : brandId ? { kind: "brand", brandId } : { kind: "umum" };
   const conn = db();
-  if (chatId !== null && busy.has(chatId)) return fail(409, "Asisten masih jawab. Tunggu sampai selesai.");
+  if (chatId !== null && busy.has(chatId)) return fail(409, "Sora masih jawab. Tunggu sampai selesai.");
   const turn = startTurn(conn, { user, scope, chatId, text });
   if (!turn.ok) return fail(turn.error.includes("nggak ketemu") ? 404 : 400, turn.error);
   // Konteks dibangun ulang tiap giliran, jadi akses yang dicabut atau proyek yang dihapus langsung berlaku.
@@ -61,7 +61,7 @@ export async function POST(req: Request) {
       void (async () => {
         try {
           const today = todayWIB();
-          const chat = { kind: ctx.kind, chatId: turn.chatId, messageId: turn.messageId, projectId: turn.scope.kind === "proyek" ? turn.scope.projectId : null };
+          const chat = { kind: ctx.kind, chatId: turn.chatId, messageId: turn.messageId, projectId: turn.scope.kind === "proyek" ? turn.scope.projectId : null, brandId: ctx.brand?.brandId ?? null, brandRead: null };
           const tools = {
             defs: TOOLS,
             maxRounds: MAX_TOOL_ROUNDS,
@@ -74,7 +74,7 @@ export async function POST(req: Request) {
         } catch (e) {
           undoTurn(conn, turn);
           if (!(e instanceof AiError)) console.error("[asisten]", e);
-          send({ t: "err", v: e instanceof AiError ? e.message : "Asisten gagal jawab. Coba tanya lagi." });
+          send({ t: "err", v: e instanceof AiError ? e.message : "Sora gagal jawab. Coba tanya lagi." });
         } finally {
           busy.delete(turn.chatId);
           try {

@@ -53,7 +53,7 @@ export async function proposeMemoryAction(fd: FormData) {
   }
   const proposals = result!.proposals.map((x) => ({ entryId: x.entry_id, category: x.category, title: x.title, body: x.body, reason: x.reason }));
   if (!proposals.length) back("ok", `Nggak ada usulan. ${result!.note}`.trim());
-  const saved = saveAiProposals(conn, user, brand!.brandId, proposals, `Percakapan Asisten: ${chat.label}`);
+  const saved = saveAiProposals(conn, user, brand!.brandId, proposals, `Percakapan Sora: ${chat.label}`);
   const made = saved.created + saved.revised;
   const msg = `${made} usulan masuk antrean persetujuan brand${saved.skipped.length ? `; ${saved.skipped.length} dilewati: ${saved.skipped.join("; ")}` : ""}.`;
   if (!made) back("err", msg);

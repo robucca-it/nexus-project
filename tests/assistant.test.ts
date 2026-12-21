@@ -223,7 +223,7 @@ test("chatTranscript: penulis tim dibedakan dari asisten, terbatas pada proyekny
   const tr = chatTranscript(db, A, t.chatId);
   assert.ok(tr);
   assert.equal(tr.messages, 2);
-  assert.equal(tr.text, "Ana (tim): Kita pilih konsep B\n\nAsisten: Baik, konsep B.");
+  assert.equal(tr.text, "Ana (tim): Kita pilih konsep B\n\nSora: Baik, konsep B.");
   assert.equal(chatTranscript(db, { id: 999, agency: "WPB" }, t.chatId), null, "divisi lain tidak bisa membaca");
   for (let i = 0; i < 9; i++) saveReply(db, t.chatId, `${"x".repeat(3990)}${i}`);
   const long = chatTranscript(db, A, t.chatId);
