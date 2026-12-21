@@ -900,6 +900,12 @@ main:has(> .mbc) > .alert { flex: none; }
 .mbc-bar .upl .btn.ic { width: 36px; height: 36px; min-height: 36px; padding: 0; justify-content: center; border-radius: 50%; background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
 .mbc-bar .upl .btn.ic:hover { background: var(--fill-h); }
 .mbc-bar .upl .btn.ic svg { width: 18px; height: 18px; }
+/* Aksi ikon di kotak bawah (Unduh, Hapus, link klien): bulat seperti tombol ikon lain. */
+.mbc-bar .ic-act { display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; min-height: 36px; margin: 0; padding: 0; border-radius: 50%; background: var(--panel); color: var(--ink); border: 1px solid var(--line); box-shadow: none; }
+.mbc-bar .ic-act:hover { background: var(--fill-h); }
+.mbc-bar .ic-act.danger { color: var(--warn); }
+.mbc-bar .ic-act svg { width: 18px; height: 18px; }
+.mbc-bar form:has(> .ic-act) { display: contents; }
 .mbc-bar .upl-list { flex-basis: 100%; order: 10; margin: 4px 0 0; grid-column: 1 / -1; }
 .mbc-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
 .mbc-foot .upl { margin: 0; flex: 1 1 auto; }
@@ -968,6 +974,7 @@ a.btn.icx:hover .icx-t, a.btn.icx:focus-visible .icx-t { max-width: 220px; opaci
   .mbc-bar.ic { display: flex; flex-wrap: wrap; }
   .batt-chip { max-width: none; }
   .mbc-bar.ic .upl .btn.ic { width: 44px; height: 44px; }
+  .mbc-bar.ic .ic-act { width: 44px; height: 44px; }
   .mbc-bar.ic .grow { display: block; }
   .mbc-bar.ic > button { width: auto; }
   .room-top .psel select { min-width: 0; }
@@ -1014,7 +1021,6 @@ a.btn.icx:hover .icx-t, a.btn.icx:focus-visible .icx-t { max-width: 220px; opaci
 /* Kanvas dilepas dari alur supaya ukurannya mengikuti kotak, bukan sebaliknya (ResizeObserver tidak berputar) */
 .vc-stage .m3d-stage canvas, .vc-stage .pano-stage canvas { position: absolute; inset: 0; }
 .vc-stage .m3d-bar, .vc-stage .pano-rooms, .vc-stage .pano-note { flex: none; }
-.vc .mbc-box { max-width: none; }
 .vc-box { display: grid; gap: 8px; padding: 10px; }
 .vc-box .mbc-bar { margin-top: 0; }
 .vc-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
