@@ -59,7 +59,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <a className="skip" href="#main">Langsung ke konten</a>
             <nav className="side" aria-label="Navigasi utama">
               <div className="side-top">
-                <Link href="/" className="brand" title="Narta Dev"><span className="logo" aria-hidden="true">N</span><span className="lbl">Narta Dev</span></Link>
+                <Link href="/" className="brand" title="Narta Dev" aria-label="Narta Dev"><span className="logo" aria-hidden="true">N</span></Link>
                 <SidebarToggle />
               </div>
               <div className="sec"><span className="lbl">Workspace</span></div>
@@ -86,7 +86,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </div>
             </nav>
             <header className="topbar">
-              <Link href="/" className="brand"><span className="logo" aria-hidden="true">N</span>Narta Dev</Link>
+              <Link href="/" className="brand" aria-label="Narta Dev"><span className="logo" aria-hidden="true">N</span></Link>
               <ThemeToggle />
             </header>
             <main id="main">{children}</main>
