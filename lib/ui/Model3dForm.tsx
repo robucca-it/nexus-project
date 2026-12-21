@@ -20,8 +20,8 @@ const EXAMPLES = [
  * dan tidak ikut terkirim; lampiran dari komputer menggantikan pilihan gambar proyek. Tombol Unggah, Unduh, dan Hapus model ikut di
  * baris yang sama; `tail` berisi tombol dengan formAction sendiri, jadi tidak ada form bersarang.
  */
-export function Model3dForm({ action, projectId, genOn, images, disabled, maxPrompt, maxBytes, sent, hidden, projectSwitch, upload, tail }: {
-  action: (fd: FormData) => void | Promise<void>; projectId: number; genOn: boolean; images: { id: number; name: string }[];
+export function Model3dForm({ action, projectId, genOn, images, variants, disabled, maxPrompt, maxBytes, sent, hidden, projectSwitch, upload, tail }: {
+  action: (fd: FormData) => void | Promise<void>; projectId: number; genOn: boolean; images: { id: number; name: string }[]; variants: readonly { value: string; label: string }[];
   disabled: boolean; maxPrompt: number; maxBytes: number; sent: number; hidden?: ReactNode; projectSwitch?: ReactNode; upload: ReactNode; tail: ReactNode;
 }) {
   const [picked, setPicked] = useState("");
@@ -40,6 +40,7 @@ export function Model3dForm({ action, projectId, genOn, images, disabled, maxPro
         {upload}
         {genOn && (
           <>
+            {variants.length > 0 && <IconSelect name="variant" defaultValue={variants[0].value} icon="cube" label="Model" options={[...variants]} />}
             <BoardAttach projectId={projectId} maxBytes={maxBytes} sent={sent} icon="plus" label="Tambah gambar dari komputer"
               onState={(id, busy) => { setAtt({ id, busy }); if (id || busy) setPicked(""); }} />
             {!att.id && !att.busy && images.length > 0 && (

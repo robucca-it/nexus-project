@@ -12,7 +12,7 @@ import { getSetting, setSetting, type DB } from "./db.ts";
 import { MediaError, MediaRetry, type ImageInput, type MediaProvider } from "./mediaProvider.ts";
 import type { ObjectStore } from "./storage.ts";
 import { todayWIB } from "./util.ts";
-import { TRIPO_IMAGE_TO_3D, TRIPO_MAX_PROMPT, TRIPO_TEXT_TO_3D } from "./tripo.ts";
+import { TRIPO_IMAGE_TO_3D, TRIPO_MAX_PROMPT, TRIPO_TEXT_TO_3D, TRIPO_VARIANTS, tripoBody, tripoVariant } from "./tripo.ts";
 
 export const MAX_PROMPT = 2000;
 /** Job aktif (antre, diproses, disimpan) per orang dan seluruh aplikasi. */
@@ -44,9 +44,13 @@ export type MediaModel = {
   note: string;
   /** Batas panjang deskripsi bila penyedia lebih ketat dari MAX_PROMPT. */
   maxPrompt?: number;
+  /** Pilihan versi model di penyedia (Tripo); yang pertama = bawaan. */
+  variants?: readonly { value: string; label: string }[];
   /** Tidak ditawarkan lagi; tetap di daftar supaya riwayat lama masih berlabel. */
   retired?: true;
 };
+
+const TRIPO_OPTIONS = TRIPO_VARIANTS.map((v) => ({ value: v.key, label: v.label }));
 
 const RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4", "4:5"] as const;
 /** Rasio yang diterima Seedream 5.0 Pro dan Seedance 2.5 (keduanya tanpa 4:5). */
@@ -66,8 +70,8 @@ export const MEDIA_MODELS: readonly MediaModel[] = [
   { key: "hsd25-t2v", label: "Video dari teks (Seedance 2.5)", kind: "video", endpoint: "bytedance/seedance-2.5/text-to-video", source: false, ratios: HF_RATIOS, durations: [5, 10], audio: true, note: "Video 720p lewat Higgsfield." },
   { key: "hsd25-i2v", label: "Video dari gambar (Seedance 2.5)", kind: "video", endpoint: "bytedance/seedance-2.5/image-to-video", source: true, ratios: null, durations: [5, 10], audio: true, note: "Menggerakkan satu gambar dari Berkas proyek, 720p lewat Higgsfield." },
   // Model 3D (GLB) dari satu gambar lewat Tripo; ditawarkan di halaman Model 3D, bukan di Generate.
-  { key: "tripo-i23d", label: "Model 3D dari gambar (Tripo 3.1)", kind: "model", endpoint: TRIPO_IMAGE_TO_3D, source: true, ratios: null, durations: null, audio: false, note: "Satu model GLB bertekstur dari satu gambar, lewat Tripo." },
-  { key: "tripo-t23d", label: "Model 3D dari teks (Tripo 3.1)", kind: "model", endpoint: TRIPO_TEXT_TO_3D, source: false, ratios: null, durations: null, audio: false, maxPrompt: TRIPO_MAX_PROMPT, note: "Satu model GLB bertekstur dari deskripsi, lewat Tripo." },
+  { key: "tripo-i23d", label: "Model 3D dari gambar (Tripo)", kind: "model", endpoint: TRIPO_IMAGE_TO_3D, source: true, ratios: null, durations: null, audio: false, variants: TRIPO_OPTIONS, note: "Satu model GLB bertekstur dari satu gambar, lewat Tripo." },
+  { key: "tripo-t23d", label: "Model 3D dari teks (Tripo)", kind: "model", endpoint: TRIPO_TEXT_TO_3D, source: false, ratios: null, durations: null, audio: false, maxPrompt: TRIPO_MAX_PROMPT, variants: TRIPO_OPTIONS, note: "Satu model GLB bertekstur dari deskripsi, lewat Tripo." },
   // Dipensiunkan: fal.ai tidak dipakai lagi (akun dikunci, 20 Des 2026).
   { key: "nb2", label: "Gambar dari teks (Nano Banana 2)", kind: "image", endpoint: "fal-ai/nano-banana-2", source: false, ratios: RATIOS, durations: null, audio: false, note: "", retired: true },
   { key: "nb2-edit", label: "Ubah gambar (Nano Banana 2)", kind: "image", endpoint: "fal-ai/nano-banana-2/edit", source: true, ratios: null, durations: null, audio: false, note: "", retired: true },
@@ -100,7 +104,7 @@ export function defaultModel(provider: Pick<MediaProvider, "has"> | null, kind: 
   return order.find((k) => ok.has(k));
 }
 
-export type MediaParams = { ratio?: string; duration?: number; audio?: boolean };
+export type MediaParams = { ratio?: string; duration?: number; audio?: boolean; variant?: string };
 
 /** Rasio yang dikirim: yang diminta bila model menerimanya, kalau tidak vertikal 9:16 (format Reels/TikTok); null bila model mengikuti gambar acuan. */
 export function fitRatio(key: string | undefined, asked: string | null | undefined): string | null {
@@ -128,10 +132,12 @@ export function inputFor(m: MediaModel, prompt: string, p: MediaParams, sourceUr
     case "hsd25-i2v":
       return { prompt, image_url: sourceUrl, duration: p.duration, resolution: "720p", output_format: "mp4", generate_audio: Boolean(p.audio) };
     case "tripo-i23d":
-      // Tripo tidak memakai prompt; tekstur PBR supaya material tampil wajar di penampil.
-      return { input: sourceUrl, model: "v3.1-20260211", texture: true, pbr: true, texture_quality: "standard" };
-    case "tripo-t23d":
-      return { prompt, model: "v3.1-20260211", texture: true, pbr: true, texture_quality: "standard" };
+    case "tripo-t23d": {
+      // Gambar ke 3D tidak memakai prompt; tekstur PBR supaya material tampil wajar di penampil.
+      const v = tripoVariant(p.variant ?? TRIPO_VARIANTS[0].key);
+      if (!v) throw new MediaError("Pilih model 3D yang tersedia.");
+      return m.key === "tripo-i23d" ? { input: sourceUrl, ...tripoBody(v) } : { prompt, ...tripoBody(v) };
+    }
     default:
       throw new MediaError("Model nggak dikenal.");
   }
@@ -237,7 +243,7 @@ export async function createJob(
   conn: DB,
   store: ObjectStore,
   provider: MediaProvider,
-  p: { projectId: number; userId: number; model: unknown; prompt: string | null; ratio?: string | null; duration?: number | null; audio?: boolean; sourceFileId?: number | null; board?: boolean; contentId?: number | null; request?: string | null },
+  p: { projectId: number; userId: number; model: unknown; prompt: string | null; ratio?: string | null; duration?: number | null; audio?: boolean; variant?: string | null; sourceFileId?: number | null; board?: boolean; contentId?: number | null; request?: string | null },
 ): Promise<{ ok: true; id: number; estUsd: number } | Fail> {
   const m = mediaModel(p.model);
   if (!m || m.retired) return fail("Pilih jenis yang tersedia.");
@@ -255,6 +261,11 @@ export async function createJob(
     params.duration = p.duration;
   }
   if (m.audio && p.audio) params.audio = true;
+  if (m.variants) {
+    const v = p.variant || m.variants[0].value;
+    if (!m.variants.some((x) => x.value === v)) return fail("Pilih model yang tersedia.");
+    params.variant = v;
+  }
   if (p.contentId != null && !conn.prepare("SELECT 1 FROM content_items WHERE id=? AND project_id=?").get(p.contentId, p.projectId)) return fail("Kontennya nggak ketemu.");
 
   let sourceId: number | null = null;

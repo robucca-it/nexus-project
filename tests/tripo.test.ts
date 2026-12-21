@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
-import { createTripoProvider, tripoConfigFromEnv, TRIPO_IMAGE_TO_3D } from "../lib/tripo.ts";
+import { createTripoProvider, tripoConfigFromEnv, TRIPO_IMAGE_TO_3D, TRIPO_TEXT_TO_3D, TRIPO_VARIANTS } from "../lib/tripo.ts";
 import { createMediaRouter, MediaError, MediaRetry, type MediaProvider } from "../lib/mediaProvider.ts";
 import { createJob, syncJob, mediaModel, inputFor, sniffMedia, listJobs, mediaUsage, imageOn, modelOn, availableModels } from "../lib/media.ts";
 import { openDb, createProject } from "../lib/db.ts";
@@ -57,7 +57,11 @@ test("tripo: konfigurasi dari env", () => {
 
 test("tripo: harga tetap per model, tanpa panggil API; model lain ditolak", async () => {
   const { tp, seen } = fake({});
-  assert.equal(await tp.estimate(TRIPO_IMAGE_TO_3D, {}), 0.3);
+  const h31 = inputFor(mediaModel("tripo-i23d")!, "x", {}, "https://b/x.png") as Record<string, unknown>;
+  assert.equal(await tp.estimate(TRIPO_IMAGE_TO_3D, h31), 0.3, "bawaan H3.1");
+  await assert.rejects(tp.estimate(TRIPO_IMAGE_TO_3D, {}), MediaError, "badan tanpa model tidak ditebak harganya");
+  await assert.rejects(tp.estimate(TRIPO_IMAGE_TO_3D, { ...h31, model: "v3.0-20250812" }), MediaError, "legacy tidak ditawarkan");
+  await assert.rejects(tp.estimate(TRIPO_IMAGE_TO_3D, { ...h31, texture_quality: "extreme" }), MediaError, "tekstur lain tidak dihargai");
   assert.equal(tp.has(TRIPO_IMAGE_TO_3D), true);
   assert.equal(tp.has("gemini-nano-banana-3"), false);
   await assert.rejects(tp.estimate("bytedance/seedance-2.5/text-to-video", {}), MediaError);
@@ -291,4 +295,43 @@ test("tripo: model 3D dari teks, batas 1024 karakter, harga US$ 0,20", async () 
   });
   assert.equal(db.prepare("SELECT status_url FROM media_jobs WHERE id=?").pluck().get((r as { id: number }).id), "tripo:txt1");
   assert.deepEqual(availableModels(router).map((m) => m.key), ["tripo-i23d", "tripo-t23d"]);
+});
+
+test("tripo: semua pilihan model punya badan dan harga sesuai dry-run CLI", async () => {
+  const { tp } = fake({});
+  // Kredit dari `tripo make --dry-run` (CLI 0.11.6, 21 Des 2026); P1 dicadangkan setara P2.
+  const want: Record<string, [number, number, string, boolean]> = {
+    h31: [0.2, 0.3, "v3.1-20260211", false], h31u: [0.4, 0.5, "v3.1-20260211", true],
+    h35: [0.4, 0.4, "v3.5-20261108", false], h35u: [0.55, 0.55, "v3.5-20261108", true],
+    p2: [1.1, 1.1, "P2-20260801", false], p1: [1.1, 1.1, "P1-20260311", false],
+  };
+  assert.deepEqual(TRIPO_VARIANTS.map((v) => v.key), Object.keys(want));
+  for (const [key, [text, image, model, detailed]] of Object.entries(want)) {
+    const ti = inputFor(mediaModel("tripo-t23d")!, "kursi", { variant: key }, null) as Record<string, unknown>;
+    const ii = inputFor(mediaModel("tripo-i23d")!, "x", { variant: key }, "https://b/x.png") as Record<string, unknown>;
+    assert.deepEqual(ti, { prompt: "kursi", model, texture: true, pbr: true, texture_quality: "standard", ...(detailed ? { geometry_quality: "detailed" } : {}) }, key);
+    assert.equal(ii.input, "https://b/x.png");
+    assert.equal(ii.prompt, undefined);
+    assert.equal(await tp.estimate(TRIPO_TEXT_TO_3D, ti), text, `${key} teks`);
+    assert.equal(await tp.estimate(TRIPO_IMAGE_TO_3D, ii), image, `${key} gambar`);
+  }
+});
+
+test("tripo: pilihan model tersimpan di job, yang tidak dikenal ditolak sebelum kirim", async () => {
+  const db = openDb(":memory:");
+  const user = Number(db.prepare("INSERT INTO users (name, email, password_hash, agency, role) VALUES ('Wira', 'w@t.id', 'x', 'WPB', 'staff')").run().lastInsertRowid);
+  const c = Number(db.prepare("INSERT INTO clients (name) VALUES ('Kopi')").run().lastInsertRowid);
+  const p = createProject(db, { agency: "WPB", clientId: c, title: "Kafe", kind: "proyek", year: 2026 }).id;
+  const store = { presignGet: async (k: string) => `https://bucket.test/${k}` } as unknown as ObjectStore;
+  const { tp, seen } = fake({ "POST /generation/text-to-model": ok({ task_id: "t9" }) });
+  const router = createMediaRouter(null, null, tp);
+  assert.deepEqual(await createJob(db, store, router, { projectId: p, userId: user, model: "tripo-t23d", prompt: "kursi rotan", variant: "h30" }), { ok: false, error: "Pilih model yang tersedia." });
+  assert.equal(seen.length, 0);
+  const r = await createJob(db, store, router, { projectId: p, userId: user, model: "tripo-t23d", prompt: "kursi rotan", variant: "h35u" });
+  assert.ok(r.ok && r.estUsd === 0.55, JSON.stringify(r));
+  assert.equal((seen[0].body as { model: string }).model, "v3.5-20261108");
+  assert.equal((seen[0].body as { geometry_quality: string }).geometry_quality, "detailed");
+  assert.equal(JSON.parse(db.prepare("SELECT params FROM media_jobs ORDER BY id DESC").pluck().get() as string).variant, "h35u");
+  const d = await createJob(db, store, router, { projectId: p, userId: user, model: "tripo-t23d", prompt: "kursi rotan" });
+  assert.ok(d.ok && d.estUsd === 0.2, "tanpa pilihan = H3.1");
 });

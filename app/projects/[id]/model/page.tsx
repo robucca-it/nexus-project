@@ -15,7 +15,7 @@ import { PageHeader } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
 import { deleteFile } from "../../../files/actions";
 import { FeatureSwitch } from "@/lib/ui/FeatureSwitch";
-import { listJobs, mediaUsage, modelOn, sourceImages } from "@/lib/media";
+import { listJobs, mediaModel, mediaUsage, modelOn, sourceImages } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { GenLoading } from "@/lib/ui/GenLoading";
 import { Model3dForm } from "@/lib/ui/Model3dForm";
@@ -106,7 +106,7 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
             {current && info && !info.ok && <p className="muted m3d-note">Ringkasan nggak tersedia: {info.error}</p>}
             {lastFailed && <p className="m3d-note err-text" role="alert">Generate 3D gagal: {lastFailed.error ?? "alasan nggak diketahui."}</p>}
             {genOn && <MediaPoller projectId={p.id} active={active} poll={pollMedia} />}
-            <Model3dForm action={generate3d} projectId={p.id} genOn={genOn} images={images} disabled={over} maxPrompt={TRIPO_MAX_PROMPT} maxBytes={MAX_FILE_BYTES} sent={jobs[0]?.id ?? 0}
+            <Model3dForm action={generate3d} projectId={p.id} genOn={genOn} images={images} variants={mediaModel("tripo-i23d")?.variants ?? []} disabled={over} maxPrompt={TRIPO_MAX_PROMPT} maxBytes={MAX_FILE_BYTES} sent={jobs[0]?.id ?? 0}
               hidden={current && <><input type="hidden" name="id" value={current.id} /><input type="hidden" name="from" value="model" /></>}
               projectSwitch={<FeatureSwitch agency={p.agency} slug="model" projectId={p.id} icon />}
               upload={store
