@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { addBoardNote, boardBrief, deleteBoardNote, MAX_BRIEF_NOTES, noteFromText } from "@/lib/moodboard";
 import { AiError, writeMediaPrompt } from "@/lib/ai";
 import { brandContext } from "@/lib/brands";
-import { createJob, mediaUsage } from "@/lib/media";
+import { createJob, defaultModel, fitRatio, mediaUsage } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { objectStore, StoreError } from "@/lib/storage";
 import { intOrNull, str } from "@/lib/util";
@@ -44,7 +44,7 @@ const usd = (n: number) => `US$ ${n.toLocaleString("id-ID", { minimumFractionDig
 
 /**
  * Gambar konsep dari catatan moodboard: Claude menyusun prompt dari scope + catatan terpilih (+ Brand
- * Memory resmi bila proyeknya punya brand), lalu dikirim ke Google Gemini lewat jalur Generate biasa (pagu,
+ * Memory resmi bila proyeknya punya brand), lalu dikirim ke penyedia gambar lewat jalur Generate biasa (pagu,
  * batas aktif, simpan ke Berkas). Hasilnya otomatis tampil di Gambar referensi.
  */
 export async function sendBoard(fd: FormData) {
@@ -92,12 +92,13 @@ async function generateConcept(fd: FormData) {
     throw e;
   }
 
+  const model = defaultModel(provider, "image", sourceFileId !== null);
   let r;
   try {
     r = await createJob(conn, store, provider, {
       projectId: p.id, userId: user.id, board: true, prompt, request,
-      model: sourceFileId ? "nb3-edit" : "nb3",
-      ratio: str(fd, "ratio", 10),
+      model,
+      ratio: fitRatio(model, str(fd, "ratio", 10)),
       sourceFileId,
     });
   } catch (e) {

@@ -21,7 +21,7 @@ import { pollMedia } from "../generate/actions";
 import { removeNote, sendBoard } from "./actions";
 
 const usd = (n: number) => `US$ ${n.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-// Rasio yang didukung Nano Banana 3 (lib/media.ts); diabaikan bila memakai gambar acuan.
+// Rasio yang didukung Nano Banana 3 (lib/media.ts); Seedream tanpa 4:5 (jatuh ke 9:16). Diabaikan bila memakai gambar acuan.
 const RATIOS = ["16:9", "4:3", "1:1", "3:4", "4:5", "9:16"];
 // created_at disimpan UTC; tampil dalam WIB.
 const wib = (at: string) => {

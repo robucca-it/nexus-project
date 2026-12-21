@@ -27,8 +27,8 @@ export const ACTIONS: Record<ActionKind, Spec> = {
   media: {
     label: "Buat gambar/video",
     agencies: ["NRT", "WPB"],
-    note: "Gambar (Nano Banana 3 lewat Google Gemini, ±US$ 0,05), dipotong pagu media; hasil masuk halaman Generate proyek. Video BELUM tersedia: bila diminta video, bilang belum bisa dan tawarkan gambar. " +
-      "Isi `media` (gambar), `rasio` (16:9, 9:16, 1:1, 4:3, 3:4, 4:5), dan `prompt`: deskripsi visual dalam bahasa Inggris (subjek, komposisi, cahaya, material, warna, suasana), disusun dari konsep yang sudah DIPILIH pengguna di percakapan dan pengetahuan brand bila ada. " +
+    note: "Gambar (Nano Banana 3 lewat Google Gemini atau Seedream 5.0 Pro lewat Higgsfield, ±US$ 0,05) atau video 5 detik (Seedance 2.5 lewat Higgsfield, ±US$ 1,50), dipotong pagu media; hasil masuk halaman Generate proyek. Bila video ditolak karena belum tersedia, tawarkan gambar. " +
+      "Isi `media` (gambar atau video), `rasio` (gambar: 16:9, 9:16, 1:1, 4:3, 3:4, 4:5; video: 16:9, 9:16, 1:1, 4:3, 3:4), dan `prompt`: deskripsi visual dalam bahasa Inggris (subjek, komposisi, cahaya, material, warna, suasana), disusun dari konsep yang sudah DIPILIH pengguna di percakapan dan pengetahuan brand bila ada. " +
       "Tanpa teks, logo, atau merek di gambar kecuali diminta; jangan meniru orang nyata. Bila ada beberapa konsep yang belum diputuskan, tanyakan dulu konsep mana yang dipakai.",
   },
 };
@@ -41,8 +41,8 @@ export const STALE_MINUTES = 10;
 
 export type ActionInput = { brief?: string; bulan?: string; jumlah?: number; periode?: string; konten_id?: number; arah?: string; media?: "gambar" | "video"; rasio?: string; prompt?: string };
 
-/** Rasio per jenis media (sama dengan model Nano Banana 3 dan Kling 2.6 di lib/media.ts). */
-export const MEDIA_RATIOS = { gambar: ["16:9", "9:16", "1:1", "4:3", "3:4", "4:5"], video: ["16:9", "9:16", "1:1"] } as const;
+/** Rasio per jenis media (Nano Banana 3 dan Seedance 2.5 di lib/media.ts; Seedream tanpa 4:5 jatuh ke 9:16 di lib/assistantRun.ts). */
+export const MEDIA_RATIOS = { gambar: ["16:9", "9:16", "1:1", "4:3", "3:4", "4:5"], video: ["16:9", "9:16", "1:1", "4:3", "3:4"] } as const;
 export const MEDIA_PROMPT_MAX = 1500;
 export type ActionStatus = "menunggu" | "jalan" | "selesai" | "gagal" | "batal";
 export type ActionRow = {

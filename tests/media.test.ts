@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { openDb, createProject } from "../lib/db.ts";
 import {
   cancelJob, createJob, DEFAULT_MEDIA_BUDGET_USD, inputFor, listJobs, MAX_ACTIVE_PER_USER, MAX_JOB_USD, MEDIA_MODELS, mediaModel, OFFERED_MODELS, mediaUsage, setMediaBudget,
-  sniffMedia, sourceImages, syncJob, syncJobs, VIDEO_ON,
+  sniffMedia, sourceImages, syncJob, syncJobs, availableModels, defaultModel, fitRatio, videoOn,
 } from "../lib/media.ts";
 import { createGeminiProvider, geminiConfigFromEnv, MediaError, MediaRetry, type MediaProvider, type RemoteState } from "../lib/mediaProvider.ts";
 import type { ObjectStore } from "../lib/storage.ts";
@@ -29,6 +29,7 @@ function fakeProvider(o: { price?: number } = {}) {
   const inputs: Record<string, unknown>[] = [];
   const s = { price: o.price ?? 0.08, state: { state: "queued" } as RemoteState, body: PNG, cancel: true, n: 0, submitErr: null as Error | null, statusErr: null as Error | null, downloadErr: null as Error | null, estimateErr: null as Error | null };
   const provider: MediaProvider = {
+    has: () => true,
     async estimate(_e, input) { calls.push("estimate"); inputs.push(input); if (s.estimateErr) throw s.estimateErr; return s.price; },
     async submit(endpoint) { calls.push(`submit ${endpoint}`); if (s.submitErr) throw s.submitErr; s.n++; return { requestId: `r${s.n}`, statusUrl: `q/r${s.n}/status`, responseUrl: `q/r${s.n}`, cancelUrl: `q/r${s.n}/cancel` }; },
     async status() { calls.push("status"); if (s.statusErr) throw s.statusErr; return s.state; },
@@ -69,7 +70,21 @@ test("media: masukan diperiksa per model sebelum penyedia dihubungi", async () =
   assert.match(err(await createJob(db, store, provider, { ...base, model: "nb3", prompt: "x".repeat(2001), ratio: "16:9" })), /kepanjangan/);
   assert.match(err(await createJob(db, store, provider, { ...base, model: "nb3", prompt: "kafe senja", ratio: "7:3" })), /rasio/);
   assert.match(err(await createJob(db, store, provider, { ...base, model: "kling26-t2v", prompt: "kafe senja", ratio: "16:9", duration: 5 })), /jenis yang tersedia/, "video fal.ai dipensiunkan");
-  assert.equal(VIDEO_ON, false, "video menunggu adaptor Higgsfield");
+  const only = (prefix: string) => ({ has: (e: string) => e.startsWith(prefix) });
+  assert.equal(videoOn(null), false);
+  assert.equal(videoOn(only("gemini")), false, "tanpa Higgsfield tidak ada video");
+  assert.equal(videoOn(only("bytedance/")), true);
+  assert.deepEqual(availableModels(only("gemini")).map((m) => m.key), ["nb3", "nb3-edit"]);
+  assert.deepEqual(availableModels(only("bytedance/")).map((m) => m.key), ["sdr5", "sdr5-edit", "hsd25-t2v", "hsd25-i2v"]);
+  assert.equal(defaultModel(provider, "image", false), "nb3", "dua jalur: gambar bawaan tetap Nano Banana 3");
+  assert.equal(defaultModel(only("bytedance/"), "image", true), "sdr5-edit", "tanpa Gemini jatuh ke Seedream");
+  assert.equal(defaultModel(only("gemini"), "video", false), undefined);
+  assert.equal(defaultModel(provider, "video", true), "hsd25-i2v");
+  assert.equal(fitRatio("nb3", "4:5"), "4:5");
+  assert.equal(fitRatio("sdr5", "4:5"), "9:16", "Seedream tanpa 4:5 jatuh ke vertikal");
+  assert.equal(fitRatio("hsd25-t2v", "4:3"), "4:3");
+  assert.equal(fitRatio("sdr5-edit", "1:1"), null, "ubah gambar mengikuti acuan");
+  assert.equal(fitRatio(undefined, "1:1"), null);
   const pdf = file(p1, "denah.pdf", "application/pdf"), foreign = file(p2, "lain.png", "image/png"), pending = file(p1, "belum.png", "image/png", "pending"), img = file(p1, "fasad.png", "image/png");
   for (const sourceFileId of [null, pdf, foreign, pending]) assert.match(err(await createJob(db, store, provider, { ...base, model: "nb3-edit", prompt: "ganti dinding", sourceFileId })), /gambar acuan/);
   assert.deepEqual(calls, [], "penolakan di atas tidak menyentuh penyedia");
@@ -84,6 +99,10 @@ test("media: masukan diperiksa per model sebelum penyedia dihubungi", async () =
   assert.deepEqual(inputFor(mediaModel("nb3")!, "a", { ratio: "16:9" }, null), { prompt: "a", aspectRatio: "16:9", imageSize: "1K" });
   assert.deepEqual(inputFor(mediaModel("nb3-edit")!, "a", {}, "https://x/acuan.png"), { prompt: "a", imageSize: "1K", sourceUrl: "https://x/acuan.png" });
   assert.throws(() => inputFor(mediaModel("kling26-t2v")!, "a", {}, null), MediaError);
+  assert.deepEqual(inputFor(mediaModel("sdr5")!, "a", { ratio: "16:9" }, null), { prompt: "a", resolution: "1.5k", aspect_ratio: "16:9" });
+  assert.deepEqual(inputFor(mediaModel("sdr5-edit")!, "a", {}, "https://x/a.png"), { prompt: "a", image_urls: ["https://x/a.png"], resolution: "1.5k", aspect_ratio: "auto" });
+  assert.deepEqual(inputFor(mediaModel("hsd25-t2v")!, "a", { ratio: "9:16", duration: 5 }, null), { prompt: "a", duration: 5, resolution: "720p", aspect_ratio: "9:16", output_format: "mp4", generate_audio: false });
+  assert.deepEqual(inputFor(mediaModel("hsd25-i2v")!, "a", { duration: 10, audio: true }, "https://x/a.png"), { prompt: "a", image_url: "https://x/a.png", duration: 10, resolution: "720p", output_format: "mp4", generate_audio: true });
   assert.equal(new Set(MEDIA_MODELS.map((m) => m.key)).size, MEDIA_MODELS.length);
 });
 

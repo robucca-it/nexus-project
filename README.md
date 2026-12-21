@@ -210,28 +210,36 @@ Kartu **Presentasi** di panel "Fitur proyek" halaman proyek (kedua divisi) beris
 
 ## Generate gambar dan video
 
-Kartu **Generate** (kedua divisi), Moodboard, Alur konten, dan Asisten membuat gambar lewat **Google Gemini API** langsung (model `gemini-nano-banana-3`, Nano Banana 3) dan menyimpan hasilnya sebagai berkas proyek. fal.ai tidak dipakai lagi sejak 20 Des 2026 (akun dikunci). Video belum tersedia: rencananya lewat Higgsfield.
+Kartu **Generate** (kedua divisi), Moodboard, Alur konten, dan Asisten membuat gambar dan video lewat dua jalur, lalu menyimpan hasilnya sebagai berkas proyek. fal.ai tidak dipakai lagi sejak 20 Des 2026 (akun dikunci).
 
-- **Mode** (daftar `MEDIA_MODELS` di `lib/media.ts`): gambar dari teks dan ubah gambar, 1K. Gambar acuan dipilih dari berkas gambar proyek (JPG, PNG, WebP). Model fal.ai lama tetap di daftar sebagai "dipensiunkan" supaya riwayat masih berlabel.
-- **Alur**: server menghitung perkiraan biaya, memeriksa pagu, lalu memanggil Gemini di latar belakang proses server (Gemini menjawab langsung, tanpa antrean). Hasilnya ditahan di memori sampai halaman yang terbuka (Generate, Moodboard, Alur konten) menyimpannya ke bucket berkas. Bila server restart di tengah jalan, permintaan itu ditandai gagal dan perlu dikirim ulang.
-- **Hasil** diperiksa bahwa isinya memang gambar, lalu ditulis ke bucket berkas dan muncul di panel Berkas. Hanya hasil yang tersimpan yang berstatus "Selesai".
+| Jalur | Kunci env | Model |
+| --- | --- | --- |
+| Google Gemini API langsung | `GEMINI_API_KEY` | Nano Banana 3 (`gemini-nano-banana-3`): gambar dari teks dan ubah gambar, 1K |
+| Higgsfield API | `HF_CREDENTIALS` (`KEY_ID:KEY_SECRET`) | Seedream 5.0 Pro: gambar dari teks dan ubah gambar, 1.5K. Seedance 2.5: video dari teks dan dari gambar, 720p, 5 atau 10 detik |
+
+- **Pilihan model** (daftar `MEDIA_MODELS` di `lib/media.ts`) hanya menampilkan model yang kunci penyedianya terpasang. Moodboard, Alur konten, dan Asisten memilih sendiri: gambar pakai Nano Banana 3 bila Gemini terpasang, kalau tidak Seedream 5.0 Pro; video pakai Seedance 2.5. Nano Banana tidak tersedia di API Higgsfield (katalog 21 Des 2026), jadi jalur Gemini tetap dipakai untuk model itu. Model fal.ai lama tetap di daftar sebagai "dipensiunkan" supaya riwayat masih berlabel.
+- **Alur Gemini**: dipanggil di latar belakang proses server (tanpa antrean). Hasil ditahan di memori sampai halaman yang terbuka menyimpannya ke bucket. Bila server restart di tengah jalan, permintaan itu ditandai gagal.
+- **Alur Higgsfield** (`lib/higgsfield.ts`): permintaan masuk antrean Higgsfield; app menanyakan status saat halaman Generate, Moodboard, atau Alur konten terbuka, lalu mengunduh hasil dari CDN mereka (tanpa kunci) ke bucket. Status `failed` dan `nsfw` (kredit dikembalikan), `canceled`, dan selesai tanpa URL dicatat gagal. Permintaan yang masih antre bisa dibatalkan.
+- **Hasil** diperiksa bahwa isinya memang gambar atau video, lalu muncul di panel Berkas. Hanya hasil yang tersimpan yang berstatus "Selesai".
 - **Pagu media** terpisah dari pagu AI teks: bawaan US$ 30 per bulan kalender WIB, diubah super admin di `/pemakaian-ai`. Batas lain: US$ 5 per permintaan, 3 permintaan aktif per orang, 8 untuk seluruh aplikasi, deskripsi maks 2000 karakter.
-- **Angka biaya adalah perkiraan**: US$ 0,05 per gambar. Harga daftar Google US$ 0,0336 per gambar 1K, ditambah token masukan dan token "berpikir" model. Tagihan resmi di Google AI Studio / Cloud Billing. Nano Banana 3 tidak punya kuota gratis.
-- **Privasi**: deskripsi dan gambar acuan dikirim ke Google. Gambar acuan diambil server dari bucket lewat URL bertanda tangan (1 jam) lalu dikirim ke Google. Jangan memakai bahan klien yang tidak boleh keluar dari tim. Semua gambar dari Google memuat watermark SynthID.
-- Permintaan yang sudah dikirim ke Google tidak bisa dibatalkan.
+- **Angka biaya adalah perkiraan**: Nano Banana 3 US$ 0,05 per gambar; Seedream 5.0 Pro US$ 0,054 per gambar 1.5K (harga halaman model); Seedance 2.5 720p US$ 0,30 per detik. Harga 720p belum tercantum di dokumentasi Higgsfield (hanya 480p US$ 0,1177 dan 1080p US$ 0,6518 per detik), jadi angkanya dugaan: cocokkan dengan tagihan pertama. Tagihan resmi di Google Cloud Billing dan dasbor API Higgsfield.
+- **Privasi**: deskripsi dan gambar acuan dikirim ke penyedia model. Untuk Gemini, server mengambil gambar acuan dari bucket lalu mengirim isinya; untuk Higgsfield, yang dikirim URL bertanda tangan (1 jam) supaya Higgsfield mengambilnya sendiri. Jangan memakai bahan klien yang tidak boleh keluar dari tim. Gambar dari Google memuat watermark SynthID.
+- Permintaan Gemini tidak bisa dibatalkan setelah dikirim.
 
-Mengaktifkan (sekali; butuh penyimpanan berkas yang sudah aktif):
+Mengaktifkan (sekali; butuh penyimpanan berkas yang sudah aktif; boleh salah satu jalur atau keduanya):
 
-1. Buat Gemini API key di [Google AI Studio](https://aistudio.google.com/apikey) dan aktifkan billing di proyek Google Cloud-nya. Kunci hanya dimasukkan di server, jangan dikirim lewat chat atau disimpan di repo.
-2. Di server sebagai root: `bash /opt/narta/app/deploy/setup-media.sh`. Skrip meminta kunci (tidak ditampilkan), mengujinya dengan membaca data model (tidak ditagih), dan hanya bila lulus menulis `GEMINI_API_KEY` ke `/etc/narta.env` (menghapus `FAL_KEY` lama) lalu me-restart layanan.
+1. Gemini: buat API key di [Google AI Studio](https://aistudio.google.com/apikey) dan aktifkan billing. Higgsfield: buat API key di konsol API Higgsfield dan isi saldo (prabayar, terpisah dari langganan web). Kunci hanya dimasukkan di server, jangan dikirim lewat chat atau disimpan di repo.
+2. Di server sebagai root: `bash /opt/narta/app/deploy/setup-media.sh`. Skrip meminta kedua kunci (Enter untuk membiarkan yang sudah ada, isian tidak ditampilkan), mengujinya tanpa biaya (`scripts/media-check.ts`), dan hanya bila lulus menulis `GEMINI_API_KEY` / `HF_CREDENTIALS` ke `/etc/narta.env` (menghapus `FAL_KEY` lama) lalu me-restart layanan.
 
-Tanpa `GEMINI_API_KEY` atau tanpa `S3_*`, halaman Generate hanya menampilkan keterangan "belum aktif" dan tidak ada permintaan yang keluar dari server.
+Tanpa kunci penyedia atau tanpa `S3_*`, halaman Generate hanya menampilkan keterangan "belum aktif" dan tidak ada permintaan yang keluar dari server.
+
+Uji lokal Higgsfield dengan SDK resmi (berbayar, 1 video 5 detik 720p): isi `HF_CREDENTIALS` di `.env.local`, lalu `node --experimental-strip-types scripts/higgsfield/index.ts`.
 
 Batas yang diketahui:
 
-- Integrasi ditulis dari dokumentasi Google (Des 2026) dan diuji dengan Gemini tiruan; belum dijalankan dengan kunci asli. Uji pertama di produksi: satu gambar, lalu cek `/pemakaian-ai` dan tagihan Google.
-- Penyedia dibungkus satu antarmuka (`MediaProvider` di `lib/mediaProvider.ts`), jadi menambah Higgsfield untuk video berarti menulis satu adaptor baru dan daftar modenya.
-- `GEMINI_TEST_ORIGIN` hanya untuk uji lokal dengan Gemini tiruan. Jangan dipasang di server: semua permintaan, termasuk kunci, akan dikirim ke alamat itu.
+- Integrasi ditulis dari dokumentasi penyedia (Des 2026) dan diuji dengan penyedia tiruan. Uji pertama di produksi: satu gambar atau video, lalu cek `/pemakaian-ai` dan tagihan penyedia.
+- Uji kunci Higgsfield mengandalkan jawaban 404 untuk request yang tidak ada (kunci sah) dan 401 (kunci salah); perilaku ini belum tercantum di dokumentasi.
+- `GEMINI_TEST_ORIGIN` dan `HF_TEST_ORIGIN` hanya untuk uji lokal dengan penyedia tiruan. Jangan dipasang di server: semua permintaan, termasuk kunci, akan dikirim ke alamat itu.
 
 ## Struktur
 
