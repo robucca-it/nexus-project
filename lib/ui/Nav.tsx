@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "./Icon";
 
 export type NavItem = {
-  href: string; label: string; short?: string; icon: IconName; color: string; badge?: number;
+  href: string; label: string; short?: string; icon: IconName; color: string; badge?: number; badgeLabel?: string;
   /** Pola tambahan (RegExp) yang juga menandai tautan ini aktif. */
   match?: string;
   /** Pola (RegExp) yang membuat tautan ini TIDAK aktif walau awalan alamatnya cocok. */
@@ -25,7 +25,7 @@ export function NavLinks({ items, compact }: { items: NavItem[]; compact?: boole
     <Link key={it.href} href={it.href} aria-current={isActive(path, it) ? "page" : undefined} title={it.label} style={{ "--c": it.color } as React.CSSProperties}>
       <Icon name={it.icon} />
       <span className="lbl">{compact ? (it.short ?? it.label) : it.label}</span>
-      {!!it.badge && <span className="badge" aria-label={`${it.badge} belum dibaca`}>{it.badge > 99 ? "99+" : it.badge}</span>}
+      {!!it.badge && <span className="badge" aria-label={`${it.badge} ${it.badgeLabel ?? "belum dibaca"}`}>{it.badge > 99 ? "99+" : it.badge}</span>}
     </Link>
   ));
 }

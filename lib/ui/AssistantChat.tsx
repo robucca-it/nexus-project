@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { fmtBytes } from "@/lib/util";
 import { Icon } from "./Icon";
 import { ActionCards, type Card } from "./ActionCards";
+import { ChangeCards, type ChangeCard } from "./ChangeCards";
 
 export type ChatLine = { id: number; role: "user" | "assistant"; author: string | null; body: string; at: string };
 
@@ -25,6 +26,11 @@ type Props = {
   cards?: Record<number, Card[]>;
   run?: (fd: FormData) => Promise<void>;
   cancel?: (fd: FormData) => Promise<void>;
+  /** Kartu usulan perubahan (menunggu persetujuan), dikelompokkan seperti `cards`. */
+  changes?: Record<number, ChangeCard[]>;
+  approve?: (fd: FormData) => Promise<void>;
+  reject?: (fd: FormData) => Promise<void>;
+  cancelChange?: (fd: FormData) => Promise<void>;
   /** Hanya di chat umum: lampirkan brief (PDF/gambar) atau tempel chat WA lalu jadikan lead. */
   lead?: { accept: string; maxFiles: number; maxFileBytes: number; maxTotalBytes: number };
 };
@@ -55,7 +61,7 @@ async function readEvents(res: Response, onEvent: (ev: { t: string; v?: string; 
 
 // Percakapan dengan Asisten. Pesan yang sudah tersimpan datang dari server (props);
 // komponen ini hanya memegang giliran yang sedang berjalan, lalu meminta server memuat ulang.
-export function AssistantChat({ chatId, projectId, brandId, messages, full, maxChars, me, placeholder, initialText, cards, run, cancel, lead }: Props) {
+export function AssistantChat({ chatId, projectId, brandId, messages, full, maxChars, me, placeholder, initialText, cards, run, cancel, changes, approve, reject, cancelChange, lead }: Props) {
   const router = useRouter();
   const [text, setText] = useState(initialText ?? "");
   const [pending, setPending] = useState<{ question: string; answer: string; status: string | null } | null>(null);
@@ -170,6 +176,7 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
             <span className="who">{m.role === "assistant" ? "Sora" : m.author ?? "Akun terhapus"}<span className="num"> · {m.at.slice(11)}</span></span>
             <div className="body">{m.role === "assistant" ? withLinks(m.body) : m.body}</div>
             {cards?.[m.id] && run && cancel && <ActionCards cards={cards[m.id]} run={run} cancel={cancel} />}
+            {changes?.[m.id] && approve && reject && cancelChange && <ChangeCards cards={changes[m.id]} approve={approve} reject={reject} cancel={cancelChange} back="chat" />}
           </div>
         ))}
         {pending && (

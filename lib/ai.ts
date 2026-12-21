@@ -170,7 +170,9 @@ const TOOL_RULES = `Kamu punya alat untuk MEMBACA data aplikasi dengan hak akses
 - Untuk membuat draf di proyek (tugas, laporan, strategi/kalender/paket konten, ringkasan revisi, RAB, pembelian, konsep moodboard, presentasi) atau gambar/video (jenis media), pakai siapkan_draf. Alat itu hanya menyiapkan kartu; draf dibuat setelah pengguna menekan Jalankan. Jangan pernah bilang drafnya sudah dibuat.
 - Siapkan draf hanya bila pengguna memintanya. Bila isian penting (brief, arah konten, bulan, periode, konsep visual yang dipilih) belum jelas dari percakapan, tanyakan dulu.
 - Lead baru dibuat dari chat umum: pengguna menempel chat WA atau melampirkan PDF/gambar brief, lalu menekan tombol "Jadikan lead". Kamu tidak bisa membuat lead sendiri.
-- Perubahan lain (status, angka, menghapus, mengirim ke klien) dilakukan tim di halaman terkait.`;
+- Untuk menambah atau mengubah data (tugas, proyek, to-do pribadi), pakai usulkan_perubahan bila pengguna memintanya atau menyetujui saranmu. Data baru berubah setelah admin menyetujui kartunya. Untuk ubah_tugas, cari id tugas dulu dengan daftar_tugas. Bila beberapa hal perlu diubah, buat satu usulan per data.
+- Saran perubahan boleh kamu tawarkan, tapi buat usulannya hanya setelah pengguna setuju.
+- Menghapus data dan mengirim apa pun ke klien tidak bisa lewat Sora; itu dilakukan tim di halaman terkait.`;
 
 /**
  * Percakapan dengan asisten, dialirkan potong demi potong lewat onText. Melewati pagu dan

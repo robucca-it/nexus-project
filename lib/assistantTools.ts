@@ -16,6 +16,7 @@ import { addDays } from "./util.ts";
 import { ACTIONS, ACTION_KINDS, createAction } from "./assistantActions.ts";
 import { readBrand, readBudget, readFiles, readInvoices, readLeads, readPetty, searchKnowledge } from "./assistantKnowledge.ts";
 import { INVOICE_STATUSES } from "./invoices.ts";
+import { CHANGES, CHANGE_KINDS, createChange } from "./assistantChanges.ts";
 import { LEAD_STATUSES } from "./config.ts";
 
 export type ToolUser = { id: number; name: string; agency: Agency | "ALL"; role?: "admin" | "staff" };
@@ -94,6 +95,28 @@ export const TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "usulkan_perubahan",
+    description:
+      "Usulkan perubahan data (tambah atau ubah). Data BELUM berubah: usulan tampil sebagai kartu dan baru dijalankan setelah admin divisi (atau super admin) menekan Setujui; to-do pribadi disetujui pemiliknya. Setelah memanggil alat ini, beri tahu pengguna bahwa usulannya menunggu persetujuan; jangan bilang datanya sudah berubah. Tidak ada jenis hapus. Untuk mengosongkan tanggal atau PIC, isi \"kosong\". Jenis:\n" +
+      CHANGE_KINDS.map((k) => `- ${k}: ${CHANGES[k].label}. ${CHANGES[k].note}`).join("\n"),
+    input_schema: {
+      type: "object",
+      properties: {
+        jenis: { type: "string", enum: CHANGE_KINDS },
+        kode_proyek: { type: "string", description: "Boleh kosong di chat proyek." },
+        tugas_id: { type: "integer", description: "Id tugas dari daftar_tugas." },
+        judul: { type: "string" },
+        status: { type: "string", description: "Kode status, mis. todo, dikerjakan, review, selesai (tugas) atau draf, berjalan, selesai (proyek)." },
+        deadline: { type: "string", description: "YYYY-MM-DD atau \"kosong\"." },
+        mulai: { type: "string", description: "YYYY-MM-DD atau \"kosong\"." },
+        pic: { type: "string", description: "Nama anggota tim, atau \"kosong\"." },
+        scope: { type: "string" },
+        alasan: { type: "string", description: "Kenapa perubahan ini diusulkan, singkat. Tampil untuk admin." },
+      },
+      required: ["jenis"],
+    },
+  },
+  {
     name: "cari_pengetahuan",
     description:
       "Cari kata kunci di semua pengetahuan yang boleh dilihat pengguna: judul dan scope proyek, strategi konten (brief, audiens, tone, batasan, pilar), catatan moodboard, lead, dan judul kartu Brand Memory resmi (isi kartu lewat baca_brand). Pakai untuk pertanyaan seperti \"pernah ada proyek kafe?\" atau \"tone brand mana yang playful?\".",
@@ -162,6 +185,7 @@ export const TOOL_LABELS: Record<string, string> = {
   kalender: "Lagi cek kalender",
   daftar_konten: "Lagi cek konten",
   siapkan_draf: "Lagi nyiapin kartu draf",
+  usulkan_perubahan: "Lagi nyiapin usulan",
   cari_pengetahuan: "Lagi cari di pengetahuan",
   baca_brand: "Lagi baca Brand Memory",
   daftar_lead: "Lagi cek lead",
@@ -235,19 +259,19 @@ export function runTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, inp
         if (!p) return fail("Proyek tidak ditemukan atau tidak bisa diakses pengguna ini.");
         const rows = conn
           .prepare(
-            `SELECT t.title, t.status, t.due_date, u.name AS pic FROM tasks t LEFT JOIN users u ON u.id=t.assignee_id
+            `SELECT t.id, t.title, t.status, t.due_date, u.name AS pic FROM tasks t LEFT JOIN users u ON u.id=t.assignee_id
              WHERE t.project_id=? AND t.status!='selesai' AND (? = 0 OR t.assignee_id=?) ORDER BY t.due_date IS NULL, t.due_date, t.id LIMIT 60`,
           )
-          .all(p.id, mine ? 1 : 0, u.id) as { title: string; status: string; due_date: string | null; pic: string | null }[];
+          .all(p.id, mine ? 1 : 0, u.id) as { id: number; title: string; status: string; due_date: string | null; pic: string | null }[];
         text = rows.length
-          ? rows.map((t) => `- ${t.title} [${TASK_STATUSES[t.status as keyof typeof TASK_STATUSES] ?? t.status}] deadline ${t.due_date ?? "-"}${t.due_date && t.due_date < today ? " (telat)" : ""}, PIC ${t.pic ?? "-"}`).join("\n")
+          ? rows.map((t) => `- id ${t.id}: ${t.title} [${TASK_STATUSES[t.status as keyof typeof TASK_STATUSES] ?? t.status}] deadline ${t.due_date ?? "-"}${t.due_date && t.due_date < today ? " (telat)" : ""}, PIC ${t.pic ?? "-"}`).join("\n")
           : `Tidak ada tugas terbuka di ${p.code}${mine ? " untuk pengguna ini" : ""}.`;
       } else {
         const raw = str(i.sampai, 10);
         const until = DATE_RE.test(raw) ? raw : addDays(today, 14);
         const rows = upcomingTasks(conn, ag, until, mine ? u.id : null);
         text = rows.length
-          ? rows.map((t) => `- ${t.due_date}${t.due_date < today ? " (telat)" : ""} ${t.code}: ${t.title}, PIC ${t.assignee ?? "-"}`).join("\n")
+          ? rows.map((t) => `- id ${t.id}: ${t.due_date}${t.due_date < today ? " (telat)" : ""} ${t.code}: ${t.title}, PIC ${t.assignee ?? "-"}`).join("\n")
           : `Tidak ada tugas terbuka dengan deadline sampai ${until}.`;
         text = `Hari ini ${today}. Tugas terbuka sampai ${until}:\n${text}`;
       }
@@ -282,6 +306,12 @@ export function runTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, inp
       const r = createAction(conn, u, { chatId: chat.chatId, messageId: chat.messageId, projectId: p.id, kind: i.jenis, raw: i });
       if (!r.ok) return fail(r.error);
       text = `Kartu "${r.summary}" untuk ${r.code} sudah tampil di bawah jawabanmu. Draf baru dibuat setelah pengguna menekan Jalankan.`;
+      break;
+    }
+    case "usulkan_perubahan": {
+      const r = createChange(conn, u, chat, i.jenis, i);
+      if (!r.ok) return fail(r.error);
+      text = `Kartu usulan "${r.summary}" sudah tampil di bawah jawabanmu. Data baru berubah setelah ${r.approver} menekan Setujui.`;
       break;
     }
     case "cari_pengetahuan":

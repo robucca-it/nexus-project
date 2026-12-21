@@ -1,3 +1,4 @@
+import { pendingCount } from "@/lib/assistantChanges";
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import "./globals.css";
@@ -30,6 +31,8 @@ const NAV: NavItem[] = [
   { href: "/chat", label: "Chat", icon: "chats", color: "#34c759" },
   { href: "/asisten", label: "Sora", icon: "sparkle", color: "#5856d6" },
 ];
+// Antrean persetujuan usulan Sora: hanya di sidebar admin (staf melihat usulannya di kartu chat).
+const APPROVALS: NavItem = { href: "/persetujuan", label: "Persetujuan", icon: "check", color: "#34c759" };
 const ADMIN: NavItem[] = [
   { href: "/karyawan", label: "Karyawan", icon: "people", color: "#af52de" },
   { href: "/pemakaian-ai", label: "Pemakaian AI", icon: "sparkle", color: "#30b0c7" },
@@ -49,7 +52,12 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await currentUser();
   // Tanda pesan chat belum dibaca; diperbarui setiap pindah halaman.
-  const nav = user ? NAV.map((it) => (it.href === "/chat" ? { ...it, badge: unreadTotal(db(), user) } : it)) : NAV;
+  const nav = user
+    ? [
+        ...NAV.map((it) => (it.href === "/chat" ? { ...it, badge: unreadTotal(db(), user) } : it)),
+        ...(user.role === "admin" ? [{ ...APPROVALS, badge: pendingCount(db(), user), badgeLabel: "usulan menunggu" }] : []),
+      ]
+    : NAV;
   return (
     <html lang="id" suppressHydrationWarning>
       <head>
@@ -94,7 +102,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <main id="main">{children}</main>
             <nav className="tabs" aria-label="Navigasi utama">
               {/* Brand, Invoice, Petty cash, dan Asisten tidak masuk tab bar HP (sudah penuh): tiga yang pertama dibuka dari halaman Proyek, Asisten lewat tombol melayang. */}
-              <NavLinks items={[...nav.filter((it) => it.href !== "/brands" && it.href !== "/asisten" && it.href !== "/invoice" && it.href !== "/petty-cash"), ACCOUNT]} compact />
+              <NavLinks items={[...nav.filter((it) => it.href !== "/brands" && it.href !== "/asisten" && it.href !== "/persetujuan" && it.href !== "/invoice" && it.href !== "/petty-cash"), ACCOUNT]} compact />
             </nav>
             <AssistantFab />
           </div>

@@ -1230,3 +1230,6 @@ main.bare:has(> .inv-shared) { max-width: none; padding: 0; }
   main:has(.inv) { padding: 0 !important; max-width: none; }
   .inv-shared { padding: 0; }
 }
+.chg-d { font-variant-numeric: tabular-nums; }
+.act-st.ditolak, .act-st.batal { color: var(--muted); }
+.act-st.menunggu { color: light-dark(#b25000, #ff9f0a); }
