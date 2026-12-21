@@ -131,19 +131,19 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
         body: JSON.stringify({ chatId, projectId, brandId, text: question }),
       });
       if (!res.ok || !res.body) {
-        failed = ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "Asisten lagi nggak bisa dihubungi. Coba lagi sebentar.";
+        failed = ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "Sora lagi nggak bisa dihubungi. Coba lagi sebentar.";
       } else {
         await readEvents(res, (ev) => {
           if (ev.t === "d" && ev.v) setPending((p) => (p ? { ...p, answer: p.answer + ev.v, status: null } : p));
           else if (ev.t === "tool") setPending((p) => (p ? { ...p, status: ev.v ?? null } : p));
           else if (ev.t === "done") doneChat = ev.chatId ?? null;
-          else if (ev.t === "err") failed = ev.v ?? "Asisten gagal jawab. Coba tanya lagi.";
+          else if (ev.t === "err") failed = ev.v ?? "Sora gagal jawab. Coba tanya lagi.";
         });
         // Aliran berakhir tanpa "done" atau "err": sambungan putus. Jawaban mungkin tetap tersimpan di server.
         if (doneChat === null && failed === null) failed = "Koneksi putus. Refresh buat cek jawabannya.";
       }
     } catch {
-      failed = navigator.onLine ? "Asisten lagi nggak bisa dihubungi. Coba lagi sebentar." : "Kamu lagi offline.";
+      failed = navigator.onLine ? "Sora lagi nggak bisa dihubungi. Coba lagi sebentar." : "Kamu lagi offline.";
     }
     if (failed !== null) {
       // Pesan tidak tersimpan di server: kembalikan ke kolom tulis supaya tidak perlu mengetik ulang.
@@ -167,7 +167,7 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
         )}
         {messages.map((m) => (
           <div key={m.id} className={`msg ${m.role}`}>
-            <span className="who">{m.role === "assistant" ? "Asisten" : m.author ?? "Akun terhapus"}<span className="num"> · {m.at.slice(11)}</span></span>
+            <span className="who">{m.role === "assistant" ? "Sora" : m.author ?? "Akun terhapus"}<span className="num"> · {m.at.slice(11)}</span></span>
             <div className="body">{m.role === "assistant" ? withLinks(m.body) : m.body}</div>
             {cards?.[m.id] && run && cancel && <ActionCards cards={cards[m.id]} run={run} cancel={cancel} />}
           </div>
@@ -176,7 +176,7 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
           <>
             <div className="msg user"><span className="who">{me}</span><div className="body">{pending.question}</div></div>
             <div className="msg assistant" aria-busy={!pending.answer}>
-              <span className="who">Asisten</span>
+              <span className="who">Sora</span>
               <div className="body">
                 {pending.answer}
                 {(!pending.answer || pending.status) && <span className="typing">{pending.answer ? "\n" : ""}{pending.status ?? "Lagi mikir"}<i /><i /><i /></span>}
@@ -191,7 +191,7 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
         <p className="muted chat-full">Chat ini udah penuh. Lanjut di chat baru.</p>
       ) : (
         <form className="chat-form" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-          <label className="sr" htmlFor="chat-text">Pesan untuk asisten</label>
+          <label className="sr" htmlFor="chat-text">Pesan untuk Sora</label>
           <textarea id="chat-text" value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={lead ? 20000 : maxChars} disabled={!!pending}
             placeholder={placeholder}
             onKeyDown={(e) => {

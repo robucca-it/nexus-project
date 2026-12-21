@@ -14,14 +14,21 @@ import { PROJECT_STATUSES, TASK_STATUSES, type Agency } from "./config.ts";
 import { upcomingTasks } from "./dashboard.ts";
 import { addDays } from "./util.ts";
 import { ACTIONS, ACTION_KINDS, createAction } from "./assistantActions.ts";
+import { readBrand, readBudget, readFiles, readInvoices, readLeads, readPetty, searchKnowledge } from "./assistantKnowledge.ts";
+import { INVOICE_STATUSES } from "./invoices.ts";
+import { LEAD_STATUSES } from "./config.ts";
 
-export type ToolUser = { id: number; name: string; agency: Agency | "ALL" };
-/** Percakapan tempat alat dipanggil. messageId = pesan pengguna giliran ini (tempat kartu menempel). */
-export type ToolChat = { kind: "proyek" | "brand" | "umum"; chatId: number; messageId: number; projectId: number | null };
+export type ToolUser = { id: number; name: string; agency: Agency | "ALL"; role?: "admin" | "staff" };
+/**
+ * Percakapan tempat alat dipanggil. messageId = pesan pengguna giliran ini (tempat kartu menempel).
+ * brandId = brand percakapan (chat brand, atau brand proyek di chat proyek). brandRead diisi alat
+ * baca_brand: objek ini dipakai ulang selama satu jawaban, jadi satu jawaban hanya memakai satu brand.
+ */
+export type ToolChat = { kind: "proyek" | "brand" | "umum"; chatId: number; messageId: number; projectId: number | null; brandId?: number | null; brandRead?: number | null };
 export type ToolDef = { name: string; description: string; input_schema: { type: "object"; properties: Record<string, unknown>; required?: string[] } };
 
 /** Paling banyak putaran alat dalam satu jawaban (pengaman biaya dan loop). */
-export const MAX_TOOL_ROUNDS = 5;
+export const MAX_TOOL_ROUNDS = 8;
 /** Panjang hasil satu alat yang dikirim ke AI. */
 const MAX_RESULT_CHARS = 12_000;
 
@@ -87,6 +94,53 @@ export const TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "cari_pengetahuan",
+    description:
+      "Cari kata kunci di semua pengetahuan yang boleh dilihat pengguna: judul dan scope proyek, strategi konten (brief, audiens, tone, batasan, pilar), catatan moodboard, lead, dan judul kartu Brand Memory resmi (isi kartu lewat baca_brand). Pakai untuk pertanyaan seperti \"pernah ada proyek kafe?\" atau \"tone brand mana yang playful?\".",
+    input_schema: { type: "object", properties: { cari: { type: "string", description: "Kata kunci, minimal 2 huruf." } }, required: ["cari"] },
+  },
+  {
+    name: "baca_brand",
+    description:
+      "Pengetahuan resmi (Brand Memory yang sudah disetujui) satu brand. Hanya di chat umum, satu brand per jawaban. Kosongkan nama untuk daftar brand. Di chat proyek/brand, pengetahuan brand-nya sudah ada di <brand>.",
+    input_schema: { type: "object", properties: { nama: { type: "string", description: "Nama brand." } } },
+  },
+  {
+    name: "daftar_lead",
+    description: "Lead (calon klien): status, layanan, budget dan deadline menurut klien, ringkasan, info yang masih kurang, dan proyek hasilnya.",
+    input_schema: {
+      type: "object",
+      properties: { cari: { type: "string", description: "Nama klien atau kata di ringkasan/layanan." }, status: { type: "string", enum: Object.keys(LEAD_STATUSES) } },
+    },
+  },
+  {
+    name: "daftar_invoice",
+    description: "Invoice divisi pengguna: nomor, klien, status, total, sisa tagihan, jatuh tempo. Isi nomor (mis. WPB-INV-0025-2026) untuk rincian baris satu invoice.",
+    input_schema: {
+      type: "object",
+      properties: {
+        nomor: { type: "string" },
+        status: { type: "string", enum: Object.keys(INVOICE_STATUSES) },
+        cari: { type: "string", description: "Nama klien, perihal, atau judul proyek." },
+      },
+    },
+  },
+  {
+    name: "petty_cash",
+    description: "Petty cash satu bulan: catatan keluar/isi kas, saldo per divisi sampai akhir bulan, pengeluaran per kategori.",
+    input_schema: { type: "object", properties: { bulan: { type: "string", description: "YYYY-MM. Bawaan: bulan ini." } } },
+  },
+  {
+    name: "anggaran_proyek",
+    description: "RAB dan daftar pembelian satu proyek WP Build, dengan angka yang diisi tim dan total hitungan aplikasi.",
+    input_schema: { type: "object", properties: { kode_proyek: { type: "string", description: "Boleh kosong di chat proyek." } } },
+  },
+  {
+    name: "daftar_berkas",
+    description: "Nama berkas yang diunggah ke satu proyek (berkas proyek, moodboard, gambar kerja, panorama, lampiran konten). Isi berkas tidak dibaca.",
+    input_schema: { type: "object", properties: { kode_proyek: { type: "string", description: "Boleh kosong di chat proyek." } } },
+  },
+  {
     name: "kalender",
     description: "Isi kalender satu bulan: deadline tugas, jadwal terbit konten, deadline proyek (dan to-do pribadi, hanya di chat umum).",
     input_schema: {
@@ -108,6 +162,13 @@ export const TOOL_LABELS: Record<string, string> = {
   kalender: "Lagi cek kalender",
   daftar_konten: "Lagi cek konten",
   siapkan_draf: "Lagi nyiapin kartu draf",
+  cari_pengetahuan: "Lagi cari di pengetahuan",
+  baca_brand: "Lagi baca Brand Memory",
+  daftar_lead: "Lagi cek lead",
+  daftar_invoice: "Lagi cek invoice",
+  petty_cash: "Lagi cek petty cash",
+  anggaran_proyek: "Lagi cek anggaran",
+  daftar_berkas: "Lagi cek berkas",
 };
 
 export type ToolResult = { text: string; error: boolean };
@@ -221,6 +282,25 @@ export function runTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, inp
       const r = createAction(conn, u, { chatId: chat.chatId, messageId: chat.messageId, projectId: p.id, kind: i.jenis, raw: i });
       if (!r.ok) return fail(r.error);
       text = `Kartu "${r.summary}" untuk ${r.code} sudah tampil di bawah jawabanmu. Draf baru dibuat setelah pengguna menekan Jalankan.`;
+      break;
+    }
+    case "cari_pengetahuan":
+    case "baca_brand":
+    case "daftar_lead":
+    case "daftar_invoice":
+    case "petty_cash":
+    case "anggaran_proyek":
+    case "daftar_berkas": {
+      const r =
+        name === "cari_pengetahuan" ? searchKnowledge(conn, u, chat, i)
+        : name === "baca_brand" ? readBrand(conn, u, chat, i)
+        : name === "daftar_lead" ? readLeads(conn, u, i)
+        : name === "daftar_invoice" ? readInvoices(conn, u, i)
+        : name === "petty_cash" ? readPetty(conn, u, i, today)
+        : name === "anggaran_proyek" ? readBudget(conn, u, chat, i)
+        : readFiles(conn, u, chat, i);
+      if (r.error) return r;
+      text = r.text;
       break;
     }
     default:

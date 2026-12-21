@@ -64,7 +64,7 @@ export const SOURCE_KINDS = {
   dokumen: "Dokumen",
   url: "Tautan",
   klien: "Dari klien",
-  asisten_ai: "Usulan asisten AI",
+  asisten_ai: "Usulan Sora",
 } as const;
 export type SourceKind = keyof typeof SOURCE_KINDS;
 

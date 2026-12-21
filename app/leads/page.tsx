@@ -27,8 +27,8 @@ export default async function LeadsPage({ searchParams }: { searchParams: Search
         <div className="disc-b grid2">
           <div>
             <h2>Dari chat atau file <span className="tag ai">AI</span></h2>
-            <p className="muted">Tempel chat WA atau lampirin PDF/gambar brief di Asisten, terus tekan Jadikan lead.</p>
-            <Link className="btn ai" href="/asisten?ke=umum"><Icon name="sparkle" />Buka Asisten</Link>
+            <p className="muted">Tempel chat WA atau lampirin PDF/gambar brief di Sora, terus tekan Jadikan lead.</p>
+            <Link className="btn ai" href="/asisten?ke=umum"><Icon name="sparkle" />Buka Sora</Link>
           </div>
           <form action={createLeadManual}>
             <h2>Input manual</h2>

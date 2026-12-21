@@ -16,9 +16,9 @@ export function AssistantFab() {
   const brand = /^\/brands\/(\d+)/.exec(path);
   const href = project ? `/asisten?proyek=${project[1]}` : brand ? `/asisten?brand=${brand[1]}` : "/asisten";
   return (
-    <Link href={href} className="fab" aria-label="Buka Asisten" title="Asisten">
+    <Link href={href} className="fab" aria-label="Buka Sora" title="Sora">
       <Icon name="sparkle" />
-      <span>Asisten</span>
+      <span>Sora</span>
     </Link>
   );
 }

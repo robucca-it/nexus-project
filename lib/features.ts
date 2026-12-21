@@ -30,7 +30,7 @@ export const FEATURES: readonly Feature[] = [
   { slug: "generate", label: "Generate", note: "Gambar dan video dari deskripsi atau gambar acuan; hasil masuk Berkas.", agencies: BOTH, icon: "sparkle", color: "#af52de", ai: true },
   { slug: "chat", label: "Chat tim", note: "Obrolan tim untuk proyek ini; pesan baru muncul sendiri.", agencies: BOTH, icon: "chats", color: "#34c759", noSidebar: true },
   // Menu sidebar-nya "Asisten" (global); dari proyek dibuka dengan konteks proyek itu.
-  { slug: "asisten", label: "Asisten AI", note: "Tanya jawab dan brainstorming dengan konteks proyek ini.", agencies: BOTH, icon: "chat", color: "#30b0c7", ai: true, noSidebar: true },
+  { slug: "asisten", label: "Sora", note: "Tanya jawab dan brainstorming dengan konteks proyek ini.", agencies: BOTH, icon: "chat", color: "#30b0c7", ai: true, noSidebar: true },
 ];
 
 export const featuresFor = (agency: Agency): Feature[] => FEATURES.filter((f) => f.agencies.includes(agency));
