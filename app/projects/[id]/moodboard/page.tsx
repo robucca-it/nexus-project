@@ -20,6 +20,7 @@ import { FeatureSwitch } from "@/lib/ui/FeatureSwitch";
 import { deleteFile } from "../../../files/actions";
 import { pollMedia } from "../generate/actions";
 import { removeNote, sendBoard } from "./actions";
+import { ImagePreview } from "@/lib/ui/ImagePreview";
 
 // Rasio yang didukung Nano Banana 3 (lib/media.ts); Seedream tanpa 4:5 (jatuh ke 9:16). Diabaikan bila memakai gambar acuan.
 const RATIOS = ["16:9", "4:3", "1:1", "3:4", "4:5", "9:16"];
@@ -30,8 +31,7 @@ const wib = (at: string) => {
 };
 
 function Img({ id, alt }: { id: number; alt: string }) {
-  // eslint-disable-next-line @next/next/no-img-element -- berkas di object storage lewat URL bertanda tangan; next/image tidak bisa mengambilnya
-  return <a href={`/files/${id}`} className="mbc-img"><img src={`/files/${id}`} alt={alt} loading="lazy" /></a>;
+  return <ImagePreview id={id} alt={alt} className="mbc-img" />;
 }
 
 function DelFile({ id, name }: { id: number; name: string }) {

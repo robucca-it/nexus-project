@@ -24,6 +24,7 @@ import { mediaProvider } from "@/lib/mediaProvider";
 import { MediaPoller } from "@/lib/ui/MediaForm";
 import { pollMedia } from "../generate/actions";
 import { attachContentMedia, generateContentMedia } from "./actions";
+import { ImagePreview } from "@/lib/ui/ImagePreview";
 import {
   createReviewLink, deleteContent,
   revokeReviewLink, saveStrategy, submitForReview, updateContent,
@@ -49,8 +50,7 @@ const JOB_LABEL: Record<string, [tone: string, label: string]> = {
 function Thumb({ f }: { f: Attachment }) {
   const kind = previewKind(f.mime);
   if (kind !== "image") return <span className="att-thumb" aria-hidden="true">{kind === "video" ? "Video" : "Berkas"}</span>;
-  // eslint-disable-next-line @next/next/no-img-element -- berkas di object storage lewat URL bertanda tangan; next/image tidak bisa mengambilnya
-  return <a href={`/files/${f.id}`} className="att-thumb"><img src={`/files/${f.id}`} alt="" loading="lazy" /></a>;
+  return <ImagePreview id={f.id} alt={f.name} className="att-thumb" />;
 }
 
 export default async function KontenPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
@@ -255,12 +255,11 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
                           <li key={j.id}>
                             {j.file_id !== null
                               ? (j.kind === "image"
-                                // eslint-disable-next-line @next/next/no-img-element -- berkas privat lewat /files (redirect bertanda tangan)
-                                ? <a href={`/files/${j.file_id}`} className="att-thumb"><img src={`/files/${j.file_id}`} alt="" loading="lazy" /></a>
+                                ? <ImagePreview id={j.file_id} alt={`Gambar AI #${j.id}`} className="att-thumb" />
                                 : <a href={`/files/${j.file_id}`} className="att-thumb">Video</a>)
                               : <span className="att-thumb" aria-hidden="true">{j.kind === "image" ? "Gambar" : "Video"}</span>}
                             <span className="att-n">
-                              {j.file_id !== null ? <a href={`/files/${j.file_id}`}>{j.kind === "image" ? "Gambar" : "Video"} AI #{j.id}</a> : <span>{j.kind === "image" ? "Gambar" : "Video"} AI #{j.id}</span>}
+                              {j.file_id !== null ? (j.kind === "image" ? <ImagePreview id={j.file_id} alt={`Gambar AI #${j.id}`} className="txt">Gambar AI #{j.id}</ImagePreview> : <a href={`/files/${j.file_id}`}>Video AI #{j.id}</a>) : <span>{j.kind === "image" ? "Gambar" : "Video"} AI #{j.id}</span>}
                               {j.status === "failed" ? <span className="gen-err">{j.error ?? "Gagal"}</span> : j.status !== "done" ? <span className={`tag dot t-${JOB_LABEL[j.status]?.[0] ?? "gray"}`}>{JOB_LABEL[j.status]?.[1] ?? j.status}</span> : null}
                             </span>
                             {j.status === "done" && j.file_id !== null && (j.attached
