@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { getKurs, rp } from "@/lib/money";
 import { after } from "next/server";
 import { isSuperAdmin, requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
@@ -16,7 +17,6 @@ import { Submit } from "@/lib/ui/Submit";
 import { cancel, generate, pollMedia } from "./actions";
 import { FeatureSwitch } from "@/lib/ui/FeatureSwitch";
 
-const usd = (n: number) => `US$ ${n.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const WAIT: Partial<Record<MediaJob["status"], string>> = { queued: "Antre…", running: "Lagi dibuat…", saving: "Menyimpan…" };
 
 export default async function GeneratePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
@@ -31,6 +31,7 @@ export default async function GeneratePage({ params, searchParams }: { params: P
   const provider = mediaProvider();
   const on = store !== null && provider !== null;
   const usage = mediaUsage(conn);
+  const kurs = getKurs(conn);
   const jobs = listJobs(conn, p.id);
   const active = activeJobs(conn, p.id);
   // Job proyek lain yang halamannya tidak sedang dibuka ikut dimajukan di sini, setelah jawaban terkirim.
@@ -63,7 +64,7 @@ export default async function GeneratePage({ params, searchParams }: { params: P
                 <span className="muted">Tulis deskripsi gambar di bawah.</span>
               </div>
             )}
-            {[...jobs].reverse().map((j) => <Job key={j.id} j={j} projectId={p.id} />)}
+            {[...jobs].reverse().map((j) => <Job key={j.id} j={j} projectId={p.id} kurs={kurs} />)}
             <MediaPoller projectId={p.id} active={active} poll={pollMedia} />
             <ScrollEnd n={jobs.length} />
           </div>
@@ -72,7 +73,7 @@ export default async function GeneratePage({ params, searchParams }: { params: P
             <MediaForm action={generate} projectId={p.id} models={availableModels(provider).map(({ key, label, kind, source, ratios, durations, audio, note }) => ({ key, label, kind, source, ratios, durations, audio, note }))} images={sourceImages(conn, p.id)} maxPrompt={MAX_PROMPT} disabled={usage.over} />
             <div className="mbc-foot">
               <span className="muted mbc-cost">Dikirim ke Google atau Higgsfield sesuai model, jangan masukin data rahasia klien.</span>
-              <span className={usage.over ? "num overdue mbc-cost" : "muted num mbc-cost"}>Bulan ini {usd(usage.spentUsd)} / {usd(usage.budgetUsd)}</span>
+              <span className={usage.over ? "num overdue mbc-cost" : "muted num mbc-cost"}>Bulan ini {rp(usage.spentUsd, kurs)} / {rp(usage.budgetUsd, kurs)}</span>
             </div>
           </div>
         </section>
@@ -81,7 +82,7 @@ export default async function GeneratePage({ params, searchParams }: { params: P
   );
 }
 
-function Job({ j, projectId }: { j: MediaJob; projectId: number }) {
+function Job({ j, projectId, kurs }: { j: MediaJob; projectId: number; kurs: number }) {
   const m = mediaModel(j.model);
   const meta = [m?.label ?? j.model, j.params.ratio, j.params.duration ? `${j.params.duration} detik` : null, j.params.audio ? "dengan suara" : null, j.source_name ? `acuan: ${j.source_name}` : null].filter(Boolean).join(" · ");
   const wait = WAIT[j.status];
@@ -92,7 +93,7 @@ function Job({ j, projectId }: { j: MediaJob; projectId: number }) {
         <div className="body">{j.prompt}<span className="mbc-src">{"\n"}{meta}</span></div>
       </div>
       <div className="msg assistant">
-        <span className="who num">AI · perkiraan {usd(j.est_usd)}{j.status === "failed" || j.status === "cancelled" ? " (nggak dihitung)" : ""}</span>
+        <span className="who num">AI · perkiraan {rp(j.est_usd, kurs)}{j.status === "failed" || j.status === "cancelled" ? " (nggak dihitung)" : ""}</span>
         {j.file_id !== null ? (
           <div className="body mbc-media">
             {j.kind === "image"

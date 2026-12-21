@@ -1,5 +1,6 @@
 "use server";
 
+import { getKurs, rp } from "@/lib/money";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
@@ -22,7 +23,6 @@ function back(path: string, kind: "ok" | "err", msg: string): never {
   redirect(`${path}?${kind}=${encodeURIComponent(msg)}`);
 }
 
-const usd = (n: number) => `US$ ${n.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export async function generate(fd: FormData) {
   const g = await gate(intOrNull(fd, "project_id"));
@@ -47,7 +47,7 @@ export async function generate(fd: FormData) {
     back(g.path, "err", "Storage lagi bermasalah. Coba lagi nanti.");
   }
   if (!r.ok) back(g.path, "err", r.error);
-  back(g.path, "ok", `Terkirim (estimasi ${usd(r.estUsd)}).`);
+  back(g.path, "ok", `Terkirim (estimasi ${rp(r.estUsd, getKurs(db()))}).`);
 }
 
 export async function cancel(fd: FormData) {

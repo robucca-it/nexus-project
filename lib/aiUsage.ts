@@ -51,7 +51,7 @@ export function getBudget(conn: DB): number {
 }
 
 export function setBudget(conn: DB, raw: unknown, userId: number): { ok: true } | { ok: false; error: string } {
-  const n = typeof raw === "string" && /^\d{1,5}([.,]\d{1,2})?$/.test(raw.trim()) ? Number(raw.trim().replace(",", ".")) : NaN;
+  const n = typeof raw === "string" && /^\d{1,5}([.,]\d{1,6})?$/.test(raw.trim()) ? Number(raw.trim().replace(",", ".")) : NaN;
   if (!Number.isFinite(n) || n < 1 || n > MAX_BUDGET_USD) return { ok: false, error: `Pagu harus angka 1 sampai ${MAX_BUDGET_USD.toLocaleString("id-ID")} (USD).` };
   setSetting(conn, BUDGET_KEY, String(n), userId);
   return { ok: true };

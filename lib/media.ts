@@ -6,6 +6,7 @@
 // est_usd. Job yang sedang berjalan atau selesai dihitung ke pagu media bulan itu; yang gagal atau
 // dibatalkan sebelum diproses tidak. Angkanya perkiraan harga daftar: tagihan resmi ada di penyedia.
 // Tidak bergantung pada Next.js supaya bisa diuji langsung.
+import { getKurs, rp } from "./money.ts";
 import { randomBytes } from "node:crypto";
 import { getSetting, setSetting, type DB } from "./db.ts";
 import { MediaError, MediaRetry, type ImageInput, type MediaProvider } from "./mediaProvider.ts";
@@ -55,12 +56,12 @@ const HF_RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4"] as const;
  * di daftar supaya riwayat lama masih berlabel. Menambah model = menambah baris di sini dan cabang di `inputFor`.
  */
 export const MEDIA_MODELS: readonly MediaModel[] = [
-  { key: "nb3", label: "Gambar dari teks (Nano Banana 3)", kind: "image", endpoint: "gemini-nano-banana-3", source: false, ratios: RATIOS, durations: null, audio: false, note: "Satu gambar 1K dari deskripsi, lewat Google Gemini. Kira-kira US$ 0,05 per gambar." },
+  { key: "nb3", label: "Gambar dari teks (Nano Banana 3)", kind: "image", endpoint: "gemini-nano-banana-3", source: false, ratios: RATIOS, durations: null, audio: false, note: "Satu gambar 1K dari deskripsi, lewat Google Gemini." },
   { key: "nb3-edit", label: "Ubah gambar (Nano Banana 3)", kind: "image", endpoint: "gemini-nano-banana-3", source: true, ratios: null, durations: null, audio: false, note: "Mengubah satu gambar dari Berkas proyek mengikuti instruksi; rasio ikut gambar asal." },
-  { key: "sdr5", label: "Gambar dari teks (Seedream 5.0 Pro)", kind: "image", endpoint: "bytedance/seedream/v5.0/pro/text-to-image", source: false, ratios: HF_RATIOS, durations: null, audio: false, note: "Satu gambar 1.5K lewat Higgsfield. Kira-kira US$ 0,05 per gambar." },
+  { key: "sdr5", label: "Gambar dari teks (Seedream 5.0 Pro)", kind: "image", endpoint: "bytedance/seedream/v5.0/pro/text-to-image", source: false, ratios: HF_RATIOS, durations: null, audio: false, note: "Satu gambar 1.5K lewat Higgsfield." },
   { key: "sdr5-edit", label: "Ubah gambar (Seedream 5.0 Pro)", kind: "image", endpoint: "bytedance/seedream/v5.0/pro/edit", source: true, ratios: null, durations: null, audio: false, note: "Mengubah satu gambar dari Berkas proyek lewat Higgsfield; rasio ikut gambar asal." },
-  { key: "hsd25-t2v", label: "Video dari teks (Seedance 2.5)", kind: "video", endpoint: "bytedance/seedance-2.5/text-to-video", source: false, ratios: HF_RATIOS, durations: [5, 10], audio: true, note: "Video 720p lewat Higgsfield. Kira-kira US$ 0,26 per detik." },
-  { key: "hsd25-i2v", label: "Video dari gambar (Seedance 2.5)", kind: "video", endpoint: "bytedance/seedance-2.5/image-to-video", source: true, ratios: null, durations: [5, 10], audio: true, note: "Menggerakkan satu gambar dari Berkas proyek, 720p lewat Higgsfield. Kira-kira US$ 0,26 per detik." },
+  { key: "hsd25-t2v", label: "Video dari teks (Seedance 2.5)", kind: "video", endpoint: "bytedance/seedance-2.5/text-to-video", source: false, ratios: HF_RATIOS, durations: [5, 10], audio: true, note: "Video 720p lewat Higgsfield." },
+  { key: "hsd25-i2v", label: "Video dari gambar (Seedance 2.5)", kind: "video", endpoint: "bytedance/seedance-2.5/image-to-video", source: true, ratios: null, durations: [5, 10], audio: true, note: "Menggerakkan satu gambar dari Berkas proyek, 720p lewat Higgsfield." },
   // Dipensiunkan: fal.ai tidak dipakai lagi (akun dikunci, 20 Des 2026).
   { key: "nb2", label: "Gambar dari teks (Nano Banana 2)", kind: "image", endpoint: "fal-ai/nano-banana-2", source: false, ratios: RATIOS, durations: null, audio: false, note: "", retired: true },
   { key: "nb2-edit", label: "Ubah gambar (Nano Banana 2)", kind: "image", endpoint: "fal-ai/nano-banana-2/edit", source: true, ratios: null, durations: null, audio: false, note: "", retired: true },
@@ -136,7 +137,7 @@ export function getMediaBudget(conn: DB): number {
 }
 
 export function setMediaBudget(conn: DB, raw: unknown, userId: number): { ok: true } | { ok: false; error: string } {
-  const n = typeof raw === "string" && /^\d{1,5}([.,]\d{1,2})?$/.test(raw.trim()) ? Number(raw.trim().replace(",", ".")) : NaN;
+  const n = typeof raw === "string" && /^\d{1,5}([.,]\d{1,6})?$/.test(raw.trim()) ? Number(raw.trim().replace(",", ".")) : NaN;
   if (!Number.isFinite(n) || n < 1 || n > MAX_BUDGET_USD) return { ok: false, error: `Pagu harus angka 1 sampai ${MAX_BUDGET_USD.toLocaleString("id-ID")} (USD).` };
   setSetting(conn, BUDGET_KEY, String(n), userId);
   return { ok: true };
@@ -208,7 +209,7 @@ export function sourceImages(conn: DB, projectId: number, limit = 200): { id: nu
 
 type Fail = { ok: false; error: string };
 const fail = (error: string): Fail => ({ ok: false, error });
-const usd = (n: number) => `US$ ${n.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const usd = (n: number, conn: DB): string => rp(n, getKurs(conn));
 
 /**
  * Buat job dan kirim ke penyedia. Urutannya: periksa masukan, tanya harga, cadangkan pagu (satu
@@ -252,7 +253,7 @@ export async function createJob(
 
   // Pemeriksaan murah dulu, supaya pagu yang sudah habis tidak memicu panggilan ke penyedia.
   const pre = mediaUsage(conn);
-  if (pre.over) return fail(`Pagu generate bulan ini (${usd(pre.budgetUsd)}) udah habis.`);
+  if (pre.over) return fail(`Pagu generate bulan ini (${usd(pre.budgetUsd, conn)}) udah habis.`);
 
   const input = inputFor(m, prompt, params, sourceUrl);
   let est: number;
@@ -262,12 +263,12 @@ export async function createJob(
     if (e instanceof MediaError || e instanceof MediaRetry) return fail(e.message);
     throw e;
   }
-  if (est > MAX_JOB_USD) return fail(`Estimasinya ${usd(est)}, lewat batas ${usd(MAX_JOB_USD)} per permintaan.`);
+  if (est > MAX_JOB_USD) return fail(`Estimasinya ${usd(est, conn)}, lewat batas ${usd(MAX_JOB_USD, conn)} per permintaan.`);
 
   const reserved = conn
     .transaction((): { ok: true; id: number } | Fail => {
       const u = mediaUsage(conn);
-      if (u.spentUsd + est > u.budgetUsd) return fail(`Permintaan ini (${usd(est)}) melebihi sisa pagu (${usd(Math.max(0, u.budgetUsd - u.spentUsd))}).`);
+      if (u.spentUsd + est > u.budgetUsd) return fail(`Permintaan ini (${usd(est, conn)}) melebihi sisa pagu (${usd(Math.max(0, u.budgetUsd - u.spentUsd), conn)}).`);
       const mine = conn.prepare(`SELECT COUNT(*) FROM media_jobs WHERE user_id=? AND status IN ${ACTIVE}`).pluck().get(p.userId) as number;
       if (mine >= MAX_ACTIVE_PER_USER) return fail(`Kamu masih punya ${mine} permintaan yang jalan. Tunggu salah satunya selesai.`);
       const all = conn.prepare(`SELECT COUNT(*) FROM media_jobs WHERE status IN ${ACTIVE}`).pluck().get() as number;

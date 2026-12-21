@@ -1,5 +1,6 @@
 "use server";
 
+import { getKurs, rp } from "@/lib/money";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
@@ -40,7 +41,6 @@ export async function removeNote(fd: FormData) {
   back(path, ok ? "ok" : "err", ok ? "Catatan dihapus." : "Catatan nggak ketemu.");
 }
 
-const usd = (n: number) => `US$ ${n.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /**
  * Gambar konsep dari catatan moodboard: Claude menyusun prompt dari scope + catatan terpilih (+ Brand
@@ -65,7 +65,7 @@ async function generateConcept(fd: FormData) {
   if (!store || !provider) back(path, "err", "Generate belum aktif.");
   // Pagu media habis: jangan habiskan panggilan Claude untuk prompt yang tidak akan terkirim.
   const pre = mediaUsage(conn);
-  if (pre.over) back(path, "err", `Pagu generate bulan ini (${usd(pre.budgetUsd)}) udah habis.`);
+  if (pre.over) back(path, "err", `Pagu generate bulan ini (${rp(pre.budgetUsd, getKurs(conn))}) udah habis.`);
 
   // Bahan prompt: scope + catatan terbaru (seperti konteks percakapan), tanpa perlu memilih satu per satu.
   const noteIds = conn.prepare("SELECT id FROM moodboard_notes WHERE project_id=? ORDER BY id DESC LIMIT ?").pluck().all(p.id, MAX_BRIEF_NOTES) as number[];

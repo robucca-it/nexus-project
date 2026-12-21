@@ -118,7 +118,8 @@ systemctl start narta
 
 Halaman `/pemakaian-ai` (hanya super admin, juga ada di halaman Akun) menampilkan pemakaian AI per bulan kalender WIB: jumlah panggilan, token, perkiraan biaya per fitur dan per orang, serta kegagalan terbaru.
 
-- Pagu bulanan bawaan US$ 50, diubah dari halaman itu (tersimpan di tabel `settings`). Bila perkiraan biaya bulan berjalan mencapai pagu, semua tombol AI menolak dengan pesan yang jelas sampai pagu dinaikkan atau bulan berganti.
+- Semua biaya tampil dalam Rupiah. Penyedia menagih dalam USD, jadi angka di database dan pagu tetap disimpan dalam USD lalu dikali kurs saat ditampilkan. Kurs diatur super admin di halaman itu (bawaan Rp 18.420 per USD, JISDOR 21 Des 2026; tidak diperbarui otomatis), `lib/money.ts`.
+- Pagu bulanan bawaan US$ 50 (diisi dalam Rupiah), diubah dari halaman itu (tersimpan di tabel `settings`). Bila perkiraan biaya bulan berjalan mencapai pagu, semua tombol AI menolak dengan pesan yang jelas sampai pagu dinaikkan atau bulan berganti.
 - Angkanya perkiraan: token di `ai_logs` dikali harga daftar per model di `lib/aiUsage.ts` (`PRICES`, perbarui bila harga berubah). Model yang tidak dikenal dihitung dengan harga termahal. Tagihan resmi tetap di Claude Console.
 - Pagu ini pagar lunak di dalam app: beberapa panggilan yang berjalan bersamaan bisa melewatinya sedikit. Batas keras tetap batas belanja di Claude Console.
 
@@ -221,7 +222,7 @@ Kartu **Generate** (kedua divisi), Moodboard, Alur konten, dan Asisten membuat g
 - **Alur Gemini**: dipanggil di latar belakang proses server (tanpa antrean). Hasil ditahan di memori sampai halaman yang terbuka menyimpannya ke bucket. Bila server restart di tengah jalan, permintaan itu ditandai gagal.
 - **Alur Higgsfield** (`lib/higgsfield.ts`): permintaan masuk antrean Higgsfield; app menanyakan status saat halaman Generate, Moodboard, atau Alur konten terbuka, lalu mengunduh hasil dari CDN mereka (tanpa kunci) ke bucket. Status `failed` dan `nsfw` (kredit dikembalikan), `canceled`, dan selesai tanpa URL dicatat gagal. Permintaan yang masih antre bisa dibatalkan.
 - **Hasil** diperiksa bahwa isinya memang gambar atau video, lalu muncul di panel Berkas. Hanya hasil yang tersimpan yang berstatus "Selesai".
-- **Pagu media** terpisah dari pagu AI teks: bawaan US$ 30 per bulan kalender WIB, diubah super admin di `/pemakaian-ai`. Batas lain: US$ 5 per permintaan, 3 permintaan aktif per orang, 8 untuk seluruh aplikasi, deskripsi maks 2000 karakter.
+- **Pagu media** terpisah dari pagu AI teks: bawaan US$ 30 per bulan kalender WIB (tampil dan diisi dalam Rupiah), diubah super admin di `/pemakaian-ai`. Batas lain: US$ 5 per permintaan, 3 permintaan aktif per orang, 8 untuk seluruh aplikasi, deskripsi maks 2000 karakter.
 - **Angka biaya adalah perkiraan**: Nano Banana 3 US$ 0,05 per gambar; Seedream 5.0 Pro US$ 0,054 per gambar 1.5K (harga halaman model); Seedance 2.5 720p US$ 0,264 per detik, dari tagihan asli video uji 5 detik dengan suara (US$ 1,32, 21 Des 2026); harga 720p tidak tercantum di dokumentasi Higgsfield. Tagihan resmi di Google Cloud Billing dan dasbor API Higgsfield.
 - **Privasi**: deskripsi dan gambar acuan dikirim ke penyedia model. Untuk Gemini, server mengambil gambar acuan dari bucket lalu mengirim isinya; untuk Higgsfield, yang dikirim URL bertanda tangan (1 jam) supaya Higgsfield mengambilnya sendiri. Jangan memakai bahan klien yang tidak boleh keluar dari tim. Gambar dari Google memuat watermark SynthID.
 - Permintaan Gemini tidak bisa dibatalkan setelah dikirim.
