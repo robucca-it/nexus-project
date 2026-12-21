@@ -32,6 +32,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
     <>
       <PageHeader title="Proyek" icon="projects" color="#ff9500" sub={rows.length ? `${rows.length} proyek` : undefined}>
         <Link href="/brands" className="btn ghost small"><Icon name="brand" />Brand</Link>
+        <Link href="/invoice" className="btn ghost small"><Icon name="receipt" />Invoice</Link>
       </PageHeader>
       <Flash searchParams={searchParams} />
       {!scope && <nav className="seg" aria-label="Filter agency">
