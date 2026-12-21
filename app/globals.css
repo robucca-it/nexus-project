@@ -894,7 +894,9 @@ main:has(> .mbc) > .alert { flex: none; }
 .batt-chip.err { box-shadow: inset 0 0 0 1px var(--warn); }
 .mbc-att { margin-bottom: 4px; }
 .mbc-att .mbc-img img { max-width: 200px; max-height: 200px; }
-/* Tombol ikon di kotak tulis Moodboard (rasio, unggah) */
+/* Tombol ikon di kotak tulis Moodboard (proyek, rasio, unggah) */
+.mbc-bar .psel.psel-ic { box-shadow: none; border: 1px solid var(--line); }
+.room-top:not(:has(.psel)) { justify-content: flex-end; }
 .mbc-bar .icsel { box-shadow: none; border: 1px solid var(--line); }
 .mbc-bar .upl .btn.ic { width: 36px; height: 36px; min-height: 36px; padding: 0; justify-content: center; border-radius: 50%; background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
 .mbc-bar .upl .btn.ic:hover { background: var(--fill-h); }
@@ -962,7 +964,7 @@ a.btn.icx:hover .icx-t, a.btn.icx:focus-visible .icx-t { max-width: 220px; opaci
 @media (max-width: 860px) { a.btn.icx { min-width: 44px; height: 44px; min-height: 44px; padding: 0 12px; } }
 @media (max-width: 860px) {
   .room-top { position: static; flex: none; margin-bottom: 8px; }
-  .room-top > :first-child:not(.psel-ic) { flex: 1 1 0; min-width: 0; }
+  .room-top > :first-child:not(.psel-ic):not(.icx) { flex: 1 1 0; min-width: 0; }
   .room-top { justify-content: space-between; }
   .psel.psel-ic, .icsel { width: 44px; height: 44px; }
   .mbc-bar.ic { display: flex; flex-wrap: wrap; }
