@@ -121,7 +121,7 @@ export const FEED_LIMIT = 150;
 export type FeedEntry =
   | { t: "note"; id: number; title: string; body: string | null; url: string | null; ai: number; author: string | null; at: string }
   | { t: "image"; id: number; name: string; author: string | null; at: string }
-  | { t: "gen"; id: number; request: string | null; status: string; error: string | null; fileId: number | null; source: string | null; sourceId: number | null; author: string | null; at: string };
+  | { t: "gen"; id: number; request: string | null; status: string; error: string | null; fileId: number | null; source: string | null; sourceId: number | null; ratio: string | null; author: string | null; at: string };
 
 /**
  * Isi moodboard sebagai percakapan, terlama dulu (yang terbaru di bawah, dekat kotak tulis).
@@ -138,7 +138,7 @@ export function boardFeed(conn: DB, projectId: number, limit = FEED_LIMIT): Feed
       WHERE f.project_id=? AND f.board=1 AND f.status='ready' AND NOT EXISTS (SELECT 1 FROM media_jobs j WHERE j.file_id=f.id OR (j.board=1 AND j.source_file_id=f.id)) ORDER BY f.id DESC LIMIT ?`)
     .all(projectId, limit) as FeedEntry[];
   const gens = conn
-    .prepare(`SELECT 'gen' AS t, j.id, j.request, j.status, j.error, f.id AS fileId, s.name AS source, CASE WHEN s.status='ready' THEN s.id END AS sourceId, u.name AS author, j.created_at AS at
+    .prepare(`SELECT 'gen' AS t, j.id, j.request, j.status, j.error, f.id AS fileId, s.name AS source, CASE WHEN s.status='ready' THEN s.id END AS sourceId, json_extract(j.params,'$.ratio') AS ratio, u.name AS author, j.created_at AS at
       FROM media_jobs j LEFT JOIN users u ON u.id=j.user_id LEFT JOIN files f ON f.id=j.file_id AND f.status='ready' LEFT JOIN files s ON s.id=j.source_file_id
       WHERE j.project_id=? AND j.board=1 AND j.status <> 'cancelled' AND NOT (j.status='done' AND f.id IS NULL) ORDER BY j.id DESC LIMIT ?`)
     .all(projectId, limit) as FeedEntry[];

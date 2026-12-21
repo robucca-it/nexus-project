@@ -17,6 +17,7 @@ import { Submit } from "@/lib/ui/Submit";
 import { cancel, generate, pollMedia } from "./actions";
 import { FeatureSwitch } from "@/lib/ui/FeatureSwitch";
 import { ImagePreview } from "@/lib/ui/ImagePreview";
+import { GenLoading } from "@/lib/ui/GenLoading";
 
 const WAIT: Partial<Record<MediaJob["status"], string>> = { queued: "Antre…", running: "Lagi dibuat…", saving: "Menyimpan…" };
 
@@ -103,14 +104,15 @@ function Job({ j, projectId, kurs }: { j: MediaJob; projectId: number; kurs: num
             <div className="mbc-act"><a className="btn ghost small" href={`/files/${j.file_id}`}>Unduh</a></div>
           </div>
         ) : wait ? (
-          <div className="body mbc-wait">
-            <span className="spin" aria-hidden="true" />{wait}
-            {(j.status === "queued" || j.status === "running") && (
-              <form action={cancel}>
-                <input type="hidden" name="project_id" value={projectId} /><input type="hidden" name="id" value={j.id} />
-                <Submit className="small ghost" pendingText="Membatalkan…">Batalkan</Submit>
-              </form>
-            )}
+          <div className="body mbc-media">
+            <GenLoading ratio={j.params.ratio} label={wait}>
+              {(j.status === "queued" || j.status === "running") && (
+                <form action={cancel}>
+                  <input type="hidden" name="project_id" value={projectId} /><input type="hidden" name="id" value={j.id} />
+                  <Submit className="small ghost" pendingText="Membatalkan…">Batalkan</Submit>
+                </form>
+              )}
+            </GenLoading>
           </div>
         ) : j.status === "failed" ? (
           <div className="body mbc-err">Gagal: {j.error ?? "tanpa keterangan"}</div>
