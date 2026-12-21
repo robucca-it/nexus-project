@@ -7,10 +7,10 @@ import { db } from "@/lib/db";
 import { createJob } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { objectStore, StoreError } from "@/lib/storage";
-import { intOrNull } from "@/lib/util";
+import { intOrNull, str } from "@/lib/util";
 
 /**
- * Model 3D dari satu gambar proyek lewat Tripo. Hanya proyek WP Build (sama dengan halaman Model 3D).
+ * Model 3D dari teks, atau dari satu gambar proyek bila dipilih, lewat Tripo. Hanya proyek WP Build (sama dengan halaman Model 3D).
  * Hasilnya (GLB) disimpan sebagai berkas proyek oleh lib/media.ts, jadi otomatis muncul di daftar model.
  */
 export async function generate3d(fd: FormData) {
@@ -27,15 +27,16 @@ export async function generate3d(fd: FormData) {
   const conn = db();
   const sourceFileId = intOrNull(fd, "source_file_id");
   const src = sourceFileId ? (conn.prepare("SELECT name FROM files WHERE id=? AND project_id=?").pluck().get(sourceFileId, p.id) as string | undefined) : undefined;
+  if (sourceFileId && !src) err("Gambarnya nggak ketemu.");
   let r;
   try {
     r = await createJob(conn, store!, provider!, {
       projectId: p.id,
       userId: user.id,
-      model: "tripo-i23d",
-      // Tripo tidak memakai prompt; kolom ini jadi catatan asal model di riwayat.
-      prompt: `Model 3D dari ${src ?? "gambar proyek"}`,
-      sourceFileId,
+      model: sourceFileId ? "tripo-i23d" : "tripo-t23d",
+      // Dari gambar, Tripo tidak memakai prompt; kolom ini jadi catatan asal model di riwayat.
+      prompt: sourceFileId ? `Model 3D dari ${src}` : str(fd, "prompt", 4000),
+      sourceFileId: sourceFileId ?? null,
     });
   } catch (e) {
     if (!(e instanceof StoreError)) throw e;

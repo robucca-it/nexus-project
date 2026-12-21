@@ -6,6 +6,7 @@
 //   POST {api}/generation/image-to-model   header Authorization: Bearer KEY, badan JSON:
 //        { input: URL gambar publik, model: "v3.1-20260211", texture, pbr, texture_quality }
 //     -> { code: 0, data: { task_id } }
+//   POST {api}/generation/text-to-model    { prompt (maks 1024 karakter), model, texture, pbr, texture_quality }
 //   GET  {api}/tasks/{task_id}
 //     -> { code: 0, data: { status, progress, output?: { model_url, rendered_image_url }, error_code?, error_message?,
 //                          credits_consumed, cost_amount (USD), files_expired, files_expire_at } }
@@ -14,7 +15,7 @@
 //   GET  {api}/account/balance             -> saldo (dipakai skrip cek kunci, tidak ditagih)
 //   Galat: { code, message }. 401 kunci salah, 403 + 2010 saldo kurang, 400 masukan ditolak (2008 = konten
 //   melanggar), 429 batas laju/konkurensi, 5xx gangguan. Tidak ada endpoint pembatalan.
-// Harga: H3.1 gambar ke 3D bertekstur US$ 0,30 per task (developers.tripo3d.ai/en/pricing).
+// Harga H3.1 bertekstur (developers.tripo3d.ai/en/pricing, 21 Des 2026): gambar ke 3D US$ 0,30, teks ke 3D US$ 0,20 per task.
 import { MediaError, MediaRetry, type MediaProvider } from "./mediaProvider.ts";
 import { downloadLimited } from "./mediaFetch.ts";
 
@@ -24,10 +25,13 @@ const API = "https://openapi.tripo3d.ai/v3";
 /** Awalan URL status/hasil yang disimpan di media_jobs untuk job Tripo. */
 export const TRIPO_PREFIX = "tripo:";
 export const TRIPO_IMAGE_TO_3D = "tripo/v3.1/image-to-model";
+export const TRIPO_TEXT_TO_3D = "tripo/v3.1/text-to-model";
+/** Batas panjang prompt teks ke 3D di Tripo. */
+export const TRIPO_MAX_PROMPT = 1024;
 const TIMEOUT_MS = 30_000;
-/** Harga perkiraan per task (USD): H3.1 gambar ke 3D dengan tekstur standar. */
-export const TRIPO_PRICES: Readonly<Record<string, number>> = { [TRIPO_IMAGE_TO_3D]: 0.3 };
-const PATHS: Readonly<Record<string, string>> = { [TRIPO_IMAGE_TO_3D]: "/generation/image-to-model" };
+/** Harga perkiraan per task (USD): H3.1 dengan tekstur standar. */
+export const TRIPO_PRICES: Readonly<Record<string, number>> = { [TRIPO_IMAGE_TO_3D]: 0.3, [TRIPO_TEXT_TO_3D]: 0.2 };
+const PATHS: Readonly<Record<string, string>> = { [TRIPO_IMAGE_TO_3D]: "/generation/image-to-model", [TRIPO_TEXT_TO_3D]: "/generation/text-to-model" };
 
 /**
  * Konfigurasi dari env, atau null bila TRIPO_API_KEY belum diisi atau berisi karakter yang tidak sah.
@@ -107,7 +111,7 @@ export function createTripoProvider(cfg: TripoConfig, fetchFn: typeof fetch = fe
         if (r.status >= 500 || r.status === 429) throw new MediaRetry(`Tripo lagi sibuk atau bermasalah (${r.status}). Coba lagi sebentar.`);
         if (r.status === 401) throw new MediaError("Kunci API Tripo ditolak. Super admin perlu cek TRIPO_API_KEY.");
         if (code === 2010) throw new MediaError("Saldo API Tripo nggak cukup. Super admin perlu isi saldo.");
-        if (code === 2008) throw new MediaError("Gambarnya ditolak moderasi Tripo. Coba gambar lain.");
+        if (code === 2008) throw new MediaError("Permintaan ditolak moderasi Tripo. Coba gambar atau deskripsi lain.");
         throw new MediaError(`Tripo menolak permintaan (${r.status}${typeof code === "number" ? `/${code}` : ""})${detail ? `: ${detail}` : "."}`);
       }
       const id = (body?.data as { task_id?: unknown } | undefined)?.task_id;
@@ -129,7 +133,7 @@ export function createTripoProvider(cfg: TripoConfig, fetchFn: typeof fetch = fe
         case "banned":
         case "expired": {
           const msg = clip(t.error_message);
-          return { state: "failed", error: `Tripo gagal membuat model${msg ? `: ${msg}` : ""}. Nggak ditagih, coba gambar lain.` };
+          return { state: "failed", error: `Tripo gagal membuat model${msg ? `: ${msg}` : ""}. Nggak ditagih, coba lagi dengan gambar atau deskripsi lain.` };
         }
         case "cancelled":
           return { state: "failed", error: "Task dibatalkan di Tripo." };

@@ -272,3 +272,23 @@ test("migrasi: kolom kind lama dilebarkan tanpa kehilangan baris maupun indeks",
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("tripo: model 3D dari teks, batas 1024 karakter, harga US$ 0,20", async () => {
+  const db = openDb(":memory:");
+  const user = Number(db.prepare("INSERT INTO users (name, email, password_hash, agency, role) VALUES ('Wira', 'w@t.id', 'x', 'WPB', 'staff')").run().lastInsertRowid);
+  const c = Number(db.prepare("INSERT INTO clients (name) VALUES ('Kopi')").run().lastInsertRowid);
+  const p = createProject(db, { agency: "WPB", clientId: c, title: "Kafe", kind: "proyek", year: 2026 }).id;
+  const store = { presignGet: async (k: string) => `https://bucket.test/${k}`, put: async () => {} } as unknown as ObjectStore;
+  const { tp, seen } = fake({ "POST /generation/text-to-model": ok({ task_id: "txt1" }) });
+  const router = createMediaRouter(null, null, tp);
+  assert.deepEqual(await createJob(db, store, router, { projectId: p, userId: user, model: "tripo-t23d", prompt: "a".repeat(1025) }), { ok: false, error: "Deskripsi kepanjangan (maks 1024 karakter)." });
+  assert.equal(seen.length, 0);
+  const r = await createJob(db, store, router, { projectId: p, userId: user, model: "tripo-t23d", prompt: "  kursi rotan minimalis  " });
+  assert.ok(r.ok && r.estUsd === 0.2, JSON.stringify(r));
+  assert.deepEqual(seen[0], {
+    url: "https://openapi.tripo3d.ai/v3/generation/text-to-model", method: "POST", auth: "Bearer tsk_rahasia",
+    body: { prompt: "kursi rotan minimalis", model: "v3.1-20260211", texture: true, pbr: true, texture_quality: "standard" },
+  });
+  assert.equal(db.prepare("SELECT status_url FROM media_jobs WHERE id=?").pluck().get((r as { id: number }).id), "tripo:txt1");
+  assert.deepEqual(availableModels(router).map((m) => m.key), ["tripo-i23d", "tripo-t23d"]);
+});
