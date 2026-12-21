@@ -20,12 +20,14 @@ import { deleteFile } from "../../../files/actions";
 import { pollMedia } from "../generate/actions";
 import { removeNote, sendBoard } from "./actions";
 import { ImagePreview } from "@/lib/ui/ImagePreview";
+import { GenLoading } from "@/lib/ui/GenLoading";
 import { IconSelect } from "@/lib/ui/IconSelect";
 import { BoardAttach } from "@/lib/ui/BoardAttach";
 import { TypingTextarea } from "@/lib/ui/TypingTextarea";
 
 // Rasio yang didukung Nano Banana 3 (lib/media.ts); Seedream tanpa 4:5 (jatuh ke 9:16). Diabaikan bila memakai gambar acuan.
 // Contoh arahan yang "diketik" bergantian di kotak tulis saat generate aktif.
+const WAIT: Record<string, string> = { queued: "Antre…", running: "Lagi dibuat…", saving: "Menyimpan…" };
 const PROMPT_EXAMPLES = [
   "Fasad villa tropis dua lantai, atap landai, kayu dan batu alam…",
   "Ruang tamu minimalis gaya Jepang, cahaya pagi, lantai kayu terang…",
@@ -81,7 +83,7 @@ function Entry({ e, projectId }: { e: FeedEntry; projectId: number }) {
           ? <div className="body mbc-media"><Img id={e.fileId} alt={e.request ?? "Gambar konsep AI"} /><DelFile id={e.fileId} name={`Gambar AI ${e.id}`} /></div>
           : e.status === "failed"
             ? <div className="body mbc-err">Gagal: {e.error ?? "tanpa keterangan"}</div>
-            : <div className="body mbc-wait"><span className="spin" aria-hidden="true" />Lagi dibuat…</div>}
+            : <div className="body mbc-media"><GenLoading ratio={e.ratio} label={WAIT[e.status] ?? "Lagi dibuat…"} /></div>}
       </div>
     </>
   );

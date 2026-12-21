@@ -870,7 +870,6 @@ main:has(> .mbc) > .alert { flex: none; }
 .mbc-img img { display: block; max-width: 420px; max-height: 420px; width: auto; height: auto; border-radius: 12px; }
 .mbc-src { opacity: .8; font-size: 13px; }
 .mbc-err { color: var(--warn); }
-.mbc-wait { display: flex; align-items: center; gap: 10px; color: var(--muted); }
 .mbc-del { position: absolute; top: 6px; right: 6px; opacity: 0; transition: opacity .15s var(--ease); }
 .mbc .msg:hover .mbc-del, .mbc-del:focus-within { opacity: 1; }
 .mbc-del button.ib { background: light-dark(rgba(255,255,255,.9), rgba(28,28,30,.85)); color: var(--ink); }
@@ -908,7 +907,6 @@ main:has(> .mbc) > .alert { flex: none; }
 .mbc-cost { font-size: 13px; }
 .mbc-vid { display: block; width: 420px; max-width: 100%; max-height: 420px; border-radius: 12px; background: #000; }
 .mbc-act { display: flex; gap: 8px; padding: 6px 2px 2px; }
-.mbc-wait form { margin-left: 8px; }
 .mbc-box > .alert { margin: 0 0 8px; }
 .mbc-bar .gen-check { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; color: var(--ink); }
 .mbc-bar .gen-check input { width: 18px; height: 18px; }
@@ -1050,3 +1048,18 @@ dialog.lb[open] { display: flex; flex-direction: column; align-items: center; ga
 /* Selalu sebesar layar (kecil pun diperbesar), rasio dijaga dengan object-fit. */
 dialog.lb img { display: block; width: 96vw; height: calc(96vh - 70px); object-fit: contain; }
 dialog.lb .lb-bar { display: flex; gap: 10px; }
+
+/* Kotak tunggu generate: titik halftone berwarna yang berkilau bergeser. */
+.gload { position: relative; max-width: min(100%, calc(100vw - 96px)); border-radius: 16px; overflow: hidden; background: light-dark(#ececf0, #141416); isolation: isolate; }
+.gload-dots { position: absolute; inset: -35%; transform: rotate(-16deg); filter: blur(.25px) saturate(1.25); background: linear-gradient(115deg, #ff5f9e, #6ee7a0 30%, #6d7bff 55%, #ff5f9e 80%, #6ee7a0); background-size: 300% 300%;
+  -webkit-mask-image: radial-gradient(circle, #000 1.3px, transparent 1.9px), radial-gradient(ellipse 48% 48% at 50% 50%, #000 0%, rgba(0,0,0,.6) 45%, transparent 78%);
+  -webkit-mask-size: 7px 7px, 200% 200%; -webkit-mask-composite: source-in;
+  mask-image: radial-gradient(circle, #000 1.3px, transparent 1.9px), radial-gradient(ellipse 48% 48% at 50% 50%, #000 0%, rgba(0,0,0,.6) 45%, transparent 78%);
+  mask-size: 7px 7px, 200% 200%; mask-composite: intersect;
+  animation: gload-sweep 3.2s ease-in-out infinite alternate, gload-hue 6s linear infinite; }
+.gload-t { position: absolute; left: 14px; bottom: 12px; font-size: 13px; color: var(--muted); background: light-dark(rgba(255,255,255,.7), rgba(0,0,0,.45)); padding: 3px 10px; border-radius: 99px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.gload-act { position: absolute; right: 10px; bottom: 8px; }
+@keyframes gload-sweep { 0% { -webkit-mask-position: 0 0, 0% 0%; mask-position: 0 0, 0% 0%; } 50% { -webkit-mask-position: 0 0, 100% 15%; mask-position: 0 0, 100% 15%; } 100% { -webkit-mask-position: 0 0, 30% 100%; mask-position: 0 0, 30% 100%; } }
+@keyframes gload-hue { to { background-position: 300% 300%; } }
+@media (prefers-reduced-motion: reduce) { .gload-dots { animation: none; -webkit-mask-position: 0 0, 0% 0%; mask-position: 0 0, 0% 0%; } }
+.mbc-media:has(> .gload) { padding: 0 !important; background: none !important; }
