@@ -109,7 +109,7 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
     <>
       <PageHeader back={{ href: `/projects/${p.id}`, label: p.title }} title="Moodboard"
         sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>} />
-      <Flash searchParams={searchParams} />
+      <Flash searchParams={searchParams} errorsOnly />
 
       <section className="panel mbc room" aria-label="Moodboard">
         <div className="room-top">
