@@ -34,6 +34,7 @@ export async function generate3d(fd: FormData) {
       projectId: p.id,
       userId: user.id,
       model: sourceFileId ? "tripo-i23d" : "tripo-t23d",
+      variant: str(fd, "variant", 20),
       // Dari gambar, Tripo tidak memakai prompt; kolom ini jadi catatan asal model di riwayat.
       prompt: sourceFileId ? `Model 3D dari ${src}` : str(fd, "prompt", 4000),
       sourceFileId: sourceFileId ?? null,

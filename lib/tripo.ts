@@ -15,7 +15,7 @@
 //   GET  {api}/account/balance             -> saldo (dipakai skrip cek kunci, tidak ditagih)
 //   Galat: { code, message }. 401 kunci salah, 403 + 2010 saldo kurang, 400 masukan ditolak (2008 = konten
 //   melanggar), 429 batas laju/konkurensi, 5xx gangguan. Tidak ada endpoint pembatalan.
-// Harga H3.1 bertekstur (developers.tripo3d.ai/en/pricing, 21 Des 2026): gambar ke 3D US$ 0,30, teks ke 3D US$ 0,20 per task.
+// Harga per model: lihat TRIPO_VARIANTS.
 import { MediaError, MediaRetry, type MediaProvider } from "./mediaProvider.ts";
 import { downloadLimited } from "./mediaFetch.ts";
 
@@ -29,8 +29,40 @@ export const TRIPO_TEXT_TO_3D = "tripo/v3.1/text-to-model";
 /** Batas panjang prompt teks ke 3D di Tripo. */
 export const TRIPO_MAX_PROMPT = 1024;
 const TIMEOUT_MS = 30_000;
-/** Harga perkiraan per task (USD): H3.1 dengan tekstur standar. */
-export const TRIPO_PRICES: Readonly<Record<string, number>> = { [TRIPO_IMAGE_TO_3D]: 0.3, [TRIPO_TEXT_TO_3D]: 0.2 };
+
+/**
+ * Pilihan model 3D yang ditawarkan (permintaan Hans 2026-12-21: "tambahkan semua opsi model"). Semuanya
+ * dengan tekstur standar + PBR. Harga dalam USD (1 kredit = US$ 0,01) dari estimasi `tripo make --dry-run`
+ * Tripo CLI 0.11.6 (21 Des 2026) dan developers.tripo3d.ai/en/models/p1 (P2: tekstur standar US$ 1,10).
+ * "Ultra" = geometry_quality "detailed" (hanya seri H). H3.5 masih Preview. P1 belum punya harga resmi:
+ * dicadangkan setara P2 (Tripo menyebut P1 pilihan yang lebih murah), jadi pagu tidak pernah kurang hitung.
+ * Legacy H3.0 tidak ditawarkan.
+ */
+export const TRIPO_VARIANTS = [
+  { key: "h31", label: "H3.1", model: "v3.1-20260211", detailed: false, usd: { text: 0.2, image: 0.3 } },
+  { key: "h31u", label: "H3.1 Ultra", model: "v3.1-20260211", detailed: true, usd: { text: 0.4, image: 0.5 } },
+  { key: "h35", label: "H3.5 (Preview)", model: "v3.5-20261108", detailed: false, usd: { text: 0.4, image: 0.4 } },
+  { key: "h35u", label: "H3.5 Ultra (Preview)", model: "v3.5-20261108", detailed: true, usd: { text: 0.55, image: 0.55 } },
+  { key: "p2", label: "P2", model: "P2-20260801", detailed: false, usd: { text: 1.1, image: 1.1 } },
+  { key: "p1", label: "P1 (low-poly)", model: "P1-20260311", detailed: false, usd: { text: 1.1, image: 1.1 } },
+] as const;
+export type TripoVariant = (typeof TRIPO_VARIANTS)[number];
+export const tripoVariant = (key: unknown): TripoVariant | undefined => TRIPO_VARIANTS.find((v) => v.key === key);
+
+/** Badan permintaan untuk satu pilihan model. `geometry_quality` hanya dikirim untuk Ultra (seri P menolaknya). */
+export function tripoBody(v: TripoVariant): Record<string, unknown> {
+  return { model: v.model, texture: true, pbr: true, texture_quality: "standard", ...(v.detailed ? { geometry_quality: "detailed" } : {}) };
+}
+
+/** Harga per task dari badan yang akan dikirim; undefined bila kombinasinya tidak dikenal (lalu tidak dikirim). */
+export function tripoPrice(endpoint: string, input: Record<string, unknown>): number | undefined {
+  const kind = endpoint === TRIPO_IMAGE_TO_3D ? "image" : endpoint === TRIPO_TEXT_TO_3D ? "text" : null;
+  if (!kind) return undefined;
+  const detailed = input.geometry_quality === "detailed";
+  if (input.geometry_quality !== undefined && !detailed) return undefined;
+  if (input.texture !== true || input.texture_quality !== "standard") return undefined;
+  return TRIPO_VARIANTS.find((v) => v.model === input.model && v.detailed === detailed)?.usd[kind];
+}
 const PATHS: Readonly<Record<string, string>> = { [TRIPO_IMAGE_TO_3D]: "/generation/image-to-model", [TRIPO_TEXT_TO_3D]: "/generation/text-to-model" };
 
 /**
@@ -93,10 +125,10 @@ export function createTripoProvider(cfg: TripoConfig, fetchFn: typeof fetch = fe
   }
 
   return {
-    has: (endpoint) => endpoint in TRIPO_PRICES,
+    has: (endpoint) => endpoint in PATHS,
 
-    async estimate(endpoint) {
-      const p = TRIPO_PRICES[endpoint];
+    async estimate(endpoint, input) {
+      const p = tripoPrice(endpoint, input);
       if (p === undefined) throw new MediaError("Harganya nggak bisa dipastikan, jadi nggak dikirim.");
       return p;
     },
