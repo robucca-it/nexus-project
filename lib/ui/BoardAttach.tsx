@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { requestUpload } from "@/app/files/actions";
 import { discardAttachment } from "@/app/projects/[id]/moodboard/actions";
 import { fmtBytes } from "@/lib/util";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import { confirmWithRetry, OFFLINE, putFile, UploadError } from "./uploadClient";
 
 type Att = { key: number; name: string; size: number; preview: string; pct: number; state: "unggah" | "periksa" | "siap" | "gagal"; id?: number; error?: string };
@@ -16,8 +16,11 @@ const ACCEPT = "image/jpeg,image/png,image/webp";
  * terasa cepat), tetapi belum tampil di moodboard. Baru ikut terkirim sebagai acuan bersama prompt
  * (`source_file_id`). Satu lampiran; memilih lagi mengganti yang lama. Lampiran yang dilepas dihapus.
  * `sent` = id permintaan gambar terbaru dari server: berubah setelah kirim berhasil, lampiran dikosongkan.
+ * Dipakai juga di Model 3D: `onState` memberi tahu id lampiran yang siap (atau null) dan apakah masih diunggah.
  */
-export function BoardAttach({ projectId, maxBytes, sent }: { projectId: number; maxBytes: number; sent: number }) {
+export function BoardAttach({ projectId, maxBytes, sent, icon = "upload", label = "Lampirkan gambar acuan", onState }: {
+  projectId: number; maxBytes: number; sent: number; icon?: IconName; label?: string; onState?: (id: number | null, busy: boolean) => void;
+}) {
   const [att, setAtt] = useState<Att | null>(null);
   const xhr = useRef<XMLHttpRequest | null>(null);
   const seq = useRef(0);
@@ -34,6 +37,8 @@ export function BoardAttach({ projectId, maxBytes, sent }: { projectId: number; 
 
   // Kirim ditahan selama lampiran masih diunggah, supaya prompt tidak terkirim tanpa gambarnya.
   const busy = att?.state === "unggah" || att?.state === "periksa";
+  const readyId = att?.state === "siap" ? att.id ?? null : null;
+  useEffect(() => { onState?.(readyId, busy); }, [readyId, busy]); // eslint-disable-line react-hooks/exhaustive-deps
   const [warned, setWarn] = useState(false);
   const warn = busy && warned;
   useEffect(() => {
@@ -86,9 +91,9 @@ export function BoardAttach({ projectId, maxBytes, sent }: { projectId: number; 
 
   return (
     <span ref={anchor} className="batt">
-      <label className="icsel batt-btn" title="Lampirkan gambar acuan">
-        <Icon name="upload" />
-        <input type="file" accept={ACCEPT} onChange={pick} aria-label="Lampirkan gambar acuan" />
+      <label className="icsel batt-btn" title={label}>
+        <Icon name={icon} />
+        <input type="file" accept={ACCEPT} onChange={pick} aria-label={label} />
       </label>
       {att?.state === "siap" && att.id && <input type="hidden" name="source_file_id" value={att.id} />}
       {att && (

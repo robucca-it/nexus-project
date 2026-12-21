@@ -15,10 +15,13 @@ const HOLD_MS = 1800;
 export function TypingTextarea({ examples, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & { examples: string[] }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const key = examples.join("\n");
+  const still = props.placeholder ?? "";
   useEffect(() => {
     const el = ref.current;
     const list = key.split("\n").filter(Boolean);
-    if (!el || list.length === 0) return;
+    if (!el) return;
+    // Tanpa contoh: pastikan sisa animasi sebelumnya tidak tertinggal di placeholder.
+    if (list.length === 0) { el.placeholder = still; return; }
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       el.placeholder = list[0];
       return;
@@ -41,6 +44,6 @@ export function TypingTextarea({ examples, ...props }: TextareaHTMLAttributes<HT
     };
     timer = window.setTimeout(step, 600);
     return () => window.clearTimeout(timer);
-  }, [key]);
+  }, [key, still]);
   return <textarea ref={ref} {...props} />;
 }
