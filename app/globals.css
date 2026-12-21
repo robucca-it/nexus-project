@@ -884,6 +884,11 @@ main:has(> .mbc) > .alert { flex: none; }
 .mbc-bar .grow { flex: 1; }
 .mbc-bar .upl, .mbc-bar .upl > .row { display: contents; }
 .mbc-bar .upl .btn { min-height: 34px; padding: 4px 14px; font-size: 14px; border-radius: 17px; }
+/* Tombol ikon di kotak tulis Moodboard (rasio, unggah) */
+.mbc-bar .icsel { box-shadow: none; border: 1px solid var(--line); }
+.mbc-bar .upl .btn.ic { width: 36px; height: 36px; min-height: 36px; padding: 0; justify-content: center; border-radius: 50%; background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
+.mbc-bar .upl .btn.ic:hover { background: var(--fill-h); }
+.mbc-bar .upl .btn.ic svg { width: 18px; height: 18px; }
 .mbc-bar .upl-list { flex-basis: 100%; order: 10; margin: 4px 0 0; grid-column: 1 / -1; }
 .mbc-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
 .mbc-foot .upl { margin: 0; flex: 1 1 auto; }
@@ -932,17 +937,21 @@ main:has(> .room) .ph-row { justify-content: flex-end; }
 .room-top > * { pointer-events: auto; }
 .room-top .psel select { background-color: var(--panel); box-shadow: var(--shadow); }
 /* Pemilih proyek sebagai satu tombol ikon: select asli transparan menutupi ikon */
-.psel.psel-ic { position: relative; display: grid; place-items: center; width: 36px; height: 36px; flex: none; margin: 0; border-radius: 50%; background: var(--panel); box-shadow: var(--shadow); color: var(--ink); cursor: pointer; }
-.psel.psel-ic:hover { background: var(--fill-h); }
-.psel.psel-ic:focus-within { box-shadow: 0 0 0 3px rgba(0,113,227,.35); }
-.psel.psel-ic svg { width: 18px; height: 18px; pointer-events: none; }
-.psel.psel-ic select, .room-top .psel.psel-ic select { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; max-width: none; min-height: 0; padding: 0; opacity: 0; cursor: pointer; box-shadow: none; }
+.psel.psel-ic, .icsel { position: relative; display: grid; place-items: center; width: 36px; height: 36px; flex: none; margin: 0; border-radius: 50%; background: var(--panel); box-shadow: var(--shadow); color: var(--ink); cursor: pointer; }
+.psel.psel-ic:hover, .icsel:hover { background: var(--fill-h); }
+.psel.psel-ic:focus-within, .icsel:focus-within { box-shadow: 0 0 0 3px rgba(0,113,227,.35); }
+.psel.psel-ic svg, .icsel svg { width: 18px; height: 18px; pointer-events: none; }
+.psel.psel-ic select, .room-top .psel.psel-ic select, .mbc-bar .icsel select { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; max-width: none; min-height: 0; padding: 0; opacity: 0; cursor: pointer; box-shadow: none; }
 .room > .mbc-log { padding-top: 56px; }
 @media (max-width: 860px) {
   .room-top { position: static; flex: none; margin-bottom: 8px; }
   .room-top > :first-child:not(.psel-ic) { flex: 1 1 0; min-width: 0; }
   .room-top { justify-content: space-between; }
-  .psel.psel-ic { width: 44px; height: 44px; }
+  .psel.psel-ic, .icsel { width: 44px; height: 44px; }
+  .mbc-bar.ic { display: flex; flex-wrap: nowrap; }
+  .mbc-bar.ic .upl .btn.ic { width: 44px; height: 44px; }
+  .mbc-bar.ic .grow { display: block; }
+  .mbc-bar.ic > button { width: auto; }
   .room-top .psel select { min-width: 0; }
   .room-top > a.btn { flex: none; }
   .room > .mbc-log { padding-top: 4px; }

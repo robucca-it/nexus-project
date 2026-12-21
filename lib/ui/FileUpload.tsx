@@ -37,8 +37,9 @@ async function confirm(id: number) {
 // `latestId` = id berkas terbaru di daftar dari server; saat berubah, baris "Selesai" dibersihkan.
 // `contentId` melampirkan berkas ke satu butir konten; `board` menaruhnya di moodboard proyek; `drawingId` menjadikannya versi baru satu gambar kerja; `model` hanya menerima model 3D (.glb); `pano` menjadikannya panorama tur 360;
 // `label` dan `hint` mengganti teks tombol dan keterangannya; `hint=""` menyembunyikan keterangan.
-export function FileUpload({ projectId, maxBytes, latestId, contentId, board, drawingId, model, pano, label, hint, accept }: {
-  projectId: number; maxBytes: number; latestId: number; contentId?: number; board?: boolean; drawingId?: number; model?: boolean; pano?: boolean; label?: string; hint?: string; accept?: string;
+// `icon`: tombol hanya ikon (label jadi tooltip dan nama untuk pembaca layar).
+export function FileUpload({ projectId, maxBytes, latestId, contentId, board, drawingId, model, pano, label, hint, accept, icon }: {
+  projectId: number; maxBytes: number; latestId: number; contentId?: number; board?: boolean; drawingId?: number; model?: boolean; pano?: boolean; label?: string; hint?: string; accept?: string; icon?: boolean;
 }) {
   const router = useRouter();
   const [items, setItems] = useState<Item[]>([]);
@@ -143,9 +144,9 @@ export function FileUpload({ projectId, maxBytes, latestId, contentId, board, dr
   return (
     <div className="upl">
       <div className="row">
-        <label className="btn">
-          <input type="file" multiple accept={accept} onChange={pick} />
-          <Icon name="upload" />{label ?? "Upload file"}
+        <label className={icon ? "btn ic" : "btn"} title={icon ? label ?? "Upload file" : undefined}>
+          <input type="file" multiple accept={accept} onChange={pick} aria-label={icon ? label ?? "Upload file" : undefined} />
+          <Icon name="upload" />{!icon && (label ?? "Upload file")}
         </label>
         {hint !== "" && <span className="muted">{hint ?? `Maks ${fmtBytes(maxBytes)} per file.`}</span>}
       </div>

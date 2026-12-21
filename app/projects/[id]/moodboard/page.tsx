@@ -20,6 +20,7 @@ import { deleteFile } from "../../../files/actions";
 import { pollMedia } from "../generate/actions";
 import { removeNote, sendBoard } from "./actions";
 import { ImagePreview } from "@/lib/ui/ImagePreview";
+import { IconSelect } from "@/lib/ui/IconSelect";
 
 // Rasio yang didukung Nano Banana 3 (lib/media.ts); Seedream tanpa 4:5 (jatuh ke 9:16). Diabaikan bila memakai gambar acuan.
 const RATIOS = ["16:9", "4:3", "1:1", "3:4", "4:5", "9:16"];
@@ -117,7 +118,7 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
             <div className="empty mbc-empty">
               <Icon name="photo" />
               <b>Moodboard masih kosong</b>
-              <span className="muted">Tulis catatan, tempel link, unggah gambar, atau minta gambar konsep.</span>
+              <span className="muted">{genOn && usage ? "Unggah gambar atau tulis arahan buat gambar konsep." : "Tulis catatan, tempel link, atau unggah gambar."}</span>
             </div>
           )}
           {feed.map((e) => <Entry key={`${e.t}${e.id}`} e={e} projectId={p.id} />)}
@@ -129,19 +130,18 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
           <form action={sendBoard} className="mbc-form">
             <input type="hidden" name="project_id" value={p.id} />
             <textarea name="text" rows={2} maxLength={4000} aria-label="Tulis catatan atau arahan gambar"
-              placeholder={genOn ? "Tulis catatan, tempel link, atau arahan gambar konsep…" : "Tulis catatan atau tempel link…"} />
-            <div className="mbc-bar">
-              {genOn && usage && (
-                <select name="ratio" defaultValue="16:9" aria-label="Rasio gambar">{RATIOS.map((r) => <option key={r}>{r}</option>)}</select>
-              )}
+              placeholder={genOn && usage ? "Tulis arahan gambar konsep…" : "Tulis catatan atau tempel link…"} />
+            <div className="mbc-bar ic">
+              {genOn && usage && <IconSelect name="ratio" options={RATIOS} defaultValue="16:9" icon="ratio" label="Rasio gambar" />}
               {storageOn && (
-                <FileUpload projectId={p.id} maxBytes={MAX_FILE_BYTES} latestId={images[0]?.id ?? 0} board label="Unggah gambar" accept="image/jpeg,image/png,image/webp,image/gif" hint="" />
+                <FileUpload projectId={p.id} maxBytes={MAX_FILE_BYTES} latestId={images[0]?.id ?? 0} board label="Unggah gambar" accept="image/jpeg,image/png,image/webp,image/gif" hint="" icon />
               )}
               <span className="grow" />
-              <Submit className="small ghost" name="do" value="note" pendingText="Menyimpan…">Simpan catatan</Submit>
+              {/* Tanpa generate (kunci penyedia belum ada), catatan tetap bisa disimpan. */}
+              {!(genOn && usage) && <Submit className="small ghost" name="do" value="note" pendingText="Menyimpan…">Simpan catatan</Submit>}
               {genOn && usage && (
                 <Submit className="small ai" name="do" value="gambar" pendingText="Mengirim…" disabled={usage.over}
-                  title={usage.over ? "Pagu generate bulan ini udah habis" : undefined}><Icon name="sparkle" />Buat gambar</Submit>
+                  title={usage.over ? "Pagu generate bulan ini udah habis" : undefined}><Icon name="sparkle" />Generate</Submit>
               )}
             </div>
           </form>
