@@ -71,6 +71,7 @@ function migrate(conn: DB) {
     }
   }
   rebuildAssistantChats(conn);
+  for (const table of ["media_jobs", "media_spend_carry"]) widenMediaKind(conn, table);
   conn.exec("CREATE INDEX IF NOT EXISTS assistant_chats_brand_idx ON assistant_chats(brand_id)");
   conn.exec("CREATE INDEX IF NOT EXISTS assistant_chats_owner_idx ON assistant_chats(created_by) WHERE project_id IS NULL AND brand_id IS NULL");
 }
@@ -106,6 +107,44 @@ function rebuildAssistantChats(conn: DB) {
       `);
       const broken = conn.prepare("PRAGMA foreign_key_check(assistant_messages)").all();
       if (broken.length) throw new Error(`Migrasi assistant_chats: ${broken.length} referensi rusak, dibatalkan.`);
+    })();
+  } finally {
+    if (fkWasOn) conn.pragma("foreign_keys = ON");
+  }
+}
+
+const OLD_KIND = "CHECK (kind IN ('image','video'))";
+const NEW_KIND = "CHECK (kind IN ('image','video','model'))";
+
+/**
+ * Sejak generate model 3D (Tripo), kolom kind boleh berisi 'model'. CHECK tidak bisa diubah lewat
+ * ALTER, jadi tabel dibangun ulang dari definisinya sendiri (termasuk kolom yang ditambahkan belakangan)
+ * dengan CHECK yang dilonggarkan, isinya disalin, lalu indeksnya dibuat ulang. Tidak ada tabel yang
+ * menunjuk media_jobs atau media_spend_carry, tetapi foreign_keys tetap dimatikan selama proses dan
+ * dicek sebelum commit, sama seperti rebuildAssistantChats.
+ */
+function widenMediaKind(conn: DB, table: string) {
+  const sql = conn.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name=?").pluck().get(table) as string | undefined;
+  if (!sql || sql.includes(NEW_KIND)) return;
+  if (!sql.includes(OLD_KIND)) throw new Error(`Migrasi ${table}: definisi kind tidak dikenali, dibatalkan.`);
+  const temp = `${table}_new`;
+  const created = sql.replace(OLD_KIND, NEW_KIND).replace(new RegExp(`^CREATE TABLE\\s+"?${table}"?`), `CREATE TABLE ${temp}`);
+  if (!created.startsWith(`CREATE TABLE ${temp}`)) throw new Error(`Migrasi ${table}: nama tabel tidak dikenali, dibatalkan.`);
+  const indexes = conn.prepare("SELECT sql FROM sqlite_master WHERE type='index' AND tbl_name=? AND sql IS NOT NULL").pluck().all(table) as string[];
+  const fkWasOn = conn.pragma("foreign_keys", { simple: true }) === 1;
+  conn.pragma("foreign_keys = OFF");
+  try {
+    conn.transaction(() => {
+      const before = conn.prepare(`SELECT COUNT(*) FROM ${table}`).pluck().get() as number;
+      conn.exec(created);
+      conn.exec(`INSERT INTO ${temp} SELECT * FROM ${table}`);
+      conn.exec(`DROP TABLE ${table}`);
+      conn.exec(`ALTER TABLE ${temp} RENAME TO ${table}`);
+      for (const ix of indexes) conn.exec(ix);
+      const after = conn.prepare(`SELECT COUNT(*) FROM ${table}`).pluck().get() as number;
+      if (after !== before) throw new Error(`Migrasi ${table}: ${before} baris jadi ${after}, dibatalkan.`);
+      const broken = conn.prepare(`PRAGMA foreign_key_check(${table})`).all();
+      if (broken.length) throw new Error(`Migrasi ${table}: ${broken.length} referensi rusak, dibatalkan.`);
     })();
   } finally {
     if (fkWasOn) conn.pragma("foreign_keys = ON");

@@ -3,7 +3,7 @@ import { after } from "next/server";
 import { isSuperAdmin, requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
-import { activeJobs, availableModels, listJobs, MAX_PROMPT, mediaModel, mediaUsage, sourceImages, syncJobs, type MediaJob } from "@/lib/media";
+import { activeJobs, availableModels, imageOn, listJobs, MAX_PROMPT, mediaModel, mediaUsage, sourceImages, syncJobs, type MediaJob } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { objectStore } from "@/lib/storage";
 import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
@@ -29,12 +29,12 @@ export default async function GeneratePage({ params, searchParams }: { params: P
   if (!p || !canAccess(user, p.agency)) notFound();
   const store = objectStore();
   const provider = mediaProvider();
-  const on = store !== null && provider !== null;
+  const on = store !== null && imageOn(provider);
   const usage = mediaUsage(conn);
   const jobs = listJobs(conn, p.id);
   const active = activeJobs(conn, p.id);
   // Job proyek lain yang halamannya tidak sedang dibuka ikut dimajukan di sini, setelah jawaban terkirim.
-  if (on) after(() => syncJobs(conn, store, provider, null, 4).catch((e) => console.error("[media] sapuan gagal:", e)));
+  if (on && provider) after(() => syncJobs(conn, store, provider, null, 4).catch((e) => console.error("[media] sapuan gagal:", e)));
 
   return (
     <>
@@ -48,7 +48,7 @@ export default async function GeneratePage({ params, searchParams }: { params: P
         <div className="panel">
           <Empty title="Generate belum aktif">
             {isSuperAdmin(user)
-              ? <>{store === null ? "Storage (S3_*) belum aktif. " : ""}{provider === null ? "GEMINI_API_KEY atau HF_CREDENTIALS belum dipasang." : ""}</>
+              ? <>{store === null ? "Storage (S3_*) belum aktif. " : ""}{!imageOn(provider) ? "GEMINI_API_KEY atau HF_CREDENTIALS belum dipasang." : ""}</>
               : "Kabari super admin untuk mengaktifkannya."}
           </Empty>
         </div>
@@ -68,7 +68,7 @@ export default async function GeneratePage({ params, searchParams }: { params: P
           </div>
           <div className="mbc-box">
             {usage.over && <div className="alert err">Pagu bulan ini udah habis.</div>}
-            <MediaForm action={generate} projectId={p.id} models={availableModels(provider).map(({ key, label, kind, source, ratios, durations, audio, note }) => ({ key, label, kind, source, ratios, durations, audio, note }))} images={sourceImages(conn, p.id)} maxPrompt={MAX_PROMPT} disabled={usage.over}
+            <MediaForm action={generate} projectId={p.id} models={availableModels(provider).flatMap(({ key, label, kind, source, ratios, durations, audio, note }) => (kind === "model" ? [] : [{ key, label, kind, source, ratios, durations, audio, note }]))} images={sourceImages(conn, p.id)} maxPrompt={MAX_PROMPT} disabled={usage.over}
               projectSwitch={<FeatureSwitch agency={p.agency} slug="generate" projectId={p.id} icon />} />
           </div>
         </section>

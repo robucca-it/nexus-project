@@ -369,7 +369,7 @@ CREATE TABLE IF NOT EXISTS deck_slides (
 CREATE INDEX IF NOT EXISTS deck_slides_deck_idx ON deck_slides(deck_id, position);
 CREATE INDEX IF NOT EXISTS deck_slides_file_idx ON deck_slides(file_id);
 
--- Generate gambar dan video (lib/media.ts): satu baris per permintaan ke penyedia (dulu fal.ai, kini Google Gemini).
+-- Generate gambar, video, dan model 3D (lib/media.ts): satu baris per permintaan ke penyedia (Gemini, Higgsfield, Tripo).
 -- est_usd = perkiraan biaya dari penyedia saat dikirim; dihitung ke pagu media selama statusnya
 -- bukan failed/cancelled. Hasil disimpan sebagai berkas proyek (file_id); bila berkasnya dihapus,
 -- baris ini tetap ada sebagai riwayat biaya.
@@ -377,7 +377,7 @@ CREATE TABLE IF NOT EXISTS media_jobs (
   id INTEGER PRIMARY KEY,
   project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  kind TEXT NOT NULL CHECK (kind IN ('image','video')),
+  kind TEXT NOT NULL CHECK (kind IN ('image','video','model')),
   model TEXT NOT NULL,
   prompt TEXT NOT NULL,
   params TEXT NOT NULL DEFAULT '{}',
@@ -404,7 +404,7 @@ CREATE INDEX IF NOT EXISTS media_jobs_source_idx ON media_jobs(source_file_id);
 -- bersama proyeknya, jadi jumlahnya dipindah ke sini supaya pagu media bulan itu tidak "kembali".
 CREATE TABLE IF NOT EXISTS media_spend_carry (
   month TEXT NOT NULL,
-  kind TEXT NOT NULL CHECK (kind IN ('image','video')),
+  kind TEXT NOT NULL CHECK (kind IN ('image','video','model')),
   jobs INTEGER NOT NULL,
   est_usd REAL NOT NULL,
   PRIMARY KEY (month, kind)

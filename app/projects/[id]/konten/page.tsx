@@ -19,7 +19,7 @@ import { AskAssistant } from "@/lib/ui/AskAssistant";
 import { deleteFile } from "@/app/files/actions";
 import { FeatureSwitch } from "@/lib/ui/FeatureSwitch";
 import { contentJobs, defaultRatio } from "@/lib/contentMedia";
-import { mediaUsage, videoOn } from "@/lib/media";
+import { imageOn, mediaUsage, videoOn } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { MediaPoller } from "@/lib/ui/MediaForm";
 import { pollMedia } from "../generate/actions";
@@ -76,7 +76,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
   const attachments = attachmentsFor(conn, p.id, items.map((i) => i.id));
   const storageOn = objectStore() !== null;
   const provider = mediaProvider();
-  const genOn = storageOn && provider !== null;
+  const genOn = storageOn && imageOn(provider);
   const vidOn = videoOn(provider);
   const kurs = getKurs(conn);
   const mediaOver = genOn && mediaUsage(conn).over;

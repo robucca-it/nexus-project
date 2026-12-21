@@ -5,6 +5,7 @@
 //   - Higgsfield (HF_CREDENTIALS): menanyakan status request acak yang pasti tidak ada. Kunci sah dijawab
 //     404, kunci salah 401. Saldo tidak bisa diperiksa dengan cara ini: permintaan pertama yang ditolak
 //     karena saldo akan menampilkan pesannya di halaman Generate.
+//   - Tripo (TRIPO_API_KEY): membaca saldo akun (GET account/balance, gratis). Saldo ikut dicetak.
 //
 //   Lokal : node --env-file=.env.local --experimental-strip-types scripts/media-check.ts
 //   Server: dijalankan oleh deploy/setup-media.sh, atau manual dari /opt/narta/app:
@@ -13,13 +14,16 @@ import { randomUUID } from "node:crypto";
 import { OFFERED_MODELS } from "../lib/media.ts";
 import { geminiConfigFromEnv } from "../lib/mediaProvider.ts";
 import { higgsfieldConfigFromEnv } from "../lib/higgsfield.ts";
+import { tripoConfigFromEnv } from "../lib/tripo.ts";
 
 const gemini = geminiConfigFromEnv();
 const hf = higgsfieldConfigFromEnv();
+const tripo = tripoConfigFromEnv();
 if (process.env.GEMINI_API_KEY?.trim() && !gemini) console.log("GAGAL  GEMINI_API_KEY berisi karakter yang tidak sah.");
 if (process.env.HF_CREDENTIALS?.trim() && !hf) console.log("GAGAL  HF_CREDENTIALS harus berformat KEY_ID:KEY_SECRET.");
-if (!gemini && !hf) {
-  console.error("Belum ada kunci yang sah: isi GEMINI_API_KEY dan/atau HF_CREDENTIALS.");
+if (process.env.TRIPO_API_KEY?.trim() && !tripo) console.log("GAGAL  TRIPO_API_KEY berisi karakter yang tidak sah.");
+if (!gemini && !hf && !tripo) {
+  console.error("Belum ada kunci yang sah: isi GEMINI_API_KEY, HF_CREDENTIALS, dan/atau TRIPO_API_KEY.");
   process.exit(1);
 }
 let failed = 0;
@@ -53,8 +57,21 @@ if (hf) {
   }
 }
 
+if (tripo) {
+  try {
+    const r = await fetch(`${tripo.api}/account/balance`, { headers: { Authorization: tripo.auth }, redirect: "error", signal: AbortSignal.timeout(20_000) });
+    const b = (await r.json().catch(() => null)) as { code?: unknown; message?: unknown; data?: { balance_amount?: unknown; currency?: unknown } } | null;
+    const amount = b?.data?.balance_amount;
+    if (r.ok && b?.code === 0) say(true, "Tripo", `kunci diterima${typeof amount === "string" || typeof amount === "number" ? `, saldo ${amount} ${typeof b.data?.currency === "string" ? b.data.currency : ""}`.trimEnd() : ""}`);
+    else if (r.status === 401 || r.status === 403) say(false, "Tripo", `kunci ditolak (HTTP ${r.status})`);
+    else say(false, "Tripo", `jawaban tak terduga HTTP ${r.status}${typeof b?.code === "number" ? ` kode ${b.code}` : ""}`);
+  } catch (e) {
+    say(false, "Tripo", e instanceof Error ? e.message : String(e));
+  }
+}
+
 if (failed) {
-  console.error("\nKunci belum bisa dipakai. Periksa kunci di Google AI Studio atau konsol API Higgsfield.");
+  console.error("\nKunci belum bisa dipakai. Periksa kunci di Google AI Studio, konsol API Higgsfield, atau platform Tripo.");
   process.exit(1);
 }
-console.log("\nKunci siap. Gemini butuh billing aktif; Higgsfield butuh saldo API (prabayar).");
+console.log("\nKunci siap. Gemini butuh billing aktif; Higgsfield dan Tripo butuh saldo API (prabayar).");

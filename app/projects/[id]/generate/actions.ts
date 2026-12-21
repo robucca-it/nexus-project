@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
-import { cancelJob, createJob, syncJobs } from "@/lib/media";
+import { cancelJob, createJob, mediaModel, syncJobs } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { objectStore, StoreError } from "@/lib/storage";
 import { intOrNull, str } from "@/lib/util";
@@ -29,6 +29,8 @@ export async function generate(fd: FormData) {
   const store = objectStore();
   const provider = mediaProvider();
   if (!store || !provider) back(g.path, "err", "Generate belum aktif.");
+  // Model 3D dibuat dari halaman Model 3D, bukan dari Generate.
+  if (mediaModel(fd.get("model"))?.kind === "model") back(g.path, "err", "Pilih jenis yang tersedia.");
   let r;
   try {
     r = await createJob(db(), store, provider, {
