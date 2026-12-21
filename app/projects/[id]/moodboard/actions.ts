@@ -11,6 +11,7 @@ import { brandContext } from "@/lib/brands";
 import { createJob, defaultModel, fitRatio, mediaUsage } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { objectStore, StoreError } from "@/lib/storage";
+import { removeFile } from "@/lib/files";
 import { intOrNull, str } from "@/lib/util";
 
 // Moodboard hanya untuk proyek WP Build; semua anggota divisi proyek (dan super admin) boleh mengubah.
@@ -57,6 +58,28 @@ export async function sendBoard(fd: FormData) {
   redirect(path);
 }
 
+// Lampiran kotak tulis yang belum terkirim: berkas proyek biasa milik pengunggahnya, belum ditandai
+// moodboard dan belum dipakai fitur lain. Parameter: (…, user_id) sesudah parameter kueri pemanggil.
+const PENDING_ATTACH = `(board=0 AND uploaded_by=? AND content_id IS NULL AND drawing_id IS NULL AND pano=0
+  AND NOT EXISTS (SELECT 1 FROM media_jobs j WHERE j.source_file_id=files.id OR j.file_id=files.id))`;
+
+/** Lampiran dilepas dari kotak tulis sebelum dikirim: berkasnya dihapus supaya tidak menumpuk di Berkas. */
+export async function discardAttachment(projectId: unknown, fileId: unknown): Promise<{ ok: boolean }> {
+  const fd = new FormData();
+  fd.set("project_id", String(projectId));
+  const { user, p } = await gate(fd);
+  const store = objectStore();
+  const id = typeof fileId === "number" && Number.isSafeInteger(fileId) ? fileId : 0;
+  if (!store || !db().prepare(`SELECT 1 FROM files WHERE id=? AND project_id=? AND ${PENDING_ATTACH}`).get(id, p.id, user.id)) return { ok: false };
+  try {
+    return { ok: await removeFile(db(), store, id) };
+  } catch (e) {
+    if (!(e instanceof StoreError)) throw e;
+    console.error("[moodboard lampiran]", e);
+    return { ok: false };
+  }
+}
+
 async function generateConcept(fd: FormData) {
   const { user, p, path } = await gate(fd);
   const conn = db();
@@ -73,8 +96,9 @@ async function generateConcept(fd: FormData) {
   const brief = boardBrief(conn, p.id, noteIds);
   if (!brief.ok) back(path, "err", brief.error);
   if (brief.empty && !request) back(path, "err", "Tulis arahan gambarnya dulu, atau isi scope proyek.");
+  // Acuan: gambar moodboard, atau lampiran kotak tulis (diunggah orang ini, belum dipakai di mana pun).
   const sourceFileId = intOrNull(fd, "source_file_id");
-  if (sourceFileId && !conn.prepare("SELECT 1 FROM files WHERE id=? AND project_id=? AND board=1 AND status='ready'").get(sourceFileId, p.id)) back(path, "err", "Gambar acuan nggak ketemu di moodboard.");
+  if (sourceFileId && !conn.prepare(`SELECT 1 FROM files WHERE id=? AND project_id=? AND status='ready' AND (board=1 OR ${PENDING_ATTACH})`).get(sourceFileId, p.id, user.id)) back(path, "err", "Gambar lampirannya nggak ketemu. Lampirkan lagi.");
   const brand = p.brand_id ? brandContext(conn, user, p.brand_id) : null;
 
   let prompt: string;
@@ -107,5 +131,7 @@ async function generateConcept(fd: FormData) {
     back(path, "err", "Storage lagi bermasalah. Coba lagi nanti.");
   }
   if (!r.ok) back(path, "err", r.error);
+  // Lampiran yang terkirim jadi bagian moodboard (tampil di gelembung permintaannya).
+  if (sourceFileId) conn.prepare("UPDATE files SET board=1 WHERE id=?").run(sourceFileId);
   redirect(path);
 }

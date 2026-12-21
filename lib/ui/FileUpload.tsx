@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { confirmUpload, requestUpload } from "@/app/files/actions";
+import { requestUpload } from "@/app/files/actions";
+import { confirmWithRetry, OFFLINE, putFile, UploadError } from "./uploadClient";
 import type { PutTarget } from "@/lib/storage";
 import { fmtBytes } from "@/lib/util";
 import { Icon } from "./Icon";
@@ -11,25 +12,6 @@ type State = "antre" | "unggah" | "periksa" | "selesai" | "gagal";
 type Item = { key: number; name: string; size: number; pct: number; state: State; error?: string };
 
 const LABEL: Record<State, string> = { antre: "Antre", unggah: "Lagi upload…", periksa: "Lagi dicek…", selesai: "Selesai", gagal: "Gagal" };
-
-/** Kegagalan yang pesannya layak ditampilkan apa adanya; galat lain dianggap gangguan koneksi ke server. */
-class UploadError extends Error {}
-const OFFLINE = "Nggak bisa nyambung ke server. Cek koneksi lalu coba lagi.";
-const CONFIRM_TRIES = 3;
-
-// Konfirmasi aman diulang. Dicoba lagi bila koneksi ke server putus atau storage sedang tidak bisa
-// dihubungi, supaya berkas besar yang sudah terkirim tidak perlu diunggah ulang.
-async function confirm(id: number) {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      const c = await confirmUpload(id);
-      if (c.ok || !c.retry || attempt === CONFIRM_TRIES) return c;
-    } catch (e) {
-      if (attempt === CONFIRM_TRIES) throw e;
-    }
-    await new Promise((r) => setTimeout(r, attempt * 2000));
-  }
-}
 
 // Unggah berkas proyek langsung dari browser ke object storage: minta URL bertanda tangan ke
 // server, kirim berkas ke URL itu (dengan progres), lalu minta server memeriksa hasilnya.
@@ -65,27 +47,8 @@ export function FileUpload({ projectId, maxBytes, latestId, contentId, board, dr
 
   const patch = (key: number, p: Partial<Item>) => setItems((xs) => xs.map((x) => (x.key === key ? { ...x, ...p } : x)));
 
-  function put(key: number, target: PutTarget, file: File): Promise<void> {
-    return new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      active.current = { key, xhr };
-      xhr.open("PUT", target.url);
-      // Header ini ikut ditandatangani server: harus dikirim persis sama.
-      for (const [k, v] of Object.entries(target.headers)) xhr.setRequestHeader(k, v);
-      let last = -1;
-      xhr.upload.onprogress = (e) => {
-        const pct = e.lengthComputable ? Math.floor((e.loaded / e.total) * 100) : 0;
-        if (pct === last) return;
-        last = pct;
-        patch(key, { pct });
-      };
-      xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new UploadError(`Upload ditolak storage (kode ${xhr.status}).`)));
-      // Status 0: koneksi putus, atau browser memblokir karena CORS bucket belum mengizinkan situs ini.
-      xhr.onerror = () => reject(new UploadError("Upload gagal. Cek koneksi lalu coba lagi. Kalau masih gagal, minta admin cek CORS storage."));
-      xhr.onabort = () => reject(new UploadError("Dibatalkan."));
-      xhr.send(file);
-    });
-  }
+  const put = (key: number, target: PutTarget, file: File) =>
+    putFile(target, file, (pct) => patch(key, { pct }), (xhr) => { active.current = { key, xhr }; });
 
   // Unggahan yang gagal atau dibatalkan tidak perlu dilaporkan ke server: catatannya dibersihkan
   // server sendiri setelah URL unggahnya kedaluwarsa.
@@ -99,7 +62,7 @@ export function FileUpload({ projectId, maxBytes, latestId, contentId, board, dr
     if (active.current?.key !== key) throw new UploadError("Dibatalkan.");
     await put(key, r.put, file);
     patch(key, { state: "periksa", pct: 100 });
-    const c = await confirm(r.id);
+    const c = await confirmWithRetry(r.id);
     if (!c.ok) throw new UploadError(c.error);
   }
 
