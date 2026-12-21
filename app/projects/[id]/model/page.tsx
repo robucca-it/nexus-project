@@ -66,12 +66,10 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
   return (
     <>
       <PageHeader back={{ href: `/projects/${p.id}`, label: p.title }} title="Model 3D"
-        sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>}>
-        <FeatureSwitch agency={p.agency} slug="model" projectId={p.id} />
-      </PageHeader>
-      <Flash searchParams={searchParams} />
+        sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>} />
+      <Flash searchParams={searchParams} errorsOnly />
 
-      <section className="panel mbc vc" aria-label="Model 3D">
+      <section className="panel mbc vc room" aria-label="Model 3D">
         <div className="vc-stage">
           {waiting ? (
             <div className="mbc-empty vc-wait"><GenLoading ratio="1:1" label="Lagi bikin model 3D…" /></div>
@@ -110,13 +108,14 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
             {genOn && <MediaPoller projectId={p.id} active={active} poll={pollMedia} />}
             <Model3dForm action={generate3d} projectId={p.id} genOn={genOn} images={images} disabled={over} maxPrompt={TRIPO_MAX_PROMPT}
               hidden={current && <><input type="hidden" name="id" value={current.id} /><input type="hidden" name="from" value="model" /></>}
+              projectSwitch={<FeatureSwitch agency={p.agency} slug="model" projectId={p.id} icon />}
               upload={store
-                ? <FileUpload projectId={p.id} maxBytes={MAX_FILE_BYTES} latestId={models[0]?.id ?? 0} model label="Upload model" accept=".glb,model/gltf-binary" hint="" />
+                ? <FileUpload projectId={p.id} maxBytes={MAX_FILE_BYTES} latestId={models[0]?.id ?? 0} model label="Upload model (.glb)" accept=".glb,model/gltf-binary" hint="" icon />
                 : <span className="muted">{isSuperAdmin(user) ? "Storage belum aktif (lihat README)." : "Storage lagi off. Kabari admin."}</span>}
               tail={current && (
                 <>
-                  <a className="btn ghost small" href={`/files/${current.id}`}>Unduh</a>
-                  <Submit className="small danger" formAction={deleteFile} formNoValidate aria-label={`Hapus model ${current.name}`} confirmText={`Hapus "${current.name}"? Nggak bisa dibalikin.`}><Icon name="trash" />Hapus</Submit>
+                  <a className="ic-act" href={`/files/${current.id}`} aria-label={`Unduh ${current.name}`} title="Unduh"><Icon name="download" /></a>
+                  <Submit className="ic-act danger" formAction={deleteFile} formNoValidate aria-label={`Hapus model ${current.name}`} title="Hapus" confirmText={`Hapus "${current.name}"? Nggak bisa dibalikin.`}><Icon name="trash" /></Submit>
                 </>
               )} />
           </div>

@@ -34,12 +34,10 @@ export default async function TourPage({ params, searchParams }: { params: Promi
   return (
     <>
       <PageHeader back={{ href: `/projects/${p.id}`, label: p.title }} title="Tur 360"
-        sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>}>
-        <FeatureSwitch agency={p.agency} slug="tur" projectId={p.id} />
-      </PageHeader>
-      <Flash searchParams={searchParams} />
+        sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>} />
+      <Flash searchParams={searchParams} errorsOnly />
 
-      <section className="panel mbc vc" aria-label="Tur 360">
+      <section className="panel mbc vc room" aria-label="Tur 360">
         <div className="vc-stage">
           {scenes.length > 0 && storageOn ? (
             <PanoViewer scenes={scenes.map((s) => ({ id: s.id, title: s.title, src: `/files/${s.id}` }))} />
@@ -84,20 +82,21 @@ export default async function TourPage({ params, searchParams }: { params: Promi
                 <input id="tur-link" readOnly value={`${proto}://${host}/review/tur/${share.token}`} />
               </p>
             )}
-            <div className="mbc-bar">
+            <div className="mbc-bar ic">
+              <FeatureSwitch agency={p.agency} slug="tur" projectId={p.id} icon />
               {storageOn
-                ? <FileUpload projectId={p.id} maxBytes={MAX_PANO_BYTES} latestId={scenes.at(-1)?.id ?? 0} pano label="Upload panorama" accept="image/jpeg,image/png,image/webp" hint="" />
+                ? <FileUpload projectId={p.id} maxBytes={MAX_PANO_BYTES} latestId={scenes.at(-1)?.id ?? 0} pano label="Upload panorama 360" accept="image/jpeg,image/png,image/webp" hint="" icon />
                 : <span className="muted">{isSuperAdmin(user) ? "Storage belum aktif (lihat README)." : "Storage lagi off. Kabari admin."}</span>}
               <span className="grow" />
               {scenes.length > 0 && storageOn && (share ? (
                 <form action={unshareTour}>
                   <input type="hidden" name="project_id" value={p.id} />
-                  <Submit className="small danger" pendingText="Mencabut…" confirmText="Cabut link klien? Link-nya langsung nggak bisa dibuka.">Cabut link klien</Submit>
+                  <Submit className="ic-act danger" aria-label="Cabut link klien" title="Cabut link klien" confirmText="Cabut link klien? Link-nya langsung nggak bisa dibuka."><Icon name="unlink" /></Submit>
                 </form>
               ) : (
                 <form action={shareTour}>
                   <input type="hidden" name="project_id" value={p.id} />
-                  <Submit className="small ghost" pendingText="Membuat…">Bikin link klien</Submit>
+                  <Submit className="ic-act" aria-label="Bikin link klien" title="Bikin link klien"><Icon name="link" /></Submit>
                 </form>
               ))}
             </div>
