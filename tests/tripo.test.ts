@@ -1,12 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { createTripoProvider, tripoConfigFromEnv, TRIPO_IMAGE_TO_3D, TRIPO_TEXT_TO_3D, TRIPO_VARIANTS } from "../lib/tripo.ts";
 import { createMediaRouter, MediaError, MediaRetry, type MediaProvider } from "../lib/mediaProvider.ts";
-import { createJob, syncJob, mediaModel, inputFor, sniffMedia, listJobs, mediaUsage, imageOn, modelOn, availableModels } from "../lib/media.ts";
+import { createJob, syncJob, mediaModel, inputFor, sniffMedia, listJobs, mediaUsage, imageOn, modelOn, availableModels, canRetrySave, retrySave } from "../lib/media.ts";
+import { downloadToFile } from "../lib/mediaFetch.ts";
 import { openDb, createProject } from "../lib/db.ts";
 import type { ObjectStore } from "../lib/storage.ts";
 
@@ -195,7 +196,12 @@ test("tripo: lewat lib/media, GLB tersimpan sebagai berkas proyek dan tidak munc
   const p = createProject(db, { agency: "WPB", clientId: c, title: "Kafe", kind: "proyek", year: 2026 }).id;
   const src = Number(db.prepare("INSERT INTO files (project_id, name, mime, size_bytes, object_key, status) VALUES (?, 'fasad.png', 'image/png', 10, 'projects/1/src', 'ready')").run(p).lastInsertRowid);
   const objects = new Map<string, Uint8Array>();
-  const store = { presignGet: async (k: string) => `https://bucket.test/${k}`, put: async (k: string, b: Uint8Array) => void objects.set(k, b) } as unknown as ObjectStore;
+  const puts: string[] = [];
+  const store = {
+    presignGet: async (k: string) => `https://bucket.test/${k}`,
+    put: async (k: string, b: Uint8Array) => { puts.push("put"); objects.set(k, b); },
+    putFile: async (k: string, path: string, size: number) => { puts.push("putFile"); assert.equal(statSync(path).size, size); objects.set(k, new Uint8Array(readFileSync(path))); },
+  } as unknown as ObjectStore;
   let status = "running";
   const { tp, seen } = fake({
     "POST /generation/image-to-model": ok({ task_id: "m1" }),
@@ -217,6 +223,9 @@ test("tripo: lewat lib/media, GLB tersimpan sebagai berkas proyek dan tidak munc
   const j = db.prepare("SELECT j.status, j.kind, f.mime, f.name FROM media_jobs j JOIN files f ON f.id=j.file_id WHERE j.id=?").get(id);
   assert.deepEqual({ ...(j as object) }, { status: "done", kind: "model", mime: "model/gltf-binary", name: `AI model 3D ${id}.glb` });
   assert.equal(objects.size, 1);
+  assert.deepEqual(puts, ["putFile"], "model dialirkan lewat berkas, tidak lewat memori");
+  assert.deepEqual([...objects.values()][0], GLB);
+  assert.deepEqual(readdirSync(tmpdir()).filter((f) => f.startsWith(`narta-media-${id}-`)), [], "berkas sementara dihapus");
   assert.equal(listJobs(db, p).length, 0, "halaman Generate hanya gambar dan video");
   assert.equal(listJobs(db, p, 40, ["model"]).length, 1);
   const u = mediaUsage(db);
@@ -334,4 +343,57 @@ test("tripo: pilihan model tersimpan di job, yang tidak dikenal ditolak sebelum 
   assert.equal(JSON.parse(db.prepare("SELECT params FROM media_jobs ORDER BY id DESC").pluck().get() as string).variant, "h35u");
   const d = await createJob(db, store, router, { projectId: p, userId: user, model: "tripo-t23d", prompt: "kursi rotan" });
   assert.ok(d.ok && d.estUsd === 0.2, "tanpa pilihan = H3.1");
+});
+
+test("downloadToFile: dialirkan ke disk, batas ukuran dicek sambil jalan, sisa dihapus", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "narta-dl-"));
+  try {
+    const big = new Uint8Array(300_000).fill(7);
+    const chunked = () => new Response(new ReadableStream({ start(c) { for (let i = 0; i < 3; i++) c.enqueue(big.subarray(i * 100_000, (i + 1) * 100_000)); c.close(); } }));
+    const f = (async () => chunked()) as typeof fetch;
+    const ok1 = join(dir, "a.glb");
+    assert.deepEqual(await downloadToFile(f, "https://cdn.test/a.glb", 300_000, "Tripo", ok1), { size: 300_000 });
+    assert.equal(statSync(ok1).size, 300_000);
+    const tooBig = join(dir, "b.glb");
+    await assert.rejects(downloadToFile(f, "https://cdn.test/b.glb", 250_000, "Tripo", tooBig), (e: Error) => e instanceof MediaError && /terlalu besar/.test(e.message));
+    assert.equal(existsSync(tooBig), false, "tanpa Content-Length: dihentikan di tengah dan dihapus");
+    const declared = (async () => new Response(big, { headers: { "content-length": String(big.length) } })) as typeof fetch;
+    await assert.rejects(downloadToFile(declared, "https://cdn.test/c.glb", 10, "Tripo", join(dir, "c.glb")), /terlalu besar/);
+    await assert.rejects(downloadToFile(f, "http://cdn.test/d.glb", 10, "Tripo", join(dir, "d.glb")), /nggak sah/);
+    await assert.rejects(downloadToFile(f, "https://cdn.test/a.glb", 300_000, "Tripo", ok1), MediaRetry, "tidak menimpa berkas yang ada");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("tripo: hasil yang gagal disimpan bisa diambil lagi tanpa generate ulang", async () => {
+  const db = openDb(":memory:");
+  const user = Number(db.prepare("INSERT INTO users (name, email, password_hash, agency, role) VALUES ('Wira', 'w@t.id', 'x', 'WPB', 'staff')").run().lastInsertRowid);
+  const c = Number(db.prepare("INSERT INTO clients (name) VALUES ('Kopi')").run().lastInsertRowid);
+  const p = createProject(db, { agency: "WPB", clientId: c, title: "Kafe", kind: "proyek", year: 2026 }).id;
+  const job = (error: string, url = "tripo:m9", age = "-1 hours") => Number(db.prepare("INSERT INTO media_jobs (project_id, user_id, kind, model, prompt, est_usd, status, error, request_id, status_url, response_url, created_at) VALUES (?,?,'model','tripo-t23d','kursi',0.55,'failed',?,'m9',?,?,datetime('now',?))").run(p, user, error, url, url, age).lastInsertRowid);
+  const big = job("Berkas hasil terlalu besar untuk disimpan.", "tripo:m9", "-3 days");
+  assert.equal(canRetrySave(db, big), true);
+  // Biaya dihitung di bulan job dibuat (bisa bulan lalu bila tes jalan di awal bulan).
+  const month = db.prepare("SELECT strftime('%Y-%m', created_at, '+7 hours') FROM media_jobs WHERE id=?").pluck().get(big) as string;
+  assert.equal(canRetrySave(db, job("Konten ditolak moderasi.")), false, "gagal di Tripo: tidak ada hasil");
+  assert.equal(canRetrySave(db, job("Berkas hasil terlalu besar untuk disimpan.", "tripo:m9", "-7 days")), false, "hasil Tripo sudah kedaluwarsa");
+  assert.equal(canRetrySave(db, job("Berkas hasil terlalu besar untuk disimpan.", "hf:x")), false, "hanya Tripo");
+  assert.equal(mediaUsage(db, month).spentUsd, 0);
+  assert.deepEqual(retrySave(db, big, p + 1, user), { ok: false, error: "Hasil ini nggak bisa diambil lagi." }, "proyek lain");
+  assert.deepEqual(retrySave(db, big, p, user), { ok: true });
+  assert.equal(mediaUsage(db, month).spentUsd, 0.55, "biaya dicatat lagi");
+  assert.equal(retrySave(db, big, p, user).ok, false, "tidak bisa dua kali");
+
+  const objects = new Map<string, Uint8Array>();
+  const store = { putFile: async (k: string, path: string) => void objects.set(k, new Uint8Array(readFileSync(path))) } as unknown as ObjectStore;
+  const { tp, seen } = fake({
+    "GET /tasks/m9": ok({ status: "success", output: { model_url: "https://cdn.tripo.test/m9.glb" } }),
+    "GET https://cdn.tripo.test/m9.glb": () => new Response(GLB),
+  });
+  await syncJob(db, store, createMediaRouter(null, null, tp), big);
+  // Dibuat 3 hari lalu, tapi tidak dianggap macet karena batas sehari dihitung dari pengambilan ulang.
+  assert.deepEqual({ ...(db.prepare("SELECT status, error FROM media_jobs WHERE id=?").get(big) as object) }, { status: "done", error: null });
+  assert.equal(objects.size, 1);
+  assert.equal(seen.filter((x) => x.method === "POST").length, 0, "tidak ada task baru di Tripo");
 });

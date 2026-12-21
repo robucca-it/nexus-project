@@ -15,14 +15,14 @@ import { PageHeader } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
 import { deleteFile } from "../../../files/actions";
 import { FeatureSwitch } from "@/lib/ui/FeatureSwitch";
-import { listJobs, mediaModel, mediaUsage, modelOn, sourceImages } from "@/lib/media";
+import { canRetrySave, listJobs, mediaModel, mediaUsage, modelOn, sourceImages } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { GenLoading } from "@/lib/ui/GenLoading";
 import { Model3dForm } from "@/lib/ui/Model3dForm";
 import { TRIPO_MAX_PROMPT } from "@/lib/tripo";
 import { MediaPoller } from "@/lib/ui/MediaForm";
 import { pollMedia } from "../generate/actions";
-import { generate3d } from "./actions";
+import { generate3d, retryModel } from "./actions";
 
 // Model di atas ukuran ini tidak dimuat otomatis: pengguna menekan tombol dulu.
 const AUTOLOAD_BYTES = 40 * 1024 * 1024;
@@ -48,6 +48,7 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
   const jobs = provider ? listJobs(conn, p.id, 5, ["model"]) : [];
   const active = jobs.filter((j) => j.status === "queued" || j.status === "running" || j.status === "saving").length;
   const lastFailed = jobs[0]?.status === "failed" ? jobs[0] : null;
+  const retry = lastFailed !== null && genOn && canRetrySave(conn, lastFailed.id);
   const images = genOn ? sourceImages(conn, p.id) : [];
   const over = genOn && mediaUsage(conn).over;
   const waiting = active > 0 && !picked;
@@ -104,7 +105,18 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
               </details>
             )}
             {current && info && !info.ok && <p className="muted m3d-note">Ringkasan nggak tersedia: {info.error}</p>}
-            {lastFailed && <p className="m3d-note err-text" role="alert">Generate 3D gagal: {lastFailed.error ?? "alasan nggak diketahui."}</p>}
+            {lastFailed && (
+              <div className="m3d-fail">
+                <p className="m3d-note err-text" role="alert">Generate 3D gagal: {lastFailed.error ?? "alasan nggak diketahui."}</p>
+                {retry && (
+                  <form action={retryModel}>
+                    <input type="hidden" name="project_id" value={p.id} />
+                    <input type="hidden" name="job_id" value={lastFailed.id} />
+                    <Submit className="small" pendingText="Mengambil…">Ambil lagi</Submit>
+                  </form>
+                )}
+              </div>
+            )}
             {genOn && <MediaPoller projectId={p.id} active={active} poll={pollMedia} />}
             <Model3dForm action={generate3d} projectId={p.id} genOn={genOn} images={images} variants={mediaModel("tripo-i23d")?.variants ?? []} disabled={over} maxPrompt={TRIPO_MAX_PROMPT} maxBytes={MAX_FILE_BYTES} sent={jobs[0]?.id ?? 0}
               hidden={current && <><input type="hidden" name="id" value={current.id} /><input type="hidden" name="from" value="model" /></>}

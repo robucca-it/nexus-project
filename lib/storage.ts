@@ -4,6 +4,8 @@
 // Server hanya menandatangani, memeriksa (HEAD), dan menghapus. Tidak bergantung pada Next.js
 // supaya bisa diuji langsung.
 import { AwsClient } from "aws4fetch";
+import { createReadStream } from "node:fs";
+import { Readable } from "node:stream";
 
 export type StoreConfig = { endpoint: string; bucket: string; accessKeyId: string; secretAccessKey: string; region: string };
 
@@ -30,6 +32,8 @@ export type ObjectStore = {
    * data kecil buatan app sendiri seperti backup database; berkas pengguna tetap lewat presignPut.
    */
   put(key: string, body: Uint8Array, o: { mime: string; filename: string }): Promise<void>;
+  /** Seperti `put`, tetapi isi dialirkan dari berkas di disk (`size` byte) tanpa dimuat ke memori. */
+  putFile(key: string, path: string, size: number, o: { mime: string; filename: string }): Promise<void>;
   /** Isi objek, atau null bila tidak ada. Seluruh isi dimuat ke memori: hanya untuk objek kecil. */
   get(key: string): Promise<Uint8Array | null>;
   /**
@@ -48,6 +52,8 @@ const GET_EXPIRES_SEC = 5 * 60;
 const TIMEOUT_MS = 15_000;
 // Unggah/unduh isi dari server (backup database): beri waktu lebih panjang daripada HEAD/DELETE.
 const TRANSFER_TIMEOUT_MS = 120_000;
+/** Unggah berkas besar dari disk (model 3D sampai ratusan MB). */
+const FILE_TIMEOUT_MS = 15 * 60_000;
 // Kunci dibuat server (lib/files.ts): hanya karakter yang aman di path URL tanpa encoding.
 // Titik tidak diizinkan supaya segmen ".." tidak bisa keluar dari bucket saat URL dinormalkan.
 const KEY_RE = /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*$/;
@@ -129,6 +135,21 @@ export function createStore(cfg: StoreConfig): ObjectStore {
       try {
         const signed = await client.sign(urlOf(key), { method: "PUT", headers: { "content-type": o.mime, "content-disposition": contentDisposition(o.filename) } });
         r = await fetch(signed.url, { method: "PUT", headers: signed.headers, body: body as BodyInit, signal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS) });
+      } catch (e) {
+        if (e instanceof StoreError) throw e;
+        throw new StoreError("Penyimpanan berkas tidak bisa dihubungi (PUT).", { cause: e });
+      }
+      if (!r.ok) throw new StoreError(`Penyimpanan berkas menolak permintaan (PUT ${r.status}).`);
+    },
+    async putFile(key, path, size, o) {
+      // Content-Length diisi sendiri: tanpa itu aliran dikirim chunked dan PutObject menolaknya.
+      let r: Response;
+      try {
+        const signed = await client.sign(urlOf(key), { method: "PUT", headers: { "content-type": o.mime, "content-disposition": contentDisposition(o.filename) } });
+        const headers = new Headers(signed.headers);
+        headers.set("content-length", String(size));
+        const body = Readable.toWeb(createReadStream(path)) as ReadableStream;
+        r = await fetch(signed.url, { method: "PUT", headers, body, duplex: "half", signal: AbortSignal.timeout(FILE_TIMEOUT_MS) } as RequestInit);
       } catch (e) {
         if (e instanceof StoreError) throw e;
         throw new StoreError("Penyimpanan berkas tidak bisa dihubungi (PUT).", { cause: e });

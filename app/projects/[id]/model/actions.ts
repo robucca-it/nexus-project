@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
-import { createJob } from "@/lib/media";
+import { createJob, retrySave } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { objectStore, StoreError } from "@/lib/storage";
 import { intOrNull, str } from "@/lib/util";
@@ -46,4 +46,15 @@ export async function generate3d(fd: FormData) {
   }
   if (!r!.ok) err(r!.error);
   redirect(path);
+}
+
+/** Simpan ulang model yang sudah jadi di Tripo tetapi gagal disimpan (lib/media.ts `retrySave`). */
+export async function retryModel(fd: FormData) {
+  const user = await requireUser();
+  const projectId = intOrNull(fd, "project_id");
+  const p = projectId ? (db().prepare("SELECT id, agency FROM projects WHERE id=?").get(projectId) as { id: number; agency: string } | undefined) : undefined;
+  if (!p || p.agency !== "WPB" || !canAccess(user, p.agency)) redirect("/projects");
+  const path = `/projects/${p.id}/model`;
+  const r = retrySave(db(), intOrNull(fd, "job_id") ?? 0, p.id, user.id);
+  redirect(r.ok ? path : `${path}?err=${encodeURIComponent(r.error)}`);
 }

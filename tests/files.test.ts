@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
@@ -16,6 +17,7 @@ function fakeStore() {
   const objects = new Map<string, number>();
   const state = { down: false, signed: [] as { key: string; mime: string; filename: string }[] };
   const store: ObjectStore = {
+    async putFile(key: string, path: string, _size: number, o: { mime: string; filename: string }) { return this.put(key, new Uint8Array(readFileSync(path)), o); },
     async presignPut(key, o) {
       state.signed.push({ key, ...o });
       return { url: `https://bucket.test/${key}?sig`, headers: { "content-type": o.mime } };
