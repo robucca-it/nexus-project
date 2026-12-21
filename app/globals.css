@@ -997,3 +997,16 @@ main:has(> .room) .ph-row { justify-content: flex-end; }
 .mbc-log { padding-inline: max(4px, calc((100% - 900px) / 2)); }
 .mbc-box { width: 100%; max-width: 900px; margin-inline: auto; }
 .mbc-media { width: fit-content; }
+
+/* Pratinjau gambar (lib/ui/ImagePreview.tsx): klik gambar membuka pratinjau, unduh lewat tombol */
+button.imgp, button.imgp:hover { min-height: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: zoom-in; }
+button.imgp:active { transform: none; }
+button.imgp:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.imgp.txt { color: var(--link); cursor: pointer; justify-content: flex-start; }
+button.imgp.txt:hover { text-decoration: underline; }
+dialog.lb { border: 0; padding: 0; background: transparent; max-width: 100vw; max-height: 100vh; overflow: visible; }
+dialog.lb::backdrop { background: rgba(0, 0, 0, .82); }
+dialog.lb[open] { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+/* Selalu sebesar layar (kecil pun diperbesar), rasio dijaga dengan object-fit. */
+dialog.lb img { display: block; width: 96vw; height: calc(96vh - 70px); object-fit: contain; }
+dialog.lb .lb-bar { display: flex; gap: 10px; }

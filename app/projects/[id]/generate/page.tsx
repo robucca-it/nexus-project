@@ -16,6 +16,7 @@ import { ScrollEnd } from "@/lib/ui/ScrollEnd";
 import { Submit } from "@/lib/ui/Submit";
 import { cancel, generate, pollMedia } from "./actions";
 import { FeatureSwitch } from "@/lib/ui/FeatureSwitch";
+import { ImagePreview } from "@/lib/ui/ImagePreview";
 
 const WAIT: Partial<Record<MediaJob["status"], string>> = { queued: "Antre…", running: "Lagi dibuat…", saving: "Menyimpan…" };
 
@@ -97,8 +98,7 @@ function Job({ j, projectId, kurs }: { j: MediaJob; projectId: number; kurs: num
         {j.file_id !== null ? (
           <div className="body mbc-media">
             {j.kind === "image"
-              // eslint-disable-next-line @next/next/no-img-element -- berkas privat lewat /files (redirect bertanda tangan), bukan aset statis
-              ? <a href={`/files/${j.file_id}`} target="_blank" rel="noreferrer" className="mbc-img"><img src={`/files/${j.file_id}`} alt={`Hasil: ${j.prompt.slice(0, 80)}`} loading="lazy" /></a>
+              ? <ImagePreview id={j.file_id} alt={`Hasil: ${j.prompt.slice(0, 80)}`} className="mbc-img" />
               : <video className="mbc-vid" src={`/files/${j.file_id}`} controls preload="metadata" playsInline />}
             <div className="mbc-act"><a className="btn ghost small" href={`/files/${j.file_id}`}>Unduh</a></div>
           </div>
