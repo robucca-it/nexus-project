@@ -1,0 +1,320 @@
+// Invoice untuk klien, per divisi (WP Build, Studio Narta). Tidak bergantung pada Next.js.
+// Aturan dasar sama dengan anggaran: angka hanya dari manusia; jumlah per baris, subtotal, pajak,
+// dan sisa tagihan dihitung di sini setiap kali ditampilkan dan tidak pernah disimpan.
+// Profil per divisi (rekening, kontak, penanda tangan) disimpan di tabel settings, bukan di kode:
+// repo ini publik dan isinya data pribadi.
+import type { DB } from "./db.ts";
+import { getSetting, setSetting } from "./db.ts";
+import type { Agency } from "./config.ts";
+import { lineTotal, parsePrice, parseQty, MAX_LINE_TOTAL } from "./budget.ts";
+import { isTokenShape, newReviewToken } from "./content.ts";
+import { isIsoDate } from "./util.ts";
+
+export const INVOICE_STATUSES = { draf: "Draf", terkirim: "Terkirim", lunas: "Lunas", batal: "Batal" } as const;
+export type InvoiceStatus = keyof typeof INVOICE_STATUSES;
+export const isInvoiceStatus = (s: unknown): s is InvoiceStatus => typeof s === "string" && Object.prototype.hasOwnProperty.call(INVOICE_STATUSES, s);
+
+export const MAX_INVOICE_ITEMS = 100;
+export const MAX_INVOICE_PHOTOS = 12;
+export const INVOICE_LINK_DAYS = 60;
+
+/** INV-0025-2026: nomor yang tercetak di invoice (seperti contoh WP Build). */
+export function invoiceNo(seq: number, year: number): string {
+  return `INV-${String(seq).padStart(4, "0")}-${year}`;
+}
+/** WPB-INV-0025-2026: nama berkas PDF dan penanda di daftar (nomor sama bisa ada di dua divisi). */
+export function invoiceCode(agency: string, seq: number, year: number): string {
+  return `${agency}-${invoiceNo(seq, year)}`;
+}
+
+export function nextInvoiceSeq(conn: DB, agency: Agency, year: number): number {
+  const max = conn.prepare("SELECT MAX(seq) FROM invoices WHERE agency=? AND year=?").pluck().get(agency, year) as number | null;
+  return Math.min((max ?? 0) + 1, 9999);
+}
+
+// ---------- Profil divisi ----------
+
+export type InvoiceProfile = {
+  bank: string; account_no: string; account_name: string; phone: string; email: string; address: string; signer: string;
+};
+const PROFILE_FIELDS: (keyof InvoiceProfile)[] = ["bank", "account_no", "account_name", "phone", "email", "address", "signer"];
+const EMPTY_PROFILE: InvoiceProfile = { bank: "", account_no: "", account_name: "", phone: "", email: "", address: "", signer: "" };
+const profileKey = (a: Agency) => `invoice_profile_${a}`;
+
+export function getProfile(conn: DB, agency: Agency): InvoiceProfile {
+  try {
+    const raw = JSON.parse(getSetting(conn, profileKey(agency)) ?? "{}") as Record<string, unknown>;
+    const out = { ...EMPTY_PROFILE };
+    for (const f of PROFILE_FIELDS) if (typeof raw[f] === "string") out[f] = raw[f] as string;
+    return out;
+  } catch {
+    return { ...EMPTY_PROFILE };
+  }
+}
+
+export function saveProfile(conn: DB, agency: Agency, input: Partial<Record<keyof InvoiceProfile, string | null>>, userId: number) {
+  const out = { ...EMPTY_PROFILE };
+  for (const f of PROFILE_FIELDS) out[f] = (input[f] ?? "").trim().slice(0, f === "address" ? 300 : 120);
+  setSetting(conn, profileKey(agency), JSON.stringify(out), userId);
+}
+
+/** Info pembayaran cukup untuk dicetak? (bank, nomor rekening, nama pemilik). */
+export const profileReady = (p: InvoiceProfile) => !!(p.bank && p.account_no && p.account_name);
+
+/** Yang boleh mengubah profil divisi: admin divisi itu atau super admin. */
+export function mayEditProfile(u: { role: string; agency: string }, agency: Agency): boolean {
+  return u.role === "admin" && (u.agency === "ALL" || u.agency === agency);
+}
+
+// ---------- Hitungan ----------
+
+export type InvoiceItem = { id: number; description: string; unit: string | null; qty_milli: number; unit_price: number; total: number };
+export type Totals = { subtotal: number; discount: number; taxable: number; tax: number; total: number; paid: number; due: number };
+
+/** Pajak dibulatkan ke Rupiah terdekat dari (subtotal - diskon) x tarif. tax_bp = persen x 100 (11% = 1100). */
+export function computeTotals(items: { qty_milli: number; unit_price: number }[], discount: number, taxBp: number, paid: number): Totals {
+  const subtotal = items.reduce((s, i) => s + (lineTotal(i.qty_milli, i.unit_price) ?? 0), 0);
+  const taxable = Math.max(0, subtotal - discount);
+  const tax = Number((BigInt(taxable) * BigInt(taxBp) + 5000n) / 10000n);
+  const total = taxable + tax;
+  return { subtotal, discount, taxable, tax, total, paid, due: total - paid };
+}
+
+/** "11" / "11.5" / "0" -> basis poin. Kosong = 0. */
+export function parseTaxPct(s: string | null | undefined): { ok: true; value: number } | { ok: false } {
+  const t = s?.trim().replace(",", ".") ?? "";
+  if (!t) return { ok: true, value: 0 };
+  const m = /^(\d{1,3})(?:\.(\d{1,2}))?$/.exec(t);
+  if (!m) return { ok: false };
+  const v = Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0"));
+  return v <= 10000 ? { ok: true, value: v } : { ok: false };
+}
+export const taxPctInput = (bp: number) => (bp === 0 ? "" : String(bp / 100));
+
+// ---------- Baca ----------
+
+export type Invoice = {
+  id: number; agency: Agency; year: number; seq: number; no: string; code: string;
+  project_id: number | null; project_title: string | null; project_code: string | null;
+  billed_to: string; subject: string; issue_date: string; due_date: string | null; note: string | null;
+  discount: number; tax_bp: number; paid: number; status: InvoiceStatus;
+  share_token: string | null; share_expires_at: string | null;
+  items: InvoiceItem[]; totals: Totals; photos: number[];
+};
+
+type Row = Omit<Invoice, "no" | "code" | "items" | "totals" | "photos">;
+const ROW_SQL = `SELECT i.id, i.agency, i.year, i.seq, i.project_id, p.title AS project_title, p.code AS project_code,
+  i.billed_to, i.subject, i.issue_date, i.due_date, i.note, i.discount, i.tax_bp, i.paid, i.status, i.share_token, i.share_expires_at
+  FROM invoices i LEFT JOIN projects p ON p.id=i.project_id`;
+
+function hydrate(conn: DB, r: Row): Invoice {
+  const items = (conn.prepare("SELECT id, description, unit, qty_milli, unit_price FROM invoice_items WHERE invoice_id=? ORDER BY position, id").all(r.id) as Omit<InvoiceItem, "total">[])
+    .map((i) => ({ ...i, total: lineTotal(i.qty_milli, i.unit_price) ?? 0 }));
+  // Hanya foto yang berkasnya masih milik proyek invoice ini dan sudah selesai diunggah.
+  const photos = r.project_id === null ? [] : conn
+    .prepare(`SELECT ph.file_id FROM invoice_photos ph JOIN files f ON f.id=ph.file_id
+      WHERE ph.invoice_id=? AND f.project_id=? AND f.status='ready' AND f.mime LIKE 'image/%' ORDER BY ph.position`)
+    .pluck().all(r.id, r.project_id) as number[];
+  return { ...r, no: invoiceNo(r.seq, r.year), code: invoiceCode(r.agency, r.seq, r.year), items, totals: computeTotals(items, r.discount, r.tax_bp, r.paid), photos };
+}
+
+export function getInvoice(conn: DB, id: number): Invoice | null {
+  const r = conn.prepare(`${ROW_SQL} WHERE i.id=?`).get(id) as Row | undefined;
+  return r ? hydrate(conn, r) : null;
+}
+
+export type InvoiceListRow = { id: number; agency: Agency; code: string; no: string; billed_to: string; subject: string; issue_date: string; due_date: string | null; status: InvoiceStatus; total: number; due: number; project_title: string | null };
+
+/** Daftar invoice; `agency` null = semua divisi (pemanggil sudah membatasi lewat scopeOf). */
+export function listInvoices(conn: DB, agency: Agency | null, limit = 300): InvoiceListRow[] {
+  const rows = conn.prepare(`${ROW_SQL} WHERE (? IS NULL OR i.agency=?) ORDER BY i.year DESC, i.seq DESC, i.id DESC LIMIT ?`).all(agency, agency, limit) as Row[];
+  if (rows.length === 0) return [];
+  const items = conn
+    .prepare(`SELECT invoice_id, qty_milli, unit_price FROM invoice_items WHERE invoice_id IN (SELECT value FROM json_each(?))`)
+    .all(JSON.stringify(rows.map((r) => r.id))) as { invoice_id: number; qty_milli: number; unit_price: number }[];
+  const by = new Map<number, typeof items>();
+  for (const it of items) by.set(it.invoice_id, [...(by.get(it.invoice_id) ?? []), it]);
+  return rows.map((r) => {
+    const t = computeTotals(by.get(r.id) ?? [], r.discount, r.tax_bp, r.paid);
+    return { id: r.id, agency: r.agency, code: invoiceCode(r.agency, r.seq, r.year), no: invoiceNo(r.seq, r.year), billed_to: r.billed_to, subject: r.subject, issue_date: r.issue_date, due_date: r.due_date, status: r.status, total: t.total, due: t.due, project_title: r.project_title };
+  });
+}
+
+// ---------- Simpan ----------
+
+export type ItemInput = { description: string | null; unit: string | null; qty: string | null; price: string | null };
+export type InvoiceInput = {
+  agency: Agency; seq: string | null; projectId: number | null; billedTo: string | null; subject: string | null;
+  issueDate: string | null; dueDate: string | null; note: string | null;
+  discount: string | null; taxPct: string | null; paid: string | null; items: ItemInput[];
+};
+type Result = { ok: true; id: number } | { ok: false; error: string };
+
+const clean = (s: string | null | undefined, max: number) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+
+type Parsed = { seq: number; year: number; billedTo: string; subject: string; issue: string; due: string | null; note: string | null; discount: number; taxBp: number; paid: number; items: { description: string; unit: string | null; qty: number; price: number }[] };
+
+function parseInput(conn: DB, input: InvoiceInput): { ok: true; v: Parsed } | { ok: false; error: string } {
+  const billedTo = clean(input.billedTo, 200);
+  if (!billedTo) return { ok: false, error: "Isi nama klien yang ditagih." };
+  const issue = input.issueDate?.trim() ?? "";
+  if (!isIsoDate(issue)) return { ok: false, error: "Tanggal invoice nggak valid." };
+  const due = input.dueDate?.trim() || null;
+  if (due && (!isIsoDate(due) || due < issue)) return { ok: false, error: "Jatuh tempo harus tanggal setelah tanggal invoice." };
+  const year = Number(issue.slice(0, 4));
+  const seqRaw = input.seq?.trim() ?? "";
+  const seq = seqRaw === "" ? nextInvoiceSeq(conn, input.agency, year) : /^\d{1,4}$/.test(seqRaw) ? Number(seqRaw) : NaN;
+  if (!Number.isInteger(seq) || seq < 1 || seq > 9999) return { ok: false, error: "Nomor invoice harus angka 1 sampai 9999." };
+
+  const items: Parsed["items"] = [];
+  for (const [n, it] of input.items.entries()) {
+    const description = clean(it.description, 300);
+    const blank = !description && !it.qty?.trim() && !it.price?.trim() && !it.unit?.trim();
+    if (blank) continue;
+    const label = `Baris ${n + 1}`;
+    if (!description) return { ok: false, error: `${label}: isi uraiannya.` };
+    const q = parseQty(it.qty);
+    if (!q.ok || q.value === null || q.value === 0) return { ok: false, error: `${label}: jumlah harus angka lebih dari 0 (maksimal 3 desimal).` };
+    const p = parsePrice(it.price);
+    if (!p.ok || p.value === null) return { ok: false, error: `${label}: harga harus Rupiah bulat tanpa titik atau koma.` };
+    if ((lineTotal(q.value, p.value) ?? 0) > MAX_LINE_TOTAL) return { ok: false, error: `${label}: jumlahnya kebesaran.` };
+    items.push({ description, unit: clean(it.unit, 30) || null, qty: q.value, price: p.value });
+  }
+  if (items.length === 0) return { ok: false, error: "Tambah minimal satu baris tagihan." };
+  if (items.length > MAX_INVOICE_ITEMS) return { ok: false, error: `Maksimal ${MAX_INVOICE_ITEMS} baris.` };
+
+  const d = parsePrice(input.discount), pd = parsePrice(input.paid), tx = parseTaxPct(input.taxPct);
+  if (!d.ok) return { ok: false, error: "Diskon harus Rupiah bulat tanpa titik atau koma." };
+  if (!pd.ok) return { ok: false, error: "Sudah dibayar harus Rupiah bulat tanpa titik atau koma." };
+  if (!tx.ok) return { ok: false, error: "Pajak harus persen 0 sampai 100, misalnya 11." };
+  const t = computeTotals(items.map((i) => ({ qty_milli: i.qty, unit_price: i.price })), d.value ?? 0, tx.value, pd.value ?? 0);
+  if ((d.value ?? 0) > t.subtotal) return { ok: false, error: "Diskon lebih besar dari subtotal." };
+  if (t.paid > t.total) return { ok: false, error: "Sudah dibayar lebih besar dari total." };
+
+  return { ok: true, v: { seq, year, billedTo, subject: clean(input.subject, 200), issue, due, note: input.note?.trim().slice(0, 1000) || null, discount: d.value ?? 0, taxBp: tx.value, paid: pd.value ?? 0, items } };
+}
+
+/** Proyek boleh ditautkan hanya bila milik divisi invoice yang sama. */
+function projectOk(conn: DB, projectId: number | null, agency: Agency): boolean {
+  if (projectId === null) return true;
+  return conn.prepare("SELECT agency FROM projects WHERE id=?").pluck().get(projectId) === agency;
+}
+
+function isUniqueClash(e: unknown): boolean {
+  return e instanceof Error && "code" in e && (e as { code: string }).code === "SQLITE_CONSTRAINT_UNIQUE";
+}
+
+function writeItems(conn: DB, id: number, items: Parsed["items"]) {
+  conn.prepare("DELETE FROM invoice_items WHERE invoice_id=?").run(id);
+  const ins = conn.prepare("INSERT INTO invoice_items (invoice_id, position, description, unit, qty_milli, unit_price) VALUES (?, ?, ?, ?, ?, ?)");
+  items.forEach((it, n) => ins.run(id, n, it.description, it.unit, it.qty, it.price));
+}
+
+export function createInvoice(conn: DB, input: InvoiceInput, userId: number): Result {
+  if (!projectOk(conn, input.projectId, input.agency)) return { ok: false, error: "Proyek nggak ketemu di divisi ini." };
+  try {
+    return conn.transaction((): Result => {
+      const r = parseInput(conn, input);
+      if (!r.ok) return r;
+      const v = r.v;
+      const id = Number(conn.prepare(
+        `INSERT INTO invoices (agency, year, seq, project_id, billed_to, subject, issue_date, due_date, note, discount, tax_bp, paid, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(input.agency, v.year, v.seq, input.projectId, v.billedTo, v.subject, v.issue, v.due, v.note, v.discount, v.taxBp, v.paid, userId).lastInsertRowid);
+      writeItems(conn, id, v.items);
+      return { ok: true, id };
+    }).immediate();
+  } catch (e) {
+    if (isUniqueClash(e)) return { ok: false, error: "Nomor invoice itu udah dipakai di divisi ini tahun ini." };
+    throw e;
+  }
+}
+
+export function updateInvoice(conn: DB, id: number, input: Omit<InvoiceInput, "agency">): Result {
+  const cur = conn.prepare("SELECT agency, project_id FROM invoices WHERE id=?").get(id) as { agency: Agency; project_id: number | null } | undefined;
+  if (!cur) return { ok: false, error: "Invoice nggak ketemu." };
+  if (!projectOk(conn, input.projectId, cur.agency)) return { ok: false, error: "Proyek nggak ketemu di divisi ini." };
+  try {
+    return conn.transaction((): Result => {
+      const r = parseInput(conn, { ...input, agency: cur.agency });
+      if (!r.ok) return r;
+      const v = r.v;
+      conn.prepare(
+        `UPDATE invoices SET year=?, seq=?, project_id=?, billed_to=?, subject=?, issue_date=?, due_date=?, note=?, discount=?, tax_bp=?, paid=?, updated_at=datetime('now') WHERE id=?`,
+      ).run(v.year, v.seq, input.projectId, v.billedTo, v.subject, v.issue, v.due, v.note, v.discount, v.taxBp, v.paid, id);
+      writeItems(conn, id, v.items);
+      // Ganti proyek = foto dokumentasi proyek lama tidak berlaku lagi.
+      if (cur.project_id !== input.projectId) conn.prepare("DELETE FROM invoice_photos WHERE invoice_id=?").run(id);
+      return { ok: true, id };
+    }).immediate();
+  } catch (e) {
+    if (isUniqueClash(e)) return { ok: false, error: "Nomor invoice itu udah dipakai di divisi ini tahun ini." };
+    throw e;
+  }
+}
+
+export function setInvoiceStatus(conn: DB, id: number, status: unknown): boolean {
+  if (!isInvoiceStatus(status)) return false;
+  return conn.prepare("UPDATE invoices SET status=?, updated_at=datetime('now') WHERE id=?").run(status, id).changes === 1;
+}
+
+/** Hanya draf yang boleh dihapus: invoice yang sudah dikirim dibatalkan saja supaya nomornya tetap tercatat. */
+export function deleteInvoice(conn: DB, id: number): { ok: true } | { ok: false; error: string } {
+  const st = conn.prepare("SELECT status FROM invoices WHERE id=?").pluck().get(id) as string | undefined;
+  if (!st) return { ok: false, error: "Invoice nggak ketemu." };
+  if (st !== "draf") return { ok: false, error: "Cuma draf yang bisa dihapus. Ubah statusnya jadi Batal." };
+  conn.prepare("DELETE FROM invoices WHERE id=?").run(id);
+  return { ok: true };
+}
+
+/** Gambar proyek yang bisa dipilih jadi dokumentasi. */
+export function photoChoices(conn: DB, projectId: number): { id: number; name: string }[] {
+  return conn.prepare("SELECT id, name FROM files WHERE project_id=? AND status='ready' AND mime LIKE 'image/%' ORDER BY id DESC LIMIT 200").all(projectId) as { id: number; name: string }[];
+}
+
+/** Ganti daftar foto dokumentasi. Id yang bukan gambar proyek invoice ini diabaikan. */
+export function setInvoicePhotos(conn: DB, id: number, fileIds: number[]): { ok: true; n: number } | { ok: false; error: string } {
+  const projectId = conn.prepare("SELECT project_id FROM invoices WHERE id=?").pluck().get(id) as number | null | undefined;
+  if (projectId === undefined) return { ok: false, error: "Invoice nggak ketemu." };
+  if (projectId === null) return { ok: false, error: "Tautkan invoice ke proyek dulu buat pilih foto." };
+  const allowed = new Set(photoChoices(conn, projectId).map((f) => f.id));
+  const pick = [...new Set(fileIds)].filter((f) => allowed.has(f));
+  if (pick.length > MAX_INVOICE_PHOTOS) return { ok: false, error: `Maksimal ${MAX_INVOICE_PHOTOS} foto.` };
+  conn.transaction(() => {
+    conn.prepare("DELETE FROM invoice_photos WHERE invoice_id=?").run(id);
+    const ins = conn.prepare("INSERT INTO invoice_photos (invoice_id, file_id, position) VALUES (?, ?, ?)");
+    pick.forEach((f, n) => ins.run(id, f, n));
+  })();
+  return { ok: true, n: pick.length };
+}
+
+// ---------- Link klien ----------
+
+/** Buat (atau ganti) link klien. Link lama langsung tidak berlaku. */
+export function createInvoiceLink(conn: DB, id: number, now = new Date()): string | null {
+  const token = newReviewToken();
+  const ok = conn.prepare("UPDATE invoices SET share_token=?, share_expires_at=? WHERE id=?")
+    .run(token, new Date(now.getTime() + INVOICE_LINK_DAYS * 86_400_000).toISOString(), id).changes === 1;
+  return ok ? token : null;
+}
+
+export function revokeInvoiceLink(conn: DB, id: number): boolean {
+  return conn.prepare("UPDATE invoices SET share_token=NULL, share_expires_at=NULL WHERE id=? AND share_token IS NOT NULL").run(id).changes === 1;
+}
+
+export const linkActive = (inv: Pick<Invoice, "share_token" | "share_expires_at">, now = new Date()) =>
+  !!inv.share_token && !!inv.share_expires_at && inv.share_expires_at > now.toISOString();
+
+/** Invoice di balik token yang masih berlaku dan bukan draf/batal. Token mati, salah bentuk, dan tidak dikenal dijawab sama. */
+export function findSharedInvoice(conn: DB, token: unknown, now = new Date()): Invoice | null {
+  if (!isTokenShape(token)) return null;
+  const id = conn.prepare("SELECT id FROM invoices WHERE share_token=? AND share_expires_at > ? AND status IN ('terkirim','lunas')").pluck().get(token, now.toISOString()) as number | undefined;
+  return id === undefined ? null : getInvoice(conn, id);
+}
+
+/** Kunci objek satu foto dokumentasi untuk pemegang token. Hanya foto yang dipilih di invoice itu. */
+export function sharedPhotoKey(conn: DB, token: unknown, fileId: number, now = new Date()): string | null {
+  const inv = findSharedInvoice(conn, token, now);
+  if (!inv || !inv.photos.includes(fileId)) return null;
+  return (conn.prepare("SELECT object_key FROM files WHERE id=?").pluck().get(fileId) as string | undefined) ?? null;
+}

@@ -483,3 +483,49 @@ CREATE TABLE IF NOT EXISTS brand_revisions (
 );
 CREATE INDEX IF NOT EXISTS brand_revisions_entry_idx ON brand_revisions(entry_id, id);
 CREATE INDEX IF NOT EXISTS brand_revisions_pending_idx ON brand_revisions(brand_id, decision);
+
+-- Invoice untuk klien (lib/invoices.ts), per divisi. Nomor INV-NNNN-YYYY urut per divisi per tahun;
+-- UNIQUE jadi pengaman terakhir. Angka (harga, diskon, DP) hanya dari manusia; subtotal dan total
+-- dihitung setiap kali ditampilkan, tidak disimpan. Invoice tetap ada bila proyeknya dihapus.
+CREATE TABLE IF NOT EXISTS invoices (
+  id INTEGER PRIMARY KEY,
+  agency TEXT NOT NULL CHECK (agency IN ('NRT','WPB')),
+  year INTEGER NOT NULL CHECK (year BETWEEN 2000 AND 2100),
+  seq INTEGER NOT NULL CHECK (seq BETWEEN 1 AND 9999),
+  project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL,
+  billed_to TEXT NOT NULL CHECK (length(billed_to) BETWEEN 1 AND 200),
+  subject TEXT NOT NULL DEFAULT '',
+  issue_date TEXT NOT NULL,
+  due_date TEXT,
+  note TEXT,
+  discount INTEGER NOT NULL DEFAULT 0 CHECK (discount >= 0),
+  tax_bp INTEGER NOT NULL DEFAULT 0 CHECK (tax_bp BETWEEN 0 AND 10000),
+  paid INTEGER NOT NULL DEFAULT 0 CHECK (paid >= 0),
+  status TEXT NOT NULL DEFAULT 'draf' CHECK (status IN ('draf','terkirim','lunas','batal')),
+  share_token TEXT UNIQUE,
+  share_expires_at TEXT,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (agency, year, seq)
+);
+CREATE INDEX IF NOT EXISTS invoices_project_idx ON invoices(project_id);
+CREATE TABLE IF NOT EXISTS invoice_items (
+  id INTEGER PRIMARY KEY,
+  invoice_id INTEGER NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  description TEXT NOT NULL,
+  unit TEXT,
+  qty_milli INTEGER NOT NULL CHECK (qty_milli > 0),
+  unit_price INTEGER NOT NULL CHECK (unit_price >= 0)
+);
+CREATE INDEX IF NOT EXISTS invoice_items_invoice_idx ON invoice_items(invoice_id, position);
+-- Foto dokumentasi di halaman kedua invoice: gambar dari berkas proyek invoice itu.
+-- Bila berkasnya dihapus, fotonya hilang dari invoice.
+CREATE TABLE IF NOT EXISTS invoice_photos (
+  invoice_id INTEGER NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+  file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  PRIMARY KEY (invoice_id, file_id)
+);
+CREATE INDEX IF NOT EXISTS invoice_photos_file_idx ON invoice_photos(file_id);

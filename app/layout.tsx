@@ -23,6 +23,7 @@ const NAV: NavItem[] = [
   { href: "/tasks", label: "Tugas saya", short: "Tugas", icon: "tasks", color: "#28a745" },
   { href: "/kalender", label: "Kalender", icon: "calendar", color: "#ff3b30" },
   { href: "/leads", label: "Lead & brief", short: "Lead", icon: "leads", color: "#5856d6" },
+  { href: "/invoice", label: "Invoice", icon: "receipt", color: "#ff9500" },
   { href: "/brands", label: "Brand", icon: "brand", color: "#ff2d55" },
   { href: "/chat", label: "Chat", icon: "chats", color: "#34c759" },
   { href: "/asisten", label: "Asisten", icon: "sparkle", color: "#5856d6" },
@@ -58,10 +59,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <div className="shell">
             <a className="skip" href="#main">Langsung ke konten</a>
             <nav className="side" aria-label="Navigasi utama">
+              {/* Label Workspace sebaris dengan tombol ciutkan, jadi menu mulai dari atas (permintaan Hans 2026-12-22). */}
               <div className="side-top">
+                <div className="sec"><span className="lbl">Workspace</span></div>
                 <SidebarToggle />
               </div>
-              <div className="sec"><span className="lbl">Workspace</span></div>
               <NavLinks items={nav.map((it) => (it.href === "/projects" ? { ...it, unless: FEATURE_PATH } : it))} />
               <div className="side-grp" role="group" aria-label="Fitur">
                 <div className="sec"><span className="lbl">Fitur</span></div>
@@ -89,8 +91,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </header>
             <main id="main">{children}</main>
             <nav className="tabs" aria-label="Navigasi utama">
-              {/* Brand dan Asisten tidak masuk tab bar HP (sudah penuh): Brand dibuka dari halaman Proyek, Asisten lewat tombol melayang. */}
-              <NavLinks items={[...nav.filter((it) => it.href !== "/brands" && it.href !== "/asisten"), ACCOUNT]} compact />
+              {/* Brand, Invoice, dan Asisten tidak masuk tab bar HP (sudah penuh): Brand dan Invoice dibuka dari halaman Proyek, Asisten lewat tombol melayang. */}
+              <NavLinks items={[...nav.filter((it) => it.href !== "/brands" && it.href !== "/asisten" && it.href !== "/invoice"), ACCOUNT]} compact />
             </nav>
             <AssistantFab />
           </div>

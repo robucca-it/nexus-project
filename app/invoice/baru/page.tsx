@@ -1,0 +1,44 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { requireUser } from "@/lib/auth";
+import { canAccess } from "@/lib/access";
+import { AGENCIES, AGENCY_CODES, isKey, type Agency } from "@/lib/config";
+import { db } from "@/lib/db";
+import { getProfile, invoiceNo, nextInvoiceSeq, profileReady } from "@/lib/invoices";
+import { Flash, type SearchParams } from "@/lib/ui/Flash";
+import { PageHeader } from "@/lib/ui/Page";
+import { InvoiceForm } from "@/lib/ui/InvoiceForm";
+import { todayWIB } from "@/lib/util";
+import { createInvoiceAction } from "../actions";
+import { projectOptions } from "../shared";
+
+export const metadata = { title: "Invoice baru · Narta Dev" };
+
+export default async function NewInvoicePage({ searchParams }: { searchParams: SearchParams }) {
+  const user = await requireUser();
+  const sp = await searchParams;
+  const mine = AGENCY_CODES.filter((a) => canAccess(user, a));
+  const agency = (isKey(AGENCIES, sp.divisi) && mine.includes(sp.divisi) ? sp.divisi : mine[0]) as Agency | undefined;
+  if (!agency) redirect("/invoice");
+  const conn = db();
+  const projects = projectOptions(conn, agency);
+  const pre = typeof sp.proyek === "string" ? projects.find((p) => String(p.id) === sp.proyek) : undefined;
+  const today = todayWIB();
+  const seq = nextInvoiceSeq(conn, agency, Number(today.slice(0, 4)));
+  return (
+    <>
+      <PageHeader back={{ href: "/invoice", label: "Invoice" }} title={`Invoice ${AGENCIES[agency]}`} sub={`Nomor berikutnya ${invoiceNo(seq, Number(today.slice(0, 4)))}`} />
+      <Flash searchParams={searchParams} />
+      {!profileReady(getProfile(conn, agency)) && (
+        <div className="alert err">Rekening {AGENCIES[agency]} belum diisi. <Link href="/invoice/pengaturan">Isi di sini</Link></div>
+      )}
+      <InvoiceForm
+        action={createInvoiceAction}
+        hidden={{ agency }}
+        projects={projects}
+        submitText="Bikin invoice"
+        values={{ seq: String(seq), project_id: pre ? String(pre.id) : "", billed_to: pre?.client ?? "", subject: "", issue_date: today, due_date: "", note: "", discount: "", tax: "", paid: "", rows: [] }}
+      />
+    </>
+  );
+}
