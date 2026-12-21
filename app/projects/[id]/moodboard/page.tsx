@@ -111,7 +111,7 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
       <section className="panel mbc room" aria-label="Moodboard">
         <div className="room-top">
           <FeatureSwitch agency={p.agency} slug="moodboard" projectId={p.id} icon />
-          <AskAssistant projectId={p.id} text="Kasih ide konsep desain dari scope dan moodboard proyek ini.">Minta ide konsep</AskAssistant>
+          <AskAssistant projectId={p.id} text="Kasih ide konsep desain dari scope dan moodboard proyek ini." icon>Minta ide konsep</AskAssistant>
         </div>
         <div className="chat-log mbc-log">
           {feed.length === 0 && (
