@@ -15,6 +15,13 @@ import { PageHeader } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
 import { deleteFile } from "../../../files/actions";
 import { FeatureSwitch } from "@/lib/ui/FeatureSwitch";
+import { listJobs, mediaUsage, modelOn, sourceImages } from "@/lib/media";
+import { mediaProvider } from "@/lib/mediaProvider";
+import { GenLoading } from "@/lib/ui/GenLoading";
+import { IconSelect } from "@/lib/ui/IconSelect";
+import { MediaPoller } from "@/lib/ui/MediaForm";
+import { pollMedia } from "../generate/actions";
+import { generate3d } from "./actions";
 
 // Model di atas ukuran ini tidak dimuat otomatis: pengguna menekan tombol dulu.
 const AUTOLOAD_BYTES = 40 * 1024 * 1024;
@@ -32,6 +39,17 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
   const store = objectStore();
   const picked = typeof sp.f === "string" ? Number(sp.f) : 0;
   const current = models.find((m) => m.id === picked) ?? models[0];
+
+  // Generate 3D (Tripo): butuh storage dan kunci Tripo. Job aktif tampil sebagai kotak tunggu di panggung,
+  // kecuali pengguna sedang memilih model tertentu lewat tab.
+  const provider = mediaProvider();
+  const genOn = store !== null && modelOn(provider);
+  const jobs = provider ? listJobs(conn, p.id, 5, ["model"]) : [];
+  const active = jobs.filter((j) => j.status === "queued" || j.status === "running" || j.status === "saving").length;
+  const lastFailed = jobs[0]?.status === "failed" ? jobs[0] : null;
+  const images = genOn ? sourceImages(conn, p.id) : [];
+  const over = genOn && mediaUsage(conn).over;
+  const waiting = active > 0 && !picked;
 
   // Ringkasan dibuat saat unggah; di sini hanya untuk model yang belum punya (mis. diunggah lewat panel Berkas).
   let info: ModelInfo | null = null;
@@ -54,7 +72,9 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
 
       <section className="panel mbc vc" aria-label="Model 3D">
         <div className="vc-stage">
-          {current && store ? (
+          {waiting ? (
+            <div className="mbc-empty vc-wait"><GenLoading ratio="1:1" label="Lagi bikin model 3D…" /></div>
+          ) : current && store ? (
             <ModelViewer key={current.id} src={`/files/${current.id}`} name={current.name} bytes={current.size_bytes} auto={current.size_bytes <= AUTOLOAD_BYTES} />
           ) : (
             <div className="empty mbc-empty">
@@ -85,10 +105,21 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
               </details>
             )}
             {current && info && !info.ok && <p className="muted m3d-note">Ringkasan nggak tersedia: {info.error}</p>}
+            {lastFailed && <p className="m3d-note err-text" role="alert">Generate 3D gagal: {lastFailed.error ?? "alasan nggak diketahui."}</p>}
+            {genOn && <MediaPoller projectId={p.id} active={active} poll={pollMedia} />}
             <div className="mbc-bar">
               {store
                 ? <FileUpload projectId={p.id} maxBytes={MAX_FILE_BYTES} latestId={models[0]?.id ?? 0} model label="Upload model" accept=".glb,model/gltf-binary" hint="" />
                 : <span className="muted">{isSuperAdmin(user) ? "Storage belum aktif (lihat README)." : "Storage lagi off. Kabari admin."}</span>}
+              {genOn && (
+                <form action={generate3d} className="mbc-gen3d">
+                  <input type="hidden" name="project_id" value={p.id} />
+                  <IconSelect name="source_file_id" required defaultValue="" icon="photo" label="Gambar"
+                    placeholder={images.length ? "Pilih gambar" : "Belum ada gambar di Berkas"}
+                    options={images.map((f) => ({ value: String(f.id), label: f.name }))} />
+                  <Submit className="small" disabled={over || images.length === 0} title={over ? "Pagu generate bulan ini habis" : undefined}><Icon name="sparkle" />Generate 3D</Submit>
+                </form>
+              )}
               <span className="grow" />
               {current && (
                 <>

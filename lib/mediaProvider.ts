@@ -1,6 +1,7 @@
-// Penyedia generate gambar dan video, dua jalur (keputusan Hans 2026-12-21):
+// Penyedia generate gambar, video, dan model 3D (keputusan Hans 2026-12-21):
 //   - Google Gemini API langsung: Nano Banana 3 (gambar).
 //   - Higgsfield API: Seedream 5.0 Pro (gambar) dan Seedance 2.5 (video). Lihat lib/higgsfield.ts.
+//   - Tripo API: model 3D (GLB) dari satu gambar. Lihat lib/tripo.ts.
 // fal.ai tidak dipakai lagi (akun dikunci, 2026-12-20). Lapisan ini sengaja tipis (harga, kirim, status,
 // hasil, batal, unduh) supaya penyedia bisa diganti tanpa menyentuh lib/media.ts. `mediaProvider()`
 // memilih jalur per model. Tidak bergantung pada Next.js supaya bisa diuji langsung.
@@ -19,6 +20,7 @@
 
 import { randomUUID } from "node:crypto";
 import { createHiggsfieldProvider, higgsfieldConfigFromEnv, HF_PREFIX } from "./higgsfield.ts";
+import { createTripoProvider, tripoConfigFromEnv, TRIPO_PREFIX } from "./tripo.ts";
 
 /** Kegagalan yang tidak akan membaik bila diulang (ditolak penyedia, hasil tidak sah). Pesannya boleh ditampilkan. */
 export class MediaError extends Error {}
@@ -37,7 +39,7 @@ export type MediaProvider = {
   submit(endpoint: string, input: Record<string, unknown>): Promise<Submitted>;
   status(statusUrl: string): Promise<RemoteState>;
   /** Alamat hasil untuk `download`. */
-  result(responseUrl: string, kind: "image" | "video"): Promise<string>;
+  result(responseUrl: string, kind: "image" | "video" | "model"): Promise<string>;
   /** true = dibatalkan sebelum diproses (tidak ditagih); false = sudah berjalan atau selesai. */
   cancel(cancelUrl: string): Promise<boolean>;
   download(url: string, maxBytes: number): Promise<Downloaded>;
@@ -239,17 +241,22 @@ export function createGeminiProvider(cfg: GeminiConfig, fetchFn: typeof fetch = 
   };
 }
 
-/** Gabungkan dua jalur: tiap model ke penyedianya, tiap job ke penyedia yang menerimanya (dari awalan URL-nya). */
-export function createMediaRouter(gemini: MediaProvider | null, higgsfield: MediaProvider | null): MediaProvider {
+/**
+ * Gabungkan jalur penyedia: tiap model ke penyedianya, tiap job ke penyedia yang menerimanya (dari awalan
+ * URL-nya). Alamat hasil dicatat sebentar supaya unduhannya lewat penyedia yang sama.
+ */
+export function createMediaRouter(gemini: MediaProvider | null, higgsfield: MediaProvider | null, tripo: MediaProvider | null = null): MediaProvider {
+  const all = [higgsfield, tripo, gemini].filter((p): p is MediaProvider => p !== null);
   const forEndpoint = (endpoint: string): MediaProvider => {
-    if (higgsfield?.has(endpoint)) return higgsfield;
-    if (gemini?.has(endpoint)) return gemini;
-    throw new MediaError("Model ini belum aktif: kunci penyedianya belum dipasang.");
+    const p = all.find((x) => x.has(endpoint));
+    if (!p) throw new MediaError("Model ini belum aktif: kunci penyedianya belum dipasang.");
+    return p;
   };
-  const forJob = (url: string): MediaProvider | null => (url.startsWith(HF_PREFIX) ? higgsfield : gemini);
+  const forJob = (url: string): MediaProvider | null => (url.startsWith(HF_PREFIX) ? higgsfield : url.startsWith(TRIPO_PREFIX) ? tripo : gemini);
+  const owner = new Map<string, MediaProvider>();
   const gone = "Kunci penyedia untuk permintaan ini sudah dilepas.";
   return {
-    has: (endpoint) => Boolean(higgsfield?.has(endpoint) || gemini?.has(endpoint)),
+    has: (endpoint) => all.some((p) => p.has(endpoint)),
     estimate: async (endpoint, input) => forEndpoint(endpoint).estimate(endpoint, input),
     submit: async (endpoint, input) => forEndpoint(endpoint).submit(endpoint, input),
     async status(url) {
@@ -259,15 +266,19 @@ export function createMediaRouter(gemini: MediaProvider | null, higgsfield: Medi
     async result(url, kind) {
       const p = forJob(url);
       if (!p) throw new MediaError(gone);
-      return p.result(url, kind);
+      const out = await p.result(url, kind);
+      if (owner.size > 100) owner.clear();
+      owner.set(out, p);
+      return out;
     },
     async cancel(url) {
       const p = forJob(url);
       return p ? p.cancel(url) : false;
     },
     async download(url, maxBytes) {
-      // Hasil Higgsfield berupa URL https di CDN mereka; hasil Gemini ada di memori ("gemini:").
-      const p = url.startsWith(LOCAL) ? gemini : higgsfield;
+      // Hasil Gemini ada di memori ("gemini:"); hasil Higgsfield dan Tripo berupa URL https di CDN mereka.
+      const p = url.startsWith(LOCAL) ? gemini : (owner.get(url) ?? higgsfield ?? tripo);
+      owner.delete(url);
       if (!p) throw new MediaError(gone);
       return p.download(url, maxBytes);
     },
@@ -276,12 +287,13 @@ export function createMediaRouter(gemini: MediaProvider | null, higgsfield: Medi
 
 let cached: MediaProvider | null | undefined;
 
-/** Penyedia dari env; null bila GEMINI_API_KEY dan HF_CREDENTIALS sama-sama belum diisi (halaman Generate menampilkan "belum aktif"). */
+/** Penyedia dari env; null bila GEMINI_API_KEY, HF_CREDENTIALS, dan TRIPO_API_KEY semuanya belum diisi (halaman Generate menampilkan "belum aktif"). */
 export function mediaProvider(): MediaProvider | null {
   if (cached === undefined) {
     const g = geminiConfigFromEnv();
     const h = higgsfieldConfigFromEnv();
-    cached = g || h ? createMediaRouter(g ? createGeminiProvider(g) : null, h ? createHiggsfieldProvider(h) : null) : null;
+    const t = tripoConfigFromEnv();
+    cached = g || h || t ? createMediaRouter(g ? createGeminiProvider(g) : null, h ? createHiggsfieldProvider(h) : null, t ? createTripoProvider(t) : null) : null;
   }
   return cached;
 }

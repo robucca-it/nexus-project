@@ -947,7 +947,7 @@ main:has(> .room) .ph-row { justify-content: flex-end; }
 .room-top > * { pointer-events: auto; }
 .room-top .psel select { background-color: var(--panel); box-shadow: var(--shadow); }
 /* Pemilih proyek sebagai satu tombol ikon: select asli transparan menutupi ikon */
-.psel.psel-ic, .icsel { position: relative; display: grid; place-items: center; width: 36px; height: 36px; flex: none; margin: 0; border-radius: 50%; background: var(--panel); box-shadow: var(--shadow); color: var(--ink); cursor: pointer; }
+.psel.psel-ic, .icsel { position: relative; display: grid; place-items: center; width: 36px; height: 36px; flex: none; margin: 0; padding: 0; border-radius: 50%; background: var(--panel); box-shadow: var(--shadow); color: var(--ink); cursor: pointer; }
 .psel.psel-ic:hover, .icsel:hover { background: var(--fill-h); }
 .psel.psel-ic:focus-within, .icsel:focus-within { box-shadow: 0 0 0 3px rgba(0,113,227,.35); }
 .psel.psel-ic svg, .icsel svg { width: 18px; height: 18px; pointer-events: none; }
@@ -1026,6 +1026,10 @@ a.btn.icx:hover .icx-t, a.btn.icx:focus-visible .icx-t { max-width: 220px; opaci
 .vc-info[open] { max-height: 40vh; overflow-y: auto; }
 .vc-info .att-list { margin-top: 8px; }
 .vc-box .m3d-note, .vc-box .m3d-names { margin: 6px 0 0; padding: 0 4px; }
+.vc-box .m3d-note.err-text { color: var(--warn); }
+.vc-box .gen-live { margin: 0; padding: 0 4px; font-size: 13px; }
+.mbc-gen3d { display: flex; align-items: center; gap: 8px; }
+.vc-wait { padding: 16px; }
 .vc-link { margin: 0; padding: 0 4px; }
 @media (max-width: 860px) {
   .vc .mbc-bar { display: flex; }

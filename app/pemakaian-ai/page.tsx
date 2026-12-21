@@ -82,7 +82,7 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Sear
       <div className="panel" id="media">
         <div className="ph2">
           <h2>Generate gambar dan video</h2>
-          <span className="muted num">{num(media.images)} gambar · {num(media.videos)} video · {num(media.failed)} gagal · kunci penyedia {mediaProvider() ? "terpasang" : "belum diisi"}</span>
+          <span className="muted num">{num(media.images)} gambar · {num(media.videos)} video · {num(media.models)} model 3D · {num(media.failed)} gagal · kunci penyedia {mediaProvider() ? "terpasang" : "belum diisi"}</span>
         </div>
         <div className={current && media.over ? "stat overdue" : "stat"}>{rp(media.spentUsd, kurs)}</div>
         {current && (

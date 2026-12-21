@@ -4,7 +4,7 @@ import { canAccess } from "@/lib/access";
 import { MAX_FILE_BYTES } from "@/lib/config";
 import { db } from "@/lib/db";
 import { boardFeed, boardImages, type FeedEntry } from "@/lib/moodboard";
-import { mediaUsage } from "@/lib/media";
+import { imageOn, mediaUsage } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { objectStore } from "@/lib/storage";
 import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
@@ -101,7 +101,7 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
   const lastJob = (conn.prepare("SELECT MAX(id) FROM media_jobs WHERE project_id=? AND board=1").pluck().get(p.id) as number | null) ?? 0;
   const images = boardImages(conn, p.id);
   const storageOn = objectStore() !== null;
-  const genOn = storageOn && mediaProvider() !== null;
+  const genOn = storageOn && imageOn(mediaProvider());
   const usage = genOn ? mediaUsage(conn) : null;
   const active = feed.filter((e) => e.t === "gen" && (e.status === "queued" || e.status === "running" || e.status === "saving")).length;
 
