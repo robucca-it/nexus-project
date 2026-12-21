@@ -887,6 +887,7 @@ main:has(> .mbc) > .alert { flex: none; }
 .mbc-bar .upl-list { flex-basis: 100%; order: 10; margin: 4px 0 0; grid-column: 1 / -1; }
 .mbc-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
 .mbc-foot .upl { margin: 0; flex: 1 1 auto; }
+.mbc-foot:empty { display: none; }
 .mbc-cost { font-size: 13px; }
 .mbc-vid { display: block; width: 420px; max-width: 100%; max-height: 420px; border-radius: 12px; background: #000; }
 .mbc-act { display: flex; gap: 8px; padding: 6px 2px 2px; }

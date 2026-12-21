@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import { getKurs, rp } from "@/lib/money";
 import { isSuperAdmin, requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { MAX_FILE_BYTES } from "@/lib/config";
@@ -100,7 +99,6 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
   const storageOn = objectStore() !== null;
   const genOn = storageOn && mediaProvider() !== null;
   const usage = genOn ? mediaUsage(conn) : null;
-  const kurs = getKurs(conn);
   const active = feed.filter((e) => e.t === "gen" && (e.status === "queued" || e.status === "running" || e.status === "saving")).length;
 
   return (
@@ -149,7 +147,6 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
           </form>
           <div className="mbc-foot">
             {!storageOn && <span className="muted">{isSuperAdmin(user) ? "Storage belum aktif (lihat README)." : "Storage lagi off. Kabari admin."}</span>}
-            {genOn && usage && <span className="muted num mbc-cost">Gambar AI ±{rp(0.05, kurs)} · bulan ini {rp(usage.spentUsd, kurs)} / {rp(usage.budgetUsd, kurs)}</span>}
           </div>
         </div>
       </section>
