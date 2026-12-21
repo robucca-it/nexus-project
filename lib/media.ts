@@ -22,8 +22,8 @@ export const MAX_PROMPT = 2000;
 /** Job aktif (antre, diproses, disimpan) per orang dan seluruh aplikasi. */
 export const MAX_ACTIVE_PER_USER = 3;
 export const MAX_ACTIVE_TOTAL = 8;
-/** Satu permintaan di atas harga ini ditolak, berapa pun sisa pagunya. */
-export const MAX_JOB_USD = 5;
+/** Satu permintaan di atas harga ini ditolak, berapa pun sisa pagunya. Cukup untuk video Seedance 30 detik (US$ 7,92). */
+export const MAX_JOB_USD = 8;
 /** Hasil diunduh ke memori server sebelum disimpan, jadi dibatasi (server 1 GB). */
 export const MAX_RESULT_BYTES = 100 * 1024 * 1024;
 const MAX_ATTEMPTS = 5;
@@ -54,6 +54,9 @@ export type MediaModel = {
   retired?: true;
 };
 
+/** Seedance 2.5 menerima 4 sampai 30 detik (permintaan Hans 2026-12-21: durasi gambar ke video ditambah). */
+const I2V_DURATIONS = [4, 5, 6, 8, 10, 12, 15, 20, 25, 30] as const;
+
 const TRIPO_OPTIONS = TRIPO_VARIANTS.map((v) => ({ value: v.key, label: v.label }));
 
 const RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4", "4:5"] as const;
@@ -72,7 +75,7 @@ export const MEDIA_MODELS: readonly MediaModel[] = [
   { key: "sdr5", label: "Gambar dari teks (Seedream 5.0 Pro)", kind: "image", endpoint: "bytedance/seedream/v5.0/pro/text-to-image", source: false, ratios: HF_RATIOS, durations: null, audio: false, note: "Satu gambar 1.5K lewat Higgsfield." },
   { key: "sdr5-edit", label: "Ubah gambar (Seedream 5.0 Pro)", kind: "image", endpoint: "bytedance/seedream/v5.0/pro/edit", source: true, ratios: null, durations: null, audio: false, note: "Mengubah satu gambar dari Berkas proyek lewat Higgsfield; rasio ikut gambar asal." },
   { key: "hsd25-t2v", label: "Video dari teks (Seedance 2.5)", kind: "video", endpoint: "bytedance/seedance-2.5/text-to-video", source: false, ratios: HF_RATIOS, durations: [5, 10], audio: true, note: "Video 720p lewat Higgsfield." },
-  { key: "hsd25-i2v", label: "Video dari gambar (Seedance 2.5)", kind: "video", endpoint: "bytedance/seedance-2.5/image-to-video", source: true, ratios: null, durations: [5, 10], audio: true, note: "Menggerakkan satu gambar dari Berkas proyek, 720p lewat Higgsfield." },
+  { key: "hsd25-i2v", label: "Video dari gambar (Seedance 2.5)", kind: "video", endpoint: "bytedance/seedance-2.5/image-to-video", source: true, ratios: null, durations: I2V_DURATIONS, audio: true, note: "Menggerakkan satu gambar dari Berkas proyek, 720p lewat Higgsfield." },
   // Model 3D (GLB) dari satu gambar lewat Tripo; ditawarkan di halaman Model 3D, bukan di Generate.
   { key: "tripo-i23d", label: "Model 3D dari gambar (Tripo)", kind: "model", endpoint: TRIPO_IMAGE_TO_3D, source: true, ratios: null, durations: null, audio: false, variants: TRIPO_OPTIONS, note: "Satu model GLB bertekstur dari satu gambar, lewat Tripo." },
   { key: "tripo-t23d", label: "Model 3D dari teks (Tripo)", kind: "model", endpoint: TRIPO_TEXT_TO_3D, source: false, ratios: null, durations: null, audio: false, maxPrompt: TRIPO_MAX_PROMPT, variants: TRIPO_OPTIONS, note: "Satu model GLB bertekstur dari deskripsi, lewat Tripo." },
