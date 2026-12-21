@@ -21,6 +21,7 @@ import { pollMedia } from "../generate/actions";
 import { removeNote, sendBoard } from "./actions";
 import { ImagePreview } from "@/lib/ui/ImagePreview";
 import { IconSelect } from "@/lib/ui/IconSelect";
+import { BoardAttach } from "@/lib/ui/BoardAttach";
 
 // Rasio yang didukung Nano Banana 3 (lib/media.ts); Seedream tanpa 4:5 (jatuh ke 9:16). Diabaikan bila memakai gambar acuan.
 const RATIOS = ["16:9", "4:3", "1:1", "3:4", "4:5", "9:16"];
@@ -73,7 +74,8 @@ function Entry({ e, projectId }: { e: FeedEntry; projectId: number }) {
     <>
       <div className="msg user">
         {meta(e.author)}
-        <div className="body">{e.request ?? "Buat gambar konsep dari scope dan catatan."}{e.source ? <span className="mbc-src"> · acuan: {e.source}</span> : null}</div>
+        {e.sourceId !== null && <div className="body mbc-media mbc-att"><Img id={e.sourceId} alt={e.source ?? "Gambar acuan"} /></div>}
+        <div className="body">{e.request ?? "Buat gambar konsep dari scope dan catatan."}{e.source && e.sourceId === null ? <span className="mbc-src"> · acuan: {e.source}</span> : null}</div>
       </div>
       <div className="msg assistant">
         <span className="who">AI</span>
@@ -96,6 +98,7 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
     .get(Number(id)) as { id: number; code: string; agency: string; title: string; client: string } | undefined;
   if (!p || p.agency !== "WPB" || !canAccess(user, p.agency)) notFound();
   const feed = boardFeed(conn, p.id);
+  const lastJob = (conn.prepare("SELECT MAX(id) FROM media_jobs WHERE project_id=? AND board=1").pluck().get(p.id) as number | null) ?? 0;
   const images = boardImages(conn, p.id);
   const storageOn = objectStore() !== null;
   const genOn = storageOn && mediaProvider() !== null;
@@ -133,7 +136,9 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
               placeholder={genOn && usage ? "Tulis arahan gambar konsep…" : "Tulis catatan atau tempel link…"} />
             <div className="mbc-bar ic">
               {genOn && usage && <IconSelect name="ratio" options={RATIOS} defaultValue="16:9" icon="ratio" label="Rasio gambar" />}
-              {storageOn && (
+              {/* Generate aktif: gambar jadi lampiran prompt (dikirim bersama). Tanpa generate: unggah langsung ke moodboard. */}
+              {storageOn && genOn && usage && <BoardAttach projectId={p.id} maxBytes={MAX_FILE_BYTES} sent={lastJob} />}
+              {storageOn && !(genOn && usage) && (
                 <FileUpload projectId={p.id} maxBytes={MAX_FILE_BYTES} latestId={images[0]?.id ?? 0} board label="Unggah gambar" accept="image/jpeg,image/png,image/webp,image/gif" hint="" icon />
               )}
               <span className="grow" />
