@@ -26,6 +26,7 @@ const NAV: NavItem[] = [
   { href: "/tasks", label: "Tugas saya", short: "Tugas", icon: "tasks", color: "#28a745" },
   { href: "/kalender", label: "Kalender", icon: "calendar", color: "#ff3b30" },
   { href: "/invoice", label: "Invoice", icon: "receipt", color: "#ff9500" },
+  { href: "/petty-cash", label: "Petty cash", icon: "wallet", color: "#00c7be" },
   { href: "/chat", label: "Chat", icon: "chats", color: "#34c759" },
   { href: "/asisten", label: "Asisten", icon: "sparkle", color: "#5856d6" },
 ];
@@ -92,8 +93,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </header>
             <main id="main">{children}</main>
             <nav className="tabs" aria-label="Navigasi utama">
-              {/* Brand, Invoice, dan Asisten tidak masuk tab bar HP (sudah penuh): Brand dan Invoice dibuka dari halaman Proyek, Asisten lewat tombol melayang. */}
-              <NavLinks items={[...nav.filter((it) => it.href !== "/brands" && it.href !== "/asisten" && it.href !== "/invoice"), ACCOUNT]} compact />
+              {/* Brand, Invoice, Petty cash, dan Asisten tidak masuk tab bar HP (sudah penuh): tiga yang pertama dibuka dari halaman Proyek, Asisten lewat tombol melayang. */}
+              <NavLinks items={[...nav.filter((it) => it.href !== "/brands" && it.href !== "/asisten" && it.href !== "/invoice" && it.href !== "/petty-cash"), ACCOUNT]} compact />
             </nav>
             <AssistantFab />
           </div>

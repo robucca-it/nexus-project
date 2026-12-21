@@ -529,3 +529,22 @@ CREATE TABLE IF NOT EXISTS invoice_photos (
   PRIMARY KEY (invoice_id, file_id)
 );
 CREATE INDEX IF NOT EXISTS invoice_photos_file_idx ON invoice_photos(file_id);
+
+-- Petty cash per divisi (lib/pettyCash.ts): pengeluaran mendadak dan pengisian ulang kas.
+-- Saldo dihitung dari catatan, tidak disimpan. Catatan tetap ada bila proyeknya dihapus.
+CREATE TABLE IF NOT EXISTS petty_cash (
+  id INTEGER PRIMARY KEY,
+  agency TEXT NOT NULL CHECK (agency IN ('NRT','WPB')),
+  entry_date TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('keluar','isi')),
+  amount INTEGER NOT NULL CHECK (amount > 0),
+  description TEXT NOT NULL CHECK (length(description) BETWEEN 1 AND 200),
+  category TEXT,
+  project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL,
+  note TEXT,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS petty_cash_agency_date_idx ON petty_cash(agency, entry_date);
+CREATE INDEX IF NOT EXISTS petty_cash_project_idx ON petty_cash(project_id);

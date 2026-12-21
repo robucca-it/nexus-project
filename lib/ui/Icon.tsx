@@ -32,6 +32,7 @@ const PATHS = {
   photo: <><rect x="3" y="4.5" width="18" height="15" rx="3" /><circle cx="8.5" cy="9.5" r="1.8" /><path d="m21 15.5-5-5-9.5 9" /></>,
   cube: <><path d="M12 2.8 20 7.3v9.4l-8 4.5-8-4.5V7.3z" /><path d="M4 7.3l8 4.5 8-4.5M12 11.8v9.4" /></>,
   pano: <><circle cx="12" cy="12" r="9" /><ellipse cx="12" cy="12" rx="9" ry="3.5" /><path d="M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9" /></>,
+  wallet: <><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3" /><path d="M4 7.5v10A2.5 2.5 0 0 0 6.5 20h12a1.5 1.5 0 0 0 1.5-1.5V10a1.5 1.5 0 0 0-1.5-1.5H6.5A2.5 2.5 0 0 1 4 7.5z" /><circle cx="16" cy="14.25" r="1.2" /></>,
   receipt: <><path d="M6 3h12v18l-3-1.8-3 1.8-3-1.8L6 21z" /><path d="M9 8h6M9 11.5h6M9 15h3.5" /></>,
   post: <><rect x="3.5" y="3.5" width="17" height="17" rx="4.5" /><circle cx="12" cy="12" r="3.8" /><path d="M16.8 7.2h.01" /></>,
   slides: <><rect x="3" y="4" width="18" height="12" rx="2.5" /><path d="M12 16v4M8.5 20h7" /></>,

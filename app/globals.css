@@ -136,6 +136,7 @@ pre.report { white-space: pre-wrap; font: inherit; }
 .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px; background: var(--fill); margin-bottom: var(--gap); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .seg a { flex: none; white-space: nowrap; }
 .seg a { display: flex; align-items: center; min-height: 34px; padding: 0 16px; border-radius: 8px; color: var(--ink); font-size: 14px; font-weight: 500; text-decoration: none; }
+.seg a > svg { width: 16px; height: 16px; flex: none; }
 .seg a[aria-current=page] { background: light-dark(#fff, #636366); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
 @media (max-width: 860px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
 :root[data-theme=light] { color-scheme: light; }
@@ -825,6 +826,7 @@ nav.side > a:not(.brand), nav.side .side-grp > a { border-radius: 12px; }
 nav.side > a:not(.brand):hover, nav.side .side-grp > a:hover { background: var(--fill); }
 nav.side > a[aria-current=page], nav.side .side-grp > a[aria-current=page] { background: var(--seg-on); box-shadow: var(--glass-hi), 0 4px 14px -6px rgba(0,0,0,.16); }
 nav.side .who { border-top-color: var(--line); }
+.seg a > svg { width: 16px; height: 16px; flex: none; }
 .seg a[aria-current=page] { background: var(--seg-on); box-shadow: var(--glass-hi), 0 2px 8px -2px rgba(0,0,0,.14); }
 main { padding-top: 32px; }
 @media (min-width: 861px) { :root[data-side=mini] .shell { grid-template-columns: 92px 1fr; } }
@@ -857,8 +859,9 @@ a.kpi:hover { text-decoration: none; background-color: var(--glass-strong); }
 .kpi.warn .kpi-v { color: var(--warn); }
 .kpi-bar { height: 6px; border-radius: 99px; background: var(--fill-h); overflow: hidden; }
 .kpi-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #34c759, #30d158); }
+.kpi-v.money { font-size: 28px; letter-spacing: -.02em; overflow-wrap: anywhere; }
 @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 860px) { .kpis { gap: 12px; } .kpi { min-height: 124px; padding: 16px; } .kpi-v { font-size: 32px; } }
+@media (max-width: 860px) { .kpis { gap: 12px; } .kpi { min-height: 124px; padding: 16px; } .kpi-v { font-size: 32px; } .kpi-v.money { font-size: 20px; } }
 
 @media (prefers-reduced-motion: reduce) { .ambient i { animation: none; } }
 /* Tanpa dukungan backdrop-filter: kaca jadi permukaan padat supaya teks tetap terbaca */
