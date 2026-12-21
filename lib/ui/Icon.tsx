@@ -16,6 +16,7 @@ const PATHS = {
   back: <path d="m14.5 5.5-6.5 6.5 6.5 6.5" />,
   chevron: <path d="m9.5 5.5 6.5 6.5-6.5 6.5" />,
   trash: <><path d="M4.5 7h15M9.5 7V5h5v2" /><path d="M6.5 7l1 12.5h9l1-12.5" /></>,
+  ratio: <><rect x="3" y="5.5" width="18" height="13" rx="2.5" /><path d="M7 12.5V9.5h3M17 11.5v3h-3" /></>,
   upload: <><path d="M12 15.5V4.5m0 0L7.5 9M12 4.5 16.5 9" /><path d="M4.5 15.5v2A2.5 2.5 0 0 0 7 20h10a2.5 2.5 0 0 0 2.5-2.5v-2" /></>,
   close: <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />,
   calendar: <><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>,
