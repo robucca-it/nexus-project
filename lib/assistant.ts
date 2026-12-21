@@ -141,6 +141,8 @@ export function startTurn(
 
 /** Batalkan giliran yang gagal: hapus pesan pengguna tadi, dan percakapannya bila baru dibuat. */
 export function undoTurn(conn: DB, t: Pick<Turn, "chatId" | "messageId" | "createdChat">) {
+  // Usulan perubahan dari jawaban yang gagal ikut dibuang (FK-nya SET NULL supaya jejak keputusan tetap ada).
+  conn.prepare("DELETE FROM assistant_changes WHERE message_id=? AND status='menunggu'").run(t.messageId);
   conn.prepare("DELETE FROM assistant_messages WHERE id=? AND chat_id=?").run(t.messageId, t.chatId);
   if (t.createdChat) conn.prepare("DELETE FROM assistant_chats WHERE id=? AND NOT EXISTS (SELECT 1 FROM assistant_messages WHERE chat_id=?)").run(t.chatId, t.chatId);
 }

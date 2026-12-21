@@ -7,6 +7,8 @@ import { chatContext, chatTranscript, deleteChat, getChat, scopeHref } from "@/l
 import { proposalTargets, saveAiProposals } from "@/lib/brands";
 import { cancelAction, getAction } from "@/lib/assistantActions";
 import { runAction } from "@/lib/assistantRun";
+import { approveChange, cancelChange, getChange, maySee, rejectChange } from "@/lib/assistantChanges";
+import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { intOrNull } from "@/lib/util";
 
@@ -83,4 +85,41 @@ export async function cancelActionAction(fd: FormData) {
   const { conn, a, back } = await actionGate(fd);
   const done = cancelAction(conn, a.id);
   back(done ? "ok" : "err", done ? "Kartu dibatalkan." : "Kartu ini nggak bisa dibatalkan.");
+}
+
+/**
+ * Setujui atau tolak usulan perubahan dari Sora. Hak dan konflik diperiksa di lib/assistantChanges.ts.
+ * back = "persetujuan" (halaman antrean) atau "chat" (kartu di percakapan).
+ */
+async function changeGate(fd: FormData) {
+  const user = await requireUser();
+  const conn = db();
+  const id = intOrNull(fd, "change_id");
+  const c = id ? getChange(conn, id) : null;
+  const toQueue = fd.get("back") === "persetujuan" || !c?.chat_id;
+  const back = (kind: "ok" | "err", msg: string): never =>
+    redirect(toQueue || !c ? `/persetujuan?${kind}=${encodeURIComponent(msg)}` : `/asisten?c=${c.chat_id}&${kind}=${encodeURIComponent(msg)}#u${c.id}`);
+  if (!c || !maySee(user, c)) back("err", "Usulan nggak ketemu.");
+  return { user, conn, c: c!, back };
+}
+
+export async function approveChangeAction(fd: FormData) {
+  const { user, conn, c, back } = await changeGate(fd);
+  const r = approveChange(conn, user, c.id);
+  revalidatePath("/", "layout");
+  back(r.ok ? "ok" : "err", r.ok ? r.message : r.error);
+}
+
+export async function rejectChangeAction(fd: FormData) {
+  const { user, conn, c, back } = await changeGate(fd);
+  const r = rejectChange(conn, user, c.id);
+  revalidatePath("/", "layout");
+  back(r.ok ? "ok" : "err", r.ok ? r.message : r.error);
+}
+
+export async function cancelChangeAction(fd: FormData) {
+  const { user, conn, c, back } = await changeGate(fd);
+  const r = cancelChange(conn, user, c.id);
+  revalidatePath("/", "layout");
+  back(r.ok ? "ok" : "err", r.ok ? r.message : r.error);
 }

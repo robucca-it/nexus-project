@@ -244,6 +244,37 @@ CREATE TABLE IF NOT EXISTS assistant_actions (
 CREATE INDEX IF NOT EXISTS assistant_actions_chat_idx ON assistant_actions(chat_id);
 CREATE INDEX IF NOT EXISTS assistant_actions_project_idx ON assistant_actions(project_id);
 
+-- Usulan perubahan data dari Sora (lib/assistantChanges.ts). AI hanya menyiapkan usulan; data baru
+-- berubah setelah admin divisi (atau super admin) menekan Setujui. to-do pribadi (owner_only = 1)
+-- disetujui pemiliknya sendiri. before = nilai saat diusulkan, dipakai untuk menolak usulan yang
+-- datanya sudah diubah orang lain. Baris tetap ada bila chat-nya dihapus (jejak siapa minta dan
+-- siapa menyetujui).
+CREATE TABLE IF NOT EXISTS assistant_changes (
+  id INTEGER PRIMARY KEY,
+  chat_id INTEGER REFERENCES assistant_chats(id) ON DELETE SET NULL,
+  message_id INTEGER REFERENCES assistant_messages(id) ON DELETE SET NULL,
+  agency TEXT CHECK (agency IS NULL OR agency IN ('NRT','WPB')),
+  owner_only INTEGER NOT NULL DEFAULT 0 CHECK (owner_only IN (0,1)),
+  kind TEXT NOT NULL,
+  target_id INTEGER,
+  project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL,
+  payload TEXT NOT NULL,
+  before TEXT,
+  summary TEXT NOT NULL,
+  detail TEXT NOT NULL DEFAULT '',
+  reason TEXT,
+  status TEXT NOT NULL DEFAULT 'menunggu' CHECK (status IN ('menunggu','disetujui','ditolak','gagal','batal')),
+  result TEXT,
+  href TEXT,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  decided_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  decided_at TEXT
+);
+CREATE INDEX IF NOT EXISTS assistant_changes_status_idx ON assistant_changes(status, agency);
+CREATE INDEX IF NOT EXISTS assistant_changes_chat_idx ON assistant_changes(chat_id);
+CREATE INDEX IF NOT EXISTS assistant_changes_message_idx ON assistant_changes(message_id);
+
 -- Anggaran proyek WP Build: RAB (rencana anggaran biaya) dan daftar pembelian.
 -- Uang disimpan sebagai Rupiah bulat, volume sebagai bilangan bulat seperseribu (qty_milli),
 -- supaya tidak ada pecahan biner. Semua angka diisi manusia; jumlah dan total selalu dihitung

@@ -1,0 +1,12 @@
+import { mayDecide, type ChangeRow, type ChangeUser } from "../assistantChanges";
+import type { ChangeCard } from "./ChangeCards";
+
+/** Baris usulan -> data kartu untuk penonton ini (hak setujui/batal dihitung di server). */
+export function changeCard(u: ChangeUser, c: ChangeRow): ChangeCard {
+  const canDecide = mayDecide(u, c);
+  return {
+    id: c.id, summary: c.summary, detail: c.detail, reason: c.reason, status: c.status, result: c.result, href: c.href,
+    creator: c.creator, decider: c.decider, canDecide, canCancel: c.created_by === u.id,
+    waiting: c.owner_only ? "Nunggu kamu" : canDecide ? "Perlu persetujuanmu" : "Nunggu admin",
+  };
+}
