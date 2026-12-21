@@ -19,10 +19,10 @@ import { AssistantFab } from "@/lib/ui/AssistantFab";
 
 const NAV: NavItem[] = [
   { href: "/", label: "Dashboard", icon: "dashboard", color: "#0071e3" },
+  { href: "/projects", label: "Proyek", icon: "projects", color: "#ff9500" },
   { href: "/tasks", label: "Tugas saya", short: "Tugas", icon: "tasks", color: "#28a745" },
   { href: "/kalender", label: "Kalender", icon: "calendar", color: "#ff3b30" },
   { href: "/leads", label: "Lead & brief", short: "Lead", icon: "leads", color: "#5856d6" },
-  { href: "/projects", label: "Proyek", icon: "projects", color: "#ff9500" },
   { href: "/brands", label: "Brand", icon: "brand", color: "#ff2d55" },
   { href: "/chat", label: "Chat", icon: "chats", color: "#34c759" },
   { href: "/asisten", label: "Asisten", icon: "sparkle", color: "#5856d6" },
