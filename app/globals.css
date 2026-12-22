@@ -664,14 +664,8 @@ main:has(> .team) { display: flex; flex-direction: column; height: 100vh; height
 .team .chat-log { flex: 1; min-height: 0; max-height: none; }
 .team .chat-note { margin-top: 8px; font-size: 12px; }
 @media (max-width: 860px) {
-  .team { grid-template-rows: auto minmax(0, 1fr); gap: 12px; }
-  .team .chat-list { order: -2; flex-direction: row; overflow: auto hidden; padding: 0; background: none; box-shadow: none; border: 0; scrollbar-width: none; }
-  .team .chat-list > div { display: flex; flex: none; }
-  .team .chat-list h2, .team .chat-list .chat-note, .team .chat-list a span.muted { display: none; }
-  .team .chat-list ul { display: flex; gap: 6px; margin: 0 6px 0 0; }
-  .team .chat-list a { display: flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 18px; background: var(--panel); box-shadow: var(--shadow); white-space: nowrap; }
-  .team .chat-list a[aria-current=page] { background: var(--accent); }
-  .team .chat-list a[aria-current=page] b { color: #fff; }
+  .team { grid-template-rows: minmax(0, 1fr); }
+  .team > .chat-list { display: none; } /* di HP daftar ruang ada di tombol judul (RoomPicker) */
   .team .chat-form { grid-template-columns: minmax(0, 1fr) auto; }
   .team .chat-form textarea { min-height: 44px; }
   .team .chat-note { display: none; }
@@ -1272,10 +1266,10 @@ dialog.mside { display: none; }
 
   /* Area sentuh minimal 44px. Yang harus tetap ramping diperluas lewat ::after. */
   button.ib { width: 44px; min-height: 44px; border-radius: 50%; }
-  .psel:not(.psel-ic) select, .chat-pick select, .chat-pick button, .chat-form button.ai, .as-list a, .as-list .as-head .btn, .team .chat-list a { min-height: 44px; }
+  .psel:not(.psel-ic) select, .chat-pick select, .chat-pick button, .chat-form button.ai, .as-list a, .as-list .as-head .btn { min-height: 44px; }
   .as-list .as-head .btn { color: var(--link); }
   .psel select, .chat-pick select { font-size: 16px; } /* di bawah 16px iPhone nge-zoom saat disentuh */
-  .as-list a, .as-list .as-head .btn, .team .chat-list a { border-radius: 22px; }
+  .as-list a, .as-list .as-head .btn { border-radius: 22px; }
   .seg a, a.cs, .pipe a { position: relative; }
   .seg a::after, a.cs::after, .pipe a::after { content: ""; position: absolute; inset: -4px 0; }
   .pipe a::after { inset: -14px 0; }
@@ -1304,11 +1298,10 @@ dialog.mside { display: none; }
   .burger:hover { background: none; } .burger:active { background: var(--fill-h); transform: none; }
   .burger svg { width: 24px; height: 24px; }
   .burger-n { position: absolute; top: 9px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--warn); }
-  .shell:has(> main > :is(.room, .team)) > .burger { background: var(--panel); box-shadow: var(--shadow), inset 0 0 0 1px var(--line); }
-  .shell:has(> main > .team) > .burger { top: calc(var(--gap) + var(--top)); left: var(--pl); }
+  .shell:has(> main > .room) > .burger { background: var(--panel); box-shadow: var(--shadow), inset 0 0 0 1px var(--line); }
   .shell:has(> main > .room) > .burger { top: calc(var(--gap) + 17px + var(--top)); left: calc(var(--pl) + 17px); }
   main:has(> .room) > .alert { order: 1; margin: var(--gap) 0 0; }
-  .team .chat-list, .as-list { margin-left: 52px; }
+  .as-list { margin-left: 52px; }
   .room > .mbc-log:first-child { padding-top: 56px; }
   .room-top { min-height: 44px; padding-left: 52px; } .room-top > .icx:last-child { margin-left: auto; }
   .ph h1 > svg { display: none; }
@@ -1414,7 +1407,20 @@ dialog.mside { display: none; }
   /* Chat dan ruang setinggi layar */
   main:has(> .mbc), main:has(> .team) { height: 100vh; height: 100dvh; }
   .team > .chat-main { padding: 8px; }
-  .team .chat-main > .ph2 { margin: 4px 8px 8px; } .team .chat-main > .ph2:not(:has(a)) { display: none; }
+  .team .chat-main > .ph2 { display: none; }
+  .rooms-b { min-width: 0; min-height: 44px; margin-left: 2px; padding: 0 10px 0 16px; gap: 6px; border-radius: 22px; background: var(--panel); color: var(--ink); box-shadow: var(--shadow); font-size: 17px; }
+  .rooms-b:hover { background: var(--panel); } .rooms-b:active { background: var(--fill-h); transform: none; }
+  .rooms-b b { min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rooms-b .badge { flex: none; } .rooms-b svg { flex: none; width: 20px; height: 20px; color: var(--muted); transform: rotate(90deg); }
+  dialog.rooms { width: min(300px, 100vw - 72px); max-height: min(70vh, 520px); margin: calc(60px + var(--top)) auto auto calc(var(--pl) + 46px); padding: 14px 8px 8px; border: 0; border-radius: 22px; overflow-y: auto; overscroll-behavior: contain; color: var(--ink); background: light-dark(#f6f7fb, #1c1c1f); box-shadow: 0 18px 50px -12px rgba(0, 0, 0, .35); }
+  dialog.rooms::backdrop { background: rgba(0, 0, 0, .2); }
+  dialog.rooms[open] { animation: rooms .16s ease-out; transform-origin: 0 0; }
+  dialog.rooms h2 { margin: 0 0 4px; padding: 0 12px; font-size: 13px; font-weight: 500; color: var(--muted); }
+  dialog.rooms ul { margin: 0; max-height: none; }
+  dialog.rooms .chat-note { margin: 0; padding: 6px 12px; }
+  dialog.rooms a { min-height: 48px; align-content: center; padding: 6px 12px; border-radius: 14px; -webkit-tap-highlight-color: transparent; }
+  dialog.rooms a b { font-size: 16px; }
+  dialog.rooms a:active { background: var(--fill-h); }
   .team .chat-log { border-radius: 14px; }
   .msg.tmsg .tm, .msg.tmsg.user .tm { opacity: 1; } .msg.tmsg:not(.user) .tm { color: var(--muted); }
   .team .chat-form { margin-top: 8px; gap: 8px; }
@@ -1425,6 +1431,7 @@ dialog.mside { display: none; }
 }
 @media (min-width: 600px) and (max-width: 860px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @keyframes mside { from { transform: translateX(calc(-100% - 8px)); } }
+@keyframes rooms { from { opacity: 0; transform: scale(.94); } }
 @keyframes mside-b { from { opacity: 0; } }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   @media (max-width: 860px) { .dock > nav.tabs, .fab, .ph-row, .ph-t { background-color: light-dark(#fff, #1c1c1e); } }
