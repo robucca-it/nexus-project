@@ -49,9 +49,9 @@ export default async function LeadsPage({ searchParams }: { searchParams: Search
               {leads.map((l) => (
                 <tr key={l.id}>
                   <td className="pri"><Link href={`/leads/${l.id}`}>{l.client_name}</Link> {l.ai_extracted ? <span className="tag ai">AI</span> : null}</td>
-                  <td data-l="Agency">{l.agency ? <AgencyTag agency={l.agency} /> : <span className="muted">Belum jelas</span>}</td>
-                  <td data-l="Layanan">{l.services || <span className="muted">-</span>}</td>
-                  <td data-l="Status"><StatusTag status={l.status} label={LEAD_STATUSES[l.status] ?? l.status} /></td>
+                  <td data-l="Agency" className="nl">{l.agency ? <AgencyTag agency={l.agency} /> : <span className="muted">Belum jelas</span>}</td>
+                  <td data-l="Layanan" className={l.services ? "nl" : "nil"}>{l.services || <span className="muted">-</span>}</td>
+                  <td data-l="Status" className="nl st"><StatusTag status={l.status} label={LEAD_STATUSES[l.status] ?? l.status} /></td>
                   <td data-l="Masuk" className="num">{fmtDate(l.created_at)}</td>
                 </tr>
               ))}

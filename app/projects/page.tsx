@@ -31,9 +31,9 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
   return (
     <>
       <PageHeader title="Proyek" icon="projects" color="#ff9500" sub={rows.length ? `${rows.length} proyek` : undefined}>
-        <Link href="/brands" className="btn ghost small"><Icon name="brand" />Brand</Link>
-        <Link href="/invoice" className="btn ghost small"><Icon name="receipt" />Invoice</Link>
-        <Link href="/petty-cash" className="btn ghost small"><Icon name="wallet" />Petty cash</Link>
+        <Link href="/brands" className="btn ghost small d-only"><Icon name="brand" />Brand</Link>
+        <Link href="/invoice" className="btn ghost small d-only"><Icon name="receipt" />Invoice</Link>
+        <Link href="/petty-cash" className="btn ghost small d-only"><Icon name="wallet" />Petty cash</Link>
       </PageHeader>
       <Flash searchParams={searchParams} />
       {!scope && <nav className="seg" aria-label="Filter agency">
@@ -70,11 +70,11 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
                       <Link href={`/projects/${p.id}`}>{p.title}</Link>
                       <div className="row muted" style={{ gap: 8, fontWeight: 400, marginTop: 2 }}><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{PROJECT_KINDS[p.kind]}</span></div>
                     </td>
-                    <td data-l="Klien">{p.client}</td>
-                    <td data-l="Status"><StatusTag status={p.status} label={PROJECT_STATUSES[p.status] ?? p.status} /></td>
-                    <td data-l="DP">{p.dp_received ? <span className="tag dot t-green">Diterima</span> : <span className="tag over">Belum</span>}</td>
-                    <td data-l="Deadline" className={`num${over ? " overdue" : ""}`}>{fmtDate(p.due_date, true)}{over ? " · telat" : ""}</td>
-                    <td data-l="Tugas terbuka" className="num">{p.open_tasks}</td>
+                    <td data-l="Klien" className="nl">{p.client}</td>
+                    <td data-l="Status" className="nl st"><StatusTag status={p.status} label={PROJECT_STATUSES[p.status] ?? p.status} /></td>
+                    <td data-l="DP" className={p.dp_received ? "nil" : undefined}>{p.dp_received ? <span className="tag dot t-green">Diterima</span> : <span className="tag over">Belum</span>}</td>
+                    <td data-l="Deadline" className={`num${over ? " overdue" : ""}${p.due_date ? "" : " nil"}`}>{fmtDate(p.due_date, true)}{over ? " · telat" : ""}</td>
+                    <td data-l="Tugas terbuka" className={`num${p.open_tasks ? "" : " nil"}`}>{p.open_tasks}</td>
                   </tr>
                 );
               })}

@@ -22,7 +22,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
   const today = todayWIB();
   return (
     <>
-      <PageHeader title="Invoice" icon="receipt" color="#ff9500" sub={rows.length ? `${rows.length} invoice` : undefined}>
+      <PageHeader wide title="Invoice" icon="receipt" color="#ff9500" sub={rows.length ? `${rows.length} invoice` : undefined}>
         {mine.some((a) => mayEditProfile(user, a)) && <Link href="/invoice/pengaturan" className="btn ghost small">Rekening & kontak</Link>}
         {mine.map((a) => <Link key={a} href={`/invoice/baru?divisi=${a}`} className="btn small"><Icon name="plus" />{mine.length > 1 ? AGENCIES[a] : "Invoice baru"}</Link>)}
       </PageHeader>
@@ -45,12 +45,12 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
                       <Link href={`/invoice/${r.id}`} className="num">{r.no}</Link>
                       <div className="row muted" style={{ gap: 8, fontWeight: 400, marginTop: 2 }}><AgencyTag agency={r.agency} />{r.subject && <span>{r.subject}</span>}</div>
                     </td>
-                    <td data-l="Klien">{r.billed_to}</td>
-                    <td data-l="Tanggal" className="num">{fmtDate(r.issue_date, true)}</td>
-                    <td data-l="Jatuh tempo" className={`num${over ? " overdue" : ""}`}>{fmtDate(r.due_date, true)}{over ? " · telat" : ""}</td>
-                    <td data-l="Total" className="r num">{fmtRp(r.total)}</td>
-                    <td data-l="Sisa" className="r num">{r.status === "lunas" || r.status === "batal" ? "-" : fmtRp(r.due)}</td>
-                    <td data-l="Status"><StatusTag status={r.status} label={INVOICE_STATUSES[r.status]} /></td>
+                    <td data-l="Klien" className="nl">{r.billed_to}</td>
+                    <td data-l="Tanggal" className="num nil">{fmtDate(r.issue_date, true)}</td>
+                    <td data-l="Jatuh tempo" className={`num${over ? " overdue" : ""}${r.due_date ? "" : " nil"}`}>{fmtDate(r.due_date, true)}{over ? " · telat" : ""}</td>
+                    <td data-l="Total" className="r num nl amt">{fmtRp(r.total)}</td>
+                    <td data-l="Sisa" className={`r num${r.status === "lunas" || r.status === "batal" ? " nil" : ""}`}>{r.status === "lunas" || r.status === "batal" ? "-" : fmtRp(r.due)}</td>
+                    <td data-l="Status" className="nl st"><StatusTag status={r.status} label={INVOICE_STATUSES[r.status]} /></td>
                   </tr>
                 );
               })}

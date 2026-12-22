@@ -24,7 +24,7 @@ export default async function DecksPage({ params, searchParams }: { params: Prom
 
   return (
     <>
-      <PageHeader back={{ href: `/projects/${p.id}`, label: p.title }} title="Presentasi"
+      <PageHeader wide back={{ href: `/projects/${p.id}`, label: p.title }} title="Presentasi"
         sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>}>
         <AskAssistant projectId={p.id} text="Bikin kerangka presentasi untuk proyek ini.">Bikin kerangka pakai AI</AskAssistant>
       </PageHeader>

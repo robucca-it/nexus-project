@@ -8,6 +8,7 @@ import { Icon } from "@/lib/ui/Icon";
 import { Avatar } from "@/lib/ui/Avatar";
 import { avatarUrl } from "@/lib/avatars";
 import { NavLinks, type NavItem } from "@/lib/ui/Nav";
+import { MenuSheet } from "@/lib/ui/MenuSheet";
 import { ThemeToggle } from "@/lib/ui/ThemeToggle";
 import { SidebarToggle } from "@/lib/ui/SidebarToggle";
 import { initScript } from "@/lib/ui/initScript";
@@ -44,7 +45,8 @@ const featureNav = (allowed: Agency[]): NavItem[] =>
   sidebarFeatures(allowed).map(({ feature: f, href }) => ({ href, label: f.label, icon: f.icon, color: f.color, match: `^/projects/\\d+/${f.slug}(/|$)` }));
 const SIDEBAR_SLUGS = sidebarFeatures(AGENCY_CODES).map((s) => s.feature.slug);
 const FEATURE_PATH = `^/projects/\\d+/(${SIDEBAR_SLUGS.join("|")})(/|$)`;
-const ACCOUNT: NavItem = { href: "/akun", label: "Akun", icon: "account", color: "#8e8e93" };
+// Tab bar HP: empat menu harian; Sora jadi tombol bulat di sebelahnya dan sisanya ada di lembar Menu.
+const TABS = ["/", "/projects", "/tasks", "/chat"];
 
 export const metadata: Metadata = { title: "Narta Dev", robots: { index: false, follow: false } };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
@@ -58,6 +60,20 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         ...(user.role === "admin" ? [{ ...APPROVALS, badge: pendingCount(db(), user), badgeLabel: "usulan menunggu" }] : []),
       ]
     : NAV;
+  const allowed = user ? AGENCY_CODES.filter((a) => canAccess(user, a)) : [];
+  // Profil, tema, dan keluar: dipakai di kaki sidebar dan di lembar Menu HP.
+  const who = user && (
+    <div className="who">
+      <Link href="/akun" className="me" title="Akun">
+        <Avatar name={user.name} photo={avatarUrl(user.id, user.avatar)} />
+        <span className="me-t"><b>{user.name}</b><span>{user.agency === "ALL" ? "Semua divisi" : user.agency}</span></span>
+      </Link>
+      <ThemeToggle />
+      <form action={logout}>
+        <button className="ib" aria-label="Keluar" title="Keluar"><Icon name="logout" /></button>
+      </form>
+    </div>
+  );
   return (
     <html lang="id" suppressHydrationWarning>
       <head>
@@ -77,7 +93,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <NavLinks items={nav.map((it) => (it.href === "/projects" ? { ...it, unless: FEATURE_PATH } : it))} />
               <div className="side-grp" role="group" aria-label="Fitur">
                 <div className="sec"><span className="lbl">Fitur</span></div>
-                <NavLinks items={featureNav(AGENCY_CODES.filter((a) => canAccess(user, a)))} />
+                <NavLinks items={featureNav(allowed)} />
               </div>
               {isSuperAdmin(user) && (
                 <>
@@ -85,26 +101,27 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   <NavLinks items={ADMIN} />
                 </>
               )}
-              <div className="who">
-                <Link href="/akun" className="me" title="Akun">
-                  <Avatar name={user.name} photo={avatarUrl(user.id, user.avatar)} />
-                  <span className="me-t"><b>{user.name}</b><span>{user.agency === "ALL" ? "Semua divisi" : user.agency}</span></span>
-                </Link>
-                <ThemeToggle />
-                <form action={logout}>
-                  <button className="ib" aria-label="Keluar" title="Keluar"><Icon name="logout" /></button>
-                </form>
-              </div>
+              {who}
             </nav>
-            <header className="topbar">
-              <ThemeToggle />
-            </header>
             <main id="main">{children}</main>
-            <nav className="tabs" aria-label="Navigasi utama">
-              {/* Brand, Invoice, Petty cash, dan Asisten tidak masuk tab bar HP (sudah penuh): tiga yang pertama dibuka dari halaman Proyek, Asisten lewat tombol melayang. */}
-              <NavLinks items={[...nav.filter((it) => it.href !== "/brands" && it.href !== "/asisten" && it.href !== "/persetujuan" && it.href !== "/invoice" && it.href !== "/petty-cash"), ACCOUNT]} compact />
-            </nav>
-            <AssistantFab />
+            <div className="dock">
+              <nav className="tabs" aria-label="Navigasi utama">
+                <NavLinks items={nav.filter((it) => TABS.includes(it.href))} compact />
+                <MenuSheet tabs={[...TABS, "/asisten"]} badge={nav.find((it) => it.href === "/persetujuan")?.badge}>
+                  {who}
+                  <div className="tiles"><NavLinks items={nav.filter((it) => !TABS.includes(it.href) && it.href !== "/asisten")} /></div>
+                  <b className="tiles-h">Fitur</b>
+                  <div className="tiles"><NavLinks items={featureNav(allowed)} /></div>
+                  {isSuperAdmin(user) && (
+                    <>
+                      <b className="tiles-h">Admin</b>
+                      <div className="tiles"><NavLinks items={ADMIN} /></div>
+                    </>
+                  )}
+                </MenuSheet>
+              </nav>
+              <AssistantFab />
+            </div>
           </div>
         ) : (
           <main className="bare" id="main">{children}</main>

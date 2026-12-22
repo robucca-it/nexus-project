@@ -103,7 +103,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
 
   return (
     <>
-      <PageHeader back={{ href: `/projects/${p.id}`, label: p.title }} title="Alur konten" sub={<><span className="num">{p.code}</span><span>{p.client}</span></>}>
+      <PageHeader wide back={{ href: `/projects/${p.id}`, label: p.title }} title="Alur konten" sub={<><span className="num">{p.code}</span><span>{p.client}</span></>}>
         <FeatureSwitch agency={p.agency} slug="konten" projectId={p.id} />
       </PageHeader>
       <Flash searchParams={searchParams} />
@@ -323,7 +323,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
           {count("revisi") > 0 && <AskAssistant projectId={p.id} text={`Ringkas revisi konten ${m}.`}>Ringkas {count("revisi")} revisi</AskAssistant>}
         </div>
         {links.length > 0 && (
-          <table style={{ marginTop: 14 }}>
+          <table className="rt" style={{ marginTop: 14 }}>
             <thead><tr><th>Link klien</th><th>Aktif sampai</th><th></th></tr></thead>
             <tbody>
               {links.map((l) => {
@@ -331,9 +331,9 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
                 const url = `${proto}://${host}/review/${l.token}`;
                 return (
                   <tr key={l.id}>
-                    <td>{active ? <input readOnly value={url} aria-label="Link preview" /> : <span className="muted">{l.revoked ? "Dicabut" : "Expired"}</span>}</td>
-                    <td>{l.expires_at.slice(0, 10)}</td>
-                    <td>{active && <form action={revokeReviewLink}><input type="hidden" name="id" value={l.id} /><Submit className="small danger" confirmText="Cabut link ini? Klien nggak bisa buka lagi.">Cabut</Submit></form>}</td>
+                    <td className="m-pri">{active ? <input readOnly value={url} aria-label="Link preview" /> : <span className="muted">{l.revoked ? "Dicabut" : "Expired"}</span>}</td>
+                    <td data-l="Aktif sampai">{l.expires_at.slice(0, 10)}</td>
+                    <td data-l="Cabut" className={active ? "nl" : "nil"}>{active && <form action={revokeReviewLink}><input type="hidden" name="id" value={l.id} /><Submit className="small danger" confirmText="Cabut link ini? Klien nggak bisa buka lagi.">Cabut</Submit></form>}</td>
                   </tr>
                 );
               })}

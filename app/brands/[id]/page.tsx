@@ -136,8 +136,8 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
               <tbody>
                 {projects.map((p) => (
                   <tr key={p.id}>
-                    <td data-l="Proyek"><Link href={`/projects/${p.id}`}><b>{p.title}</b></Link> <span className="muted num">{p.code}</span></td>
-                    <td data-l="Status"><StatusTag status={p.status} label={isKey(PROJECT_STATUSES, p.status) ? PROJECT_STATUSES[p.status] : p.status} /></td>
+                    <td className="m-pri"><Link href={`/projects/${p.id}`}><b>{p.title}</b></Link> <span className="muted num">{p.code}</span></td>
+                    <td data-l="Status" className="nl"><StatusTag status={p.status} label={isKey(PROJECT_STATUSES, p.status) ? PROJECT_STATUSES[p.status] : p.status} /></td>
                     <td>
                       <form action={setProjectBrandAction}>
                         <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="brand_id" value="" />

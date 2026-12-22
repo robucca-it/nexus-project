@@ -101,10 +101,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
                   const late = t.due_date < today;
                   return (
                     <tr key={t.id}>
-                      <td data-l="Deadline" className={`num${late ? " overdue" : ""}`}>{fmt(t.due_date)}{late ? " · telat" : ""}</td>
-                      <td data-l="Klien"><Link className="nmlink" href={`/projects/${t.pid}`}><Named name={t.client} square /></Link></td>
+                      <td data-l="Deadline" className={`nl num${late ? " overdue" : ""}`}>{fmt(t.due_date)}{late ? " · telat" : ""}</td>
+                      <td data-l="Klien" className="nl"><Link className="nmlink" href={`/projects/${t.pid}`}><Named name={t.client} square /></Link></td>
                       <td className="pri">{t.title}</td>
-                      <td data-l="PIC">{t.assignee ? <Named name={t.assignee} photo={avatarUrl(t.assignee_id, t.assignee_avatar)} /> : <span className="muted">belum ada</span>}</td>
+                      <td data-l="PIC" className="nl">{t.assignee ? <Named name={t.assignee} photo={avatarUrl(t.assignee_id, t.assignee_avatar)} /> : <span className="muted">belum ada</span>}</td>
                     </tr>
                   );
                 })}
@@ -153,10 +153,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
             <tbody>
               {shown.map((c, i) => (
                 <tr key={i}>
-                  <td data-l="Tanggal" className="num">{fmt(c.publish_date)}</td>
-                  <td data-l="Klien"><Link className="nmlink" href={`/projects/${c.pid}/konten?m=${month}`}><Named name={c.client} square /></Link></td>
+                  <td data-l="Tanggal" className="nl num">{fmt(c.publish_date)}</td>
+                  <td data-l="Klien" className="nl"><Link className="nmlink" href={`/projects/${c.pid}/konten?m=${month}`}><Named name={c.client} square /></Link></td>
                   <td className="pri">{c.idea}</td>
-                  <td data-l="Platform">{c.platform}</td>
+                  <td data-l="Platform" className="nl">{c.platform}</td>
                 </tr>
               ))}
             </tbody>
