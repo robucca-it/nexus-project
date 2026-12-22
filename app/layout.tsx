@@ -121,8 +121,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <nav className="tabs" aria-label="Menu utama">
                 <NavLinks items={TABS.flatMap((h) => nav.filter((it) => it.href === h))} compact />
               </nav>
-              <AssistantFab />
             </div>
+            <AssistantFab />
           </div>
         ) : (
           <main className="bare" id="main">{children}</main>
