@@ -4,6 +4,7 @@
 // Tidak bergantung pada Next.js.
 import type { DB } from "./db.ts";
 import { parsePillars } from "./content.ts";
+import { m } from "./i18n.ts";
 
 const clip = (s: string | null | undefined, max: number) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
@@ -73,8 +74,8 @@ export function attachResult(conn: DB, projectId: number, jobId: number): { ok: 
   const j = conn
     .prepare("SELECT j.content_id, f.id AS file_id, f.content_id AS attached FROM media_jobs j JOIN files f ON f.id=j.file_id AND f.status='ready' WHERE j.id=? AND j.project_id=? AND j.status='done'")
     .get(jobId, projectId) as { content_id: number | null; file_id: number; attached: number | null } | undefined;
-  if (!j || j.content_id === null) return { ok: false, error: "Hasilnya nggak ketemu." };
-  if (j.attached !== null) return { ok: false, error: "Udah dilampirkan." };
+  if (!j || j.content_id === null) return { ok: false, error: m("Hasil tidak ditemukan.", "Result not found.") };
+  if (j.attached !== null) return { ok: false, error: m("Sudah dilampirkan.", "Already attached.") };
   conn.prepare("UPDATE files SET content_id=? WHERE id=? AND project_id=? AND content_id IS NULL").run(j.content_id, j.file_id, projectId);
   return { ok: true, contentId: j.content_id };
 }

@@ -7,18 +7,21 @@ import { Flash, type SearchParams } from "@/lib/ui/Flash";
 import { PageHeader } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
 import { profileAction } from "../actions";
+import { getT, pageTitle } from "@/lib/i18nServer";
+import { m } from "@/lib/i18n";
 
-export const metadata = { title: "Rekening & kontak · Narta Dev" };
+export const generateMetadata = pageTitle(m("Rekening & kontak", "Bank & contact details"));
 
 // Data ini tercetak di setiap invoice divisinya. Disimpan di database (bukan di kode) karena repo publik.
 export default async function InvoiceSettingsPage({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getT();
   const user = await requireUser();
   const mine = AGENCY_CODES.filter((a) => mayEditProfile(user, a));
   if (mine.length === 0) redirect("/invoice");
   const conn = db();
   return (
     <>
-      <PageHeader back={{ href: "/invoice", label: "Invoice" }} title="Rekening & kontak" />
+      <PageHeader back={{ href: "/invoice", label: t("Invoice", "Invoices") }} title={t("Rekening & kontak", "Bank & contact details")} />
       <Flash searchParams={searchParams} />
       <div className={mine.length > 1 ? "grid2" : undefined}>
         {mine.map((a) => {
@@ -31,11 +34,11 @@ export default async function InvoiceSettingsPage({ searchParams }: { searchPara
               <input type="hidden" name="agency" value={a} />
               <h2>{AGENCIES[a]}</h2>
               {f("bank", "Bank")}
-              <div className="grid2">{f("account_no", "Nomor rekening")}{f("account_name", "Atas nama")}</div>
-              <div className="grid2">{f("phone", "Telepon")}{f("email", "Email", "email")}</div>
-              {f("address", "Alamat (kaki invoice)")}
-              {f("signer", "Penanda tangan")}
-              <div className="actions"><Submit pendingText="Menyimpan…">Simpan</Submit></div>
+              <div className="grid2">{f("account_no", t("Nomor rekening", "Account number"))}{f("account_name", t("Nama pemilik rekening", "Account holder"))}</div>
+              <div className="grid2">{f("phone", t("Telepon", "Phone"))}{f("email", "Email", "email")}</div>
+              {f("address", t("Alamat (catatan kaki invoice)", "Address (invoice footer)"))}
+              {f("signer", t("Penanda tangan", "Signatory"))}
+              <div className="actions"><Submit pendingText={t("Menyimpan…", "Saving…")}>{t("Simpan", "Save")}</Submit></div>
             </form>
           );
         })}

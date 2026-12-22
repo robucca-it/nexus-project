@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { PanoHandle } from "./panoScene3d";
+import { useT } from "./Lang";
+import { m } from "../i18n";
 
 export type PanoScene = { id: number; title: string; src: string };
 type Phase = { at: "loading" } | { at: "ready"; flat: boolean } | { at: "error"; message: string };
@@ -9,6 +11,7 @@ type Phase = { at: "loading" } | { at: "ready"; flat: boolean } | { at: "error";
 // Tur 360: satu penampil, beberapa ruang. Tombol di bawahnya memindahkan pandangan ke ruang lain
 // tanpa memuat ulang halaman. Dipakai di halaman tim dan halaman klien.
 export function PanoViewer({ scenes, start }: { scenes: PanoScene[]; start?: number }) {
+  const t = useT();
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const handle = useRef<PanoHandle | null>(null);
@@ -43,7 +46,7 @@ export function PanoViewer({ scenes, start }: { scenes: PanoScene[]; start?: num
         });
         if (want.current) handle.current.show(want.current);
       })
-      .catch(() => { if (!gone) setPhase({ at: "error", message: "Tur gagal dimuat. Cek koneksi lalu refresh." }); });
+      .catch(() => { if (!gone) setPhase({ at: "error", message: m("Tur gagal dimuat. Periksa koneksi, lalu muat ulang halaman.", "The tour could not be loaded. Check your connection and reload the page.") }); });
     return () => {
       gone = true;
       handle.current?.dispose();
@@ -55,15 +58,15 @@ export function PanoViewer({ scenes, start }: { scenes: PanoScene[]; start?: num
   return (
     <div className="pano">
       <div className="pano-stage" ref={stage}>
-        <canvas ref={canvas} tabIndex={0} role="img" aria-label={`Panorama 360: ${active.title}`} />
-        {phase.at !== "ready" && <div className="pano-over" role="status">{phase.at === "loading" ? <p>Lagi dimuat…</p> : <p className="m3d-err">{phase.message}</p>}</div>}
+        <canvas ref={canvas} tabIndex={0} role="img" aria-label={t(`Panorama 360°: ${active.title}`, `360° panorama: ${active.title}`)} />
+        {phase.at !== "ready" && <div className="pano-over" role="status">{phase.at === "loading" ? <p>{t("Memuat…", "Loading…")}</p> : <p className="m3d-err">{t(phase.message)}</p>}</div>}
         {canFull && phase.at === "ready" && (
-          <button type="button" className="small ghost pano-full" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void stage.current?.requestFullscreen(); }}>Fullscreen</button>
+          <button type="button" className="small ghost pano-full" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void stage.current?.requestFullscreen(); }}>{t("Layar penuh", "Full screen")}</button>
         )}
       </div>
-      {phase.at === "ready" && phase.flat && <p className="muted pano-note">Gambar ini bukan 2:1, jadi bakal kelihatan melar.</p>}
+      {phase.at === "ready" && phase.flat && <p className="muted pano-note">{t("Rasio gambar ini bukan 2:1 sehingga tampilannya dapat terdistorsi.", "This image does not have a 2:1 ratio, so it may appear distorted.")}</p>}
       {scenes.length > 1 && (
-        <div className="pano-rooms" role="group" aria-label="Pilih ruang">
+        <div className="pano-rooms" role="group" aria-label={t("Pilih ruang", "Select room")}>
           {scenes.map((s) => <button type="button" key={s.id} className={`small ${s.id === active.id ? "" : "ghost"}`} aria-pressed={s.id === active.id} onClick={() => setCurrent(s.id)}>{s.title}</button>)}
         </div>
       )}

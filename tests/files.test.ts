@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import assert from "node:assert/strict";
+import assert from "./assertId.ts";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { openDb, createProject, type DB } from "../lib/db.ts";
@@ -186,7 +186,7 @@ test("konfirmasi unggahan: objek harus ada dan ukurannya cocok", async () => {
   };
 
   const a = await up("a.png", 100);
-  assert.deepEqual(await finishUpload(db, store, a), { ok: false, error: "File-nya belum sampai di storage. Upload ulang, ya." });
+  assert.deepEqual(await finishUpload(db, store, a), { ok: false, error: "File belum tersimpan di penyimpanan. Unggah kembali." });
   assert.equal(statusOf(db, a), "pending");
 
   state.down = true;
@@ -304,7 +304,7 @@ test("lampiran konten: terikat pada konten proyek yang sama, terbuka untuk klien
 
   // Konten proyek lain atau yang tidak ada ditolak sebelum ada baris maupun URL unggah.
   const otherProject = await beginUpload(db, store, { projectId: wpb, userId: user, name: "a.jpg", mime: "image/jpeg", size: 10, contentId: sent });
-  assert.deepEqual(otherProject, { ok: false, error: "Konten nggak ketemu." });
+  assert.deepEqual(otherProject, { ok: false, error: "Konten tidak ditemukan." });
   assert.equal((await beginUpload(db, store, { projectId: nrt, userId: user, name: "a.jpg", mime: "image/jpeg", size: 10, contentId: 999 })).ok, false);
   assert.equal(db.prepare("SELECT COUNT(*) FROM files").pluck().get(), 0);
 

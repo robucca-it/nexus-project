@@ -13,6 +13,7 @@ import { mediaProvider } from "@/lib/mediaProvider";
 import { objectStore, StoreError } from "@/lib/storage";
 import { removeFile } from "@/lib/files";
 import { intOrNull, str } from "@/lib/util";
+import { m } from "@/lib/i18n";
 
 // Moodboard hanya untuk proyek WP Build; semua anggota divisi proyek (dan super admin) boleh mengubah.
 type Proj = { id: number; agency: string; title: string; scope: string | null; brand_id: number | null };
@@ -33,13 +34,13 @@ export async function addNote(fd: FormData) {
   const { userId, p, path } = await gate(fd);
   const r = addBoardNote(db(), p.id, userId, { title: str(fd, "title", 300), body: str(fd, "body", 3000), url: str(fd, "url", 2100) });
   if (!r.ok) back(path, "err", r.error);
-  back(path, "ok", "Catatan masuk.");
+  back(path, "ok", m("Catatan ditambahkan.", "Note added."));
 }
 
 export async function removeNote(fd: FormData) {
   const { p, path } = await gate(fd);
   const ok = deleteBoardNote(db(), p.id, intOrNull(fd, "id") ?? 0);
-  back(path, ok ? "ok" : "err", ok ? "Catatan dihapus." : "Catatan nggak ketemu.");
+  back(path, ok ? "ok" : "err", ok ? m("Catatan dihapus.", "Note deleted.") : m("Catatan tidak ditemukan.", "Note not found."));
 }
 
 
@@ -52,7 +53,7 @@ export async function sendBoard(fd: FormData) {
   if (fd.get("do") === "gambar") return generateConcept(fd);
   const { userId, p, path } = await gate(fd);
   const n = noteFromText(str(fd, "text", 4000));
-  if (!n.title) back(path, "err", "Tulis catatannya dulu.");
+  if (!n.title) back(path, "err", m("Tulis catatan terlebih dahulu.", "Write a note first."));
   const r = addBoardNote(db(), p.id, userId, n);
   if (!r.ok) back(path, "err", r.error);
   redirect(path);
@@ -85,20 +86,20 @@ async function generateConcept(fd: FormData) {
   const conn = db();
   const store = objectStore();
   const provider = mediaProvider();
-  if (!store || !provider) back(path, "err", "Generate belum aktif.");
+  if (!store || !provider) back(path, "err", m("Fitur pembuatan media belum aktif.", "Media generation is not enabled."));
   // Pagu media habis: jangan habiskan panggilan Claude untuk prompt yang tidak akan terkirim.
   const pre = mediaUsage(conn);
-  if (pre.over) back(path, "err", `Pagu generate bulan ini (${rp(pre.budgetUsd, getKurs(conn))}) udah habis.`);
+  if (pre.over) back(path, "err", m(`Batas anggaran media bulan ini (${rp(pre.budgetUsd, getKurs(conn))}) telah tercapai.`, `This month's media budget limit (${rp(pre.budgetUsd, getKurs(conn))}) has been reached.`));
 
   // Bahan prompt: scope + catatan terbaru (seperti konteks percakapan), tanpa perlu memilih satu per satu.
   const noteIds = conn.prepare("SELECT id FROM moodboard_notes WHERE project_id=? ORDER BY id DESC LIMIT ?").pluck().all(p.id, MAX_BRIEF_NOTES) as number[];
   const request = str(fd, "text", 1000);
   const brief = boardBrief(conn, p.id, noteIds);
   if (!brief.ok) back(path, "err", brief.error);
-  if (brief.empty && !request) back(path, "err", "Tulis arahan gambarnya dulu, atau isi scope proyek.");
+  if (brief.empty && !request) back(path, "err", m("Tulis arahan gambar atau lengkapi lingkup proyek terlebih dahulu.", "Write an image direction or complete the project scope first."));
   // Acuan: gambar moodboard, atau lampiran kotak tulis (diunggah orang ini, belum dipakai di mana pun).
   const sourceFileId = intOrNull(fd, "source_file_id");
-  if (sourceFileId && !conn.prepare(`SELECT 1 FROM files WHERE id=? AND project_id=? AND status='ready' AND (board=1 OR ${PENDING_ATTACH})`).get(sourceFileId, p.id, user.id)) back(path, "err", "Gambar lampirannya nggak ketemu. Lampirkan lagi.");
+  if (sourceFileId && !conn.prepare(`SELECT 1 FROM files WHERE id=? AND project_id=? AND status='ready' AND (board=1 OR ${PENDING_ATTACH})`).get(sourceFileId, p.id, user.id)) back(path, "err", m("Gambar lampiran tidak ditemukan. Lampirkan kembali.", "The attached image was not found. Attach it again."));
   const brand = p.brand_id ? brandContext(conn, user, p.brand_id) : null;
 
   let prompt: string;
@@ -128,7 +129,7 @@ async function generateConcept(fd: FormData) {
   } catch (e) {
     if (!(e instanceof StoreError)) throw e;
     console.error("[moodboard media]", e);
-    back(path, "err", "Storage lagi bermasalah. Coba lagi nanti.");
+    back(path, "err", m("Penyimpanan sedang mengalami gangguan. Coba lagi nanti.", "Storage is temporarily unavailable. Try again later."));
   }
   if (!r.ok) back(path, "err", r.error);
   // Lampiran yang terkirim jadi bagian moodboard (tampil di gelembung permintaannya).

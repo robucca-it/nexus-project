@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import assert from "node:assert/strict";
+import assert from "./assertId.ts";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -64,7 +64,7 @@ test("validasi pesan dan batas panjang percakapan", () => {
   }
   assert.equal(chatMessages(db, A, first.chatId).length, MAX_CHAT_MESSAGES);
   const over = startTurn(db, { user: A, scope: proj(p1.id), chatId: first.chatId, text: "satu lagi" });
-  assert.deepEqual([over.ok, !over.ok && /udah panjang/.test(over.error)], [false, true]);
+  assert.deepEqual([over.ok, !over.ok && /sudah terlalu panjang/.test(over.error)], [false, true]);
   assert.equal(chatMessages(db, A, first.chatId).length, MAX_CHAT_MESSAGES, "pesan yang ditolak tidak tersimpan");
 });
 
@@ -94,7 +94,7 @@ test("akses: chat proyek per divisi, chat umum privat, chat brand per divisi bra
   assert.deepEqual(chatMessages(db, W, pc.chatId), []);
   assert.equal(chatTranscript(db, W, pc.chatId), null);
   const sneak = startTurn(db, { user: W, scope: { kind: "umum" }, chatId: pc.chatId, text: "Menyusup" });
-  assert.deepEqual([sneak.ok, !sneak.ok && sneak.error], [false, "Chat nggak ketemu."]);
+  assert.deepEqual([sneak.ok, !sneak.ok && sneak.error], [false, "Percakapan tidak ditemukan."]);
   assert.equal(deleteChat(db, W, pc.chatId), false);
   assert.equal(deleteChat(db, S, gc.chatId), false, "chat umum hanya bisa dihapus pemiliknya");
   // Chat baru di konteks yang tidak boleh: ditolak dan tidak membuat apa pun.
@@ -205,7 +205,7 @@ test("projectContext: hanya catatan proyek, tanpa kontak klien dan tanpa status 
   db.prepare("INSERT INTO tasks (project_id, title, status, due_date, assignee_id) VALUES (?, 'Foto produk', 'dikerjakan', '2026-12-10', ?), (?, 'Sudah beres', 'selesai', NULL, NULL)").run(p1.id, ana, p1.id);
   db.prepare("INSERT INTO content_strategies (project_id, brief, audience, tone, pillars) VALUES (?, 'Kopi susu untuk mahasiswa', 'Mahasiswa Malang', 'Santai', ?)").run(p1.id, JSON.stringify([{ name: "Produk" }, { name: "Edukasi" }]));
   const ctx = projectContext(db, p1.id)!;
-  for (const want of ["SMM Kopi Senja", p1.code, "Studio Narta", "Kopi Senja, Malang", "Kelola Instagram dan TikTok", "Tenggat: 2026-12-31", "Mahasiswa Malang", "Pilar: Produk, Edukasi", "- Foto produk [Dikerjakan, tenggat 2026-12-10]"]) {
+  for (const want of ["SMM Kopi Senja", p1.code, "Studio Narta", "Kopi Senja, Malang", "Kelola Instagram dan TikTok", "Tenggat: 2026-12-31", "Mahasiswa Malang", "Pilar: Produk, Edukasi", "- Foto produk [Sedang dikerjakan, tenggat 2026-12-10]"]) {
     assert.ok(ctx.includes(want), `memuat: ${want}`);
   }
   for (const secret of ["0812", "Bu Sari", "Sudah beres", "DP", "dp_received"]) assert.ok(!ctx.includes(secret), `tidak memuat: ${secret}`);

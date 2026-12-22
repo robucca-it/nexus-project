@@ -6,6 +6,7 @@
 import { AwsClient } from "aws4fetch";
 import { createReadStream } from "node:fs";
 import { Readable } from "node:stream";
+import { m } from "./i18n.ts";
 
 export type StoreConfig = { endpoint: string; bucket: string; accessKeyId: string; secretAccessKey: string; region: string };
 
@@ -42,6 +43,9 @@ export type ObjectStore = {
    */
   getRange(key: string, start: number, length: number): Promise<Uint8Array | null>;
 };
+
+const refused = (what: string) => m(`Penyimpanan file menolak permintaan (${what}).`, `File storage refused the request (${what}).`);
+const unreachable = (what: string) => m(`Penyimpanan file tidak dapat dihubungi (${what}).`, `File storage could not be reached (${what}).`);
 
 /** Gagal bicara dengan object storage (jaringan, kredensial, atau status tak terduga). */
 export class StoreError extends Error {}
@@ -105,7 +109,7 @@ export function createStore(cfg: StoreConfig): ObjectStore {
       return await client.fetch(urlOf(key), { method, headers: init.headers, signal: AbortSignal.timeout(timeout) });
     } catch (e) {
       if (e instanceof StoreError) throw e;
-      throw new StoreError(`Penyimpanan berkas tidak bisa dihubungi (${method}).`, { cause: e });
+      throw new StoreError(unreachable(method), { cause: e });
     }
   }
 
@@ -118,14 +122,14 @@ export function createStore(cfg: StoreConfig): ObjectStore {
     async head(key) {
       const r = await call("HEAD", key);
       if (r.status === 404) return null;
-      if (!r.ok) throw new StoreError(`Penyimpanan berkas menolak permintaan (HEAD ${r.status}).`);
+      if (!r.ok) throw new StoreError(refused(`HEAD ${r.status}`));
       const size = Number(r.headers.get("content-length") ?? NaN);
-      if (!Number.isSafeInteger(size) || size < 0) throw new StoreError("Penyimpanan berkas tidak melaporkan ukuran objek.");
+      if (!Number.isSafeInteger(size) || size < 0) throw new StoreError(m("Penyimpanan file tidak melaporkan ukuran objek.", "File storage did not report the object size."));
       return { size };
     },
     async remove(key) {
       const r = await call("DELETE", key);
-      if (!r.ok && r.status !== 404) throw new StoreError(`Penyimpanan berkas menolak permintaan (DELETE ${r.status}).`);
+      if (!r.ok && r.status !== 404) throw new StoreError(refused(`DELETE ${r.status}`));
     },
     async put(key, body, o) {
       // Ditandatangani dulu (tanpa isi: untuk S3 isi tidak ikut ditandatangani), lalu dikirim dengan isi
@@ -137,9 +141,9 @@ export function createStore(cfg: StoreConfig): ObjectStore {
         r = await fetch(signed.url, { method: "PUT", headers: signed.headers, body: body as BodyInit, signal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS) });
       } catch (e) {
         if (e instanceof StoreError) throw e;
-        throw new StoreError("Penyimpanan berkas tidak bisa dihubungi (PUT).", { cause: e });
+        throw new StoreError(unreachable("PUT"), { cause: e });
       }
-      if (!r.ok) throw new StoreError(`Penyimpanan berkas menolak permintaan (PUT ${r.status}).`);
+      if (!r.ok) throw new StoreError(refused(`PUT ${r.status}`));
     },
     async putFile(key, path, size, o) {
       // Content-Length diisi sendiri: tanpa itu aliran dikirim chunked dan PutObject menolaknya.
@@ -152,18 +156,18 @@ export function createStore(cfg: StoreConfig): ObjectStore {
         r = await fetch(signed.url, { method: "PUT", headers, body, duplex: "half", signal: AbortSignal.timeout(FILE_TIMEOUT_MS) } as RequestInit);
       } catch (e) {
         if (e instanceof StoreError) throw e;
-        throw new StoreError("Penyimpanan berkas tidak bisa dihubungi (PUT).", { cause: e });
+        throw new StoreError(unreachable("PUT"), { cause: e });
       }
-      if (!r.ok) throw new StoreError(`Penyimpanan berkas menolak permintaan (PUT ${r.status}).`);
+      if (!r.ok) throw new StoreError(refused(`PUT ${r.status}`));
     },
     async get(key) {
       const r = await call("GET", key);
       if (r.status === 404) return null;
-      if (!r.ok) throw new StoreError(`Penyimpanan berkas menolak permintaan (GET ${r.status}).`);
+      if (!r.ok) throw new StoreError(refused(`GET ${r.status}`));
       try {
         return new Uint8Array(await r.arrayBuffer());
       } catch (e) {
-        throw new StoreError("Unduhan dari penyimpanan berkas terputus.", { cause: e });
+        throw new StoreError(m("Unduhan dari penyimpanan file terputus.", "The download from file storage was interrupted."), { cause: e });
       }
     },
     async getRange(key, start, length) {
@@ -173,12 +177,12 @@ export function createStore(cfg: StoreConfig): ObjectStore {
       // Hanya 206 yang diterima: jawaban 200 berarti Range diabaikan dan seluruh objek (bisa ratusan MB) sedang dikirim.
       if (r.status !== 206) {
         await r.body?.cancel().catch(() => {});
-        throw new StoreError(`Penyimpanan berkas menolak permintaan (GET sebagian ${r.status}).`);
+        throw new StoreError(refused(`GET ${r.status}`));
       }
       try {
         return new Uint8Array(await r.arrayBuffer());
       } catch (e) {
-        throw new StoreError("Unduhan dari penyimpanan berkas terputus.", { cause: e });
+        throw new StoreError(m("Unduhan dari penyimpanan file terputus.", "The download from file storage was interrupted."), { cause: e });
       }
     },
   };

@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { isTokenShape, recordClientDecision } from "@/lib/content";
 import { intOrNull, str } from "@/lib/util";
+import { m } from "@/lib/i18n";
 
 export async function clientDecision(fd: FormData) {
   const token = str(fd, "token", 40);
@@ -15,7 +16,7 @@ export async function clientDecision(fd: FormData) {
   const decision = str(fd, "decision", 10);
   const contentId = intOrNull(fd, "content_id");
   const back = `/review/${token}`;
-  if ((decision !== "setuju" && decision !== "revisi") || !contentId) redirect(`${back}?err=${encodeURIComponent("Permintaannya nggak valid.")}`);
+  if ((decision !== "setuju" && decision !== "revisi") || !contentId) redirect(`${back}?err=${encodeURIComponent(m("Permintaan tidak valid.", "Invalid request."))}`);
   const r = recordClientDecision(db(), {
     token,
     contentId,
@@ -24,6 +25,6 @@ export async function clientDecision(fd: FormData) {
     body: str(fd, "body", 2000),
   });
   if (!r.ok) redirect(`${back}?err=${encodeURIComponent(r.error)}#k${contentId}`);
-  const msg = r.status === "disetujui" ? "Makasih, konten disetujui!" : "Catatan revisi udah dikirim ke tim.";
+  const msg = r.status === "disetujui" ? m("Terima kasih. Konten telah disetujui.", "Thank you. The content has been approved.") : m("Catatan revisi telah dikirim ke tim.", "Your revision notes have been sent to the team.");
   redirect(`${back}?ok=${encodeURIComponent(msg)}#k${contentId}`);
 }

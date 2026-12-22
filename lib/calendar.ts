@@ -3,6 +3,7 @@
 // Tidak bergantung pada Next.js supaya bisa diuji langsung.
 import type { DB } from "./db.ts";
 import { addDays } from "./util.ts";
+import { m } from "./i18n.ts";
 
 export type CalKind = "task" | "content" | "deadline" | "todo";
 export type CalItem = {
@@ -71,7 +72,7 @@ export function monthItems(conn: DB, me: { id: number; scope: string | null }, m
     .all(me.id, from, to) as { title: string; due_date: string; done_at: string | null }[];
   for (const t of todos) {
     const done = t.done_at !== null;
-    items.push({ date: t.due_date, kind: "todo", title: t.title, sub: "To-do pribadi", href: "/tasks#todo", done, late: !done && t.due_date < today });
+    items.push({ date: t.due_date, kind: "todo", title: t.title, sub: m("Tugas pribadi", "Personal task"), href: "/tasks#todo", done, late: !done && t.due_date < today });
   }
 
   if (!mine) {
@@ -96,7 +97,7 @@ export function monthItems(conn: DB, me: { id: number; scope: string | null }, m
       .all(from, to, me.scope, me.scope) as { id: number; code: string; title: string; due_date: string; status: string; client: string }[];
     for (const p of projects) {
       const done = p.status === "selesai";
-      items.push({ date: p.due_date, kind: "deadline", title: p.title, sub: `Deadline proyek · ${p.code} · ${p.client}`, href: `/projects/${p.id}`, done, late: !done && p.due_date < today });
+      items.push({ date: p.due_date, kind: "deadline", title: p.title, sub: m(`Tenggat proyek · ${p.code} · ${p.client}`, `Project due date · ${p.code} · ${p.client}`), href: `/projects/${p.id}`, done, late: !done && p.due_date < today });
     }
   }
 

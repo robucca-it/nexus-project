@@ -24,6 +24,7 @@ import {
   type Agency,
 } from "@/lib/config";
 import { intOrNull, isIsoDate, str } from "@/lib/util";
+import { m, plural } from "@/lib/i18n";
 
 function fail(path: string, msg: string): never {
   const sep = path.includes("?") ? "&" : "?";
@@ -46,7 +47,7 @@ function assigneeFor(projectId: number, fd: FormData): number | null {
 /** Brand pilihan untuk proyek baru; harus aktif dan satu divisi dengan proyeknya. null = tanpa brand. */
 function brandFor(user: SessionUser, agency: Agency, fd: FormData, back: string): number | null {
   const id = intOrNull(fd, "brand_id");
-  if (id && !brandOptionsFor(db(), user, agency).some((b) => b.id === id)) fail(back, "Brand dan proyek harus satu divisi.");
+  if (id && !brandOptionsFor(db(), user, agency).some((b) => b.id === id)) fail(back, m("Brand dan proyek harus berada dalam divisi yang sama.", "The brand and project must belong to the same division."));
   return id || null;
 }
 
@@ -77,7 +78,7 @@ export async function login(fd: FormData) {
   const emailKey = `e:${email}`;
   const ipKey = ip ? `i:${ip}` : null;
   if (byEmail.blocked(emailKey) || (ipKey && byIp.blocked(ipKey)))
-    fail("/login", "Terlalu banyak percobaan gagal. Coba lagi 15 menit lagi.");
+    fail("/login", m("Terlalu banyak percobaan gagal. Coba lagi dalam 15 menit.", "Too many failed attempts. Try again in 15 minutes."));
   const row = db().prepare("SELECT id, password_hash FROM users WHERE email = ?").get(email) as
     | { id: number; password_hash: string }
     | undefined;
@@ -87,7 +88,7 @@ export async function login(fd: FormData) {
   if (!row || !ok) {
     byEmail.fail(emailKey);
     if (ipKey) byIp.fail(ipKey);
-    fail("/login", "Email atau password salah.");
+    fail("/login", m("Email atau kata sandi salah.", "Incorrect email or password."));
   }
   byEmail.reset(emailKey);
   await startSession(row.id);
@@ -103,7 +104,7 @@ export async function logout() {
 export async function createLeadManual(fd: FormData) {
   const user = await requireUser();
   const name = str(fd, "client_name", 200);
-  if (!name) fail("/leads", "Nama klien belum diisi.");
+  if (!name) fail("/leads", m("Nama klien wajib diisi.", "Client name is required."));
   const agency = str(fd, "agency", 3);
   const info = db()
     .prepare("INSERT INTO leads (agency, client_name, phone, summary, owner_id) VALUES (?, ?, ?, ?, ?)")
@@ -114,13 +115,13 @@ export async function createLeadManual(fd: FormData) {
 export async function updateLead(fd: FormData) {
   const user = await requireUser();
   const id = intOrNull(fd, "id");
-  if (!id || !canTouch(db(), user, "lead", id)) fail("/leads", "Lead nggak ketemu.");
+  if (!id || !canTouch(db(), user, "lead", id)) fail("/leads", m("Prospek tidak ditemukan.", "Lead not found."));
   const back = `/leads/${id}`;
   const name = str(fd, "client_name", 200);
-  if (!name) fail(back, "Nama klien belum diisi.");
+  if (!name) fail(back, m("Nama klien wajib diisi.", "Client name is required."));
   const agency = str(fd, "agency", 3);
   const status = str(fd, "status", 30);
-  if (!isKey(LEAD_STATUSES, status)) fail(back, "Status nggak valid.");
+  if (!isKey(LEAD_STATUSES, status)) fail(back, m("Status tidak valid.", "Invalid status."));
   db()
     .prepare(
       `UPDATE leads SET agency=?, client_name=?, contact_name=?, phone=?, city=?, summary=?, services=?,
@@ -149,12 +150,12 @@ export async function convertLead(fd: FormData) {
   const kind = str(fd, "kind", 20);
   const conn = db();
   const lead = conn.prepare("SELECT * FROM leads WHERE id = ?").get(id) as Record<string, string | number | null> | undefined;
-  if (!lead || !canAccess(user, lead.agency as string | null, true)) fail("/leads", "Lead nggak ketemu.");
+  if (!lead || !canAccess(user, lead.agency as string | null, true)) fail("/leads", m("Prospek tidak ditemukan.", "Lead not found."));
   const back = `/leads/${id}`;
   if (lead.project_id) redirect(`/projects/${lead.project_id}`);
-  if (!isKey(AGENCIES, lead.agency)) fail(back, "Pilih agency-nya dulu (NRT/WPB).");
-  if (!canAccess(user, lead.agency)) fail(back, "Lead ini punya divisi lain.");
-  if (!isKey(PROJECT_KINDS, kind)) fail(back, "Pilih jenis proyek.");
+  if (!isKey(AGENCIES, lead.agency)) fail(back, m("Pilih divisi terlebih dahulu.", "Select a division first."));
+  if (!canAccess(user, lead.agency)) fail(back, m("Prospek ini milik divisi lain.", "This lead belongs to another division."));
+  if (!isKey(PROJECT_KINDS, kind)) fail(back, m("Pilih jenis proyek.", "Select a project type."));
   const agency = lead.agency;
   const brandId = brandFor(user, agency, fd, back);
   const projectId = conn.transaction(() => {
@@ -183,8 +184,8 @@ export async function createProjectAction(fd: FormData) {
   const title = str(fd, "title", 200);
   const clientName = str(fd, "client_name", 200);
   if (!isKey(AGENCIES, agency) || !isKey(PROJECT_KINDS, kind) || !title || !clientName)
-    fail("/projects", "Agency, jenis, judul, dan nama klien wajib diisi.");
-  if (!canAccess(user, agency)) fail("/projects", "Kamu cuma bisa bikin proyek untuk divisi kamu.");
+    fail("/projects", m("Divisi, jenis, judul, dan nama klien wajib diisi.", "Division, type, title, and client name are required."));
+  if (!canAccess(user, agency)) fail("/projects", m("Anda hanya dapat membuat proyek untuk divisi Anda.", "You can only create projects for your own division."));
   const brandId = brandFor(user, agency, fd, "/projects");
   const conn = db();
   const p = conn.transaction(() => {
@@ -210,14 +211,14 @@ export async function createProjectAction(fd: FormData) {
 export async function updateProject(fd: FormData) {
   const user = await requireUser();
   const id = intOrNull(fd, "id");
-  if (!canTouch(db(), user, "project", id)) fail("/projects", "Proyek nggak ketemu.");
+  if (!canTouch(db(), user, "project", id)) fail("/projects", m("Proyek tidak ditemukan.", "Project not found."));
   const back = `/projects/${id}`;
   const status = str(fd, "status", 30);
-  if (!id || !isKey(PROJECT_STATUSES, status)) fail(back, "Data nggak valid.");
+  if (!id || !isKey(PROJECT_STATUSES, status)) fail(back, m("Data tidak valid.", "Invalid data."));
   const dp = fd.get("dp_received") === "on" ? 1 : 0;
   // Aturan bisnis yang diusulkan (belum dikonfirmasi client): proyek tidak boleh "berjalan" sebelum DP diterima.
   if (status === "berjalan" && !dp && fd.get("override_dp") !== "on")
-    fail(back, "DP belum masuk. Centang 'Lanjut tanpa DP' kalau udah di-approve.");
+    fail(back, m("Uang muka (DP) belum diterima. Centang \"Lanjutkan tanpa DP\" jika sudah disetujui.", "The down payment has not been received. Select \"Proceed without down payment\" if this has been approved."));
   db()
     .prepare("UPDATE projects SET title=?, status=?, scope=?, dp_received=?, revision_limit=?, start_date=?, due_date=? WHERE id=?")
     .run(
@@ -241,30 +242,30 @@ export async function deleteProjectAction(fd: FormData) {
   const user = await requireUser();
   const id = intOrNull(fd, "id");
   const conn = db();
-  if (!canTouch(conn, user, "project", id)) fail("/projects", "Proyek nggak ketemu.");
+  if (!canTouch(conn, user, "project", id)) fail("/projects", m("Proyek tidak ditemukan.", "Project not found."));
   const back = `/projects/${id}`;
-  if (!mayDeleteProject(user)) fail(back, "Hapus proyek khusus admin.");
+  if (!mayDeleteProject(user)) fail(back, m("Hanya admin yang dapat menghapus proyek.", "Only admins can delete projects."));
   let r;
   try {
     r = await deleteProject(conn, objectStore(), id!, fd.get("confirm_code"));
   } catch (e) {
     if (!(e instanceof StoreError)) throw e;
     console.error("[hapus proyek]", e);
-    fail(back, "Storage lagi nggak bisa dihubungi, sebagian file belum kehapus. Link klien udah dicabut. Coba hapus lagi nanti.");
+    fail(back, m("Penyimpanan tidak dapat dihubungi dan sebagian file belum terhapus. Tautan klien sudah dicabut. Coba hapus kembali nanti.", "Storage is unavailable and some files were not deleted. Client links have been revoked. Try deleting again later."));
   }
   if (!r.ok) fail(back, r.error);
   console.info(`[hapus proyek] ${r.code} (id ${id}) dihapus oleh user ${user.id} (${user.email})`);
   revalidatePath("/", "layout");
-  redirect(`/projects?ok=${encodeURIComponent(`Proyek ${r.code} dihapus.`)}`);
+  redirect(`/projects?ok=${encodeURIComponent(m(`Proyek ${r.code} telah dihapus.`, `Project ${r.code} deleted.`))}`);
 }
 
 // ---------- Tugas ----------
 export async function addTask(fd: FormData) {
   const user = await requireUser();
   const projectId = intOrNull(fd, "project_id");
-  if (!projectId || !canTouch(db(), user, "project", projectId)) fail("/projects", "Proyek nggak ketemu.");
+  if (!projectId || !canTouch(db(), user, "project", projectId)) fail("/projects", m("Proyek tidak ditemukan.", "Project not found."));
   const title = str(fd, "title", 300);
-  if (!title) fail(`/projects/${projectId}`, "Judul tugas belum diisi.");
+  if (!title) fail(`/projects/${projectId}`, m("Judul tugas wajib diisi.", "Task title is required."));
   db()
     .prepare("INSERT INTO tasks (project_id, title, assignee_id, due_date) VALUES (?, ?, ?, ?)")
     .run(projectId, title, assigneeFor(projectId, fd), dateOrNull(fd, "due_date"));
@@ -317,8 +318,8 @@ function nrtProject(user: SessionUser, id: number | null, back: string): NrtProj
   const p = db()
     .prepare("SELECT p.id, p.agency, p.revision_limit, c.name AS client_name FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.id=?")
     .get(id) as NrtProject | undefined;
-  if (!p || !canAccess(user, p.agency)) fail("/projects", "Proyek nggak ketemu.");
-  if (p.agency !== "NRT") fail(back, "Alur konten khusus proyek Studio Narta.");
+  if (!p || !canAccess(user, p.agency)) fail("/projects", m("Proyek tidak ditemukan.", "Project not found."));
+  if (p.agency !== "NRT") fail(back, m("Perencanaan konten hanya tersedia untuk proyek Studio Narta.", "Content planning is only available for Studio Narta projects."));
   return p;
 }
 
@@ -328,7 +329,7 @@ export async function saveStrategy(fd: FormData) {
   const back = kontenPath(id);
   const p = nrtProject(user, id, back);
   const brief = str(fd, "brief", 8000);
-  if (!brief) fail(back, "Brief klien belum diisi.");
+  if (!brief) fail(back, m("Brief klien wajib diisi.", "Client brief is required."));
   db()
     .prepare(
       `INSERT INTO content_strategies (project_id, brief, audience, tone, pillars, guardrails, open_questions, ai_generated, updated_at)
@@ -367,7 +368,7 @@ export async function updateContent(fd: FormData) {
     const label = isKey(CONTENT_STATUSES, r.status) ? CONTENT_STATUSES[r.status] : r.status;
     fail(
       `${kontenPath(c.project_id, c.publish_date.slice(0, 7))}&open=${id}#c${id}`,
-      `Tersimpan, tapi status nggak diubah karena udah jadi "${label}".`,
+      m(`Perubahan tersimpan, tetapi status tidak diubah karena sudah menjadi "${label}".`, `Changes saved, but the status was not updated because it is already "${label}".`),
     );
   }
   revalidatePath("/", "layout");
@@ -386,12 +387,12 @@ export async function submitForReview(fd: FormData) {
   const id = intOrNull(fd, "project_id");
   const month = monthOrNull(fd);
   const back = kontenPath(id, month);
-  if (!month) fail(back, "Pilih bulan.");
+  if (!month) fail(back, m("Pilih bulan.", "Select a month."));
   const p = nrtProject(user, id, back);
   const n = db()
     .prepare("UPDATE content_items SET status='review_klien' WHERE project_id=? AND substr(publish_date,1,7)=? AND status IN ('draf','revisi')")
     .run(p.id, month).changes;
-  redirect(`${back}&ok=${encodeURIComponent(`${n} konten dikirim ke review klien.`)}`);
+  redirect(`${back}&ok=${encodeURIComponent(m(`${n} konten dikirim untuk ditinjau klien.`, `${n} ${plural(n, "content item")} sent for client review.`))}`);
 }
 
 export async function createReviewLink(fd: FormData) {
@@ -399,13 +400,13 @@ export async function createReviewLink(fd: FormData) {
   const id = intOrNull(fd, "project_id");
   const month = monthOrNull(fd);
   const back = kontenPath(id, month);
-  if (!month) fail(back, "Pilih bulan.");
+  if (!month) fail(back, m("Pilih bulan.", "Select a month."));
   const p = nrtProject(user, id, back);
   const expires = new Date(Date.now() + REVIEW_LINK_DAYS * 86_400_000).toISOString();
   db()
     .prepare("INSERT INTO review_links (project_id, month, token, created_by, expires_at) VALUES (?, ?, ?, ?, ?)")
     .run(p.id, month, newReviewToken(), user.id, expires);
-  redirect(`${back}&ok=${encodeURIComponent(`Link preview jadi, aktif ${REVIEW_LINK_DAYS} hari.`)}#approval`);
+  redirect(`${back}&ok=${encodeURIComponent(m(`Tautan pratinjau dibuat dan berlaku ${REVIEW_LINK_DAYS} hari.`, `Preview link created. It is valid for ${REVIEW_LINK_DAYS} days.`))}#approval`);
 }
 
 export async function revokeReviewLink(fd: FormData) {

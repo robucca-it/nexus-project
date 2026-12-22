@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { requestUpload } from "@/app/files/actions";
 import { discardAttachment } from "@/app/projects/[id]/moodboard/actions";
-import { fmtBytes } from "@/lib/util";
 import { Icon, type IconName } from "./Icon";
 import { confirmWithRetry, OFFLINE, putFile, UploadError } from "./uploadClient";
+import { useT } from "./Lang";
+import { m } from "../i18n";
 
 type Att = { key: number; name: string; size: number; preview: string; pct: number; state: "unggah" | "periksa" | "siap" | "gagal"; id?: number; error?: string };
 
@@ -18,9 +19,10 @@ const ACCEPT = "image/jpeg,image/png,image/webp";
  * `sent` = id permintaan gambar terbaru dari server: berubah setelah kirim berhasil, lampiran dikosongkan.
  * Dipakai juga di Model 3D: `onState` memberi tahu id lampiran yang siap (atau null) dan apakah masih diunggah.
  */
-export function BoardAttach({ projectId, maxBytes, sent, icon = "upload", label = "Lampirkan gambar acuan", onState }: {
+export function BoardAttach({ projectId, maxBytes, sent, icon = "upload", label = m("Lampirkan gambar acuan", "Attach a reference image"), onState }: {
   projectId: number; maxBytes: number; sent: number; icon?: IconName; label?: string; onState?: (id: number | null, busy: boolean) => void;
 }) {
+  const t = useT();
   const [att, setAtt] = useState<Att | null>(null);
   const xhr = useRef<XMLHttpRequest | null>(null);
   const seq = useRef(0);
@@ -66,8 +68,8 @@ export function BoardAttach({ projectId, maxBytes, sent, icon = "upload", label 
     const key = ++seq.current;
     setAtt({ key, name: file.name, size: file.size, preview: URL.createObjectURL(file), pct: 0, state: "unggah" });
     try {
-      if (!ACCEPT.split(",").includes(file.type)) throw new UploadError("Pakai gambar JPG, PNG, atau WebP.");
-      if (file.size > maxBytes) throw new UploadError(`File kebesaran (maks ${fmtBytes(maxBytes)}).`);
+      if (!ACCEPT.split(",").includes(file.type)) throw new UploadError(t("Gunakan gambar JPG, PNG, atau WebP.", "Use a JPG, PNG, or WebP image."));
+      if (file.size > maxBytes) throw new UploadError(t(`Ukuran file melebihi batas (maksimal ${t.bytes(maxBytes)}).`, `The file is too large (maximum ${t.bytes(maxBytes)}).`));
       const r = await requestUpload({ projectId, name: file.name, mime: file.type, size: file.size, contentId: null, board: false, drawingId: null, model: false, pano: false });
       if (!r.ok) throw new UploadError(r.error);
       if (seq.current !== key) return;
@@ -91,9 +93,9 @@ export function BoardAttach({ projectId, maxBytes, sent, icon = "upload", label 
 
   return (
     <span ref={anchor} className="batt">
-      <label className="icsel batt-btn" title={label}>
+      <label className="icsel batt-btn" title={t(label)}>
         <Icon name={icon} />
-        <input type="file" accept={ACCEPT} onChange={pick} aria-label={label} />
+        <input type="file" accept={ACCEPT} onChange={pick} aria-label={t(label)} />
       </label>
       {att?.state === "siap" && att.id && <input type="hidden" name="source_file_id" value={att.id} />}
       {att && (
@@ -103,10 +105,10 @@ export function BoardAttach({ projectId, maxBytes, sent, icon = "upload", label 
           <span className="batt-t">
             <span className="batt-n" title={att.name}>{att.name}</span>
             <span className={att.state === "gagal" || warn ? "overdue" : "muted num"} role={att.state === "gagal" ? "alert" : undefined}>
-              {att.state === "gagal" ? att.error : att.state === "siap" ? fmtBytes(att.size) : warn ? "Tunggu upload selesai dulu" : att.state === "periksa" ? "Lagi dicek…" : `${att.pct}%`}
+              {att.state === "gagal" ? t(att.error ?? "") : att.state === "siap" ? t.bytes(att.size) : warn ? t("Tunggu hingga unggahan selesai", "Wait for the upload to finish") : att.state === "periksa" ? t("Memeriksa…", "Checking…") : `${att.pct}%`}
             </span>
           </span>
-          <button type="button" className="ib" onClick={remove} aria-label={`Lepas lampiran: ${att.name}`} title="Lepas"><Icon name="close" /></button>
+          <button type="button" className="ib" onClick={remove} aria-label={t(`Lepas lampiran: ${att.name}`, `Remove attachment: ${att.name}`)} title={t("Lepas", "Remove")}><Icon name="close" /></button>
         </span>
       )}
     </span>

@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import assert from "node:assert/strict";
+import assert from "./assertId.ts";
 import { openDb, createProject } from "../lib/db.ts";
 import { runTool } from "../lib/assistantTools.ts";
 import { undoTurn } from "../lib/assistant.ts";
@@ -37,7 +37,7 @@ test("staf mengusulkan ubah tugas: data belum berubah, admin divisi menyetujui",
   const t0 = db.prepare("SELECT status, due_date, assignee_id FROM tasks WHERE id=?").get(task) as { status: string };
   assert.equal(t0.status, "todo", "belum berubah sebelum disetujui");
   const c = getChange(db, r.id)!;
-  assert.match(c.detail, /Status: To do → Selesai/);
+  assert.match(c.detail, /Status: Belum dimulai → Selesai/);
   assert.match(c.detail, /PIC: Ana → Budi Santoso/);
   assert.equal(mayDecide(A, c), false, "staf tidak bisa menyetujui usulannya sendiri");
   assert.equal(mayDecide(WA, c), false, "admin divisi lain tidak bisa");
@@ -63,7 +63,7 @@ test("konflik: data diubah orang lain setelah diusulkan = gagal, tidak menimpa",
   db.prepare("UPDATE tasks SET status='dikerjakan' WHERE id=?").run(task);
   const res = approveChange(db, AD, r.id);
   assert.equal(res.ok, false);
-  assert.match((res as { error: string }).error, /diubah orang lain/);
+  assert.match((res as { error: string }).error, /telah diubah sejak usulan|diubah oleh pengguna lain/);
   assert.equal(db.prepare("SELECT status FROM tasks WHERE id=?").pluck().get(task), "dikerjakan");
   assert.equal(getChange(db, r.id)!.status, "gagal");
 });
@@ -85,8 +85,8 @@ test("tambah tugas dan ubah proyek: validasi isian, akses divisi, super admin", 
   assert.equal(createChange(db, A, ch, "ubah_proyek", { status: "draf" }).ok, false, "tidak ada yang berubah");
   const up = createChange(db, A, ch, "ubah_proyek", { status: "berjalan", deadline: "kosong" });
   assert.ok(up.ok);
-  assert.match(getChange(db, up.id)!.detail, /DP belum masuk/);
-  assert.match(getChange(db, up.id)!.detail, /Deadline: 2026-12-30 → -/);
+  assert.match(getChange(db, up.id)!.detail, /DP belum diterima/);
+  assert.match(getChange(db, up.id)!.detail, /Tenggat: 2026-12-30 → -/);
   assert.ok(approveChange(db, AD, up.id).ok);
   assert.deepEqual(db.prepare("SELECT status, due_date FROM projects WHERE id=?").get(n1.id), { status: "berjalan", due_date: null });
 });

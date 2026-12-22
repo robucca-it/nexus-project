@@ -2,6 +2,7 @@
 // bergantung pada Next.js, supaya bisa diuji langsung dengan node --test.
 import crypto from "node:crypto";
 import type { DB } from "./db.ts";
+import { m, plural } from "./i18n.ts";
 
 export type Pillar = { name: string; goal: string; share: number };
 
@@ -85,8 +86,8 @@ export type RevisionState = { count: number; limit: number | null; over: boolean
  * diisi tim di proyek. `limit` null = belum ditentukan.
  */
 export function revisionState(count: number, limit: number | null): RevisionState {
-  if (limit == null) return { count, limit, over: false, label: `${count}x revisi · batas belum ditentukan` };
-  return { count, limit, over: count > limit, label: `${count} dari ${limit} revisi` };
+  if (limit == null) return { count, limit, over: false, label: m(`${count}x revisi · batas belum ditentukan`, `${count} ${plural(count, "revision")} · limit not set`) };
+  return { count, limit, over: count > limit, label: m(`${count} dari ${limit} revisi`, `${count} of ${limit} revisions`) };
 }
 
 export function revisionCounts(conn: DB, contentIds: number[]): Map<number, number> {
@@ -138,14 +139,14 @@ export function recordClientDecision(
 ): DecisionResult {
   const tx = conn.transaction((): DecisionResult => {
     const link = findActiveLink(conn, p.token, p.now);
-    if (!link) return { ok: false, error: "Link-nya udah nggak aktif. Minta link baru ke tim Studio Narta, ya." };
+    if (!link) return { ok: false, error: m("Tautan sudah tidak aktif. Silakan minta tautan baru kepada tim Studio Narta.", "This link is no longer active. Please request a new one from the Studio Narta team.") };
     const item = conn
       .prepare("SELECT id, status FROM content_items WHERE id=? AND project_id=? AND substr(publish_date,1,7)=?")
       .get(p.contentId, link.project_id, link.month) as { id: number; status: string } | undefined;
-    if (!item) return { ok: false, error: "Konten nggak ketemu." };
-    if (item.status !== "review_klien") return { ok: false, error: "Konten ini udah diputuskan atau lagi direvisi tim." };
+    if (!item) return { ok: false, error: m("Konten tidak ditemukan.", "Content not found.") };
+    if (item.status !== "review_klien") return { ok: false, error: m("Konten ini sudah diputuskan atau sedang direvisi oleh tim.", "This content has already been decided or is being revised by the team.") };
     const body = p.body?.trim() || null;
-    if (p.decision === "revisi" && (!body || body.length < 3)) return { ok: false, error: "Tulis catatan revisinya dulu." };
+    if (p.decision === "revisi" && (!body || body.length < 3)) return { ok: false, error: m("Catatan revisi wajib diisi.", "Revision notes are required.") };
     conn
       .prepare("INSERT INTO content_feedback (content_id, link_id, kind, author, body) VALUES (?, ?, ?, ?, ?)")
       .run(item.id, link.id, p.decision, p.author?.trim().slice(0, 80) || null, body?.slice(0, 2000) ?? null);

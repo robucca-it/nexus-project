@@ -11,6 +11,7 @@ import { approveChange, cancelChange, getChange, maySee, rejectChange } from "@/
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { intOrNull } from "@/lib/util";
+import { m, pick, plural } from "@/lib/i18n";
 
 /**
  * Hapus satu percakapan. Chat proyek/brand: semua anggota divisinya boleh (sama dengan hapus tugas).
@@ -21,9 +22,9 @@ export async function deleteChatAction(fd: FormData) {
   const chatId = intOrNull(fd, "chat_id");
   const conn = db();
   const chat = chatId ? getChat(conn, user, chatId) : null;
-  if (!chat || !deleteChat(conn, user, chat.id)) redirect(`/asisten?err=${encodeURIComponent("Chat nggak ketemu.")}`);
+  if (!chat || !deleteChat(conn, user, chat.id)) redirect(`/asisten?err=${encodeURIComponent(m("Percakapan tidak ditemukan.", "Conversation not found."))}`);
   const back = scopeHref(chat.scope);
-  redirect(`${back}${back.includes("?") ? "&" : "?"}ok=${encodeURIComponent("Chat dihapus.")}`);
+  redirect(`${back}${back.includes("?") ? "&" : "?"}ok=${encodeURIComponent(m("Percakapan dihapus.", "Conversation deleted."))}`);
 }
 
 /**
@@ -36,13 +37,13 @@ export async function proposeMemoryAction(fd: FormData) {
   const chatId = intOrNull(fd, "chat_id");
   const conn = db();
   const chat = chatId ? getChat(conn, user, chatId) : null;
-  if (!chat) redirect(`/asisten?err=${encodeURIComponent("Chat nggak ketemu.")}`);
+  if (!chat) redirect(`/asisten?err=${encodeURIComponent(m("Percakapan tidak ditemukan.", "Conversation not found."))}`);
   const back = (kind: "ok" | "err", msg: string): never => redirect(`/asisten?c=${chat.id}&${kind}=${encodeURIComponent(msg)}`);
   const ctx = chatContext(conn, user, chat.scope);
   const brand = ctx?.brand ?? null;
-  if (!brand) back("err", "Chat ini belum terhubung ke brand aktif.");
+  if (!brand) back("err", m("Percakapan ini belum terhubung ke brand aktif.", "This conversation is not linked to an active brand."));
   const transcript = chatTranscript(conn, user, chat.id);
-  if (!transcript || transcript.messages < 2) back("err", "Chat-nya belum cukup.");
+  if (!transcript || transcript.messages < 2) back("err", m("Isi percakapan belum mencukupi.", "There is not enough conversation to work from."));
   const targets = proposalTargets(conn, user, brand!.brandId)
     .map((t) => `[id ${t.id}] ${t.category}: ${t.title}\n${t.body.length > 600 ? `${t.body.slice(0, 600)}…` : t.body}`)
     .join("\n\n");
@@ -54,10 +55,10 @@ export async function proposeMemoryAction(fd: FormData) {
     back("err", e.message);
   }
   const proposals = result!.proposals.map((x) => ({ entryId: x.entry_id, category: x.category, title: x.title, body: x.body, reason: x.reason }));
-  if (!proposals.length) back("ok", `Nggak ada usulan. ${result!.note}`.trim());
-  const saved = saveAiProposals(conn, user, brand!.brandId, proposals, `Percakapan Sora: ${chat.label}`);
+  if (!proposals.length) back("ok", m(`Tidak ada usulan. ${result!.note}`, `No suggestions. ${result!.note}`).trim());
+  const saved = saveAiProposals(conn, user, brand!.brandId, proposals, `Percakapan Sora: ${pick(chat.label, "id")}`);
   const made = saved.created + saved.revised;
-  const msg = `${made} usulan masuk Persetujuan${saved.skipped.length ? `; ${saved.skipped.length} dilewati: ${saved.skipped.join("; ")}` : ""}.`;
+  const msg = m(`${made} usulan dikirim ke Persetujuan${saved.skipped.length ? `; ${saved.skipped.length} dilewati: ${saved.skipped.join("; ")}` : ""}.`, `${made} ${plural(made, "suggestion")} sent to Approvals${saved.skipped.length ? `; ${saved.skipped.length} skipped: ${saved.skipped.join("; ")}` : ""}.`);
   if (!made) back("err", msg);
   redirect(`/persetujuan?ok=${encodeURIComponent(msg)}`);
 }
@@ -69,7 +70,7 @@ async function actionGate(fd: FormData) {
   const id = intOrNull(fd, "action_id");
   const a = id ? getAction(conn, id) : null;
   const chat = a ? getChat(conn, user, a.chat_id) : null;
-  if (!a || !chat) redirect(`/asisten?err=${encodeURIComponent("Kartu nggak ketemu.")}`);
+  if (!a || !chat) redirect(`/asisten?err=${encodeURIComponent(m("Kartu tidak ditemukan.", "Card not found."))}`);
   const back = (kind: "ok" | "err", msg: string): never => redirect(`/asisten?c=${chat.id}&${kind}=${encodeURIComponent(msg)}#a${a.id}`);
   return { user, conn, a, back };
 }
@@ -84,7 +85,7 @@ export async function runActionAction(fd: FormData) {
 export async function cancelActionAction(fd: FormData) {
   const { conn, a, back } = await actionGate(fd);
   const done = cancelAction(conn, a.id);
-  back(done ? "ok" : "err", done ? "Kartu dibatalkan." : "Kartu ini nggak bisa dibatalkan.");
+  back(done ? "ok" : "err", done ? m("Kartu dibatalkan.", "Card cancelled.") : m("Kartu ini tidak dapat dibatalkan.", "This card cannot be cancelled."));
 }
 
 /**
@@ -99,7 +100,7 @@ async function changeGate(fd: FormData) {
   const toQueue = fd.get("back") === "persetujuan" || !c?.chat_id;
   const back = (kind: "ok" | "err", msg: string): never =>
     redirect(toQueue || !c ? `/persetujuan?${kind}=${encodeURIComponent(msg)}` : `/asisten?c=${c.chat_id}&${kind}=${encodeURIComponent(msg)}#u${c.id}`);
-  if (!c || !maySee(user, c)) back("err", "Usulan nggak ketemu.");
+  if (!c || !maySee(user, c)) back("err", m("Usulan tidak ditemukan.", "Suggestion not found."));
   return { user, conn, c: c!, back };
 }
 

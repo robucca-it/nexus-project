@@ -2,6 +2,7 @@
 // menagih dalam USD, jadi angka di database dan pagu tetap disimpan dalam USD; yang diubah hanya
 // tampilan dan isian pagu. Kurs diatur super admin di /pemakaian-ai, tidak diambil otomatis.
 import { getSetting, setSetting, type DB } from "./db.ts";
+import { m } from "./i18n.ts";
 
 /** Kurs bawaan: JISDOR 21 Des 2026 sekitar Rp 18.423 per USD. */
 export const DEFAULT_KURS = 18_420;
@@ -23,7 +24,7 @@ export function parseRupiah(raw: unknown): number {
 
 export function setKurs(conn: DB, raw: unknown, userId: number): { ok: true } | { ok: false; error: string } {
   const n = parseRupiah(raw);
-  if (!Number.isFinite(n) || n < MIN_KURS || n > MAX_KURS) return { ok: false, error: "Kurs harus angka Rupiah per 1 USD, misalnya 18.420." };
+  if (!Number.isFinite(n) || n < MIN_KURS || n > MAX_KURS) return { ok: false, error: m("Nilai tukar harus berupa angka Rupiah per 1 USD, misalnya 18.420.", "The exchange rate must be in Rupiah per 1 USD, for example 18.420.") };
   setSetting(conn, KURS_KEY, String(n), userId);
   return { ok: true };
 }

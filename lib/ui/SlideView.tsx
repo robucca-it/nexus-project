@@ -1,4 +1,7 @@
+"use client";
+
 import { slideBlocks } from "@/lib/decks";
+import { useT } from "./Lang";
 
 export type SlideData = { id: number; title: string; body: string; src: string | null };
 
@@ -6,10 +9,11 @@ export type SlideData = { id: number; title: string; body: string; src: string |
 // di dalamnya mengikuti lebar slide (satuan cqw), jadi tampilannya sama di ukuran berapa pun.
 // Isinya teks polos; tidak ada HTML dari pengguna atau AI yang dirender.
 export function SlideView({ slide, index, total, footer, hidden }: { slide: SlideData; index: number; total: number; footer: string; hidden?: boolean }) {
+  const t = useT();
   const blocks = slideBlocks(slide.body);
   const cls = ["slide", index === 1 ? "cover" : "", slide.src ? "has-img" : "", slide.body.length > 300 ? "dense" : "", slide.title.length > 60 ? "long-t" : "", hidden ? "off" : ""].filter(Boolean).join(" ");
   return (
-    <section className={cls} aria-label={`Slide ${index} dari ${total}${slide.title ? `: ${slide.title}` : ""}`} aria-hidden={hidden || undefined}>
+    <section className={cls} aria-label={t(`Slide ${index} dari ${total}${slide.title ? `: ${slide.title}` : ""}`, `Slide ${index} of ${total}${slide.title ? `: ${slide.title}` : ""}`)} aria-hidden={hidden || undefined}>
       <div className="slide-in">
         <div className="slide-t">
           {slide.title && <h2>{slide.title}</h2>}

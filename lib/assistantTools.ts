@@ -8,6 +8,7 @@
 // Brand Memory sengaja tidak punya alat: hanya masuk lewat konteks chat proyek/brand, supaya
 // pengetahuan antarbrand tidak tercampur di satu percakapan.
 import type { DB } from "./db.ts";
+import { m, pick } from "./i18n.ts";
 import { projectContext } from "./assistant.ts";
 import { isMonth, monthItems } from "./calendar.ts";
 import { PROJECT_STATUSES, TASK_STATUSES, type Agency } from "./config.ts";
@@ -53,7 +54,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "daftar_tugas",
-    description: "Tugas yang belum selesai. Dengan kode_proyek: semua tugas terbuka proyek itu. Tanpa kode_proyek: tugas dengan deadline sampai tanggal tertentu (yang telat ikut).",
+    description: "Tugas yang belum selesai. Dengan kode_proyek: semua tugas terbuka proyek itu. Tanpa kode_proyek: tugas dengan deadline sampai tanggal tertentu (yang terlambat ikut).",
     input_schema: {
       type: "object",
       properties: {
@@ -210,21 +211,21 @@ export const TOOLS: ToolDef[] = [
 
 /** Label singkat yang ditampilkan ke pengguna selama alat berjalan. */
 export const TOOL_LABELS: Record<string, string> = {
-  cari_proyek: "Lagi cari proyek",
-  detail_proyek: "Lagi baca detail proyek",
-  daftar_tugas: "Lagi cek tugas",
-  kalender: "Lagi cek kalender",
-  daftar_konten: "Lagi cek konten",
-  siapkan_draf: "Lagi nyiapin kartu draf",
-  usulkan_perubahan: "Lagi nyiapin usulan",
-  usulkan_memori: "Lagi nyiapin usulan memori",
-  cari_pengetahuan: "Lagi cari di pengetahuan",
-  baca_brand: "Lagi baca Brand Memory",
-  daftar_lead: "Lagi cek lead",
-  daftar_invoice: "Lagi cek invoice",
-  petty_cash: "Lagi cek petty cash",
-  anggaran_proyek: "Lagi cek anggaran",
-  daftar_berkas: "Lagi cek berkas",
+  cari_proyek: m("Mencari proyek", "Searching projects"),
+  detail_proyek: m("Membaca detail proyek", "Reading project details"),
+  daftar_tugas: m("Memeriksa tugas", "Checking tasks"),
+  kalender: m("Memeriksa kalender", "Checking the calendar"),
+  daftar_konten: m("Memeriksa konten", "Checking content"),
+  siapkan_draf: m("Menyiapkan kartu draf", "Preparing a draft card"),
+  usulkan_perubahan: m("Menyiapkan usulan perubahan", "Preparing a suggested change"),
+  usulkan_memori: m("Menyiapkan usulan pengetahuan brand", "Preparing a brand knowledge suggestion"),
+  cari_pengetahuan: m("Mencari di basis pengetahuan", "Searching the knowledge base"),
+  baca_brand: m("Membaca Brand Memory", "Reading Brand Memory"),
+  daftar_lead: m("Memeriksa prospek", "Checking leads"),
+  daftar_invoice: m("Memeriksa invoice", "Checking invoices"),
+  petty_cash: m("Memeriksa kas kecil", "Checking petty cash"),
+  anggaran_proyek: m("Memeriksa anggaran", "Checking the budget"),
+  daftar_berkas: m("Memeriksa file", "Checking files"),
 };
 
 export type ToolResult = { text: string; error: boolean };
@@ -245,6 +246,12 @@ function projectByCode(conn: DB, u: ToolUser, code: string): { id: number; code:
  * Proyek divisi lain dan proyek yang tidak ada dijawab sama ("tidak ditemukan").
  */
 export function runTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, input: unknown, today: string): ToolResult {
+  const r = execTool(conn, u, chat, name, input, today);
+  const text = pick(r.text, "id"); // AI selalu membaca data dalam bahasa Indonesia
+  return { ...r, text: !r.error && text.length > MAX_RESULT_CHARS ? `${text.slice(0, MAX_RESULT_CHARS)}\n(dipotong)` : text };
+}
+
+function execTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, input: unknown, today: string): ToolResult {
   const i = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const ag = scopeOf(u);
   const chatKind = chat.kind;
@@ -296,14 +303,14 @@ export function runTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, inp
           )
           .all(p.id, mine ? 1 : 0, u.id) as { id: number; title: string; status: string; due_date: string | null; pic: string | null }[];
         text = rows.length
-          ? rows.map((t) => `- id ${t.id}: ${t.title} [${TASK_STATUSES[t.status as keyof typeof TASK_STATUSES] ?? t.status}] deadline ${t.due_date ?? "-"}${t.due_date && t.due_date < today ? " (telat)" : ""}, PIC ${t.pic ?? "-"}`).join("\n")
+          ? rows.map((t) => `- id ${t.id}: ${t.title} [${TASK_STATUSES[t.status as keyof typeof TASK_STATUSES] ?? t.status}] deadline ${t.due_date ?? "-"}${t.due_date && t.due_date < today ? " (terlambat)" : ""}, PIC ${t.pic ?? "-"}`).join("\n")
           : `Tidak ada tugas terbuka di ${p.code}${mine ? " untuk pengguna ini" : ""}.`;
       } else {
         const raw = str(i.sampai, 10);
         const until = DATE_RE.test(raw) ? raw : addDays(today, 14);
         const rows = upcomingTasks(conn, ag, until, mine ? u.id : null);
         text = rows.length
-          ? rows.map((t) => `- id ${t.id}: ${t.due_date}${t.due_date < today ? " (telat)" : ""} ${t.code}: ${t.title}, PIC ${t.assignee ?? "-"}`).join("\n")
+          ? rows.map((t) => `- id ${t.id}: ${t.due_date}${t.due_date < today ? " (terlambat)" : ""} ${t.code}: ${t.title}, PIC ${t.assignee ?? "-"}`).join("\n")
           : `Tidak ada tugas terbuka dengan deadline sampai ${until}.`;
         text = `Hari ini ${today}. Tugas terbuka sampai ${until}:\n${text}`;
       }
@@ -315,7 +322,7 @@ export function runTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, inp
       const items = monthItems(conn, { id: u.id, scope: ag }, month, today, i.hanya_saya === true).filter((x) => chatKind === "umum" || x.kind !== "todo");
       const KIND = { task: "Tugas", content: "Konten", deadline: "Deadline proyek", todo: "To-do pribadi" } as const;
       text = items.length
-        ? items.slice(0, 120).map((x) => `- ${x.date} ${KIND[x.kind]}: ${x.title} (${x.sub})${x.done ? " [beres]" : x.late ? " [telat]" : ""}`).join("\n")
+        ? items.slice(0, 120).map((x) => `- ${x.date} ${KIND[x.kind]}: ${x.title} (${x.sub})${x.done ? " [selesai]" : x.late ? " [terlambat]" : ""}`).join("\n")
         : `Kalender ${month} kosong.`;
       break;
     }
@@ -375,5 +382,5 @@ export function runTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, inp
     default:
       return fail(`Alat "${name}" tidak ada.`);
   }
-  return { text: text.length > MAX_RESULT_CHARS ? `${text.slice(0, MAX_RESULT_CHARS)}\n(dipotong)` : text, error: false };
+  return { text, error: false };
 }

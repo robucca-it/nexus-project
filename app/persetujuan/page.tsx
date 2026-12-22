@@ -8,13 +8,16 @@ import { PageHeader } from "@/lib/ui/Page";
 import { brandQueue } from "@/lib/brands";
 import { PendingList } from "../brands/ui";
 import { cancelChangeAction, approveChangeAction, rejectChangeAction } from "../asisten/actions";
+import { getT, pageTitle } from "@/lib/i18nServer";
+import { m } from "@/lib/i18n";
 
-export const metadata = { title: "Persetujuan · Narta Dev" };
+export const generateMetadata = pageTitle(m("Persetujuan", "Approvals"));
 
 // Satu antrean untuk semua yang butuh persetujuan: usulan perubahan dari Sora dan kartu brand.
 // Admin melihat usulan divisinya (super admin: semua); setiap orang melihat usulannya sendiri dan
 // to-do pribadinya. Kartu brand usulan staf tampil tanpa tombol.
 export default async function ApprovalsPage({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getT();
   const user = await requireUser();
   const conn = db();
   const pending = user.role === "admin" ? pendingFor(conn, user) : myPending(conn, user);
@@ -24,29 +27,29 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Se
   const total = pending.length + cards.length;
   return (
     <>
-      <PageHeader title="Persetujuan" icon="check" color="#34c759" sub={total ? `${total} menunggu` : undefined} />
+      <PageHeader title={t("Persetujuan", "Approvals")} icon="check" color="#34c759" sub={total ? t(`${total} menunggu persetujuan`, `${total} pending approval`) : undefined} />
       <Flash searchParams={searchParams} />
       {cards.length > 0 && (
         <section className="panel">
-          <h2>Kartu brand</h2>
+          <h2>{t("Kartu brand", "Brand cards")}</h2>
           <PendingList items={cards} canDecide={user.role === "admin"} />
         </section>
       )}
       {(pending.length > 0 || cards.length === 0) && (
         <section className="panel">
-          <h2>{user.role === "admin" ? "Usulan Sora" : "Usulanmu yang menunggu"}</h2>
-          {pending.length ? <ChangeCards cards={pending.map((c) => changeCard(user, c))} approve={approveChangeAction} reject={rejectChangeAction} cancel={cancelChangeAction} back="persetujuan" /> : <p className="muted">Nggak ada usulan yang menunggu.</p>}
+          <h2>{user.role === "admin" ? t("Usulan Sora", "Suggestions from Sora") : t("Usulan Anda yang menunggu persetujuan", "Your pending suggestions")}</h2>
+          {pending.length ? <ChangeCards cards={pending.map((c) => changeCard(user, c))} approve={approveChangeAction} reject={rejectChangeAction} cancel={cancelChangeAction} back="persetujuan" /> : <p className="muted">{t("Tidak ada usulan yang menunggu persetujuan.", "No suggestions pending approval.")}</p>}
         </section>
       )}
       {mine.length > 0 && (
         <section className="panel">
-          <h2>Usulanmu di divisi lain</h2>
+          <h2>{t("Usulan Anda di divisi lain", "Your suggestions in other divisions")}</h2>
           <ChangeCards cards={mine.map((c) => changeCard(user, c))} approve={approveChangeAction} reject={rejectChangeAction} cancel={cancelChangeAction} back="persetujuan" />
         </section>
       )}
       <section className="panel">
-        <h2>Riwayat</h2>
-        {recent.length ? <ChangeCards cards={recent.map((c) => changeCard(user, c))} approve={approveChangeAction} reject={rejectChangeAction} cancel={cancelChangeAction} back="persetujuan" /> : <p className="muted">Belum ada.</p>}
+        <h2>{t("Riwayat", "History")}</h2>
+        {recent.length ? <ChangeCards cards={recent.map((c) => changeCard(user, c))} approve={approveChangeAction} reject={rejectChangeAction} cancel={cancelChangeAction} back="persetujuan" /> : <p className="muted">{t("Belum ada riwayat.", "No history yet.")}</p>}
       </section>
     </>
   );

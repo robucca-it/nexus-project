@@ -9,66 +9,70 @@ import { avatarUrl } from "@/lib/avatars";
 import { BACKUP_KEEP_DAYS, backupStatus } from "@/lib/backup";
 import { db } from "@/lib/db";
 import { objectStore } from "@/lib/storage";
-import { addDays, fmtBytes, todayWIB } from "@/lib/util";
+import { addDays, todayWIB } from "@/lib/util";
 import { changeOwnPassword, deleteAvatar, logoutWaNumber, makeWaCode, startWaBridge, stopWaBridge, unlinkWa, uploadAvatar } from "./actions";
 import { getLink, linkedNumber, soraNumber, waEnabled } from "@/lib/whatsapp";
 import { waStatus } from "@/lib/waProcess";
 import { AutoRefresh } from "@/lib/ui/AutoRefresh";
 import QRCode from "qrcode";
 import { logout } from "../actions";
+import { getT, pageTitle } from "@/lib/i18nServer";
+import { m } from "@/lib/i18n";
 
-export const metadata = { title: "Akun · Narta Dev" };
+export const generateMetadata = pageTitle(m("Akun", "Account"));
 
-const wib = (iso: string) => new Date(iso).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const wib = (iso: string, loc: string) => new Date(iso).toLocaleString(loc, { timeZone: "Asia/Jakarta", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 /** Status backup database ke luar server. Hanya untuk super admin: backup yang diam-diam gagal harus terlihat. */
-function BackupPanel() {
+async function BackupPanel() {
+  const t = await getT();
   const on = objectStore() !== null;
   const s = backupStatus(db());
   // Lebih dari sehari tanpa backup baru = ada yang salah walau tidak ada pesan gagal (mis. proses tidak pernah memeriksa).
   const stale = on && s.lastDate !== null && s.lastDate < addDays(todayWIB(), -1);
   return (
-    <section className="panel" aria-label="Backup database">
-      <h2>Backup database</h2>
+    <section className="panel" aria-label={t("Pencadangan basis data", "Database backup")}>
+      <h2>{t("Pencadangan basis data", "Database backup")}</h2>
       {!on ? (
-        <p className="muted">Backup ke luar server belum aktif. Backup harian di server tetap jalan.</p>
+        <p className="muted">{t("Pencadangan ke luar server belum aktif. Pencadangan harian di server tetap berjalan.", "Off-site backup is not active. Daily on-server backups are still running.")}</p>
       ) : s.lastAt ? (
         <p className={stale ? "overdue" : "muted"}>
-          Terakhir sukses {wib(s.lastAt)} WIB{s.lastBytes ? ` (${fmtBytes(s.lastBytes)})` : ""}. Disimpan {BACKUP_KEEP_DAYS} hari.
-          {stale && " Udah lebih dari sehari nggak ada backup baru."}
+          {t("Pencadangan terakhir: ", "Last successful backup: ")}{wib(s.lastAt, t.locale)} WIB{s.lastBytes ? ` (${t.bytes(s.lastBytes)})` : ""}{t(". Disimpan selama ", ". Retained for ")}{BACKUP_KEEP_DAYS}{t(" hari.", " days.")}
+          {stale && t(" Tidak ada pencadangan baru selama lebih dari satu hari.", " No new backup for more than a day.")}
         </p>
       ) : (
-        <p className="muted">Belum ada backup ke luar server.</p>
+        <p className="muted">{t("Belum ada pencadangan ke luar server.", "No off-site backups yet.")}</p>
       )}
-      {on && s.error && <div className="alert err">Backup terakhir gagal{s.errorAt ? ` (${wib(s.errorAt)} WIB)` : ""}: {s.error} Dicoba lagi tiap jam.</div>}
+      {on && s.error && <div className="alert err">{t("Pencadangan terakhir gagal", "The last backup failed")}{s.errorAt ? ` (${wib(s.errorAt, t.locale)} WIB)` : ""}: {t(s.error)}{t(" Sistem mencoba ulang setiap jam.", " Retrying every hour.")}</div>}
     </section>
   );
 }
 
 /** Sora lewat WhatsApp: tautkan nomor dengan mengirim kode dari WA sendiri (lib/whatsapp.ts). */
-function WaPanel({ userId }: { userId: number }) {
+async function WaPanel({ userId }: { userId: number }) {
+  const t = await getT();
   const sora = soraNumber(db());
   if (!sora || !waEnabled(db())) return null;
   const l = getLink(db(), userId);
   const code = l?.code && l.code_expires && new Date(`${l.code_expires.replace(" ", "T")}Z`) > new Date() ? `SORA-${l.code}` : null;
   const chat = `https://wa.me/${sora}`;
   return (
-    <section className="panel wa" id="wa" aria-label="WhatsApp Sora">
-      <h2>Sora di WhatsApp</h2>
-      {l?.jid && <p>Terhubung{linkedNumber(l) ? ` ke ${linkedNumber(l)}` : ""}. Chat Sora di <a href={chat} target="_blank" rel="noreferrer">+{sora}</a>.</p>}
+    <section className="panel wa" id="wa" aria-label={t("WhatsApp Sora", "Sora on WhatsApp")}>
+      <h2>{t("Sora di WhatsApp", "Sora on WhatsApp")}</h2>
+      {l?.jid && <p>{t("Terhubung", "Connected")}{linkedNumber(l) ? t(` ke ${linkedNumber(l)}`, ` to ${linkedNumber(l)}`) : ""}{t(". Hubungi Sora di ", ". Chat with Sora at ")}<a href={chat} target="_blank" rel="noreferrer">+{sora}</a>.</p>}
       {code ? (
         <>
-          <p>Kirim kode ini ke Sora dari WhatsApp kamu. Berlaku 15 menit.</p>
+          <p>{t("Kirim kode ini ke Sora dari WhatsApp Anda. Berlaku 15 menit.", "Send this code to Sora from your WhatsApp. It is valid for 15 minutes.")}</p>
           <p className="wa-code">{code}</p>
           <div className="actions">
-            <a className="btn" href={`${chat}?text=${encodeURIComponent(code)}`} target="_blank" rel="noreferrer">Kirim lewat WhatsApp</a>
-            <form action={makeWaCode}><Submit className="ghost" pendingText="Membuat…">Kode baru</Submit></form>
+            <a className="btn" href={`${chat}?text=${encodeURIComponent(code)}`} target="_blank" rel="noreferrer">{t("Kirim melalui WhatsApp", "Send via WhatsApp")}</a>
+            <form action={makeWaCode}><Submit className="ghost" pendingText={t("Membuat…", "Creating…")}>{t("Kode baru", "New code")}</Submit></form>
           </div>
         </>
       ) : (
         <div className="actions">
-          <form action={makeWaCode}><Submit className={l?.jid ? "ghost small" : undefined} pendingText="Membuat…">{l?.jid ? "Ganti nomor" : "Hubungkan WhatsApp"}</Submit></form>
-          {l?.jid && <form action={unlinkWa}><Submit className="ghost small" pendingText="Memutus…">Putuskan</Submit></form>}
+          <form action={makeWaCode}><Submit className={l?.jid ? "ghost small" : undefined} pendingText={t("Membuat…", "Creating…")}>{l?.jid ? t("Ganti nomor", "Change number") : t("Hubungkan WhatsApp", "Connect WhatsApp")}</Submit></form>
+          {l?.jid && <form action={unlinkWa}><Submit className="ghost small" pendingText={t("Memutus…", "Disconnecting…")}>{t("Putuskan", "Disconnect")}</Submit></form>}
         </div>
       )}
     </section>
@@ -77,38 +81,39 @@ function WaPanel({ userId }: { userId: number }) {
 
 /** Super admin: nyalakan jembatan WhatsApp dan tautkan nomor Sora dengan scan QR (lib/waProcess.ts). */
 async function WaSetupPanel() {
+  const t = await getT();
   const on = waEnabled(db());
   const s = waStatus();
   const qr = on && s.state === "qr" && s.qr ? await QRCode.toDataURL(s.qr, { margin: 2, width: 560 }) : null;
   return (
-    <section className="panel wa-setup" aria-label="Pengaturan WhatsApp Sora">
-      <h2>Nomor WhatsApp Sora</h2>
+    <section className="panel wa-setup" aria-label={t("Pengaturan WhatsApp Sora", "Sora WhatsApp settings")}>
+      <h2>{t("Nomor WhatsApp Sora", "Sora's WhatsApp number")}</h2>
       {on && s.state !== "tersambung" && <AutoRefresh ms={3000} />}
       {!on ? (
         <>
-          {s.error && <div className="alert err">{s.error}</div>}
-          <div className="actions"><form action={startWaBridge}><Submit pendingText="Menyalakan…">Tampilkan QR</Submit></form></div>
+          {s.error && <div className="alert err">{t(s.error ?? "")}</div>}
+          <div className="actions"><form action={startWaBridge}><Submit pendingText={t("Mengaktifkan…", "Enabling…")}>{t("Tampilkan kode QR", "Show QR code")}</Submit></form></div>
         </>
       ) : (
         <>
           {qr ? (
             <>
-              <p>Di HP nomor khusus Sora: WhatsApp &gt; Perangkat tertaut &gt; Tautkan perangkat, lalu scan.</p>
+              <p>{t("Di ponsel dengan nomor khusus Sora, buka WhatsApp > Perangkat tertaut > Tautkan perangkat, lalu pindai kode ini.", "On the phone with Sora's dedicated number, open WhatsApp > Linked devices > Link a device, then scan this code.")}</p>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className="wa-qr" src={qr} width={280} height={280} alt="Kode QR untuk menautkan WhatsApp Sora" />
+              <img className="wa-qr" src={qr} width={280} height={280} alt={t("Kode QR untuk menautkan WhatsApp Sora", "QR code to link Sora's WhatsApp")} />
             </>
           ) : s.state === "tersambung" ? (
-            <p>Tersambung{s.me ? ` di ${s.me}` : ""}.</p>
+            <p>{t("Terhubung", "Connected")}{s.me ? t(` di ${s.me}`, ` on ${s.me}`) : ""}.</p>
           ) : s.state === "galat" ? (
-            <div className="alert err">{s.error}</div>
+            <div className="alert err">{t(s.error ?? "")}</div>
           ) : (
-            <p className="muted">Menyambung ke WhatsApp…</p>
+            <p className="muted">{t("Menghubungkan ke WhatsApp…", "Connecting to WhatsApp…")}</p>
           )}
           <div className="actions">
             {s.state === "tersambung" && (
-              <form action={logoutWaNumber}><Submit className="ghost small" pendingText="Melepas…" confirmText="Lepas nomor ini dari Sora?">Ganti nomor</Submit></form>
+              <form action={logoutWaNumber}><Submit className="ghost small" pendingText={t("Melepas…", "Unlinking…")} confirmText={t("Lepas nomor ini dari Sora?", "Unlink this number from Sora?")}>{t("Ganti nomor", "Change number")}</Submit></form>
             )}
-            <form action={stopWaBridge}><Submit className="ghost small" pendingText="Mematikan…">Matikan</Submit></form>
+            <form action={stopWaBridge}><Submit className="ghost small" pendingText={t("Menonaktifkan…", "Disabling…")}>{t("Nonaktifkan", "Disable")}</Submit></form>
           </div>
         </>
       )}
@@ -117,36 +122,37 @@ async function WaSetupPanel() {
 }
 
 export default async function AkunPage({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getT();
   const u = await requireUser();
   return (
     <>
-      <PageHeader title="Akun" icon="account" color="#8e8e93" />
+      <PageHeader title={t("Akun", "Account")} icon="account" color="#8e8e93" />
       <Flash searchParams={searchParams} />
       <div className="grid2 akun">
-        <section className="panel me" aria-label="Profil">
+        <section className="panel me" aria-label={t("Profil", "Profile")}>
           <AvatarUpload key={u.avatar ?? ""} name={u.name} photo={avatarUrl(u.id, u.avatar)} upload={uploadAvatar} remove={deleteAvatar}>
             <h2>{u.name}</h2>
             <p className="muted">{u.email}</p>
           </AvatarUpload>
           <dl className="facts">
-            <div><dt>Divisi</dt><dd>{USER_AGENCIES[u.agency]}</dd></div>
-            <div><dt>Peran</dt><dd>{USER_ROLES[u.role]}</dd></div>
+            <div><dt>{t("Divisi", "Division")}</dt><dd>{t(USER_AGENCIES[u.agency])}</dd></div>
+            <div><dt>{t("Peran", "Role")}</dt><dd>{t(USER_ROLES[u.role])}</dd></div>
           </dl>
           <div className="me-foot">
-            {isSuperAdmin(u) && <Link className="btn ghost small" href="/karyawan">Kelola karyawan</Link>}
-            {isSuperAdmin(u) && <Link className="btn ghost small" href="/pemakaian-ai">Pemakaian AI</Link>}
-            <form action={logout}><Submit className="small ghost" pendingText="Keluar…">Keluar</Submit></form>
+            {isSuperAdmin(u) && <Link className="btn ghost small" href="/karyawan">{t("Kelola karyawan", "Manage employees")}</Link>}
+            {isSuperAdmin(u) && <Link className="btn ghost small" href="/pemakaian-ai">{t("Penggunaan AI", "AI usage")}</Link>}
+            <form action={logout}><Submit className="small ghost" pendingText={t("Keluar…", "Signing out…")}>{t("Keluar", "Sign out")}</Submit></form>
           </div>
         </section>
         <form className="panel" action={changeOwnPassword}>
-          <h2>Ganti password</h2>
-          <label htmlFor="c">Password sekarang</label>
+          <h2>{t("Ubah kata sandi", "Change password")}</h2>
+          <label htmlFor="c">{t("Kata sandi saat ini", "Current password")}</label>
           <input id="c" name="current" type="password" required autoComplete="current-password" />
-          <label htmlFor="p">Password baru (min. 10 karakter)</label>
+          <label htmlFor="p">{t("Kata sandi baru (minimal 10 karakter)", "New password (at least 10 characters)")}</label>
           <input id="p" name="password" type="password" required minLength={10} maxLength={200} autoComplete="new-password" />
-          <label htmlFor="p2">Ulangi password baru</label>
+          <label htmlFor="p2">{t("Konfirmasi kata sandi baru", "Confirm new password")}</label>
           <input id="p2" name="password2" type="password" required minLength={10} maxLength={200} autoComplete="new-password" />
-          <div className="actions"><Submit pendingText="Mengganti…">Ganti password</Submit></div>
+          <div className="actions"><Submit pendingText={t("Menyimpan…", "Saving…")}>{t("Ubah kata sandi", "Change password")}</Submit></div>
         </form>
       </div>
       <WaPanel userId={u.id} />

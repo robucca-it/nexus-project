@@ -6,14 +6,15 @@ import { MAX_TOOL_ROUNDS, TOOLS, runTool } from "./assistantTools.ts";
 import { busyChats, chatContext, saveReply, startTurn, undoTurn } from "./assistant.ts";
 import { findLinkCode, linkByCode, setWaChat, toWhatsApp, userForJid, waBaseUrl } from "./whatsapp.ts";
 import type { DB } from "./db.ts";
+import { pick } from "./i18n.ts";
 import { todayWIB } from "./util.ts";
 
 const codeTries: Map<string, number[]> = ((globalThis as { __soraWaTries?: Map<string, number[]> }).__soraWaTries ??= new Map());
 const HOUR = 3_600_000;
 const MAX_CODE_TRIES = 5;
 
-export async function answerWhatsApp(conn: DB, m: { jid: string; alt: string | null; text: string | null }, onAccept: () => void = () => {}): Promise<string | null> {
-  const { jid, alt, text } = m;
+export async function answerWhatsApp(conn: DB, msg: { jid: string; alt: string | null; text: string | null }, onAccept: () => void = () => {}): Promise<string | null> {
+  const { jid, alt, text } = msg;
   const now = Date.now();
 
   const code = text ? findLinkCode(text) : null;
@@ -21,34 +22,34 @@ export async function answerWhatsApp(conn: DB, m: { jid: string; alt: string | n
     onAccept();
     // Batasi tebakan kode per nomor.
     const tries = (codeTries.get(jid) ?? []).filter((t) => now - t < HOUR);
-    if (tries.length >= MAX_CODE_TRIES) return "Terlalu banyak kode salah. Coba lagi sejam lagi.";
+    if (tries.length >= MAX_CODE_TRIES) return "Terlalu banyak percobaan dengan kode yang salah. Silakan coba lagi dalam satu jam.";
     const name = linkByCode(conn, code, jid, alt);
     if (!name) {
       codeTries.set(jid, [...tries, now]);
-      return "Kodenya salah atau udah kedaluwarsa. Buat kode baru di halaman Akun.";
+      return "Kode salah atau sudah kedaluwarsa. Buat kode baru di halaman Akun.";
     }
     codeTries.delete(jid);
-    return `Nomor ini udah terhubung ke akun ${name}. Sekarang kamu bisa ngobrol sama Sora di sini. Ketik *baru* kalau mau mulai chat baru.`;
+    return `Nomor ini telah terhubung ke akun ${name}. Anda dapat bertanya kepada Sora di sini. Ketik *baru* untuk memulai percakapan baru.`;
   }
 
   const user = userForJid(conn, jid, alt);
   if (!user) return null;
   onAccept();
-  if (!text?.trim()) return "Sora baru bisa baca pesan teks.";
+  if (!text?.trim()) return "Saat ini Sora hanya dapat membaca pesan teks.";
   if (/^\/?(baru|chat baru)$/i.test(text.trim())) {
     setWaChat(conn, user.id, null);
-    return "Oke, kita mulai chat baru.";
+    return "Percakapan baru dimulai.";
   }
-  if (user.chat_id !== null && busyChats.has(user.chat_id)) return "Sora masih jawab pesan sebelumnya. Tunggu sebentar.";
+  if (user.chat_id !== null && busyChats.has(user.chat_id)) return "Sora masih menjawab pesan sebelumnya. Mohon tunggu sebentar.";
 
   let note = "";
   let turn = startTurn(conn, { user, scope: { kind: "umum" }, chatId: user.chat_id, text });
   if (!turn.ok && user.chat_id !== null) {
     // Chat WA penuh atau dihapus dari web: lanjut di chat baru.
-    if (turn.error.includes("udah panjang")) note = "_Chat lama udah penuh, ini chat baru._\n\n";
+    if (turn.code === "full") note = "_Percakapan sebelumnya sudah mencapai batas, jadi percakapan baru dimulai._\n\n";
     turn = startTurn(conn, { user, scope: { kind: "umum" }, chatId: null, text });
   }
-  if (!turn.ok) return turn.error;
+  if (!turn.ok) return pick(turn.error, "id");
   if (turn.createdChat) {
     setWaChat(conn, user.id, turn.chatId);
     conn.prepare("UPDATE assistant_chats SET title = substr('WhatsApp · ' || title, 1, 80) WHERE id=?").run(turn.chatId);
@@ -56,7 +57,7 @@ export async function answerWhatsApp(conn: DB, m: { jid: string; alt: string | n
   const ctx = chatContext(conn, user, turn.scope);
   if (!ctx) {
     undoTurn(conn, turn);
-    return "Sora gagal jawab. Coba tanya lagi.";
+    return "Sora gagal menjawab. Silakan coba lagi.";
   }
 
   // Dimuat saat dipakai: lib/ai.ts khusus server ("server-only"), sedangkan jalur di atas diuji langsung.
@@ -67,18 +68,18 @@ export async function answerWhatsApp(conn: DB, m: { jid: string; alt: string | n
     const today = todayWIB();
     const tools = { defs: TOOLS, maxRounds: MAX_TOOL_ROUNDS, run: (name: string, args: unknown) => runTool(conn, user, chat, name, args, today), onTool: () => {} };
     const r = await streamChat("assistant_chat", user.id, ctx.context, turn.turns, () => {}, ctx.brand?.text ?? null, ctx.kind, tools);
-    saveReply(conn, turn.chatId, r.truncated ? `${r.text}\n\n(Jawaban terpotong karena terlalu panjang. Minta asisten melanjutkan bila perlu.)` : r.text);
+    saveReply(conn, turn.chatId, r.truncated ? `${r.text}\n\n(Jawaban terpotong karena terlalu panjang. Minta Sora melanjutkan bila perlu.)` : r.text);
     // Kartu draf (Jalankan) dan usulan (Setujui) hanya bisa ditekan di web.
     const cards = conn
       .prepare("SELECT (SELECT COUNT(*) FROM assistant_actions WHERE message_id=?) + (SELECT COUNT(*) FROM assistant_changes WHERE message_id=?) AS n")
       .get(turn.messageId, turn.messageId) as { n: number };
     const base = waBaseUrl(conn);
-    const link = cards.n > 0 ? `\n\nKartunya ada di web: ${base ?? ""}/asisten?c=${turn.chatId}` : "";
+    const link = cards.n > 0 ? `\n\nKartu persetujuan tersedia di web: ${base ?? ""}/asisten?c=${turn.chatId}` : "";
     return toWhatsApp(`${note}${r.text}${link}`, base);
   } catch (e) {
     undoTurn(conn, turn);
     if (!(e instanceof AiError)) console.error("[wa]", e);
-    return e instanceof AiError ? e.message : "Sora gagal jawab. Coba tanya lagi.";
+    return e instanceof AiError ? pick(e.message, "id") : "Sora gagal menjawab. Silakan coba lagi.";
   } finally {
     busyChats.delete(turn.chatId);
   }

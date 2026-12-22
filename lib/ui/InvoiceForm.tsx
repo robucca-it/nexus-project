@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Icon } from "./Icon";
 import { Submit } from "./Submit";
+import { useT } from "./Lang";
 
 // Form invoice: baris tagihan bisa ditambah/dihapus, total dihitung langsung di browser hanya
 // untuk pratinjau. Angka yang disimpan dan dicetak dihitung ulang di server (lib/invoices.ts).
@@ -26,6 +27,7 @@ export function InvoiceForm({ action, hidden, values, projects, submitText }: {
   projects: FormProject[];
   submitText: string;
 }) {
+  const t = useT();
   const [rows, setRows] = useState<FormRow[]>(values.rows.length ? values.rows : [EMPTY_ROW]);
   const [billed, setBilled] = useState(values.billed_to);
   const [money, setMoney] = useState({ discount: values.discount, tax: values.tax, paid: values.paid });
@@ -42,56 +44,56 @@ export function InvoiceForm({ action, hidden, values, projects, submitText }: {
       <div className="panel">
         <div className="grid3">
           <div>
-            <label htmlFor="if-proj">Proyek</label>
+            <label htmlFor="if-proj">{t("Proyek", "Project")}</label>
             <select id="if-proj" name="project_id" defaultValue={values.project_id} onChange={(e) => {
               const p = projects.find((x) => String(x.id) === e.target.value);
               if (p && !billed.trim()) setBilled(p.client);
             }}>
-              <option value="">Tanpa proyek</option>
+              <option value="">{t("Tanpa proyek", "No project")}</option>
               {projects.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
             </select>
           </div>
-          <div><label htmlFor="if-to">Ditagih ke</label><input id="if-to" name="billed_to" required maxLength={200} value={billed} onChange={(e) => setBilled(e.target.value)} /></div>
-          <div><label htmlFor="if-sub">Perihal</label><input id="if-sub" name="subject" maxLength={200} defaultValue={values.subject} /></div>
-          <div><label htmlFor="if-seq">Nomor</label><input id="if-seq" name="seq" inputMode="numeric" pattern="\d{1,4}" defaultValue={values.seq} /></div>
-          <div><label htmlFor="if-date">Tanggal invoice</label><input id="if-date" type="date" name="issue_date" required defaultValue={values.issue_date} /></div>
-          <div><label htmlFor="if-due">Jatuh tempo</label><input id="if-due" type="date" name="due_date" defaultValue={values.due_date} /></div>
+          <div><label htmlFor="if-to">{t("Ditagihkan kepada", "Billed to")}</label><input id="if-to" name="billed_to" required maxLength={200} value={billed} onChange={(e) => setBilled(e.target.value)} /></div>
+          <div><label htmlFor="if-sub">{t("Perihal", "Subject")}</label><input id="if-sub" name="subject" maxLength={200} defaultValue={values.subject} /></div>
+          <div><label htmlFor="if-seq">{t("Nomor", "Number")}</label><input id="if-seq" name="seq" inputMode="numeric" pattern="\d{1,4}" defaultValue={values.seq} /></div>
+          <div><label htmlFor="if-date">{t("Tanggal invoice", "Invoice date")}</label><input id="if-date" type="date" name="issue_date" required defaultValue={values.issue_date} /></div>
+          <div><label htmlFor="if-due">{t("Jatuh tempo", "Due date")}</label><input id="if-due" type="date" name="due_date" defaultValue={values.due_date} /></div>
         </div>
       </div>
 
       <div className="panel">
-        <h2>Tagihan</h2>
+        <h2>{t("Tagihan", "Billing items")}</h2>
         <div className="invf-rows">
-          <div className="invf-h" aria-hidden="true"><span>Uraian</span><span>Jumlah</span><span>Satuan</span><span>Harga satuan</span><span className="r">Total</span><span /></div>
+          <div className="invf-h" aria-hidden="true"><span>{t("Uraian", "Description")}</span><span>{t("Jumlah", "Quantity")}</span><span>{t("Satuan", "Unit")}</span><span>{t("Harga satuan", "Unit price")}</span><span className="r">Total</span><span /></div>
           {rows.map((r, n) => (
             <div className="invf-r" key={n}>
-              <input name="d" aria-label={`Uraian baris ${n + 1}`} placeholder="Uraian" maxLength={300} value={r.d} onChange={(e) => set(n, "d", e.target.value)} />
-              <input name="q" aria-label={`Jumlah baris ${n + 1}`} placeholder="Jumlah" inputMode="decimal" value={r.q} onChange={(e) => set(n, "q", e.target.value)} />
-              <input name="u" aria-label={`Satuan baris ${n + 1}`} placeholder="Set, Lot, Pc" maxLength={30} value={r.u} onChange={(e) => set(n, "u", e.target.value)} />
-              <input name="p" aria-label={`Harga satuan baris ${n + 1}`} placeholder="Harga (Rp)" inputMode="numeric" value={r.p} onChange={(e) => set(n, "p", e.target.value)} />
+              <input name="d" aria-label={t(`Uraian baris ${n + 1}`, `Line ${n + 1} description`)} placeholder={t("Uraian", "Description")} maxLength={300} value={r.d} onChange={(e) => set(n, "d", e.target.value)} />
+              <input name="q" aria-label={t(`Jumlah baris ${n + 1}`, `Line ${n + 1} quantity`)} placeholder={t("Jumlah", "Quantity")} inputMode="decimal" value={r.q} onChange={(e) => set(n, "q", e.target.value)} />
+              <input name="u" aria-label={t(`Satuan baris ${n + 1}`, `Line ${n + 1} unit`)} placeholder="Set, Lot, Pc" maxLength={30} value={r.u} onChange={(e) => set(n, "u", e.target.value)} />
+              <input name="p" aria-label={t(`Harga satuan baris ${n + 1}`, `Line ${n + 1} unit price`)} placeholder={t("Harga (Rp)", "Price (Rp)")} inputMode="numeric" value={r.p} onChange={(e) => set(n, "p", e.target.value)} />
               <span className="r num invf-tot">{rp(num(r.q) * int(r.p))}</span>
-              <button type="button" className="ib" aria-label={`Hapus baris ${n + 1}`} title="Hapus baris" disabled={rows.length === 1}
+              <button type="button" className="ib" aria-label={t(`Hapus baris ${n + 1}`, `Delete line ${n + 1}`)} title={t("Hapus baris", "Delete line")} disabled={rows.length === 1}
                 onClick={() => setRows((x) => x.filter((_, i) => i !== n))}><Icon name="trash" /></button>
             </div>
           ))}
         </div>
-        <button type="button" className="ghost small" onClick={() => setRows((r) => [...r, { ...EMPTY_ROW }])} disabled={rows.length >= 100}><Icon name="plus" />Tambah baris</button>
+        <button type="button" className="ghost small" onClick={() => setRows((r) => [...r, { ...EMPTY_ROW }])} disabled={rows.length >= 100}><Icon name="plus" />{t("Tambah baris", "Add line")}</button>
 
         <div className="invf-sum">
           <div className="grid3">
-            <div><label htmlFor="if-disc">Diskon (Rp)</label><input id="if-disc" name="discount" inputMode="numeric" value={money.discount} onChange={(e) => setMoney({ ...money, discount: e.target.value })} /></div>
-            <div><label htmlFor="if-tax">Pajak (%)</label><input id="if-tax" name="tax" inputMode="decimal" placeholder="0" value={money.tax} onChange={(e) => setMoney({ ...money, tax: e.target.value })} /></div>
-            <div><label htmlFor="if-paid">Sudah dibayar / DP (Rp)</label><input id="if-paid" name="paid" inputMode="numeric" value={money.paid} onChange={(e) => setMoney({ ...money, paid: e.target.value })} /></div>
+            <div><label htmlFor="if-disc">{t("Diskon (Rp)", "Discount (Rp)")}</label><input id="if-disc" name="discount" inputMode="numeric" value={money.discount} onChange={(e) => setMoney({ ...money, discount: e.target.value })} /></div>
+            <div><label htmlFor="if-tax">{t("Pajak (%)", "Tax (%)")}</label><input id="if-tax" name="tax" inputMode="decimal" placeholder="0" value={money.tax} onChange={(e) => setMoney({ ...money, tax: e.target.value })} /></div>
+            <div><label htmlFor="if-paid">{t("Sudah dibayar / DP (Rp)", "Paid / down payment (Rp)")}</label><input id="if-paid" name="paid" inputMode="numeric" value={money.paid} onChange={(e) => setMoney({ ...money, paid: e.target.value })} /></div>
           </div>
           <dl className="invf-dl">
             <div><dt>Subtotal</dt><dd className="num">{rp(subtotal)}</dd></div>
             <div><dt>Total</dt><dd className="num">{rp(total)}</dd></div>
-            <div className="due"><dt>Sisa tagihan</dt><dd className="num">{rp(due)}</dd></div>
+            <div className="due"><dt>{t("Sisa tagihan", "Balance due")}</dt><dd className="num">{rp(due)}</dd></div>
           </dl>
         </div>
-        <label htmlFor="if-note">Catatan</label>
+        <label htmlFor="if-note">{t("Catatan", "Notes")}</label>
         <textarea id="if-note" name="note" maxLength={1000} defaultValue={values.note} />
-        <div className="actions"><Submit pendingText="Menyimpan…">{submitText}</Submit></div>
+        <div className="actions"><Submit pendingText={t("Menyimpan…", "Saving…")}>{submitText}</Submit></div>
       </div>
     </form>
   );

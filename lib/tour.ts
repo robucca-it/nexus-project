@@ -4,6 +4,7 @@
 import type { DB } from "./db.ts";
 import { REVIEW_LINK_DAYS } from "./config.ts";
 import { isTokenShape, newReviewToken } from "./content.ts";
+import { m } from "./i18n.ts";
 
 /** Batas ukuran satu panorama: seluruh gambar didekode di memori perangkat (HP) sebelum tampil. */
 export const MAX_PANO_BYTES = 40 * 1024 * 1024;
@@ -27,9 +28,9 @@ export function tourScenes(conn: DB, projectId: number): TourScene[] {
 
 export function renameScene(conn: DB, projectId: number, fileId: number, title: string | null): { ok: true } | { ok: false; error: string } {
   const t = (title ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
-  if (!t) return { ok: false, error: "Isi nama ruangnya dulu." };
+  if (!t) return { ok: false, error: m("Nama ruang wajib diisi.", "Room name is required.") };
   const done = conn.prepare("UPDATE files SET pano_title=? WHERE id=? AND project_id=? AND pano=1 AND status='ready'").run(t, fileId, projectId).changes === 1;
-  return done ? { ok: true } : { ok: false, error: "Panorama nggak ketemu, mungkin udah dihapus." };
+  return done ? { ok: true } : { ok: false, error: m("Panorama tidak ditemukan atau sudah dihapus.", "The panorama was not found or has been deleted.") };
 }
 
 // ---------- Link klien ----------
@@ -44,7 +45,7 @@ export function tourShare(conn: DB, projectId: number, now = new Date()): TourSh
 
 /** Buat (atau ganti) link klien. Link lama langsung tidak berlaku. Butuh minimal satu panorama. */
 export function createTourShare(conn: DB, projectId: number, now = new Date()): { ok: true; token: string } | { ok: false; error: string } {
-  if (tourScenes(conn, projectId).length === 0) return { ok: false, error: "Upload minimal satu panorama dulu." };
+  if (tourScenes(conn, projectId).length === 0) return { ok: false, error: m("Unggah minimal satu panorama terlebih dahulu.", "Upload at least one panorama first.") };
   const token = newReviewToken();
   conn.prepare("INSERT INTO tour_shares (project_id, token, expires_at) VALUES (?, ?, ?) ON CONFLICT(project_id) DO UPDATE SET token=excluded.token, expires_at=excluded.expires_at")
     .run(projectId, token, new Date(now.getTime() + REVIEW_LINK_DAYS * 86_400_000).toISOString());

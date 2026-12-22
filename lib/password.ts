@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 
 // scrypt bawaan Node: tanpa dependensi tambahan.
 export function hashPassword(password: string): string {
-  if (password.length < 10) throw new Error("Password minimal 10 karakter");
+  if (password.length < 10) throw new Error("Kata sandi minimal 10 karakter");
   const salt = crypto.randomBytes(16);
   const hash = crypto.scryptSync(password, salt, 64);
   return ["scrypt", salt.toString("base64"), hash.toString("base64")].join("$");

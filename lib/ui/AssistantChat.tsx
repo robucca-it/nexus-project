@@ -8,6 +8,7 @@ import { ActionCards, type Card } from "./ActionCards";
 import { ChangeCards, type ChangeCard } from "./ChangeCards";
 import { PickedFiles } from "./PickedFiles";
 import { addFiles, type FileLimits } from "./pickFiles";
+import { useT } from "./Lang";
 
 export type ChatLine = { id: number; role: "user" | "assistant"; author: string | null; body: string; at: string };
 
@@ -63,6 +64,7 @@ async function readEvents(res: Response, onEvent: (ev: { t: string; v?: string; 
 // Percakapan dengan Asisten. Pesan yang sudah tersimpan datang dari server (props);
 // komponen ini hanya memegang giliran yang sedang berjalan, lalu meminta server memuat ulang.
 export function AssistantChat({ chatId, projectId, brandId, messages, full, maxChars, me, placeholder, initialText, cards, run, cancel, changes, approve, reject, cancelChange, lead }: Props) {
+  const t = useT();
   const router = useRouter();
   const [text, setText] = useState(initialText ?? "");
   const [pending, setPending] = useState<{ question: string; answer: string; status: string | null } | null>(null);
@@ -82,12 +84,12 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
     const raw = text.trim();
     if (pending) return;
     if (files.length === 0 && raw.length < 20) {
-      setError("Tempel chat WA (minimal 20 karakter) atau lampirin file brief.");
+      setError(t("Tempel percakapan WhatsApp (minimal 20 karakter) atau lampirkan file brief.", "Paste a WhatsApp conversation (at least 20 characters) or attach a brief file."));
       return;
     }
     setError(null);
-    const label = [raw ? (raw.length > 300 ? `${raw.slice(0, 300)}…` : raw) : null, files.length ? `Lampiran: ${files.map((f) => f.name).join(", ")}` : null].filter(Boolean).join("\n\n");
-    setPending({ question: `Bikin lead\n\n${label}`, answer: "", status: files.length ? "Lagi baca file" : "Lagi baca chat" });
+    const label = [raw ? (raw.length > 300 ? `${raw.slice(0, 300)}…` : raw) : null, files.length ? t(`Lampiran: ${files.map((f) => f.name).join(", ")}`, `Attachments: ${files.map((f) => f.name).join(", ")}`) : null].filter(Boolean).join("\n\n");
+    setPending({ question: t(`Buat prospek\n\n${label}`, `Create lead\n\n${label}`), answer: "", status: files.length ? t("Membaca file", "Reading files") : t("Membaca percakapan", "Reading conversation") });
     const fd = new FormData();
     fd.set("raw", raw);
     if (chatId) fd.set("chat_id", String(chatId));
@@ -101,9 +103,9 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
         else router.refresh();
         return;
       }
-      failed = out?.error ?? "Lead-nya gagal dibuat. Coba lagi.";
+      failed = out?.error ?? t("Prospek gagal dibuat. Silakan coba lagi.", "The lead could not be created. Please try again.");
     } catch {
-      failed = navigator.onLine ? "Server lagi nggak bisa dihubungi. Coba lagi sebentar." : "Kamu lagi offline.";
+      failed = navigator.onLine ? t("Server tidak dapat dihubungi. Coba lagi beberapa saat lagi.", "The server is unavailable. Try again shortly.") : t("Anda sedang luring.", "You are offline.");
     }
     setError(failed);
     setPending(null);
@@ -128,19 +130,19 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
         body: JSON.stringify({ chatId, projectId, brandId, text: question }),
       });
       if (!res.ok || !res.body) {
-        failed = ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "Sora lagi nggak bisa dihubungi. Coba lagi sebentar.";
+        failed = ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? t("Sora tidak dapat dihubungi. Coba lagi beberapa saat lagi.", "Sora is unavailable. Try again shortly.");
       } else {
         await readEvents(res, (ev) => {
           if (ev.t === "d" && ev.v) setPending((p) => (p ? { ...p, answer: p.answer + ev.v, status: null } : p));
-          else if (ev.t === "tool") setPending((p) => (p ? { ...p, status: ev.v ?? null } : p));
+          else if (ev.t === "tool") setPending((p) => (p ? { ...p, status: ev.v ? t(ev.v) : null } : p));
           else if (ev.t === "done") doneChat = ev.chatId ?? null;
-          else if (ev.t === "err") failed = ev.v ?? "Sora gagal jawab. Coba tanya lagi.";
+          else if (ev.t === "err") failed = ev.v ?? t("Sora gagal menjawab. Silakan coba lagi.", "Sora could not respond. Please try again.");
         });
         // Aliran berakhir tanpa "done" atau "err": sambungan putus. Jawaban mungkin tetap tersimpan di server.
-        if (doneChat === null && failed === null) failed = "Koneksi putus. Refresh buat cek jawabannya.";
+        if (doneChat === null && failed === null) failed = t("Koneksi terputus. Muat ulang halaman untuk melihat jawaban.", "The connection was lost. Reload the page to see the response.");
       }
     } catch {
-      failed = navigator.onLine ? "Sora lagi nggak bisa dihubungi. Coba lagi sebentar." : "Kamu lagi offline.";
+      failed = navigator.onLine ? t("Sora tidak dapat dihubungi. Coba lagi beberapa saat lagi.", "Sora is unavailable. Try again shortly.") : t("Anda sedang luring.", "You are offline.");
     }
     if (failed !== null) {
       // Pesan tidak tersimpan di server: kembalikan ke kolom tulis supaya tidak perlu mengetik ulang.
@@ -156,15 +158,15 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
 
   return (
     <div className="chat">
-      <div className="chat-log" role="log" aria-live="polite" aria-label="Chat dengan asisten">
+      <div className="chat-log" role="log" aria-live="polite" aria-label={t("Percakapan dengan Sora", "Conversation with Sora")}>
         {messages.length === 0 && !pending && (
           <div className="empty">
-            <b>Mau bahas apa?</b>
+            <b>{t("Apa yang ingin Anda bahas?", "How can Sora help?")}</b>
           </div>
         )}
         {messages.map((m) => (
           <div key={m.id} className={`msg ${m.role}`}>
-            <span className="who">{m.role === "assistant" ? "Sora" : m.author ?? "Akun terhapus"}<span className="num"> · {m.at.slice(11)}</span></span>
+            <span className="who">{m.role === "assistant" ? "Sora" : m.author ?? t("Akun dihapus", "Deleted account")}<span className="num"> · {m.at.slice(11)}</span></span>
             <div className="body">{m.role === "assistant" ? withLinks(m.body) : m.body}</div>
             {cards?.[m.id] && run && cancel && <ActionCards cards={cards[m.id]} run={run} cancel={cancel} />}
             {changes?.[m.id] && approve && reject && cancelChange && <ChangeCards cards={changes[m.id]} approve={approve} reject={reject} cancel={cancelChange} back="chat" />}
@@ -177,19 +179,19 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
               <span className="who">Sora</span>
               <div className="body">
                 {pending.answer}
-                {(!pending.answer || pending.status) && <span className="typing">{pending.answer ? "\n" : ""}{pending.status ?? "Lagi mikir"}<i /><i /><i /></span>}
+                {(!pending.answer || pending.status) && <span className="typing">{pending.answer ? "\n" : ""}{pending.status ?? t("Sedang berpikir", "Thinking")}<i /><i /><i /></span>}
               </div>
             </div>
           </>
         )}
         <div ref={end} />
       </div>
-      {error && <div className="alert err" role="alert">{error}</div>}
+      {error && <div className="alert err" role="alert">{t(error)}</div>}
       {full ? (
-        <p className="muted chat-full">Chat ini udah penuh. Lanjut di chat baru.</p>
+        <p className="muted chat-full">{t("Percakapan ini telah mencapai batas. Lanjutkan di percakapan baru.", "This conversation has reached its limit. Continue in a new one.")}</p>
       ) : (
         <form className="chat-form" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-          <label className="sr" htmlFor="chat-text">Pesan untuk Sora</label>
+          <label className="sr" htmlFor="chat-text">{t("Pesan untuk Sora", "Message Sora")}</label>
           <textarea id="chat-text" value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={lead ? 20000 : maxChars} disabled={!!pending}
             placeholder={placeholder}
             onKeyDown={(e) => {
@@ -197,15 +199,15 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(hover: hover) and (pointer: fine)").matches) { e.preventDefault(); void send(); }
             }} />
           <button className="ai" disabled={!!pending || !text.trim() || files.length > 0} aria-busy={!!pending || undefined}>
-            {pending ? <span className="spin" aria-hidden="true" /> : <Icon name="sparkle" />}{pending ? "Lagi jawab…" : "Kirim"}
+            {pending ? <span className="spin" aria-hidden="true" /> : <Icon name="sparkle" />}{pending ? t("Menjawab…", "Responding…") : t("Kirim", "Send")}
           </button>
           {lead && (
             <div className="chat-lead">
               <label className="btn ghost small" aria-disabled={!!pending || files.length >= lead.maxFiles}>
                 <input type="file" multiple accept={lead.accept} onChange={pick} disabled={!!pending || files.length >= lead.maxFiles} />
-                <Icon name="upload" />Lampirin brief
+                <Icon name="upload" />{t("Lampirkan brief", "Attach brief")}
               </label>
-              <button type="button" className="ghost small" disabled={!!pending} onClick={() => void makeLead()}>Jadikan lead</button>
+              <button type="button" className="ghost small" disabled={!!pending} onClick={() => void makeLead()}>{t("Buat prospek", "Create lead")}</button>
               {files.length > 0 && (
                 <PickedFiles files={files} disabled={!!pending} onRemove={(i) => setFiles((xs) => xs.filter((_, k) => k !== i))} />
               )}

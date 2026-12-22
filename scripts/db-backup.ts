@@ -5,6 +5,7 @@
 //     runuser -u narta -- node --env-file=/etc/narta.env --experimental-strip-types scripts/db-backup.ts sekarang
 //   Ambil backup satu tanggal ke file baru (tidak menyentuh database yang sedang dipakai):
 //     runuser -u narta -- node --env-file=/etc/narta.env --experimental-strip-types scripts/db-backup.ts ambil 2026-12-14 /tmp/pulih.db
+import { pick } from "../lib/i18n.ts";
 import { backupKey, fetchBackup, runBackup } from "../lib/backup.ts";
 import { openDb } from "../lib/db.ts";
 import { createStore, storeConfigFromEnv } from "../lib/storage.ts";
@@ -33,6 +34,6 @@ try {
     process.exit(1);
   }
 } catch (e) {
-  console.error(`GAGAL  ${e instanceof Error ? e.message : String(e)}`);
+  console.error(`GAGAL  ${e instanceof Error ? pick(e.message, "id") : String(e)}`);
   process.exit(1);
 }

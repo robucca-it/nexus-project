@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import assert from "node:assert/strict";
+import assert from "./assertId.ts";
 import { openDb, createProject } from "../lib/db.ts";
 import { canTouch } from "../lib/access.ts";
 import {
@@ -62,7 +62,7 @@ test("brand: hanya admin divisi pemilik atau super admin yang membuat; nama unik
   assert.equal(createBrand(db, wpbAdmin, { name: "X", agency: "NRT", clientId: null }).ok, false, "admin divisi lain tidak bisa");
   assert.ok(createBrand(db, superAdmin, { name: "X", agency: "NRT", clientId: null }).ok);
   const dup = createBrand(db, nrtAdmin, { name: "  brand a ", agency: "NRT", clientId: null });
-  assert.deepEqual(dup, { ok: false, error: "Nama brand ini udah ada di divisi itu." });
+  assert.deepEqual(dup, { ok: false, error: "Nama brand ini sudah digunakan di divisi tersebut." });
   assert.ok(createBrand(db, wpbAdmin, { name: "Brand A", agency: "WPB", clientId: null }).ok, "nama sama boleh di divisi lain");
   assert.equal(createBrand(db, nrtAdmin, { name: "Y", agency: "XYZ", clientId: null }).ok, false);
   assert.equal(createBrand(db, nrtAdmin, { name: "Y", agency: "NRT", clientId: 9999 }).ok, false, "klien harus ada");
@@ -149,7 +149,7 @@ test("bentrok suntingan: versi dasar yang usang ditolak; usulan yang tertimpa di
   assert.ok(a.ok);
   const stale = proposeRevision(db, nrtAdmin, e.id, e.revisionId, rev("Nilai", "C"));
   assert.equal(stale.ok, false);
-  assert.match((stale as { error: string }).error, /diubah orang lain/);
+  assert.match((stale as { error: string }).error, /telah diubah sejak usulan|diubah oleh pengguna lain/);
   assert.ok("conflict" in stale, "bentrok dibedakan dari kesalahan lain supaya form bisa menampilkan versi terbaru");
   const b = proposeRevision(db, nrtAdmin, e.id, a.id, rev("Nilai", "C"));
   assert.ok(b.ok);
@@ -426,7 +426,7 @@ test("saveDocumentCards: selalu menunggu, satu kartu per kategori, aman diunggah
   // Admin yang mengunggah pun tidak membuat kartu langsung resmi.
   const r = saveDocumentCards(db, nrtAdmin, brandId, cards);
   assert.deepEqual([r.created, r.revised], [1, 1]);
-  assert.deepEqual(r.skipped, ["Nilai brand (masih ada yang menunggu)", "Produk dan layanan (punya beberapa kartu)"]);
+  assert.deepEqual(r.skipped, ["Nilai brand (masih ada yang menunggu persetujuan)", "Produk dan layanan (memiliki beberapa kartu)"]);
   assert.deepEqual(verifiedFacts(db, nrtStaff, brandId).map((f) => f.body).sort(), ["Hangat.", "Tetap.", "a", "b"]);
   const ai = pendingRevisions(db, nrtAdmin, brandId).filter((p) => p.ai_generated);
   assert.deepEqual(ai.map((p) => [p.title, p.body, p.current?.body ?? null, p.source_kind, p.source_ref]), [

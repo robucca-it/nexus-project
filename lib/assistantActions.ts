@@ -6,6 +6,7 @@
 // Jadi AI (atau teks jahat di dalam data) tidak pernah bisa mengubah data tanpa klik manusia.
 // Modul ini tanpa AI dan tanpa Next.js supaya bisa diuji langsung.
 import type { DB } from "./db.ts";
+import { m, plural } from "./i18n.ts";
 import type { Agency } from "./config.ts";
 
 export type ActionKind =
@@ -14,20 +15,20 @@ export type ActionKind =
 type Spec = { label: string; agencies: readonly Agency[]; note: string };
 
 export const ACTIONS: Record<ActionKind, Spec> = {
-  tugas: { label: "Draf tugas dari scope", agencies: ["NRT", "WPB"], note: "Memecah scope proyek jadi daftar tugas dengan deadline." },
-  laporan: { label: "Draf laporan bulanan", agencies: ["NRT", "WPB"], note: "Laporan satu periode (isi `periode`). Menimpa draf laporan periode itu." },
-  strategi_konten: { label: "Strategi & pilar konten", agencies: ["NRT"], note: "Dari brief klien (isi `brief`, minimal 30 karakter; kosongkan untuk memakai brief yang tersimpan di halaman konten). Menimpa strategi yang ada." },
-  rencana_konten: { label: "Kalender konten bulanan", agencies: ["NRT"], note: "Isi `bulan`, `arah` (arah konten bulan itu), dan `jumlah` (1-31, bawaan 12)." },
-  paket_konten: { label: "Paket konten satu post", agencies: ["NRT"], note: "Caption alternatif, hashtag, CTA, hook, script, shot list. Isi `konten_id` dari daftar_konten." },
-  ringkas_revisi: { label: "Daftar revisi dari komentar klien", agencies: ["NRT"], note: "Untuk konten berstatus revisi di satu `bulan`." },
-  rab: { label: "Struktur RAB", agencies: ["WPB"], note: "Kelompok dan baris pekerjaan tanpa volume dan harga." },
-  pembelian: { label: "Daftar pembelian", agencies: ["WPB"], note: "Daftar barang tanpa jumlah dan harga." },
-  konsep: { label: "Arah konsep moodboard", agencies: ["WPB"], note: "Arah konsep sebagai catatan moodboard." },
-  deck: { label: "Draf presentasi", agencies: ["NRT", "WPB"], note: "Slide dari ringkasan proyek." },
+  tugas: { label: m("Draf tugas dari lingkup pekerjaan", "Draft tasks from the scope of work"), agencies: ["NRT", "WPB"], note: "Memecah scope proyek jadi daftar tugas dengan deadline." },
+  laporan: { label: m("Draf laporan bulanan", "Draft monthly report"), agencies: ["NRT", "WPB"], note: "Laporan satu periode (isi `periode`). Menimpa draf laporan periode itu." },
+  strategi_konten: { label: m("Strategi & pilar konten", "Content strategy & pillars"), agencies: ["NRT"], note: "Dari brief klien (isi `brief`, minimal 30 karakter; kosongkan untuk memakai brief yang tersimpan di halaman konten). Menimpa strategi yang ada." },
+  rencana_konten: { label: m("Kalender konten bulanan", "Monthly content calendar"), agencies: ["NRT"], note: "Isi `bulan`, `arah` (arah konten bulan itu), dan `jumlah` (1-31, bawaan 12)." },
+  paket_konten: { label: m("Paket konten satu publikasi", "Content package for one post"), agencies: ["NRT"], note: "Caption alternatif, hashtag, CTA, hook, script, shot list. Isi `konten_id` dari daftar_konten." },
+  ringkas_revisi: { label: m("Daftar revisi dari komentar klien", "Revision list from client comments"), agencies: ["NRT"], note: "Untuk konten berstatus revisi di satu `bulan`." },
+  rab: { label: m("Struktur RAB", "BOQ structure"), agencies: ["WPB"], note: "Kelompok dan baris pekerjaan tanpa volume dan harga." },
+  pembelian: { label: m("Daftar pembelian", "Procurement list"), agencies: ["WPB"], note: "Daftar barang tanpa jumlah dan harga." },
+  konsep: { label: m("Arah konsep moodboard", "Moodboard concept directions"), agencies: ["WPB"], note: "Arah konsep sebagai catatan moodboard." },
+  deck: { label: m("Draf presentasi", "Draft presentation"), agencies: ["NRT", "WPB"], note: "Slide dari ringkasan proyek." },
   media: {
-    label: "Buat gambar/video",
+    label: m("Buat gambar/video", "Generate image/video"),
     agencies: ["NRT", "WPB"],
-    note: "Gambar (Nano Banana 3 lewat Google Gemini atau Seedream 5.0 Pro lewat Higgsfield, ±Rp 1.000) atau video 5 detik (Seedance 2.5 lewat Higgsfield, ±Rp 24.000), dipotong pagu media; hasil masuk halaman Generate proyek. Bila video ditolak karena belum tersedia, tawarkan gambar. " +
+    note: "Gambar (Nano Banana 3 lewat Google Gemini atau Seedream 5.0 Pro lewat Higgsfield, ±Rp 1.000) atau video 5 detik (Seedance 2.5 lewat Higgsfield, ±Rp 24.000), dipotong batas anggaran media; hasil masuk halaman Pembuatan media proyek. Bila video ditolak karena belum tersedia, tawarkan gambar. " +
       "Isi `media` (gambar atau video), `rasio` (gambar: 16:9, 9:16, 1:1, 4:3, 3:4, 4:5; video: 16:9, 9:16, 1:1, 4:3, 3:4), dan `prompt`: deskripsi visual dalam bahasa Inggris (subjek, komposisi, cahaya, material, warna, suasana), disusun dari konsep yang sudah DIPILIH pengguna di percakapan dan pengetahuan brand bila ada. " +
       "Tanpa teks, logo, atau merek di gambar kecuali diminta; jangan meniru orang nyata. Bila ada beberapa konsep yang belum diputuskan, tanyakan dulu konsep mana yang dipakai.",
   },
@@ -71,10 +72,10 @@ export function checkAction(
   if (typeof kind !== "string" || !(kind in ACTIONS)) return { ok: false, error: `Jenis draf tidak dikenal. Pilihan: ${ACTION_KINDS.join(", ")}.` };
   const k = kind as ActionKind;
   const p = actionProject(conn, u, projectId);
-  if (!p) return { ok: false, error: "Proyek tidak ditemukan atau tidak bisa diakses pengguna ini." };
-  if (!ACTIONS[k].agencies.includes(p.agency)) return { ok: false, error: `${ACTIONS[k].label} tidak tersedia untuk proyek divisi ${p.agency}.` };
+  if (!p) return { ok: false, error: m("Proyek tidak ditemukan atau tidak dapat diakses pengguna ini.", "The project was not found or this user cannot access it.") };
+  if (!ACTIONS[k].agencies.includes(p.agency)) return { ok: false, error: m(`${ACTIONS[k].label} tidak tersedia untuk proyek divisi ${p.agency}.`, `${ACTIONS[k].label} is not available for ${p.agency} projects.`) };
   const needScope = k === "tugas" || k === "rab" || k === "pembelian" || k === "konsep" || k === "deck";
-  if (needScope && (!p.scope || p.scope.length < 20)) return { ok: false, error: `Scope proyek ${p.code} belum diisi (minimal 20 karakter). Minta tim mengisinya di halaman proyek.` };
+  if (needScope && (!p.scope || p.scope.length < 20)) return { ok: false, error: m(`Lingkup pekerjaan proyek ${p.code} belum diisi (minimal 20 karakter). Minta tim melengkapinya di halaman proyek.`, `The scope of work for ${p.code} has not been filled in (at least 20 characters). Ask the team to complete it on the project page.`) };
   const input: ActionInput = {};
   let detail = "";
   switch (k) {
@@ -82,7 +83,7 @@ export function checkAction(
       const v = s(raw.periode, 7);
       if (!MONTH_RE.test(v)) return { ok: false, error: "Isi periode laporan dengan format YYYY-MM." };
       input.periode = v;
-      detail = ` periode ${v}`;
+      detail = m(` periode ${v}`, ` for ${v}`);
       break;
     }
     case "strategi_konten": {
@@ -91,7 +92,7 @@ export function checkAction(
       const v = s(raw.brief, 8000) || (saved ?? "").trim().slice(0, 8000);
       if (v.length < 30) return { ok: false, error: "Brief klien minimal 30 karakter. Tanyakan brief-nya ke pengguna dulu." };
       input.brief = v;
-      detail = s(raw.brief, 1) ? "" : " (brief tersimpan)";
+      detail = s(raw.brief, 1) ? "" : m(" (brief tersimpan)", " (saved brief)");
       break;
     }
     case "rencana_konten": {
@@ -103,13 +104,13 @@ export function checkAction(
       input.bulan = bulan;
       input.arah = arah;
       input.jumlah = Math.min(Math.max(n, 1), 31);
-      detail = ` ${bulan}, ${input.jumlah} konten`;
+      detail = m(` ${bulan}, ${input.jumlah} konten`, ` ${bulan}, ${input.jumlah} ${plural(input.jumlah, "post")}`);
       break;
     }
     case "paket_konten": {
       const id = typeof raw.konten_id === "number" && Number.isSafeInteger(raw.konten_id) ? raw.konten_id : 0;
       const c = conn.prepare("SELECT idea, publish_date FROM content_items WHERE id=? AND project_id=?").get(id, p.id) as { idea: string; publish_date: string } | undefined;
-      if (!c) return { ok: false, error: "Konten tidak ditemukan di proyek ini. Pakai daftar_konten untuk melihat id-nya." };
+      if (!c) return { ok: false, error: m("Konten tidak ditemukan di proyek ini. Pakai daftar_konten untuk melihat id-nya.", "The content item was not found in this project.") };
       input.konten_id = id;
       detail = `: ${c.publish_date} "${c.idea.length > 60 ? `${c.idea.slice(0, 60)}…` : c.idea}"`;
       break;
@@ -125,16 +126,16 @@ export function checkAction(
       input.media = media;
       input.rasio = rasio;
       input.prompt = prompt;
-      detail = `: ${media}${media === "video" ? " 5 detik" : ""} ${rasio}`;
+      detail = media === "video" ? m(`: video 5 detik ${rasio}`, `: 5-second video ${rasio}`) : m(`: gambar ${rasio}`, `: image ${rasio}`);
       break;
     }
     case "ringkas_revisi": {
       const bulan = s(raw.bulan, 7);
       if (!MONTH_RE.test(bulan)) return { ok: false, error: "Isi bulan dengan format YYYY-MM." };
       const n = conn.prepare("SELECT COUNT(*) FROM content_items WHERE project_id=? AND substr(publish_date,1,7)=? AND status='revisi'").pluck().get(p.id, bulan) as number;
-      if (!n) return { ok: false, error: `Tidak ada konten berstatus revisi di ${bulan}.` };
+      if (!n) return { ok: false, error: m(`Tidak ada konten berstatus revisi di ${bulan}.`, `No content is awaiting revision in ${bulan}.`) };
       input.bulan = bulan;
-      detail = ` ${bulan} (${n} konten)`;
+      detail = m(` ${bulan} (${n} konten)`, ` ${bulan} (${n} ${plural(n, "post")})`);
       break;
     }
   }

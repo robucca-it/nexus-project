@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import assert from "node:assert/strict";
+import assert from "./assertId.ts";
 import { openDb, createProject } from "../lib/db.ts";
 import {
   cancelJob, createJob, DEFAULT_MEDIA_BUDGET_USD, inputFor, listJobs, MAX_ACTIVE_PER_USER, MAX_JOB_USD, MEDIA_MODELS, mediaModel, OFFERED_MODELS, mediaUsage, setMediaBudget,
@@ -67,7 +67,7 @@ test("media: masukan diperiksa per model sebelum penyedia dihubungi", async () =
   assert.match(err(await createJob(db, store, provider, { ...base, model: "nb2", prompt: "kafe senja", ratio: "16:9" })), /jenis yang tersedia/, "model pensiun tidak bisa dipilih lewat permintaan langsung");
   assert.ok(mediaModel("nb2") && !OFFERED_MODELS.some((m) => m.key === "nb2"), "model pensiun tetap berlabel di riwayat, tidak ditawarkan");
   assert.match(err(await createJob(db, store, provider, { ...base, model: "nb3", prompt: "  ", ratio: "16:9" })), /deskripsi/i);
-  assert.match(err(await createJob(db, store, provider, { ...base, model: "nb3", prompt: "x".repeat(2001), ratio: "16:9" })), /kepanjangan/);
+  assert.match(err(await createJob(db, store, provider, { ...base, model: "nb3", prompt: "x".repeat(2001), ratio: "16:9" })), /terlalu panjang/);
   assert.match(err(await createJob(db, store, provider, { ...base, model: "nb3", prompt: "kafe senja", ratio: "7:3" })), /rasio/);
   assert.match(err(await createJob(db, store, provider, { ...base, model: "kling26-t2v", prompt: "kafe senja", ratio: "16:9", duration: 5 })), /jenis yang tersedia/, "video fal.ai dipensiunkan");
   const only = (prefix: string) => ({ has: (e: string) => e.startsWith(prefix) });
@@ -121,7 +121,7 @@ test("media: pagu bulanan, batas per permintaan, dan batas job aktif", async () 
   s.price = 0.4;
   assert.ok((await ask()).ok);
   assert.ok((await ask()).ok);
-  assert.match(err(await ask()), /melebihi sisa pagu/, "0,80 + 0,40 > 1,00");
+  assert.match(err(await ask()), /melebihi sisa anggaran/, "0,80 + 0,40 > 1,00");
   assert.equal(db.prepare("SELECT COUNT(*) FROM media_jobs").pluck().get(), 2, "permintaan yang ditolak tidak membuat job");
   assert.deepEqual([mediaUsage(db).spentUsd, mediaUsage(db).images, mediaUsage(db).over], [0.8, 2, false]);
 
@@ -133,7 +133,7 @@ test("media: pagu bulanan, batas per permintaan, dan batas job aktif", async () 
   assert.ok((await ask()).ok);
   assert.equal(mediaUsage(db).over, true);
   const before = calls.length;
-  assert.match(err(await ask()), /udah habis/);
+  assert.match(err(await ask()), /telah tercapai/);
   assert.equal(calls.length, before, "pagu habis: penyedia tidak dihubungi sama sekali");
   assert.equal(mediaUsage(db, "2020-01").spentUsd, 0, "bulan lain tidak ikut dihitung");
 
@@ -141,7 +141,7 @@ test("media: pagu bulanan, batas per permintaan, dan batas job aktif", async () 
   s.price = 0.01;
   db.prepare("DELETE FROM media_jobs").run();
   for (let i = 0; i < MAX_ACTIVE_PER_USER; i++) assert.ok((await ask()).ok);
-  assert.match(err(await ask()), /masih punya 3 permintaan/);
+  assert.match(err(await ask()), /masih memiliki 3 permintaan/);
   assert.ok((await ask(other)).ok, "batas aktif berlaku per orang");
 });
 
@@ -150,8 +150,8 @@ test("media: harga tak pasti atau pengiriman gagal tidak meninggalkan biaya", as
   const { store } = fakeStore();
   const { provider, calls, s } = fakeProvider();
   const ask = () => createJob(db, store, provider, { projectId: p1, userId: user, model: "nb3", prompt: "kafe senja", ratio: "1:1" });
-  s.estimateErr = new MediaError("Harganya nggak bisa dipastikan, jadi nggak dikirim.");
-  assert.match(err(await ask()), /nggak bisa dipastikan/);
+  s.estimateErr = new MediaError("Harganya tidak dapat dipastikan, jadi nggak dikirim.");
+  assert.match(err(await ask()), /tidak dapat dipastikan/);
   assert.deepEqual(calls, ["estimate"], "tanpa harga, tidak ada yang dikirim");
   assert.equal(db.prepare("SELECT COUNT(*) FROM media_jobs").pluck().get(), 0);
   s.estimateErr = null;
@@ -206,7 +206,7 @@ test("media: isi yang bukan media ditolak; gangguan sementara dicoba lagi dengan
   due();
   await syncJob(db, store, provider, a.id);
   assert.deepEqual([job(a.id).status, objects.size], ["failed", 0]);
-  assert.match(job(a.id).error!, /bukan format yang didukung/);
+  assert.match(job(a.id).error!, /tidak didukung/);
 
   const b = { id: videoJob() };
   s.body = PNG;
@@ -257,24 +257,24 @@ test("media: gangguan status tidak menggagalkan job; gagal di penyedia, kedaluwa
   assert.equal(await syncJobs(db, store, provider, p1), 1);
   db.prepare("UPDATE media_jobs SET created_at=datetime('now','-25 hours') WHERE id=?").run(b.id);
   assert.equal(await syncJobs(db, store, provider, null), 0);
-  assert.match(job(b.id).error!, /Nggak selesai dalam sehari/);
+  assert.match(job(b.id).error!, /tidak selesai dalam satu hari/);
 
   // Dicadangkan tetapi tidak pernah tercatat terkirim (proses berhenti di tengah).
   db.prepare("INSERT INTO media_jobs (project_id, user_id, kind, model, prompt, est_usd, created_at) VALUES (?,?,'image','nb2','x',0.08, datetime('now','-3 minutes'))").run(p1, user);
   const orphan = Number(db.prepare("SELECT MAX(id) FROM media_jobs").pluck().get());
   await syncJob(db, store, provider, orphan);
-  assert.match(job(orphan).error!, /nggak selesai/);
+  assert.match(job(orphan).error!, /tidak selesai/);
 
   const c = await ask();
   assert.ok(c.ok);
   assert.equal((await cancelJob(db, provider, p1 + 1, c.id)).ok, false, "lewat proyek lain ditolak");
   s.cancel = false;
-  assert.match(err(await cancelJob(db, provider, p1, c.id)), /Udah diproses/);
+  assert.match(err(await cancelJob(db, provider, p1, c.id)), /sudah diproses/);
   assert.equal(job(c.id).status, "queued");
   s.cancel = true;
   assert.ok((await cancelJob(db, provider, p1, c.id)).ok);
   assert.deepEqual([job(c.id).status, mediaUsage(db).spentUsd], ["cancelled", 0]);
-  assert.match(err(await cancelJob(db, provider, p1, c.id)), /udah selesai/);
+  assert.match(err(await cancelJob(db, provider, p1, c.id)), /sudah selesai/);
 });
 
 test("sniffMedia mengenali hanya format yang ditampilkan app", () => {
@@ -314,7 +314,7 @@ test("gemini: konfigurasi dari env", () => {
 test("gemini: harga tetap per model, model lain ditolak", async () => {
   const { g, seen } = geminiWith(() => imageReply());
   assert.equal(await g.estimate("gemini-nano-banana-3", { prompt: "a", imageSize: "1K" }), 0.05);
-  await assert.rejects(g.estimate("fal-ai/nano-banana-2", {}), (e) => e instanceof MediaError && /nggak bisa dipastikan/.test(e.message));
+  await assert.rejects(g.estimate("fal-ai/nano-banana-2", {}), (e) => e instanceof MediaError && /tidak dapat dipastikan/.test(e.message));
   await assert.rejects(g.submit("fal-ai/nano-banana-2", {}), MediaError);
   assert.equal(seen.length, 0, "harga tidak memanggil Google");
 });
@@ -351,18 +351,18 @@ test("gemini: ubah gambar mengirim acuan dari storage tanpa kunci, sebagai inlin
   const { g: g2, seen: seen2 } = geminiWith((url) => (url.startsWith("https://bucket.test/") ? new Response("<html>bukan gambar</html>") : imageReply()));
   const s2 = await g2.submit("gemini-nano-banana-3", { prompt: "x", imageSize: "1K", sourceUrl: "https://bucket.test/b" });
   await g2.idle();
-  assert.deepEqual(await g2.status(s2.statusUrl), { state: "failed", error: "Gambar acuan harus JPG, PNG, atau WebP." });
+  assert.deepEqual(await g2.status(s2.statusUrl), { state: "failed", error: "Gambar acuan harus berupa JPG, PNG, atau WebP." });
   assert.equal(seen2.length, 1, "acuan tidak sah: Google tidak dipanggil");
 });
 
 test("gemini: penolakan, filter keamanan, dan jawaban tanpa gambar jadi kegagalan yang jelas", async () => {
   const cases: [Response | (() => Response), RegExp][] = [
     [jsonRes({ error: { code: 400, message: "Invalid value at 'generation_config.image_config'", status: "INVALID_ARGUMENT" } }, 400), /Google menolak permintaan \(400\): Invalid value/],
-    [jsonRes({ error: { code: 403, message: "API key not valid", status: "PERMISSION_DENIED" } }, 403), /API key Gemini ditolak \(403\)/],
+    [jsonRes({ error: { code: 403, message: "API key not valid", status: "PERMISSION_DENIED" } }, 403), /Kunci API Gemini ditolak \(403\)/],
     [jsonRes({ promptFeedback: { blockReason: "SAFETY" } }), /filter keamanan Google \(SAFETY\)/],
-    [jsonRes({ candidates: [{ content: { parts: [] }, finishReason: "IMAGE_SAFETY" }] }), /nggak membuat gambarnya \(IMAGE_SAFETY\)/],
-    [jsonRes({ candidates: [{ content: { parts: [{ text: "Saya tidak bisa membuat gambar itu." }] }, finishReason: "STOP" }] }), /nggak mengembalikan gambar: Saya tidak bisa/],
-    [jsonRes({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: b64(new TextEncoder().encode("<svg>bukan png</svg>")) } }] } }] }), /bukan gambar yang didukung/],
+    [jsonRes({ candidates: [{ content: { parts: [] }, finishReason: "IMAGE_SAFETY" }] }), /tidak membuat gambar ini \(IMAGE_SAFETY\)/],
+    [jsonRes({ candidates: [{ content: { parts: [{ text: "Saya tidak bisa membuat gambar itu." }] }, finishReason: "STOP" }] }), /tidak mengembalikan gambar: Saya tidak bisa/],
+    [jsonRes({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: b64(new TextEncoder().encode("<svg>bukan png</svg>")) } }] } }] }), /tidak didukung/],
   ];
   for (const [res, want] of cases) {
     let n = 0;
@@ -390,11 +390,11 @@ test("gemini: gangguan sementara dicoba sekali lagi; restart server dan job fal 
   await g2.idle();
   const st = await g2.status(s2.statusUrl);
   assert.deepEqual([m, st.state], [2, "failed"]);
-  assert.match((st as { error: string }).error, /sibuk atau bermasalah \(429\): quota/);
+  assert.match((st as { error: string }).error, /sibuk atau mengalami gangguan \(429\): quota/);
 
   // Provider baru = proses server baru: hasil di memori proses lama sudah hilang.
   const { g: fresh } = geminiWith(() => imageReply());
-  assert.match((await fresh.status(s.statusUrl) as { error: string }).error, /server restart/);
+  assert.match((await fresh.status(s.statusUrl) as { error: string }).error, /server dimulai ulang/);
   await assert.rejects(fresh.download(s.responseUrl, 1000), MediaError);
   assert.match((await fresh.status("https://queue.fal.run/fal-ai/x/requests/abc/status") as { error: string }).error, /fal\.ai/);
 });

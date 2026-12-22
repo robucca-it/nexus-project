@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import assert from "node:assert/strict";
+import assert from "./assertId.ts";
 import { BRIEF_LIMITS, MAX_BRIEF_FILES, MAX_BRIEF_FILE_BYTES, MAX_BRIEF_PDF_PAGES, MAX_BRIEF_TOTAL_BYTES, checkBriefFiles, pdfPagesHint, sniffBrief } from "../lib/briefFiles.ts";
 import { addFiles } from "../lib/ui/pickFiles.ts";
 
@@ -38,13 +38,13 @@ test("pemeriksaan berkas brief: jumlah, ukuran, jenis, halaman", () => {
   assert.deepEqual(checkBriefFiles([]), { ok: true, files: [] });
 
   const many = checkBriefFiles(Array.from({ length: MAX_BRIEF_FILES + 1 }, (_, i) => ({ name: `${i}.png`, data: png })));
-  assert.ok(!many.ok && /Maks 5 file/.test(many.error));
+  assert.ok(!many.ok && /Maksimal 5 file/.test(many.error));
   const big = checkBriefFiles([{ name: "besar.pdf", data: pdf(1, MAX_BRIEF_FILE_BYTES) }]);
   assert.ok(!big.ok && /"besar\.pdf" terlalu besar/.test(big.error));
   const total = checkBriefFiles([{ name: "a.pdf", data: pdf(1, 6 * 1024 * 1024) }, { name: "b.pdf", data: pdf(1, MAX_BRIEF_TOTAL_BYTES - 6 * 1024 * 1024) }]);
-  assert.ok(!total.ok && /Total file kebesaran/.test(total.error));
+  assert.ok(!total.ok && /Total ukuran file melebihi batas/.test(total.error));
   const fake = checkBriefFiles([{ name: "brief.pdf", data: Buffer.from("ini sebenarnya teks") }]);
-  assert.ok(!fake.ok && /bukan PDF, JPG, PNG, atau WebP/.test(fake.error));
+  assert.ok(!fake.ok && /bukan file PDF, JPG, PNG, atau WebP/.test(fake.error));
   const long = checkBriefFiles([{ name: "profil.pdf", data: pdf(MAX_BRIEF_PDF_PAGES + 1) }]);
   assert.ok(!long.ok && /berisi 51 halaman/.test(long.error));
   // Jumlah halaman tidak terbaca: tidak ditolak (pagar kerasnya ukuran dan pagu biaya).
@@ -56,8 +56,8 @@ test("pemilih file: batas jumlah, ukuran, jenis, dan total sebelum dikirim", () 
   const mb = 1024 * 1024;
   assert.deepEqual(addFiles([], [f("a.pdf", mb), f("b.png", mb, "image/png")], BRIEF_LIMITS).files.map((x) => x.name), ["a.pdf", "b.png"]);
   const doc = addFiles([], [f("a.docx", mb, "application/msword"), f("b.pdf", mb)], BRIEF_LIMITS);
-  assert.deepEqual([doc.files.length, doc.problem], [1, '"a.docx" bukan PDF, JPG, PNG, atau WebP.']);
+  assert.deepEqual([doc.files.length, doc.problem], [1, '"a.docx" bukan file PDF, JPG, PNG, atau WebP.']);
   assert.match(addFiles([], [f("a.pdf", 8 * mb)], BRIEF_LIMITS).problem!, /terlalu besar/);
-  assert.match(addFiles([f("a.pdf", 6 * mb)], [f("b.pdf", 6 * mb)], BRIEF_LIMITS).problem!, /Total file/);
-  assert.match(addFiles(Array.from({ length: 5 }, (_, i) => f(`${i}.pdf`, 1)), [f("x.pdf", 1)], BRIEF_LIMITS).problem!, /Maks 5 file/);
+  assert.match(addFiles([f("a.pdf", 6 * mb)], [f("b.pdf", 6 * mb)], BRIEF_LIMITS).problem!, /Total ukuran file/);
+  assert.match(addFiles(Array.from({ length: 5 }, (_, i) => f(`${i}.pdf`, 1)), [f("x.pdf", 1)], BRIEF_LIMITS).problem!, /Maksimal 5 file/);
 });

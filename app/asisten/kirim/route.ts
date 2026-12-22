@@ -5,10 +5,12 @@ import { MAX_TOOL_ROUNDS, TOOLS, TOOL_LABELS, runTool } from "@/lib/assistantToo
 import { todayWIB } from "@/lib/util";
 import { busyChats as busy, chatContext, saveReply, startTurn, undoTurn, type Scope } from "@/lib/assistant";
 import { db } from "@/lib/db";
+import { m } from "@/lib/i18n";
+import { getT } from "@/lib/i18nServer";
 
 // Kirim satu pesan ke Asisten dan alirkan jawabannya (Server-Sent Events):
 //   {t:"d", v:"potongan teks"}  berkali-kali
-//   {t:"tool", v:"Lagi cek tugas"}  Asisten sedang membaca data (alat, lib/assistantTools.ts)
+//   {t:"tool", v:"Memeriksa tugas"}  Asisten sedang membaca data (alat, lib/assistantTools.ts)
 //   {t:"done", chatId}          jawaban lengkap sudah tersimpan
 //   {t:"err", v:"pesan"}        gagal; pesan pengguna tadi dibatalkan (tidak tersimpan)
 // Jawaban tetap diselesaikan dan disimpan walau browser menutup sambungan di tengah jalan.
@@ -24,22 +26,23 @@ const fail = (status: number, error: string) => Response.json({ error }, { statu
 
 export async function POST(req: Request) {
   const user = await currentUser();
-  if (!user) return fail(401, "Sesi kamu udah habis. Refresh, lalu login lagi.");
+  if (!user) return fail(401, m("Sesi Anda telah berakhir. Muat ulang halaman, lalu masuk kembali.", "Your session has expired. Reload the page and sign in again."));
   // Cookie sesi SameSite=Lax sudah tidak ikut pada POST lintas situs; ini pagar kedua.
-  if ((req.headers.get("sec-fetch-site") ?? "same-origin") !== "same-origin") return fail(403, "Permintaan ditolak.");
+  if ((req.headers.get("sec-fetch-site") ?? "same-origin") !== "same-origin") return fail(403, m("Permintaan ditolak.", "Request denied."));
   const input = Input.safeParse(await req.json().catch(() => null));
-  if (!input.success) return fail(400, "Pesan nggak valid.");
+  if (!input.success) return fail(400, m("Pesan tidak valid.", "Invalid message."));
   const { chatId, projectId, brandId, text } = input.data;
   const scope: Scope = projectId ? { kind: "proyek", projectId } : brandId ? { kind: "brand", brandId } : { kind: "umum" };
   const conn = db();
-  if (chatId !== null && busy.has(chatId)) return fail(409, "Sora masih jawab. Tunggu sampai selesai.");
+  const t = await getT();
+  if (chatId !== null && busy.has(chatId)) return fail(409, m("Sora masih menjawab. Tunggu hingga selesai.", "Sora is still responding. Wait until it finishes."));
   const turn = startTurn(conn, { user, scope, chatId, text });
-  if (!turn.ok) return fail(turn.error.includes("nggak ketemu") ? 404 : 400, turn.error);
+  if (!turn.ok) return fail(turn.code === "not_found" ? 404 : 400, turn.error);
   // Konteks dibangun ulang tiap giliran, jadi akses yang dicabut atau proyek yang dihapus langsung berlaku.
   const ctx = chatContext(conn, user, turn.scope);
   if (!ctx) {
     undoTurn(conn, turn);
-    return fail(404, "Proyek atau brand-nya nggak ketemu.");
+    return fail(404, m("Proyek atau brand tidak ditemukan.", "Project or brand not found."));
   }
   busy.add(turn.chatId);
 
@@ -63,15 +66,15 @@ export async function POST(req: Request) {
             defs: TOOLS,
             maxRounds: MAX_TOOL_ROUNDS,
             run: (name: string, input: unknown) => runTool(conn, user, chat, name, input, today),
-            onTool: (name: string) => send({ t: "tool", v: TOOL_LABELS[name] ?? "Lagi cek data" }),
+            onTool: (name: string) => send({ t: "tool", v: TOOL_LABELS[name] ?? m("Memeriksa data", "Checking data") }),
           };
-          const r = await streamChat("assistant_chat", user.id, ctx.context, turn.turns, (v) => send({ t: "d", v }), ctx.brand?.text ?? null, ctx.kind, tools);
-          saveReply(conn, turn.chatId, r.truncated ? `${r.text}\n\n(Jawaban terpotong karena terlalu panjang. Minta asisten melanjutkan bila perlu.)` : r.text);
+          const r = await streamChat("assistant_chat", user.id, ctx.context, turn.turns, (v) => send({ t: "d", v }), ctx.brand?.text ?? null, ctx.kind, tools, t.lang);
+          saveReply(conn, turn.chatId, r.truncated ? `${r.text}\n\n${t("(Jawaban terpotong karena terlalu panjang. Minta Sora melanjutkan bila perlu.)", "(The response was cut off because it was too long. Ask Sora to continue if needed.)")}` : r.text);
           send({ t: "done", chatId: turn.chatId });
         } catch (e) {
           undoTurn(conn, turn);
           if (!(e instanceof AiError)) console.error("[asisten]", e);
-          send({ t: "err", v: e instanceof AiError ? e.message : "Sora gagal jawab. Coba tanya lagi." });
+          send({ t: "err", v: e instanceof AiError ? e.message : m("Sora gagal menjawab. Silakan coba lagi.", "Sora could not respond. Please try again.") });
         } finally {
           busy.delete(turn.chatId);
           try {

@@ -1,6 +1,7 @@
 // Moodboard proyek: gambar referensi (berkas proyek bertanda board), catatan, dan tautan.
 // Tidak bergantung pada Next.js.
 import type { DB } from "./db.ts";
+import { m } from "./i18n.ts";
 
 export const MAX_BOARD_NOTES = 300;
 
@@ -46,11 +47,11 @@ export function addBoardNote(
   conn: DB, projectId: number, userId: number, input: { title: string | null; body: string | null; url: string | null },
 ): { ok: true } | { ok: false; error: string } {
   const title = text(input.title, 160).replace(/\n/g, " ");
-  if (!title) return { ok: false, error: "Isi judul catatannya dulu." };
+  if (!title) return { ok: false, error: m("Judul catatan wajib diisi.", "Note title is required.") };
   const url = cleanUrl(input.url);
-  if (!url.ok) return { ok: false, error: "Tautan harus alamat web lengkap yang diawali https:// atau http://." };
+  if (!url.ok) return { ok: false, error: m("Tautan harus berupa alamat web lengkap yang diawali https:// atau http://.", "The link must be a full web address starting with https:// or http://.") };
   const count = conn.prepare("SELECT COUNT(*) FROM moodboard_notes WHERE project_id=?").pluck().get(projectId) as number;
-  if (count >= MAX_BOARD_NOTES) return { ok: false, error: `Catatan udah ${MAX_BOARD_NOTES}. Hapus yang nggak dipakai dulu.` };
+  if (count >= MAX_BOARD_NOTES) return { ok: false, error: m(`Jumlah catatan sudah mencapai batas (${MAX_BOARD_NOTES}). Hapus yang tidak digunakan terlebih dahulu.`, `The limit of ${MAX_BOARD_NOTES} notes has been reached. Delete unused ones first.`) };
   conn.prepare("INSERT INTO moodboard_notes (project_id, title, body, url, created_by) VALUES (?, ?, ?, ?, ?)").run(projectId, title, text(input.body, 2000) || null, url.url, userId);
   return { ok: true };
 }
@@ -78,7 +79,7 @@ export function insertConcepts(conn: DB, projectId: number, userId: number, dire
       ins.run(projectId, `Arah konsep: ${name}`, body, userId);
       n++;
     }
-    if (n === 0) return { ok: false as const, error: "Hasil AI-nya belum bisa dipakai. Coba lagi, atau lengkapi scope-nya." };
+    if (n === 0) return { ok: false as const, error: m("Hasil AI tidak dapat digunakan. Coba lagi atau lengkapi lingkup pekerjaan.", "The AI result could not be used. Try again or add more detail to the scope.") };
     return { ok: true as const, items: n };
   })();
 }
@@ -94,7 +95,7 @@ export const MAX_BRIEF_NOTES = 8;
  */
 export function boardBrief(conn: DB, projectId: number, noteIds: number[]): { ok: true; text: string; notes: number; empty: boolean } | { ok: false; error: string } {
   const p = conn.prepare("SELECT title, scope FROM projects WHERE id=?").get(projectId) as { title: string; scope: string | null } | undefined;
-  if (!p) return { ok: false, error: "Proyek nggak ketemu." };
+  if (!p) return { ok: false, error: m("Proyek tidak ditemukan.", "Project not found.") };
   const ids = [...new Set(noteIds.filter((n) => Number.isSafeInteger(n) && n > 0))].slice(0, MAX_BRIEF_NOTES);
   const notes = ids.length
     ? (conn.prepare(`SELECT title, body FROM moodboard_notes WHERE project_id=? AND id IN (${ids.map(() => "?").join(",")}) ORDER BY id`).all(projectId, ...ids) as { title: string; body: string | null }[])

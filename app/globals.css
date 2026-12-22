@@ -34,6 +34,7 @@ a:hover { text-decoration: underline; }
 nav.side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 2px; padding: 14px 10px 10px; border-right: 1px solid var(--line); background: light-dark(#fbfbfd, #161617); overflow-y: auto; }
 nav.side .side-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 0 6px; }
 nav.side .side-top .sec { padding: 0 10px; }
+nav.side .side-acts { display: flex; align-items: center; gap: 2px; }
 nav.side .brand { padding: 4px 8px; min-width: 0; }
 nav.side .brand:hover { text-decoration: none; }
 nav.side .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -135,6 +136,9 @@ pre.report { white-space: pre-wrap; font: inherit; }
 button.ib { min-height: 34px; width: 34px; padding: 0; border-radius: 8px; background: transparent; color: var(--muted); flex: none; }
 button.ib:hover { background: var(--fill); color: var(--ink); }
 button.ib svg { width: 18px; height: 18px; }
+.rv-lang { display: flex; justify-content: flex-end; margin: -28px 0 8px; }
+.rv-lang:has(+ .inv-shared) { margin: 12px 12px -48px; }
+button.ib.lang { font-size: 12px; font-weight: 600; letter-spacing: .02em; }
 
 /* Alur konten: status, item yang bisa dibuka, halaman pratinjau klien */
 .tag[class*="st-"]::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--muted)); }
@@ -268,7 +272,7 @@ details.disc.chev[open] > summary > svg { transform: rotate(90deg); }
   :root[data-side=mini] nav.side { padding-left: 10px; padding-right: 10px; overflow-x: hidden; }
   :root[data-side=mini] nav.side .lbl, :root[data-side=mini] nav.side .me-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   :root[data-side=mini] nav.side .side-top { flex-direction: column-reverse; align-items: stretch; gap: 6px; padding: 0; }
-  :root[data-side=mini] nav.side .side-top .side-tg { align-self: center; }
+  :root[data-side=mini] nav.side .side-acts { flex-direction: column-reverse; }
   :root[data-side=mini] nav.side .side-top .sec { padding: 0; margin: 6px 6px 6px; }
   :root[data-side=mini] nav.side .brand { padding: 4px; }
   :root[data-side=mini] nav.side .sec { height: 1px; padding: 0; margin: 12px 6px; background: var(--line); }

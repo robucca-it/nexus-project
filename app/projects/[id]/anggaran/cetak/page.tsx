@@ -3,13 +3,15 @@ import { requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { fmtQty, fmtRp, getRab } from "@/lib/budget";
 import { db } from "@/lib/db";
-import { fmtDate, todayWIB } from "@/lib/util";
+import { todayWIB } from "@/lib/util";
 import { PageHeader } from "@/lib/ui/Page";
 import { PrintButton } from "@/lib/ui/PrintButton";
+import { getT } from "@/lib/i18nServer";
 
 // Tampilan baca RAB untuk dicetak atau disimpan sebagai PDF dari dialog cetak browser.
 // Navigasi aplikasi disembunyikan saat dicetak (aturan @media print di globals.css).
 export default async function RabPrintPage({ params }: { params: Promise<{ id: string }> }) {
+  const t = await getT();
   const user = await requireUser();
   const { id } = await params;
   const conn = db();
@@ -22,18 +24,18 @@ export default async function RabPrintPage({ params }: { params: Promise<{ id: s
   return (
     <>
       <div className="noprint">
-        <PageHeader back={{ href: `/projects/${p.id}/anggaran`, label: "Anggaran" }} title="Cetak RAB">
-          <PrintButton>Print / PDF</PrintButton>
+        <PageHeader back={{ href: `/projects/${p.id}/anggaran`, label: t("Anggaran", "Budget") }} title={t("Cetak RAB", "Print BOQ")}>
+          <PrintButton>{t("Cetak / PDF", "Print / PDF")}</PrintButton>
         </PageHeader>
       </div>
       <article className="panel sheet">
         <header className="sheet-h">
-          <h2>Rencana Anggaran Biaya</h2>
-          <p><b>{p.title}</b><br />{p.client} · <span className="num">{p.code}</span> · {fmtDate(todayWIB(), true)}</p>
+          <h2>{t("Rencana Anggaran Biaya", "Bill of Quantities")}</h2>
+          <p><b>{p.title}</b><br />{p.client} · <span className="num">{p.code}</span> · {t.date(todayWIB(), true)}</p>
         </header>
-        {rab.sections.length === 0 ? <p className="muted">RAB masih kosong.</p> : (
+        {rab.sections.length === 0 ? <p className="muted">{t("RAB masih kosong.", "The BOQ is empty.")}</p> : (
           <table className="sheet-t">
-            <thead><tr><th className="no">No</th><th>Uraian pekerjaan</th><th>Satuan</th><th className="r">Volume</th><th className="r">Harga satuan</th><th className="r">Jumlah</th></tr></thead>
+            <thead><tr><th className="no">No</th><th>{t("Uraian pekerjaan", "Work description")}</th><th>{t("Satuan", "Unit")}</th><th className="r">{t("Volume", "Quantity")}</th><th className="r">{t("Harga satuan", "Unit price")}</th><th className="r">{t("Jumlah", "Amount")}</th></tr></thead>
             {rab.sections.map((s, si) => (
               <tbody key={s.id}>
                 <tr className="sec"><th className="no" scope="rowgroup">{si + 1}</th><th colSpan={5} scope="rowgroup">{s.name}</th></tr>
@@ -53,8 +55,8 @@ export default async function RabPrintPage({ params }: { params: Promise<{ id: s
             <tfoot><tr><td /><td colSpan={4}>Total</td><td className="r num">{fmtRp(rab.total)}</td></tr></tfoot>
           </table>
         )}
-        {rab.incomplete > 0 && <p className="sheet-n"><b>{rab.incomplete} baris belum lengkap</b>, belum masuk total.</p>}
-        <p className="sheet-n">Belum termasuk pajak, jasa, dan pembulatan.</p>
+        {rab.incomplete > 0 && <p className="sheet-n"><b>{rab.incomplete}{t(" baris belum lengkap", rab.incomplete === 1 ? " incomplete line" : " incomplete lines")}</b>{t(", belum termasuk dalam total.", ", not included in the total.")}</p>}
+        <p className="sheet-n">{t("Belum termasuk pajak, jasa, dan pembulatan.", "Excludes tax, service fees, and rounding.")}</p>
       </article>
     </>
   );

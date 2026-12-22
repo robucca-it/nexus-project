@@ -6,14 +6,20 @@ import type { DB } from "./db.ts";
 import type { Agency } from "./config.ts";
 import { MAX_UNIT_PRICE, parsePrice } from "./budget.ts";
 import { isIsoDate, todayWIB } from "./util.ts";
+import { m, pick } from "./i18n.ts";
 
-export const PETTY_KINDS = { keluar: "Keluar", isi: "Isi kas" } as const;
+export const PETTY_KINDS = { keluar: m("Pengeluaran", "Expense"), isi: m("Pengisian kas", "Top-up") } as const;
 export type PettyKind = keyof typeof PETTY_KINDS;
 export const isPettyKind = (s: unknown): s is PettyKind => s === "keluar" || s === "isi";
 
 // Kategori pengeluaran. Daftar tetap supaya rekap per kategori rapi; "Lainnya" untuk sisanya.
 export const PETTY_CATEGORIES = ["Transport", "Parkir & tol", "Konsumsi", "ATK", "Material", "Ongkir", "Lainnya"] as const;
 export type PettyCategory = (typeof PETTY_CATEGORIES)[number];
+// Nilai kategori tersimpan di database; yang tampil labelnya.
+export const PETTY_CATEGORY_LABELS: Record<PettyCategory, string> = {
+  Transport: m("Transportasi", "Transportation"), "Parkir & tol": m("Parkir & tol", "Parking & tolls"), Konsumsi: m("Konsumsi", "Meals"),
+  ATK: m("Alat tulis kantor", "Office supplies"), Material: "Material", Ongkir: m("Ongkos kirim", "Shipping"), Lainnya: m("Lainnya", "Other"),
+};
 const isCategory = (s: unknown): s is PettyCategory => typeof s === "string" && (PETTY_CATEGORIES as readonly string[]).includes(s);
 
 export const MAX_PETTY_ROWS = 1000;
@@ -79,22 +85,22 @@ type Parsed = { kind: PettyKind; date: string; amount: number; description: stri
 const clean = (s: string | null | undefined, max: number) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
 function parse(conn: DB, agency: Agency, input: PettyInput, today: string): { ok: true; v: Parsed } | { ok: false; error: string } {
-  if (!isPettyKind(input.kind)) return { ok: false, error: "Pilih jenisnya: keluar atau isi kas." };
+  if (!isPettyKind(input.kind)) return { ok: false, error: m("Pilih jenis transaksi: pengeluaran atau pengisian kas.", "Select a transaction type: expense or top-up.") };
   const date = input.date?.trim() ?? "";
-  if (!isIsoDate(date)) return { ok: false, error: "Tanggal nggak valid." };
-  if (date > today) return { ok: false, error: "Tanggal nggak boleh setelah hari ini." };
+  if (!isIsoDate(date)) return { ok: false, error: m("Tanggal tidak valid.", "Invalid date.") };
+  if (date > today) return { ok: false, error: m("Tanggal tidak boleh melewati hari ini.", "The date cannot be in the future.") };
   const a = parsePrice(input.amount);
-  if (!a.ok || a.value === null || a.value < 1 || a.value > MAX_UNIT_PRICE) return { ok: false, error: "Nominal harus Rupiah bulat lebih dari 0, tanpa titik atau koma." };
+  if (!a.ok || a.value === null || a.value < 1 || a.value > MAX_UNIT_PRICE) return { ok: false, error: m("Nominal harus berupa Rupiah bulat lebih dari 0, tanpa titik atau koma.", "The amount must be a whole Rupiah value greater than 0, without separators.") };
   const description = clean(input.description, 200);
-  if (!description) return { ok: false, error: input.kind === "isi" ? "Isi keterangannya, misalnya dari siapa." : "Isi keperluannya." };
+  if (!description) return { ok: false, error: input.kind === "isi" ? m("Keterangan wajib diisi, misalnya sumber dana.", "A description is required, for example the source of funds.") : m("Keperluan wajib diisi.", "Description is required.") };
   let category: PettyCategory | null = null;
   if (input.kind === "keluar") {
-    if (!isCategory(input.category)) return { ok: false, error: "Pilih kategorinya." };
+    if (!isCategory(input.category)) return { ok: false, error: m("Pilih kategori.", "Select a category.") };
     category = input.category;
   }
   if (input.projectId !== null) {
     const pa = conn.prepare("SELECT agency FROM projects WHERE id=?").pluck().get(input.projectId);
-    if (pa !== agency) return { ok: false, error: "Proyek nggak ditemukan di divisi ini." };
+    if (pa !== agency) return { ok: false, error: m("Proyek tidak ditemukan di divisi ini.", "Project not found in this division.") };
   }
   return { ok: true, v: { kind: input.kind, date, amount: a.value, description, category, projectId: input.projectId, note: input.note?.trim().slice(0, 500) || null } };
 }
@@ -114,7 +120,7 @@ export function createPetty(conn: DB, agency: Agency, input: PettyInput, userId:
 
 export function updatePetty(conn: DB, id: number, input: PettyInput, today = todayWIB()): Result {
   const agency = conn.prepare("SELECT agency FROM petty_cash WHERE id=?").pluck().get(id) as Agency | undefined;
-  if (!agency) return { ok: false, error: "Catatan nggak ditemukan." };
+  if (!agency) return { ok: false, error: m("Transaksi tidak ditemukan.", "Transaction not found.") };
   const p = parse(conn, agency, input, today);
   if (!p.ok) return p;
   const v = p.v;
@@ -149,7 +155,7 @@ function cell(v: string | number | null): string {
 export function pettyCsv(rows: PettyEntry[]): string {
   const head = ["Tanggal", "Divisi", "Jenis", "Kategori", "Keperluan", "Proyek", "Masuk", "Keluar", "Catatan", "Dicatat oleh"];
   const lines = [...rows].reverse().map((r) => [
-    r.entry_date, r.agency, PETTY_KINDS[r.kind], r.category, r.description, r.project_code,
+    r.entry_date, r.agency, pick(PETTY_KINDS[r.kind], "id"), r.category, r.description, r.project_code,
     r.kind === "isi" ? r.amount : null, r.kind === "keluar" ? r.amount : null, r.note, r.creator,
   ].map(cell).join(","));
   return "\uFEFF" + [head.join(","), ...lines].join("\r\n") + "\r\n";

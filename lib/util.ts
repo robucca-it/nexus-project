@@ -39,16 +39,16 @@ export function intOrNull(fd: FormData, key: string): number | null {
 
 const ID_DATE = { day: "numeric", month: "short", timeZone: "UTC" } as const;
 
-/** "2026-12-05" -> "5 Des" (tahun ditambahkan jika `year`). Nilai kosong -> "-". */
-export function fmtDate(iso: string | null | undefined, year = false): string {
+/** "2026-12-05" -> "5 Des" (tahun ditambahkan jika `year`; `loc` mengikuti bahasa antarmuka). Nilai kosong -> "-". */
+export function fmtDate(iso: string | null | undefined, year = false, loc = "id-ID"): string {
   if (!iso || !isIsoDate(iso.slice(0, 10))) return "-";
-  return new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString("id-ID", year ? { ...ID_DATE, year: "numeric" } : ID_DATE);
+  return new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString(loc, year ? { ...ID_DATE, year: "numeric" } : ID_DATE);
 }
 
-/** 1536 -> "1,5 KB". Satuan biner (1 KB = 1024 B), desimal gaya Indonesia. */
-export function fmtBytes(n: number): string {
+/** 1536 -> "1,5 KB". Satuan biner (1 KB = 1024 B), desimal mengikuti `loc`. */
+export function fmtBytes(n: number, loc = "id-ID"): string {
   const units = ["B", "KB", "MB", "GB", "TB"];
   let v = Math.max(0, n), i = 0;
   while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
-  return `${v.toLocaleString("id-ID", { maximumFractionDigits: i === 0 || v >= 100 ? 0 : 1 })} ${units[i]}`;
+  return `${v.toLocaleString(loc, { maximumFractionDigits: i === 0 || v >= 100 ? 0 : 1 })} ${units[i]}`;
 }

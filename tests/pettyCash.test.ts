@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import assert from "node:assert/strict";
+import assert from "./assertId.ts";
 import { openDb, createProject } from "../lib/db.ts";
 import {
   createPetty, deletePetty, getPettyEntry, isMonth, listPetty, mayEditPetty, pettyCsv, summarize, updatePetty, type PettyInput,
@@ -52,12 +52,12 @@ test("validasi input", () => {
   const { db, u, nrt } = seed();
   const err = (i: PettyInput) => { const r = createPetty(db, "WPB", i, u, TODAY); assert.equal(r.ok, false); return (r as { error: string }).error; };
   assert.match(err(out({ kind: "lain" })), /jenis/);
-  assert.match(err(out({ date: "2026-12-22" })), /setelah hari ini/);
+  assert.match(err(out({ date: "2026-12-22" })), /melewati hari ini/);
   assert.match(err(out({ date: "21-12-2026" })), /Tanggal/);
   assert.match(err(out({ amount: "0" })), /Nominal/);
   assert.match(err(out({ amount: "15.000" })), /Nominal/);
   assert.match(err(out({ amount: "-5" })), /Nominal/);
-  assert.match(err(out({ description: "   " })), /keperluan/);
+  assert.match(err(out({ description: "   " })), /Keperluan/);
   assert.match(err(out({ category: null })), /kategori/);
   assert.match(err(out({ category: "Hiburan" })), /kategori/);
   // Proyek divisi lain ditolak.
@@ -102,7 +102,7 @@ test("CSV aman untuk Excel", () => {
   assert.ok(csv.startsWith("\uFEFFTanggal,"));
   const lines = csv.trim().split("\r\n");
   assert.equal(lines.length, 3);
-  assert.match(lines[1], /^2026-12-01,WPB,Isi kas,,Top up,,500000,,,Dio$/); // urut tanggal naik
+  assert.match(lines[1], /^2026-12-01,WPB,Pengisian kas,,Top up,,500000,,,Dio$/); // urut tanggal naik
   assert.ok(lines[2].includes(`"'=HYPERLINK(""x"")"`));
   assert.ok(lines[2].includes(`"a, b"`));
 });

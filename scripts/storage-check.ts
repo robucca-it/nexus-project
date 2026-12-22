@@ -6,6 +6,7 @@
 //   Lokal : node --env-file=.env.local --experimental-strip-types scripts/storage-check.ts http://localhost:3000
 //   Server: dijalankan oleh deploy/setup-storage.sh, atau manual dari /opt/narta/app:
 //           runuser -u narta -- node --env-file=/etc/narta.env --experimental-strip-types scripts/storage-check.ts https://office.studionarta.com
+import { pick } from "../lib/i18n.ts";
 import { randomBytes } from "node:crypto";
 import { createStore, storeConfigFromEnv } from "../lib/storage.ts";
 
@@ -28,7 +29,7 @@ async function step(label: string, fn: () => Promise<string | void>) {
     console.log(`OK     ${label}${note ? ` (${note})` : ""}`);
   } catch (e) {
     failed++;
-    console.log(`GAGAL  ${label}: ${e instanceof Error ? e.message : String(e)}`);
+    console.log(`GAGAL  ${label}: ${e instanceof Error ? pick(e.message, "id") : String(e)}`);
   }
 }
 const expectStatus = (res: Response, ...ok: number[]) => {

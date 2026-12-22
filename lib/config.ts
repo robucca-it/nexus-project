@@ -1,3 +1,4 @@
+import { m } from "./i18n.ts";
 // Semua daftar status ada di satu file ini.
 // PENTING: dokumen konteks proyek (konvensi status proyek & status pembelian)
 // belum diterima. Nilai di bawah adalah placeholder yang wajar dan HARUS
@@ -11,46 +12,46 @@ export type Agency = keyof typeof AGENCIES;
 export const AGENCY_CODES = Object.keys(AGENCIES) as Agency[];
 
 export const PROJECT_KINDS = {
-  proyek: "Proyek (sekali jalan)",
-  retainer: "Retainer bulanan",
+  proyek: m("Proyek (sekali jalan)", "Project (one-off)"),
+  retainer: m("Retainer bulanan", "Monthly retainer"),
 } as const;
 export type ProjectKind = keyof typeof PROJECT_KINDS;
 
 export const PROJECT_STATUSES = {
-  draf: "Draf",
-  menunggu_dp: "Menunggu DP",
-  berjalan: "Berjalan",
-  review_klien: "Review klien",
-  selesai: "Selesai",
-  ditahan: "Ditahan",
-  batal: "Batal",
+  draf: m("Draf", "Draft"),
+  menunggu_dp: m("Menunggu DP", "Awaiting down payment"),
+  berjalan: m("Berjalan", "Active"),
+  review_klien: m("Review klien", "Client review"),
+  selesai: m("Selesai", "Completed"),
+  ditahan: m("Ditahan", "On hold"),
+  batal: m("Batal", "Cancelled"),
 } as const;
 export type ProjectStatus = keyof typeof PROJECT_STATUSES;
 
 export const LEAD_STATUSES = {
-  baru: "Baru",
-  dihubungi: "Dihubungi",
-  penawaran: "Penawaran dikirim",
-  deal: "Deal",
-  batal: "Batal",
+  baru: m("Baru", "New"),
+  dihubungi: m("Dihubungi", "Contacted"),
+  penawaran: m("Penawaran dikirim", "Proposal sent"),
+  deal: m("Berhasil", "Won"),
+  batal: m("Batal", "Lost"),
 } as const;
 export type LeadStatus = keyof typeof LEAD_STATUSES;
 
 export const TASK_STATUSES = {
-  todo: "To do",
-  dikerjakan: "Dikerjakan",
-  review: "Review",
-  selesai: "Selesai",
+  todo: m("Belum dimulai", "To do"),
+  dikerjakan: m("Sedang dikerjakan", "In progress"),
+  review: m("Ditinjau", "In review"),
+  selesai: m("Selesai", "Completed"),
 } as const;
 export type TaskStatus = keyof typeof TASK_STATUSES;
 
 export const CONTENT_STATUSES = {
-  ide: "Ide",
-  draf: "Draf",
-  review_klien: "Review klien",
-  revisi: "Revisi diminta",
-  disetujui: "Disetujui",
-  terbit: "Terbit",
+  ide: m("Ide", "Idea"),
+  draf: m("Draf", "Draft"),
+  review_klien: m("Tinjauan klien", "Client review"),
+  revisi: m("Revisi diminta", "Revision requested"),
+  disetujui: m("Disetujui", "Approved"),
+  terbit: m("Dipublikasikan", "Published"),
 } as const;
 export type ContentStatus = keyof typeof CONTENT_STATUSES;
 
@@ -73,18 +74,18 @@ export const MAX_FILE_BYTES = 500 * 1024 * 1024;
 // Status pembelian (WP Build). PLACEHOLDER: alur dan status pembelian dari client belum
 // diterima. Empat status ini hanya titik awal yang umum dan harus dicocokkan dulu.
 export const PURCHASE_STATUSES = {
-  rencana: "Direncanakan",
-  dipesan: "Dipesan",
-  diterima: "Diterima",
-  batal: "Batal",
+  rencana: m("Direncanakan", "Planned"),
+  dipesan: m("Dipesan", "Ordered"),
+  diterima: m("Diterima", "Received"),
+  batal: m("Batal", "Cancelled"),
 } as const;
 export type PurchaseStatus = keyof typeof PURCHASE_STATUSES;
 
 // Status review gambar kerja (WP Build). Alur buatan aplikasi ini, bukan dari dokumen konteks.
 export const DRAWING_STATUSES = {
-  draf: "Draf",
-  review: "Menunggu review",
-  revisi: "Revisi diminta",
-  disetujui: "Disetujui",
+  draf: m("Draf", "Draft"),
+  review: m("Menunggu tinjauan", "Awaiting review"),
+  revisi: m("Revisi diminta", "Revision requested"),
+  disetujui: m("Disetujui", "Approved"),
 } as const;
 export type DrawingStatus = keyof typeof DRAWING_STATUSES;

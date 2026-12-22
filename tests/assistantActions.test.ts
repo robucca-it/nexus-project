@@ -1,5 +1,6 @@
 import { test } from "node:test";
-import assert from "node:assert/strict";
+import { pick } from "../lib/i18n.ts";
+import assert from "./assertId.ts";
 import { openDb, createProject } from "../lib/db.ts";
 import type { Agency } from "../lib/config.ts";
 import { startTurn, undoTurn } from "../lib/assistant.ts";
@@ -30,7 +31,7 @@ test("checkAction: akses divisi, jenis per divisi, isian wajib", () => {
   assert.match((checkAction(db, A, "rab", w1.id, {}) as { error: string }).error, /tidak ditemukan/, "proyek divisi lain disembunyikan");
   assert.match((checkAction(db, A, "rab", n1.id, {}) as { error: string }).error, /tidak tersedia untuk proyek divisi NRT/);
   assert.match((checkAction(db, A, "hapus_semua", n1.id, {}) as { error: string }).error, /Jenis draf tidak dikenal/);
-  assert.match((checkAction(db, A, "tugas", n1.id, {}) as { error: string }).error, /Scope proyek .* belum diisi/);
+  assert.match((checkAction(db, A, "tugas", n1.id, {}) as { error: string }).error, /Lingkup pekerjaan proyek .* belum diisi/);
   assert.equal(checkAction(db, W, "rab", w1.id, { brief: "dibuang" }).ok, true);
   assert.deepEqual((checkAction(db, W, "rab", w1.id, { brief: "dibuang" }) as { input: object }).input, {}, "isian yang tidak dipakai dibuang");
   assert.match((checkAction(db, A, "laporan", n1.id, { periode: "2026-13" }) as { error: string }).error, /YYYY-MM/);
@@ -126,5 +127,5 @@ test("checkAction media: jenis, rasio per jenis, prompt wajib; isian lain dibuan
   assert.deepEqual(g.input, { media: "gambar", rasio: "4:5", prompt });
   assert.equal(g.summary, "Buat gambar/video: gambar 4:5");
   const v = checkAction(db, W, "media", w1.id, { media: "video", prompt });
-  assert.ok(v.ok && v.input.rasio === "9:16" && v.summary.endsWith("video 5 detik 9:16"), "rasio bawaan video vertikal");
+  assert.ok(v.ok && v.input.rasio === "9:16" && pick(v.summary, "id").endsWith("video 5 detik 9:16"), "rasio bawaan video vertikal");
 });

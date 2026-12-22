@@ -8,19 +8,22 @@ import { PageHeader } from "@/lib/ui/Page";
 import { InvoiceForm } from "@/lib/ui/InvoiceForm";
 import { updateInvoiceAction } from "../../actions";
 import { projectOptions, valuesOf } from "../../shared";
+import { getT, pageTitle } from "@/lib/i18nServer";
+import { m } from "@/lib/i18n";
 
-export const metadata = { title: "Edit invoice · Narta Dev" };
+export const generateMetadata = pageTitle(m("Ubah invoice", "Edit invoice"));
 
 export default async function EditInvoicePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
+  const t = await getT();
   const user = await requireUser();
   const conn = db();
   const inv = getInvoice(conn, Number((await params).id));
   if (!inv || !canAccess(user, inv.agency)) notFound();
   return (
     <>
-      <PageHeader back={{ href: `/invoice/${inv.id}`, label: inv.no }} title={`Edit ${inv.no}`} />
+      <PageHeader back={{ href: `/invoice/${inv.id}`, label: inv.no }} title={t(`Ubah ${inv.no}`, `Edit ${inv.no}`)} />
       <Flash searchParams={searchParams} />
-      <InvoiceForm action={updateInvoiceAction} hidden={{ id: String(inv.id) }} projects={projectOptions(conn, inv.agency)} submitText="Simpan" values={valuesOf(inv)} />
+      <InvoiceForm action={updateInvoiceAction} hidden={{ id: String(inv.id) }} projects={projectOptions(conn, inv.agency)} submitText={t("Simpan", "Save")} values={valuesOf(inv)} />
     </>
   );
 }

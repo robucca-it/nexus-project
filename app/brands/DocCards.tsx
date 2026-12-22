@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { Icon } from "@/lib/ui/Icon";
 import { PickedFiles } from "@/lib/ui/PickedFiles";
 import { addFiles, type FileLimits } from "@/lib/ui/pickFiles";
+import { useT } from "@/lib/ui/Lang";
 
 /** Pilih company profile atau brand guideline, lalu Sora menyusun kartu yang menunggu persetujuan. */
 export function DocCards({ brandId, done, limits }: { brandId: number; /** Halaman tujuan setelah kartu tersusun. */ done: string; limits: FileLimits }) {
+  const t = useT();
   const router = useRouter();
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
@@ -37,9 +39,9 @@ export function DocCards({ brandId, done, limits }: { brandId: number; /** Halam
         setBusy(false);
         return;
       }
-      failed = out?.error ?? "Kartunya gagal disusun. Coba lagi.";
+      failed = out?.error ?? t("Kartu gagal disusun. Silakan coba lagi.", "The cards could not be drafted. Please try again.");
     } catch {
-      failed = navigator.onLine ? "Server lagi nggak bisa dihubungi. Coba lagi sebentar." : "Kamu lagi offline.";
+      failed = navigator.onLine ? t("Server tidak dapat dihubungi. Coba lagi beberapa saat lagi.", "The server is unavailable. Try again shortly.") : t("Anda sedang luring.", "You are offline.");
     }
     setError(failed);
     setBusy(false);
@@ -48,20 +50,20 @@ export function DocCards({ brandId, done, limits }: { brandId: number; /** Halam
   const full = files.length >= limits.maxFiles;
   return (
     <div>
-      {error && <div className="alert err" role="alert">{error}</div>}
+      {error && <div className="alert err" role="alert">{t(error)}</div>}
       <div className="bm-doc">
         <label className="btn ghost small" aria-disabled={busy || full}>
           <input type="file" multiple accept={limits.accept} onChange={pick} disabled={busy || full} />
-          <Icon name="upload" />Pilih file
+          <Icon name="upload" />{t("Pilih file", "Select files")}
         </label>
-        <span className="muted">PDF atau gambar, maks {limits.maxFiles} file</span>
+        <span className="muted">{t("PDF atau gambar, maksimal ", "PDF or images, up to ")}{limits.maxFiles}{t(" file", " files")}</span>
       </div>
       {files.length > 0 && (
         <>
           <PickedFiles files={files} disabled={busy} onRemove={(i) => setFiles((xs) => xs.filter((_, k) => k !== i))} />
           <div className="actions">
             <button type="button" className="ai" disabled={busy} aria-busy={busy || undefined} onClick={() => void send()}>
-              {busy ? <span className="spin" aria-hidden="true" /> : <Icon name="sparkle" />}{busy ? "Lagi baca dokumen…" : "Susun kartu"}
+              {busy ? <span className="spin" aria-hidden="true" /> : <Icon name="sparkle" />}{busy ? t("Membaca dokumen…", "Reading document…") : t("Susun kartu", "Draft cards")}
             </button>
           </div>
         </>

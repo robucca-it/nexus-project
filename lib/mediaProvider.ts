@@ -21,6 +21,7 @@
 import { randomUUID } from "node:crypto";
 import { createHiggsfieldProvider, higgsfieldConfigFromEnv, HF_PREFIX } from "./higgsfield.ts";
 import { createTripoProvider, tripoConfigFromEnv, TRIPO_PREFIX } from "./tripo.ts";
+import { m } from "./i18n.ts";
 
 /** Kegagalan yang tidak akan membaik bila diulang (ditolak penyedia, hasil tidak sah). Pesannya boleh ditampilkan. */
 export class MediaError extends Error {}
@@ -31,7 +32,7 @@ export type Submitted = { requestId: string; statusUrl: string; responseUrl: str
 export type RemoteState = { state: "queued" | "running" | "done" } | { state: "failed"; error: string };
 export type Downloaded = { bytes: Uint8Array; mime: string };
 /** Pesan bila hasil melewati batas ukuran. Job dengan pesan ini boleh dicoba simpan ulang (lib/media.ts `retryJob`). */
-export const TOO_LARGE = "Berkas hasil terlalu besar untuk disimpan.";
+export const TOO_LARGE = m("File hasil terlalu besar untuk disimpan.", "The result file is too large to save.");
 
 export type MediaProvider = {
   /** Model (endpoint) ini bisa dipakai karena kunci penyedianya terpasang. */
@@ -113,7 +114,7 @@ export function createGeminiProvider(cfg: GeminiConfig, fetchFn: typeof fetch = 
     try {
       return await fetchFn(url, { ...init, redirect: "error", signal: AbortSignal.timeout(timeout) });
     } catch (e) {
-      throw new MediaRetry("Google Gemini lagi nggak bisa dihubungi.", { cause: e });
+      throw new MediaRetry(m("Google Gemini tidak dapat dihubungi.", "Google Gemini is unavailable."), { cause: e });
     }
   }
 
@@ -122,12 +123,12 @@ export function createGeminiProvider(cfg: GeminiConfig, fetchFn: typeof fetch = 
     const r = await call(url, {}, FETCH_SOURCE_TIMEOUT_MS);
     if (!r.ok) {
       await r.body?.cancel().catch(() => {});
-      throw new MediaError(`Gambar acuan nggak bisa diambil dari storage (${r.status}).`);
+      throw new MediaError(m(`Gambar acuan tidak dapat diambil dari penyimpanan (${r.status}).`, `The reference image could not be retrieved from storage (${r.status}).`));
     }
     const bytes = new Uint8Array(await r.arrayBuffer());
-    if (bytes.byteLength > MAX_SOURCE_BYTES) throw new MediaError("Gambar acuan kebesaran (maksimal 20 MB).");
+    if (bytes.byteLength > MAX_SOURCE_BYTES) throw new MediaError(m("Ukuran gambar acuan melebihi batas (maksimal 20 MB).", "The reference image is too large (maximum 20 MB)."));
     const mime = imageMime(bytes);
-    if (!mime) throw new MediaError("Gambar acuan harus JPG, PNG, atau WebP.");
+    if (!mime) throw new MediaError(m("Gambar acuan harus berupa JPG, PNG, atau WebP.", "The reference image must be a JPG, PNG, or WebP."));
     return { mime, data: Buffer.from(bytes).toString("base64") };
   }
 
@@ -150,24 +151,24 @@ export function createGeminiProvider(cfg: GeminiConfig, fetchFn: typeof fetch = 
     } | null;
     if (!r.ok) {
       const detail = detailOf(b);
-      if (r.status >= 500 || r.status === 429) throw new MediaRetry(`Google Gemini lagi sibuk atau bermasalah (${r.status})${detail ? `: ${detail}` : "."}`);
-      if (r.status === 401 || r.status === 403) throw new MediaError(`API key Gemini ditolak (${r.status}). Super admin perlu cek key dan billing${detail ? `: ${detail}` : "."}`);
-      throw new MediaError(`Google menolak permintaan (${r.status})${detail ? `: ${detail}` : "."}`);
+      if (r.status >= 500 || r.status === 429) throw new MediaRetry(m(`Google Gemini sedang sibuk atau mengalami gangguan (${r.status})${detail ? `: ${detail}` : "."}`, `Google Gemini is busy or unavailable (${r.status})${detail ? `: ${detail}` : "."}`));
+      if (r.status === 401 || r.status === 403) throw new MediaError(m(`Kunci API Gemini ditolak (${r.status}). Super admin perlu memeriksa kunci dan penagihan${detail ? `: ${detail}` : "."}`, `The Gemini API key was rejected (${r.status}). A super admin needs to check the key and billing${detail ? `: ${detail}` : "."}`));
+      throw new MediaError(m(`Google menolak permintaan (${r.status})${detail ? `: ${detail}` : "."}`, `Google rejected the request (${r.status})${detail ? `: ${detail}` : "."}`));
     }
-    if (typeof b?.promptFeedback?.blockReason === "string") throw new MediaError(`Ditolak filter keamanan Google (${b.promptFeedback.blockReason.slice(0, 40)}). Ubah deskripsinya.`);
+    if (typeof b?.promptFeedback?.blockReason === "string") throw new MediaError(m(`Ditolak filter keamanan Google (${b.promptFeedback.blockReason.slice(0, 40)}). Ubah deskripsinya.`, `Blocked by Google's safety filter (${b.promptFeedback.blockReason.slice(0, 40)}). Change the description.`));
     const cand = b?.candidates?.[0];
     for (const p of cand?.content?.parts ?? []) {
       const data = p.inlineData?.data ?? p.inline_data?.data;
       if (typeof data !== "string" || data.length === 0) continue;
       const bytes = new Uint8Array(Buffer.from(data, "base64"));
       const mime = imageMime(bytes);
-      if (!mime) throw new MediaError("Hasil dari Google bukan gambar yang didukung.");
+      if (!mime) throw new MediaError(m("Format gambar dari Google tidak didukung.", "Google returned an unsupported image format."));
       return { bytes, mime };
     }
     const reason = typeof cand?.finishReason === "string" ? cand.finishReason : "";
-    if (reason && reason !== "STOP") throw new MediaError(`Google nggak membuat gambarnya (${reason.slice(0, 40)}). Coba ubah deskripsinya.`);
+    if (reason && reason !== "STOP") throw new MediaError(m(`Google tidak membuat gambar ini (${reason.slice(0, 40)}). Ubah deskripsinya.`, `Google did not generate the image (${reason.slice(0, 40)}). Change the description.`));
     const text = cand?.content?.parts?.map((p) => (typeof p.text === "string" ? p.text : "")).join(" ").replace(/\s+/g, " ").trim().slice(0, 200);
-    throw new MediaError(`Google nggak mengembalikan gambar${text ? `: ${text}` : "."}`);
+    throw new MediaError(m(`Google tidak mengembalikan gambar${text ? `: ${text}` : "."}`, `Google did not return an image${text ? `: ${text}` : "."}`));
   }
 
   async function run(id: string, model: string, input: ImageInput) {
@@ -178,7 +179,7 @@ export function createGeminiProvider(cfg: GeminiConfig, fetchFn: typeof fetch = 
         runs.set(id, { state: "done", at: Date.now(), ...out });
         return;
       } catch (e) {
-        error = e instanceof MediaError || e instanceof MediaRetry ? e.message : "Gagal membuat gambar.";
+        error = e instanceof MediaError || e instanceof MediaRetry ? e.message : m("Gambar gagal dibuat.", "The image could not be generated.");
         if (!(e instanceof MediaError || e instanceof MediaRetry)) console.error("[media] gemini:", e);
         // Sekali coba lagi untuk gangguan sementara; penolakan tidak diulang.
         if (!(e instanceof MediaRetry)) break;
@@ -195,12 +196,12 @@ export function createGeminiProvider(cfg: GeminiConfig, fetchFn: typeof fetch = 
 
     async estimate(endpoint) {
       const usd = PRICES[endpoint];
-      if (!(usd > 0)) throw new MediaError("Harganya nggak bisa dipastikan, jadi nggak dikirim.");
+      if (!(usd > 0)) throw new MediaError(m("Biaya tidak dapat dipastikan, sehingga permintaan tidak dikirim.", "The cost could not be confirmed, so the request was not sent."));
       return usd;
     },
 
     async submit(endpoint, input) {
-      if (!(endpoint in PRICES)) throw new MediaError("Model ini nggak tersedia di Google Gemini.");
+      if (!(endpoint in PRICES)) throw new MediaError(m("Model ini tidak tersedia di Google Gemini.", "This model is not available on Google Gemini."));
       const now = Date.now();
       for (const [k, v] of runs) if (now - v.at > KEEP_MS) runs.delete(k);
       const id = randomUUID();
@@ -214,15 +215,15 @@ export function createGeminiProvider(cfg: GeminiConfig, fetchFn: typeof fetch = 
     async status(statusUrl) {
       const id = local(statusUrl);
       // Job yang dikirim lewat fal.ai sebelum pindah penyedia tidak bisa dilanjutkan.
-      if (id === null) return { state: "failed", error: "Permintaan lama lewat fal.ai, nggak bisa dilanjutkan. Kirim ulang." };
+      if (id === null) return { state: "failed", error: m("Permintaan lama melalui fal.ai tidak dapat dilanjutkan. Kirim ulang.", "This earlier fal.ai request cannot be resumed. Submit it again.") };
       const r = runs.get(id);
-      if (!r) return { state: "failed", error: "Prosesnya terhenti karena server restart. Kirim ulang." };
+      if (!r) return { state: "failed", error: m("Proses terhenti karena server dimulai ulang. Kirim ulang.", "The process stopped because the server restarted. Submit it again.") };
       if (r.state === "failed") return { state: "failed", error: r.error };
       return { state: r.state };
     },
 
     async result(responseUrl, kind) {
-      if (kind !== "image" || local(responseUrl) === null) throw new MediaError("Hasil ini nggak bisa diambil.");
+      if (kind !== "image" || local(responseUrl) === null) throw new MediaError(m("Hasil ini tidak dapat diambil.", "This result cannot be retrieved."));
       return responseUrl;
     },
 
@@ -234,7 +235,7 @@ export function createGeminiProvider(cfg: GeminiConfig, fetchFn: typeof fetch = 
     async download(url, maxBytes) {
       const id = local(url);
       const r = id === null ? undefined : runs.get(id);
-      if (!r || r.state !== "done") throw new MediaError("Hasilnya udah nggak ada di server. Kirim ulang.");
+      if (!r || r.state !== "done") throw new MediaError(m("Hasil sudah tidak tersedia di server. Kirim ulang.", "The result is no longer on the server. Submit it again."));
       if (r.bytes.byteLength > maxBytes) throw new MediaError(TOO_LARGE);
       // Dihapus setelah lib/media.ts selesai menyimpan: bila penyimpanan gagal, percobaan ulang masih menemukannya.
       setTimeout(() => runs.delete(id!), 10 * 60 * 1000).unref?.();
@@ -256,12 +257,12 @@ export function createMediaRouter(gemini: MediaProvider | null, higgsfield: Medi
   const all = [higgsfield, tripo, gemini].filter((p): p is MediaProvider => p !== null);
   const forEndpoint = (endpoint: string): MediaProvider => {
     const p = all.find((x) => x.has(endpoint));
-    if (!p) throw new MediaError("Model ini belum aktif: kunci penyedianya belum dipasang.");
+    if (!p) throw new MediaError(m("Model ini belum aktif: kunci penyedia belum diatur.", "This model is not enabled: the provider key is not set."));
     return p;
   };
   const forJob = (url: string): MediaProvider | null => (url.startsWith(HF_PREFIX) ? higgsfield : url.startsWith(TRIPO_PREFIX) ? tripo : gemini);
   const owner = new Map<string, MediaProvider>();
-  const gone = "Kunci penyedia untuk permintaan ini sudah dilepas.";
+  const gone = m("Kunci penyedia untuk permintaan ini sudah dilepas.", "The provider key for this request has been removed.");
   return {
     has: (endpoint) => all.some((p) => p.has(endpoint)),
     estimate: async (endpoint, input) => forEndpoint(endpoint).estimate(endpoint, input),

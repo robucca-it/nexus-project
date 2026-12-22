@@ -9,12 +9,15 @@ import { avatarUrl } from "@/lib/avatars";
 import { Icon } from "@/lib/ui/Icon";
 import { Submit } from "@/lib/ui/Submit";
 import { createEmployee } from "./actions";
+import { getT, pageTitle } from "@/lib/i18nServer";
+import { m, plural } from "@/lib/i18n";
 
-export const metadata = { title: "Karyawan · Narta Dev" };
+export const generateMetadata = pageTitle(m("Karyawan", "Employees"));
 
 type Row = { id: number; name: string; avatar: string | null; email: string; agency: keyof typeof USER_AGENCIES; role: keyof typeof USER_ROLES; open_tasks: number };
 
 export default async function KaryawanPage({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getT();
   const me = await requireSuperAdmin();
   const rows = db()
     .prepare(
@@ -25,35 +28,35 @@ export default async function KaryawanPage({ searchParams }: { searchParams: Sea
     .all() as Row[];
   return (
     <>
-      <PageHeader title="Karyawan" icon="people" color="#af52de" sub={`${rows.length} akun`} />
+      <PageHeader title={t("Karyawan", "Employees")} icon="people" color="#af52de" sub={t(`${rows.length} akun`, `${rows.length} ${plural(rows.length, "account")}`)} />
       <Flash searchParams={searchParams} />
       <details className="disc">
-        <summary><Icon name="plus" />Tambah karyawan</summary>
+        <summary><Icon name="plus" />{t("Tambah karyawan", "Add employee")}</summary>
         <form className="disc-b" action={createEmployee}>
           <div className="grid3">
-            <div><label htmlFor="n">Nama</label><input id="n" name="name" required maxLength={100} /></div>
+            <div><label htmlFor="n">{t("Nama", "Name")}</label><input id="n" name="name" required maxLength={100} /></div>
             <div><label htmlFor="e">Email</label><input id="e" name="email" type="email" required maxLength={200} autoComplete="off" /></div>
-            <div><label htmlFor="p">Password awal (min. 10 karakter)</label><input id="p" name="password" type="password" required minLength={10} maxLength={200} autoComplete="new-password" /></div>
-            <div><label htmlFor="a">Divisi</label>
-              <select id="a" name="agency" defaultValue="NRT">{Object.entries(USER_AGENCIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
-            <div><label htmlFor="r">Peran</label>
-              <select id="r" name="role" defaultValue="staff">{Object.entries(USER_ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+            <div><label htmlFor="p">{t("Kata sandi awal (minimal 10 karakter)", "Initial password (at least 10 characters)")}</label><input id="p" name="password" type="password" required minLength={10} maxLength={200} autoComplete="new-password" /></div>
+            <div><label htmlFor="a">{t("Divisi", "Division")}</label>
+              <select id="a" name="agency" defaultValue="NRT">{Object.entries(USER_AGENCIES).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></div>
+            <div><label htmlFor="r">{t("Peran", "Role")}</label>
+              <select id="r" name="role" defaultValue="staff">{Object.entries(USER_ROLES).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></div>
           </div>
-          <div className="actions"><Submit pendingText="Menambah…">Tambah karyawan</Submit></div>
+          <div className="actions"><Submit pendingText={t("Menambah…", "Adding…")}>{t("Tambah karyawan", "Add employee")}</Submit></div>
         </form>
       </details>
       <div className="panel">
         <table className="rt">
-          <thead><tr><th>Nama</th><th>Email</th><th>Divisi</th><th>Peran</th><th>Tugas terbuka</th><th><span className="muted" style={{ position: "absolute", clipPath: "inset(50%)" }}>Aksi</span></th></tr></thead>
+          <thead><tr><th>{t("Nama", "Name")}</th><th>Email</th><th>{t("Divisi", "Division")}</th><th>{t("Peran", "Role")}</th><th>{t("Tugas terbuka", "Open tasks")}</th><th><span className="muted" style={{ position: "absolute", clipPath: "inset(50%)" }}>{t("Aksi", "Actions")}</span></th></tr></thead>
           <tbody>
             {rows.map((u) => (
               <tr key={u.id}>
-                <td className="pri"><Named name={u.name} photo={avatarUrl(u.id, u.avatar)} />{u.id === me.id ? <span className="muted" style={{ fontWeight: 400 }}> (kamu)</span> : null}</td>
+                <td className="pri"><Named name={u.name} photo={avatarUrl(u.id, u.avatar)} />{u.id === me.id ? <span className="muted" style={{ fontWeight: 400 }}>{t(" (Anda)", " (you)")}</span> : null}</td>
                 <td data-l="Email" className="nl">{u.email}</td>
-                <td data-l="Divisi" className="nl">{USER_AGENCIES[u.agency] ?? u.agency}</td>
-                <td data-l="Peran" className="nl">{USER_ROLES[u.role] ?? u.role}</td>
-                <td data-l="Tugas terbuka" className="num">{u.open_tasks}</td>
-                <td className="m-act"><Link href={`/karyawan/${u.id}`}>Edit</Link></td>
+                <td data-l={t("Divisi", "Division")} className="nl">{t(USER_AGENCIES[u.agency] ?? u.agency)}</td>
+                <td data-l={t("Peran", "Role")} className="nl">{t(USER_ROLES[u.role] ?? u.role)}</td>
+                <td data-l={t("Tugas terbuka", "Open tasks")} className="num">{u.open_tasks}</td>
+                <td className="m-act"><Link href={`/karyawan/${u.id}`}>{t("Ubah", "Edit")}</Link></td>
               </tr>
             ))}
           </tbody>
