@@ -10,6 +10,7 @@ import { Named } from "@/lib/ui/Avatar";
 import { avatarUrl } from "@/lib/avatars";
 import type { SearchParams } from "@/lib/ui/Flash";
 import { Icon } from "@/lib/ui/Icon";
+import { DueList } from "./DueList";
 
 // Dashboard sengaja TANPA AI: "apa yang terlambat/menunggu" adalah query pasti,
 // lebih cepat, gratis, dan tidak bisa berhalusinasi.
@@ -93,24 +94,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
             <h2>Deadline minggu ini</h2>
             {pic && <span className="chipx"><Named name={pic.name} photo={avatarUrl(pic.id, pic.avatar)} /><Link href={href({ pic: null })} aria-label={`Hapus filter ${pic.name}`}>×</Link></span>}
           </div>
-          {tasks.length === 0 ? <Empty title={pic ? `${pic.name} nggak ada deadline minggu ini` : "Nggak ada deadline minggu ini"} /> : (
-            <table className="rt">
-              <thead><tr><th>Deadline</th><th>Klien</th><th>Tugas</th><th>PIC</th></tr></thead>
-              <tbody>
-                {tasks.map((t) => {
-                  const late = t.due_date < today;
-                  return (
-                    <tr key={t.id}>
-                      <td data-l="Deadline" className={`nl num${late ? " overdue" : ""}`}>{fmt(t.due_date)}{late ? " · telat" : ""}</td>
-                      <td data-l="Klien" className="nl"><Link className="nmlink" href={`/projects/${t.pid}`}><Named name={t.client} square /></Link></td>
-                      <td className="pri">{t.title}</td>
-                      <td data-l="PIC" className="nl">{t.assignee ? <Named name={t.assignee} photo={avatarUrl(t.assignee_id, t.assignee_avatar)} /> : <span className="muted">belum ada</span>}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
+          <DueList key={pic?.id ?? 0} tasks={tasks} today={today} empty={pic ? `${pic.name} nggak ada deadline minggu ini` : "Nggak ada deadline minggu ini"} />
         </div>
 
         <div className="panel">

@@ -283,6 +283,15 @@ export async function updateTask(fd: FormData) {
   revalidatePath("/", "layout");
 }
 
+/** Centang di daftar deadline dashboard: hanya status yang berubah, PIC dan deadline tetap. */
+export async function setTaskStatus(id: number, status: string): Promise<boolean> {
+  const user = await requireUser();
+  if (!Number.isSafeInteger(id) || !isKey(TASK_STATUSES, status) || !canTouch(db(), user, "task", id)) return false;
+  db().prepare("UPDATE tasks SET status=? WHERE id=?").run(status, id);
+  revalidatePath("/", "layout");
+  return true;
+}
+
 export async function deleteTask(fd: FormData) {
   const user = await requireUser();
   const id = intOrNull(fd, "id");
