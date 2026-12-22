@@ -16,6 +16,10 @@ export type CalItem = {
   late: boolean;
 };
 
+export const KIND_LABEL: Record<CalKind, string> = { deadline: "Deadline proyek", task: "Tugas", content: "Konten terbit", todo: "To-do pribadi" };
+/** "Selasa, 22 Desember" */
+export const dayLabel = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const isMonth = (s: unknown): s is string => typeof s === "string" && MONTH_RE.test(s);
 

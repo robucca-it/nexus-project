@@ -2,26 +2,25 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { scopeOf } from "@/lib/access";
 import { db } from "@/lib/db";
-import { isMonth, monthItems, monthWeeks, shiftMonth, type CalItem, type CalKind } from "@/lib/calendar";
+import { KIND_LABEL, dayLabel, isMonth, monthItems, monthWeeks, shiftMonth, type CalItem, type CalKind } from "@/lib/calendar";
 import { todayWIB } from "@/lib/util";
 import { type SearchParams } from "@/lib/ui/Flash";
 import { Icon } from "@/lib/ui/Icon";
 import { Empty, PageHeader } from "@/lib/ui/Page";
+import { MonthView } from "./MonthView";
 
 export const metadata = { title: "Kalender · Narta Dev" };
 
-const KINDS: Record<CalKind, string> = { deadline: "Deadline proyek", task: "Tugas", content: "Konten terbit", todo: "To-do pribadi" };
 const DAYS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
-// Jumlah butir yang tampil per hari di tampilan kisi; sisanya di balik "+N lagi" (tetap tampil penuh di HP).
+// Jumlah butir yang tampil per hari di kisi desktop; sisanya di balik "+N lagi". Tampilan HP ada di MonthView.
 const MAX_PER_DAY = 4;
 
 const monthName = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString("id-ID", { month: "long", year: "numeric", timeZone: "UTC" });
-const dayLabel = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
 function Item({ it }: { it: CalItem }) {
   const state = it.done ? "selesai" : it.late ? "telat" : "";
   return (
-    <Link href={it.href} className={`cal-it k-${it.kind}${it.done ? " done" : ""}${it.late ? " late" : ""}`} title={`${KINDS[it.kind]}: ${it.title} (${it.sub})${state ? `, ${state}` : ""}`}>
+    <Link href={it.href} className={`cal-it k-${it.kind}${it.done ? " done" : ""}${it.late ? " late" : ""}`} title={`${KIND_LABEL[it.kind]}: ${it.title} (${it.sub})${state ? `, ${state}` : ""}`}>
       <span className="t">{it.title}</span>
       <span className="s">{it.sub}{it.late ? " · telat" : ""}</span>
     </Link>
@@ -42,7 +41,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Sea
   return (
     <>
       <PageHeader title="Kalender" icon="calendar" color="#ff3b30" sub={`${monthName(month)} · ${items.length} item${late ? `, ${late} telat` : ""}`}>
-        <div className="chipx" role="group" aria-label="Pindah bulan">
+        <div className="chipx d-only" role="group" aria-label="Pindah bulan">
           <Link href={url(shiftMonth(month, -1))} aria-label="Bulan sebelumnya" title="Bulan sebelumnya"><Icon name="back" /></Link>
           <Link href={url(today.slice(0, 7))} className="now">Bulan ini</Link>
           <Link href={url(shiftMonth(month, 1))} aria-label="Bulan berikutnya" title="Bulan berikutnya"><Icon name="chevron" /></Link>
@@ -53,11 +52,12 @@ export default async function CalendarPage({ searchParams }: { searchParams: Sea
           <Link href={url(month, false)} aria-current={mine ? undefined : "page"}>Semua</Link>
           <Link href={url(month, true)} aria-current={mine ? "page" : undefined}>Punyaku</Link>
         </nav>
-        <ul className="cal-legend" aria-label="Arti warna">
-          {(Object.keys(KINDS) as CalKind[]).filter((k) => !mine || k === "task" || k === "todo").map((k) => <li key={k} className={`k-${k}`}>{KINDS[k]}</li>)}
+        <ul className="cal-legend d-only" aria-label="Arti warna">
+          {(Object.keys(KIND_LABEL) as CalKind[]).filter((k) => !mine || k === "task" || k === "todo").map((k) => <li key={k} className={`k-${k}`}>{KIND_LABEL[k]}</li>)}
         </ul>
       </div>
-      <div className="panel cal-wrap">
+      <MonthView items={items} month={month} today={today} mine={mine} />
+      <div className="panel cal-wrap d-only">
         {items.length === 0 && <div className="cal-none"><Empty title="Bulan ini kosong" /></div>}
         <div className="cal" role="grid" aria-label={`Kalender ${monthName(month)}`}>
           <div className="cal-head" role="row">{DAYS.map((d) => <span key={d} role="columnheader">{d}</span>)}</div>
@@ -68,9 +68,9 @@ export default async function CalendarPage({ searchParams }: { searchParams: Sea
                 const cls = `cal-day${day.inMonth ? "" : " out"}${day.date === today ? " today" : ""}${list.length ? "" : " none"}`;
                 return (
                   <div className={cls} role="gridcell" key={day.date} aria-label={dayLabel(day.date)}>
-                    <span className="d" aria-hidden="true"><b>{Number(day.date.slice(8))}</b><i>{dayLabel(day.date)}</i></span>
+                    <span className="d" aria-hidden="true"><b>{Number(day.date.slice(8))}</b></span>
                     {list.slice(0, MAX_PER_DAY).map((it, i) => <Item key={i} it={it} />)}
-                    {/* Kotak centang tersembunyi + label: buka-tutup tanpa JavaScript, dan di HP semua butir selalu tampil. */}
+                    {/* Kotak centang tersembunyi + label: buka-tutup tanpa JavaScript. */}
                     {list.length > MAX_PER_DAY && (
                       <>
                         <input type="checkbox" className="cal-toggle sr" id={`more-${day.date}`} aria-label={`+${list.length - MAX_PER_DAY} lagi, ${dayLabel(day.date)}`} />
