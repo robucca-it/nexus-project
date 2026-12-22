@@ -707,11 +707,21 @@ main:has(> .team) { display: flex; flex-direction: column; height: 100vh; height
 .bm-meta a { overflow-wrap: anywhere; }
 .bm-cmp > div { min-width: 0; padding: 12px 14px; border-radius: var(--r2); background: var(--fill); }
 .bm-cmp > div > .muted, .bm-item > div > .muted { display: block; margin-bottom: 4px; }
-.bm-miss { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
-.bm-miss li { padding: 4px 12px; border-radius: 99px; background: var(--fill); font-size: 13px; }
+.bm-cmp textarea { margin: 0; } .bm-cmp label { margin: 0 0 4px; }
+.bm-edit { margin-left: auto; }
+/* Kategori inti yang masih kosong: satu baris, form isinya terbuka di tempat */
+.bm-fill > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; list-style: none; }
+.bm-fill > summary::-webkit-details-marker { display: none; }
+.bm-fill > summary > span { display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border-radius: 99px; background: var(--fill); color: var(--link); font: 500 14px/1.2 var(--font); }
+.bm-fill > summary:hover > span { background: var(--fill-h); }
+.bm-fill[open] > summary > span { visibility: hidden; }
+.bm-fill .bm-form { margin-top: 10px; }
+.bm-form > textarea { margin: 0; }
+.bm-more { margin-top: 12px; }
+.bm-more > summary { display: inline-block; cursor: pointer; color: var(--link); font-size: 14px; font-weight: 500; }
 .bm-link { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; }
 .bm-link select { flex: 1; min-width: 0; }
-@media (max-width: 860px) { .bm-cmp { grid-template-columns: 1fr; } .bm-link { flex-wrap: wrap; } }
+@media (max-width: 860px) { .bm-cmp { grid-template-columns: 1fr; } .bm-link { flex-wrap: wrap; } .bm-fill > summary > span { min-height: 44px; } }
 .bm-ctx { margin: 0 0 12px; font-size: 13px; }
 .bm-propose { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 0 0; margin-top: 12px; border-top: 1px solid var(--line); }
 .bm-propose p { margin: 2px 0 0; font-size: 13px; }

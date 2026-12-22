@@ -57,9 +57,9 @@ export async function proposeMemoryAction(fd: FormData) {
   if (!proposals.length) back("ok", `Nggak ada usulan. ${result!.note}`.trim());
   const saved = saveAiProposals(conn, user, brand!.brandId, proposals, `Percakapan Sora: ${chat.label}`);
   const made = saved.created + saved.revised;
-  const msg = `${made} usulan masuk antrean persetujuan brand${saved.skipped.length ? `; ${saved.skipped.length} dilewati: ${saved.skipped.join("; ")}` : ""}.`;
+  const msg = `${made} usulan masuk Persetujuan${saved.skipped.length ? `; ${saved.skipped.length} dilewati: ${saved.skipped.join("; ")}` : ""}.`;
   if (!made) back("err", msg);
-  redirect(`/brands/${brand!.brandId}?tab=usulan&ok=${encodeURIComponent(msg)}`);
+  redirect(`/persetujuan?ok=${encodeURIComponent(msg)}`);
 }
 
 /** Kartu draf yang boleh disentuh user: percakapannya harus boleh dilihat. */

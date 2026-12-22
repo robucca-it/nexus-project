@@ -51,7 +51,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Searc
           ? <Empty title={archived ? "Belum ada brand yang diarsip" : "Belum ada brand"} />
           : (
             <table className="rt">
-              <thead><tr><th>Brand</th><th>Divisi</th><th>Klien</th><th>Kartu resmi</th><th>Nunggu approval</th><th>Proyek</th></tr></thead>
+              <thead><tr><th>Brand</th><th>Divisi</th><th>Klien</th><th>Kartu resmi</th><th>Menunggu</th><th>Proyek</th></tr></thead>
               <tbody>
                 {brands.map((b) => (
                   <tr key={b.id}>
@@ -59,7 +59,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Searc
                     <td data-l="Divisi" className="nl"><AgencyTag agency={b.agency} /></td>
                     <td data-l="Klien" className={b.client ? "nl" : "nil"}>{b.client ?? <span className="muted">-</span>}</td>
                     <td data-l="Kartu resmi" className="num">{b.verified}</td>
-                    <td data-l="Nunggu approval" className="num">{b.pending ? <span className="tag dot t-orange">{b.pending}</span> : 0}</td>
+                    <td data-l="Menunggu" className="num">{b.pending ? <span className="tag dot t-orange">{b.pending}</span> : 0}</td>
                     <td data-l="Proyek" className="num">{b.projects}</td>
                   </tr>
                 ))}
