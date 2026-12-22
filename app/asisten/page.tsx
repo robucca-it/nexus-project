@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { fmtDate } from "@/lib/util";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
 import { AssistantChat } from "@/lib/ui/AssistantChat";
-import { BRIEF_ACCEPT, MAX_BRIEF_FILES, MAX_BRIEF_FILE_BYTES, MAX_BRIEF_TOTAL_BYTES } from "@/lib/briefFiles";
+import { BRIEF_LIMITS } from "@/lib/briefFiles";
 import { Icon } from "@/lib/ui/Icon";
 import { PageHeader } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
@@ -128,7 +128,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Se
             messages={messages} full={messages.length + 2 > MAX_CHAT_MESSAGES} maxChars={MAX_MESSAGE_CHARS} me={user.name}
             initialText={chat ? undefined : ask} cards={cards} run={runActionAction} cancel={cancelActionAction}
             changes={changes} approve={approveChangeAction} reject={rejectChangeAction} cancelChange={cancelChangeAction}
-            lead={scope.kind === "umum" ? { accept: BRIEF_ACCEPT, maxFiles: MAX_BRIEF_FILES, maxFileBytes: MAX_BRIEF_FILE_BYTES, maxTotalBytes: MAX_BRIEF_TOTAL_BYTES } : undefined}
+            lead={scope.kind === "umum" ? BRIEF_LIMITS : undefined}
             placeholder={scope.kind === "proyek" ? "Tanya soal proyek ini" : scope.kind === "brand" ? "Tanya soal brand ini" : "Tanya apa aja"} />
           {chat && brand && messages.length >= 2 && (
             <form action={proposeMemoryAction} className="bm-propose">

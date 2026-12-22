@@ -741,6 +741,8 @@ main:has(> .team) { display: flex; flex-direction: column; height: 100vh; height
 .bm-fill[open] > summary > span { visibility: hidden; }
 .bm-fill .bm-form { margin-top: 10px; }
 .bm-form > textarea { margin: 0; }
+details.disc.bm-dok[open] > summary > svg { transform: none; }
+.bm-doc { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 14px; }
 .bm-more { margin-top: 12px; }
 .bm-more > summary { display: inline-block; cursor: pointer; color: var(--link); font-size: 14px; font-weight: 500; }
 .bm-link { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; }

@@ -48,7 +48,7 @@ export function PendingList({ items, canDecide }: { items: QueuedRevision[]; can
       {items.map((p) => (
         <li key={p.id} className="bm-item">
           <div className="bm-h">
-            <span className="muted">{p.brand} · {BRAND_CATEGORIES[p.category]?.label ?? p.category}</span>
+            <span className="muted">{[p.brand, BRAND_CATEGORIES[p.category]?.label ?? p.category].filter((x) => x !== p.title).join(" · ")}</span>
             <Link href={`/brands/${p.brand_id}/kartu/${p.entry_id}`}><b>{p.title}</b></Link>
             {p.ai_generated ? <span className="tag ai" title="Dari AI, cek dulu">AI</span> : null}
             <span className="tag dot t-orange">{p.current ? "Perubahan" : "Kartu baru"}</span>

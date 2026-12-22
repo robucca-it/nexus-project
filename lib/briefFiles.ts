@@ -1,5 +1,5 @@
-// Berkas brief (PDF atau gambar) yang dibaca AI untuk mengisi lead. Berkas hanya diteruskan ke
-// layanan AI pada saat itu dan tidak disimpan di aplikasi (tabel files milik proyek, bukan lead).
+// Berkas (PDF atau gambar) yang dibaca AI untuk mengisi lead atau menyusun kartu brand. Berkas hanya
+// diteruskan ke layanan AI pada saat itu dan tidak disimpan di aplikasi (tabel files milik proyek).
 import { fmtBytes } from "./util.ts";
 
 export const MAX_BRIEF_FILES = 5;
@@ -10,6 +10,9 @@ export const MAX_BRIEF_TOTAL_BYTES = 10 * 1024 * 1024;
 /** Tiap halaman PDF dibaca sebagai teks dan gambar (ribuan token), jadi brief panjang mahal. */
 export const MAX_BRIEF_PDF_PAGES = 50;
 export const BRIEF_ACCEPT = "application/pdf,image/jpeg,image/png,image/webp";
+
+/** Batas yang sama untuk pemilih file di browser; server memeriksa ulang lewat checkBriefFiles. */
+export const BRIEF_LIMITS = { accept: BRIEF_ACCEPT, maxFiles: MAX_BRIEF_FILES, maxFileBytes: MAX_BRIEF_FILE_BYTES, maxTotalBytes: MAX_BRIEF_TOTAL_BYTES };
 
 export type BriefMime = "application/pdf" | "image/jpeg" | "image/png" | "image/webp";
 export type BriefFile = { name: string; mime: BriefMime; data: Buffer };
@@ -50,7 +53,7 @@ export function checkBriefFiles(raw: { name: string; data: Buffer }[]): { ok: tr
     if (!mime) return { ok: false, error: `"${name}" bukan PDF, JPG, PNG, atau WebP.` };
     if (mime === "application/pdf") {
       const pages = pdfPagesHint(f.data);
-      if (pages !== null && pages > MAX_BRIEF_PDF_PAGES) return { ok: false, error: `"${name}" berisi ${pages} halaman. Maksimal ${MAX_BRIEF_PDF_PAGES} halaman; kirim bagian yang memuat brief saja.` };
+      if (pages !== null && pages > MAX_BRIEF_PDF_PAGES) return { ok: false, error: `"${name}" berisi ${pages} halaman. Maksimal ${MAX_BRIEF_PDF_PAGES} halaman; kirim bagian yang penting saja.` };
     }
     files.push({ name, mime, data: f.data });
   }
