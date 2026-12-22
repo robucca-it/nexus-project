@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
-import { getPettyEntry, mayEditPetty } from "@/lib/pettyCash";
+import { getPettyEntry, mayEditCategories, mayEditPetty } from "@/lib/pettyCash";
 import { MAX_RECEIPTS, MAX_RECEIPT_BYTES, RECEIPT_ACCEPT, receiptsFor } from "@/lib/pettyReceipts";
 import { previewKind } from "@/lib/files";
 import { objectStore } from "@/lib/storage";
@@ -10,6 +10,7 @@ import { Flash, type SearchParams } from "@/lib/ui/Flash";
 import { Icon } from "@/lib/ui/Icon";
 import { PageHeader } from "@/lib/ui/Page";
 import { ReceiptUpload } from "@/lib/ui/PettyReceipts";
+import { ReceiptPreview } from "@/lib/ui/ReceiptPreview";
 import { Submit } from "@/lib/ui/Submit";
 import { todayWIB } from "@/lib/util";
 import { deletePettyAction, deleteReceiptAction, updatePettyAction } from "../actions";
@@ -33,7 +34,7 @@ export default async function EditPettyPage({ params, searchParams }: { params: 
       <Flash searchParams={searchParams} />
       <form className="panel" action={updatePettyAction} key={`${e.entry_date}|${e.kind}|${e.amount}|${e.category}|${e.project_id}`}>
         <input type="hidden" name="id" value={e.id} />
-        <PettyFields e={e} today={todayWIB()} projects={projectOptions(conn, e.agency)} n="e" />
+        <PettyFields conn={conn} e={e} today={todayWIB()} projects={projectOptions(conn, e.agency)} n="e" editCategories={mayEditCategories(user)} />
         <div className="actions">
           <Submit pendingText={t("Menyimpan…", "Saving…")}>{t("Simpan", "Save")}</Submit>
           <Submit className="danger" formAction={deletePettyAction} formNoValidate confirmText={t(`Hapus "${e.description}"${receipts.length ? " beserta buktinya" : ""}? Tindakan ini tidak dapat dibatalkan.`, `Delete "${e.description}"${receipts.length ? " and its receipts" : ""}? This cannot be undone.`)}>{t("Hapus", "Delete")}</Submit>
@@ -45,10 +46,10 @@ export default async function EditPettyPage({ params, searchParams }: { params: 
           <div className="pc-rcpts">
             {receipts.map((b) => (
               <div key={b.id} className="pc-rcpt">
-                <a href={`/petty-cash/bukti/${b.id}`} target="_blank" rel="noopener" title={b.name}>
+                <ReceiptPreview id={b.id} name={b.name} mime={b.mime} className="pc-thumb" title={b.name}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- object storage lewat URL bertanda tangan */}
                   {previewKind(b.mime) === "image" ? <img src={`/petty-cash/bukti/${b.id}`} alt={b.name} loading="lazy" /> : <Icon name="receipt" />}
-                </a>
+                </ReceiptPreview>
                 <form action={deleteReceiptAction} className="row">
                   <span title={b.name}>{b.name}</span>
                   <input type="hidden" name="receipt" value={b.id} />

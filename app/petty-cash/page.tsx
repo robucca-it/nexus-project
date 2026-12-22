@@ -4,11 +4,12 @@ import { canAccess, scopeOf } from "@/lib/access";
 import { AGENCIES, AGENCY_CODES, isKey } from "@/lib/config";
 import { db } from "@/lib/db";
 import { fmtRp } from "@/lib/budget";
-import { PETTY_CATEGORY_LABELS, PETTY_KINDS, isMonth, listPetty, mayEditPetty, summarize } from "@/lib/pettyCash";
+import { PETTY_KINDS, categoryNamer, isMonth, listPetty, mayEditCategories, mayEditPetty, summarize } from "@/lib/pettyCash";
 import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { Empty, PageHeader } from "@/lib/ui/Page";
 import { Icon } from "@/lib/ui/Icon";
 import { PettyCreateForm } from "@/lib/ui/PettyReceipts";
+import { ReceiptPreview } from "@/lib/ui/ReceiptPreview";
 import { MAX_RECEIPTS, MAX_RECEIPT_BYTES, RECEIPT_ACCEPT, receiptsFor } from "@/lib/pettyReceipts";
 import { objectStore } from "@/lib/storage";
 import { todayWIB } from "@/lib/util";
@@ -25,8 +26,6 @@ function shift(month: string, d: number): string {
 }
 const C = (c: string) => ({ "--c": c }) as React.CSSProperties;
 
-const categoryLabel = (c: string) => (isKey(PETTY_CATEGORY_LABELS, c) ? PETTY_CATEGORY_LABELS[c] : c);
-
 export default async function PettyCashPage({ searchParams }: { searchParams: SearchParams }) {
   const t = await getT();
   const user = await requireUser();
@@ -39,6 +38,7 @@ export default async function PettyCashPage({ searchParams }: { searchParams: Se
   const conn = db();
   const rows = listPetty(conn, agency, month);
   const sum = summarize(conn, agency, month);
+  const categoryLabel = categoryNamer(conn);
   const receipts = receiptsFor(conn, rows.map((r) => r.id));
   const mine = AGENCY_CODES.filter((a) => canAccess(user, a));
   const projects = projectOptions(conn, agency ?? scope);
@@ -100,7 +100,7 @@ export default async function PettyCashPage({ searchParams }: { searchParams: Se
               <div className="grid3"><div><label htmlFor="pag">{t("Divisi", "Division")}</label>
                 <select id="pag" name="agency" defaultValue={agency ?? mine[0]}>{mine.map((a) => <option key={a} value={a}>{AGENCIES[a]}</option>)}</select></div></div>
             ) : <input type="hidden" name="agency" value={mine[0]} />}
-            <PettyFields e={null} today={today} projects={projects} n="baru" />
+            <PettyFields conn={conn} e={null} today={today} projects={projects} n="baru" editCategories={mayEditCategories(user)} />
           </PettyCreateForm>
         </details>
       )}
@@ -120,9 +120,9 @@ export default async function PettyCashPage({ searchParams }: { searchParams: Se
                       {r.kind === "isi" && <span>{t(PETTY_KINDS.isi)}</span>}
                       {r.note && <span>{r.note}</span>}
                       {(receipts.get(r.id) ?? []).map((b, n, all) => (
-                        <a key={b.id} href={`/petty-cash/bukti/${b.id}`} target="_blank" rel="noopener" className="pc-bukti" title={b.name}>
+                        <ReceiptPreview key={b.id} id={b.id} name={b.name} mime={b.mime} className="txt pc-bukti" title={b.name}>
                           <Icon name="receipt" />{all.length > 1 ? t(`Bukti ${n + 1}`, `Receipt ${n + 1}`) : t("Bukti", "Receipt")}
-                        </a>
+                        </ReceiptPreview>
                       ))}
                     </div>
                   </td>

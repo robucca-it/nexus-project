@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { confirmReceipt, createPettyEntry, requestReceipt } from "@/app/petty-cash/actions";
 import { OFFLINE, putFile, UploadError } from "./uploadClient";
@@ -57,8 +57,12 @@ export function PettyCreateForm({ children, accept, maxBytes, maxFiles, storage 
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+  // React mengosongkan form setiap kali action selesai, juga saat ditolak: isian ditahan sampai benar-benar
+  // tersimpan. (Reset dari form di dialog Kelola kategori juga naik ke sini lewat portal, jadi cek target.)
+  const saved = useRef(false);
 
   async function submit(fd: FormData) {
+    saved.current = false;
     setError(null);
     const files = filesOf(fd);
     fd.delete("bukti"); // isi berkas tidak dikirim lewat server, langsung ke storage
@@ -72,6 +76,7 @@ export function PettyCreateForm({ children, accept, maxBytes, maxFiles, storage 
       return setError(OFFLINE);
     }
     if (!r.ok) return setError(r.error);
+    saved.current = true;
     if (files.length === 0) return router.push(r.url);
     setStatus(t("Mengunggah bukti…", "Uploading receipts…"));
     const errors = await uploadAll(r.id, files, maxBytes, t, setStatus);
@@ -81,7 +86,7 @@ export function PettyCreateForm({ children, accept, maxBytes, maxFiles, storage 
   }
 
   return (
-    <form className="disc-b" action={submit}>
+    <form className="disc-b" action={submit} onReset={(e) => { if (e.target === e.currentTarget && !saved.current) e.preventDefault(); }}>
       {error && <div className="alert err" role="alert">{t(error)}</div>}
       {children}
       {storage && (

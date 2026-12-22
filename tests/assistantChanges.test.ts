@@ -213,6 +213,8 @@ test("invoice: draf dengan nomor otomatis, tidak terkirim; petty cash per divisi
   assert.deepEqual(db.prepare("SELECT status, share_token, project_id, created_by FROM invoices").get(), { status: "draf", share_token: null, project_id: n1.id, created_by: A.id });
 
   assert.equal(createChange(db, A, ch, "catat_petty_cash", { jenis: "keluar", nominal: 50000, keperluan: "Parkir" }).ok, false, "kategori wajib untuk keluar");
+  const noCat = createChange(db, A, ch, "catat_petty_cash", { jenis: "keluar", nominal: 50000, keperluan: "Parkir", kategori: "Hiburan" });
+  assert.match(noCat.ok ? "" : noCat.error, /Transportasi, Parkir & tol/, "pilihan kategori disebutkan");
   assert.equal(createChange(db, A, ch, "catat_petty_cash", { jenis: "keluar", nominal: 50000, keperluan: "Parkir", kategori: "Parkir & tol", tanggal: "2999-01-01" }).ok, false, "tanggal masa depan");
   const pc = runTool(db, A, { ...ch, brandId: null }, "usulkan_perubahan", { jenis: "catat_petty_cash", jenis_kas: "keluar", nominal: 50000, keperluan: "Parkir shooting", kategori: "Parkir & tol", tanggal: "2026-12-20" }, "2026-12-21");
   assert.equal(pc.error, false, pc.text);

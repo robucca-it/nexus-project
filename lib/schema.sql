@@ -580,6 +580,32 @@ CREATE TABLE IF NOT EXISTS petty_cash (
 CREATE INDEX IF NOT EXISTS petty_cash_agency_date_idx ON petty_cash(agency, entry_date);
 CREATE INDEX IF NOT EXISTS petty_cash_project_idx ON petty_cash(project_id);
 
+-- Kategori pengeluaran kas kecil, satu daftar untuk semua divisi (lib/pettyCash.ts). petty_cash.category
+-- menyimpan `code` yang tidak pernah berubah, jadi ganti nama berlaku di semua transaksi tanpa menyentuhnya.
+-- Dihapus = deleted_at terisi: hilang dari pilihan, transaksi lama tetap menampilkan namanya.
+-- name_en hanya untuk kategori bawaan; nama buatan tim tidak diterjemahkan.
+CREATE TABLE IF NOT EXISTS petty_categories (
+  id INTEGER PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 40),
+  name_en TEXT,
+  sort INTEGER NOT NULL DEFAULT 100,
+  deleted_at TEXT,
+  updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+-- Isi awal, sekali saja: baris tidak pernah dihapus, jadi tabel kosong berarti baru dibuat.
+INSERT INTO petty_categories (code, name, name_en, sort)
+  SELECT column1, column2, column3, column4 FROM (VALUES
+    ('Transport', 'Transportasi', 'Transportation', 1),
+    ('Parkir & tol', 'Parkir & tol', 'Parking & tolls', 2),
+    ('Konsumsi', 'Konsumsi', 'Meals', 3),
+    ('ATK', 'Alat tulis kantor', 'Office supplies', 4),
+    ('Material', 'Material', NULL, 5),
+    ('Ongkir', 'Ongkos kirim', 'Shipping', 6),
+    ('Lainnya', 'Lainnya', 'Other', 1000))
+  WHERE NOT EXISTS (SELECT 1 FROM petty_categories);
+
 -- WhatsApp Sora (lib/whatsapp.ts): nomor WA yang terhubung ke akun. Satu nomor satu akun.
 -- Terhubung lewat kode: pengguna membuat kode di halaman Akun lalu mengirimnya dari WA-nya ke nomor Sora,
 -- jadi nomor terbukti milik pengirim. jid NULL = kode masih menunggu. chat_id = chat umum Sora yang dipakai WA.

@@ -1059,6 +1059,13 @@ dialog.lb[open] { display: flex; flex-direction: column; align-items: center; ga
 /* Selalu sebesar layar (kecil pun diperbesar), rasio dijaga dengan object-fit. */
 dialog.lb img { display: block; width: 96vw; height: calc(96vh - 70px); object-fit: contain; }
 dialog.lb .lb-bar { display: flex; gap: 10px; }
+dialog.lb .lb-bar .ghost { background: #48484c; color: #fff; } /* latarnya selalu gelap, juga di mode terang */
+/* Bukti kas kecil (lib/ui/ReceiptPreview.tsx): foto atau PDF, dengan tanda memuat dan catatan bila tidak bisa ditampilkan. */
+dialog.lb .lb-body { display: grid; place-items: center; }
+dialog.lb .lb-body > * { grid-area: 1 / 1; }
+dialog.lb .lb-body .spin { width: 28px; height: 28px; color: #fff; }
+dialog.lb iframe { display: block; width: min(96vw, 1000px); height: calc(96vh - 70px); border: 0; border-radius: 12px; background: #fff; }
+dialog.lb .lb-note { max-width: min(420px, 88vw); margin: 0; padding: 20px 24px; border-radius: 18px; color: var(--ink); background: light-dark(#fff, #1c1c1f); font-size: 16px; text-align: center; }
 
 /* Kotak tunggu generate: titik halftone berwarna yang berkilau bergeser. */
 .gload { position: relative; max-width: min(100%, calc(100vw - 96px)); border-radius: 16px; overflow: hidden; background: light-dark(#ececf0, #141416); isolation: isolate; }
@@ -1211,11 +1218,27 @@ main.bare:has(> .inv-shared) { max-width: none; padding: 0; }
 .pc-bukti svg { width: 14px; height: 14px; flex: none; }
 .pc-rcpts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 14px; }
 .pc-rcpt { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.pc-rcpt > a { display: grid; place-items: center; aspect-ratio: 1; border-radius: var(--r2); background: var(--fill); overflow: hidden; color: var(--muted); }
-.pc-rcpt > a img { width: 100%; height: 100%; object-fit: cover; }
-.pc-rcpt > a svg { width: 32px; height: 32px; }
+button.imgp.pc-thumb, button.imgp.pc-thumb:hover { display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: var(--r2); background: var(--fill); overflow: hidden; color: var(--muted); }
+.pc-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.pc-thumb svg { width: 32px; height: 32px; }
 .pc-rcpt .row { justify-content: space-between; flex-wrap: nowrap; font-size: 13px; }
 .pc-rcpt .row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+/* Kelola kategori kas kecil (lib/ui/PettyCategory.tsx): tombol di baris label dan dialognya. */
+.pcat { position: relative; }
+button.pcat-b, button.pcat-b:hover { position: absolute; top: 14px; right: 0; min-height: 0; padding: 0; background: none; color: var(--link); font: 500 13px/1.5 var(--font); }
+button.pcat-b:hover { text-decoration: underline; }
+button.pcat-b::after { content: ""; position: absolute; inset: -8px -10px; }
+dialog.pcat-d { width: min(440px, 100vw - 24px); max-height: min(640px, 100dvh - 24px); padding: 0; border: 0; border-radius: 22px; color: var(--ink); background: light-dark(#f6f7fb, #1c1c1f); box-shadow: 0 18px 50px -12px rgba(0, 0, 0, .45); }
+dialog.pcat-d::backdrop { background: rgba(0, 0, 0, .4); }
+.pcat-in { padding: 18px 20px 20px; }
+.pcat-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; } .pcat-h h2 { margin: 0; }
+.pcat-in ul { margin: 0; padding: 0; list-style: none; }
+.pcat-in li { display: flex; align-items: center; gap: 4px; min-height: 48px; border-bottom: 1px solid var(--line); }
+.pcat-in li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pcat-in form { display: flex; align-items: center; gap: 8px; width: 100%; } .pcat-in li form { padding: 6px 0; }
+.pcat-in form input { flex: 1; min-width: 0; } .pcat-in form button { flex: none; }
+.pcat-add { margin-top: 16px; }
 
 /* ==========================================================================
    TAMPILAN HP (<= 860px)
@@ -1374,7 +1397,8 @@ dialog.mside { display: none; }
   table.rt tr:has(:is(.pri, .m-pri) > a:active, a.nmlink:active) { background: var(--fill-h); box-shadow: 8px 0 var(--fill-h), -8px 0 var(--fill-h); }
   /* Seluruh baris bisa disentuh untuk membuka judulnya; tautan dan tombol lain tetap di atasnya. */
   table.rt td:is(.pri, .m-pri):not(.fname) > a::after, table.rt a.nmlink::after { content: ""; position: absolute; inset: 0; }
-  table.rt td:not(.pri, .m-pri) :is(a:not(.nmlink), button, select, form) { position: relative; z-index: 1; }
+  table.rt td:not(.pri, .m-pri) :is(a:not(.nmlink), button, select, form), table.rt td:is(.pri, .m-pri) > :not(a) :is(a:not(.nmlink), button) { position: relative; z-index: 1; }
+  .pc-bukti::after { content: ""; position: absolute; inset: -7px -4px; }
 
   .ph2 > .num { white-space: normal; }
   .inv-tools { gap: 0; }

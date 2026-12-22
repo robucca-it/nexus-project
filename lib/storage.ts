@@ -76,13 +76,13 @@ export function storeConfigFromEnv(env: Record<string, string | undefined> = pro
 }
 
 /**
- * Header Content-Disposition untuk unduhan: nama ASCII sebagai cadangan, nama asli di filename*
+ * Header Content-Disposition (bawaan: unduhan): nama ASCII sebagai cadangan, nama asli di filename*
  * (RFC 6266/5987). Hasilnya ASCII murni tanpa spasi beruntun, aman untuk ditandatangani.
  */
-export function contentDisposition(filename: string): string {
+export function contentDisposition(filename: string, type: "attachment" | "inline" = "attachment"): string {
   const ascii = filename.replace(/[^\x20-\x7e]|["\\]/g, "_").replace(/ {2,}/g, " ");
   const utf8 = encodeURIComponent(filename).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${utf8}`;
+  return `${type}; filename="${ascii}"; filename*=UTF-8''${utf8}`;
 }
 
 export function createStore(cfg: StoreConfig): ObjectStore {
