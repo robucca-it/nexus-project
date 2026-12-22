@@ -286,5 +286,5 @@ export function proposeBrandCard(conn: DB, u: KnowledgeUser, chat: KnowledgeChat
   if (entryId !== null && !proposalTargets(conn, actor(u), brandId!).some((t) => t.id === entryId)) return fail("Kartu tidak ditemukan atau sedang menunggu persetujuan perubahan lain.");
   const r = saveAiProposals(conn, actor(u), brandId!, [{ entryId, category, title: str(input.judul, 200), body: typeof input.isi === "string" ? input.isi.trim().slice(0, 8000) : "", reason: str(input.alasan, 300) }], "Chat Sora");
   if (!r.created && !r.revised) return fail(`Usulan ditolak: ${r.skipped.join("; ") || "isian tidak lengkap"}.`);
-  return ok(`Usulan kartu masuk antrean persetujuan brand (tab Usulan di halaman Brand, id brand ${brandId}). Belum jadi pengetahuan resmi sampai admin menyetujui.`);
+  return ok(`Usulan kartu masuk menu Persetujuan (/persetujuan). Belum jadi pengetahuan resmi sampai admin menyetujui.`);
 }

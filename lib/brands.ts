@@ -18,45 +18,37 @@ import { AGENCIES, type Agency } from "./config.ts";
 export type Actor = { id: number; agency: Agency | "ALL"; role: "admin" | "staff" };
 export type Result<T = { id: number }> = ({ ok: true } & T) | { ok: false; error: string };
 
-/** Kelompok kartu di halaman brand. Urutan di sini = urutan tampil. */
-export const BRAND_GROUPS = {
-  identitas: "Identitas",
-  positioning: "Positioning",
-  audiens: "Audiens dan pesan",
-  produk: "Produk dan layanan",
-  visual: "Visual",
-  aturan: "Aturan dan batasan",
-  pembelajaran: "Pembelajaran",
-} as const;
-export type BrandGroup = keyof typeof BRAND_GROUPS;
-
 /**
- * Kategori kartu: Brand Knowledge (PRD 4.1) dan Learning Memory (PRD 4.3). Kunci disimpan di
- * database; label boleh diganti kapan saja. Menambah kategori cukup di sini, tanpa migrasi.
+ * Kategori kartu: Brand Knowledge (PRD 4.1) dan Learning Memory (PRD 4.3, learning). Kunci disimpan di
+ * database; label boleh diganti kapan saja. Menambah kategori cukup di sini, tanpa migrasi. Urutan di
+ * sini = urutan di prompt AI. hint = contoh isi di kolom kosong kategori inti.
  */
-export const BRAND_CATEGORIES: Record<string, { label: string; group: BrandGroup }> = {
-  overview: { label: "Gambaran brand", group: "identitas" },
-  history: { label: "Sejarah brand", group: "identitas" },
-  vision_mission: { label: "Visi dan misi", group: "identitas" },
-  values: { label: "Nilai brand", group: "identitas" },
-  personality: { label: "Kepribadian brand", group: "identitas" },
-  positioning: { label: "Positioning", group: "positioning" },
-  usp: { label: "Keunggulan unik (USP)", group: "positioning" },
-  competitors: { label: "Kompetitor", group: "positioning" },
-  target_audience: { label: "Target audiens", group: "audiens" },
-  tone_of_voice: { label: "Tone of voice", group: "audiens" },
-  communication: { label: "Panduan komunikasi", group: "audiens" },
-  marketing_objectives: { label: "Tujuan marketing", group: "audiens" },
-  products: { label: "Produk dan layanan", group: "produk" },
-  visual_identity: { label: "Identitas visual", group: "visual" },
-  guidelines: { label: "Panduan brand", group: "visual" },
-  assets: { label: "Aset brand", group: "visual" },
-  restrictions: { label: "Larangan dan preferensi", group: "aturan" },
-  decision: { label: "Keputusan kreatif disetujui", group: "pembelajaran" },
-  client_feedback: { label: "Masukan klien", group: "pembelajaran" },
-  lesson: { label: "Pelajaran", group: "pembelajaran" },
-  rejected_concept: { label: "Konsep yang ditolak", group: "pembelajaran" },
+export const BRAND_CATEGORIES: Record<string, { label: string; hint?: string; learning?: true }> = {
+  overview: { label: "Gambaran brand", hint: "Brand apa, menjual apa, sejak kapan" },
+  history: { label: "Sejarah brand" },
+  vision_mission: { label: "Visi dan misi" },
+  values: { label: "Nilai brand" },
+  personality: { label: "Kepribadian brand" },
+  positioning: { label: "Positioning", hint: "Bedanya dari brand lain" },
+  usp: { label: "Keunggulan unik (USP)" },
+  competitors: { label: "Kompetitor" },
+  target_audience: { label: "Target audiens", hint: "Siapa pembelinya, umur, kebiasaan" },
+  tone_of_voice: { label: "Tone of voice", hint: "Gaya bicara, kata yang dipakai dan dihindari" },
+  communication: { label: "Panduan komunikasi" },
+  marketing_objectives: { label: "Tujuan marketing", hint: "Target yang mau dicapai" },
+  products: { label: "Produk dan layanan", hint: "Produk atau layanan utama" },
+  visual_identity: { label: "Identitas visual", hint: "Warna, huruf, logo, gaya foto" },
+  guidelines: { label: "Panduan brand" },
+  assets: { label: "Aset brand" },
+  restrictions: { label: "Larangan dan preferensi", hint: "Yang dilarang dan yang disukai klien" },
+  decision: { label: "Keputusan kreatif disetujui", learning: true },
+  client_feedback: { label: "Masukan klien", learning: true },
+  lesson: { label: "Pelajaran", learning: true },
+  rejected_concept: { label: "Konsep yang ditolak", learning: true },
 };
+
+/** Kategori inti: selalu tampil di halaman brand walau kosong, sesuai urutan ini. Sisanya opsional. */
+export const CORE_CATEGORIES = ["overview", "positioning", "target_audience", "products", "tone_of_voice", "visual_identity", "marketing_objectives", "restrictions"];
 
 /** Asal informasi sebuah versi (FR-03). */
 export const SOURCE_KINDS = {
@@ -68,11 +60,11 @@ export const SOURCE_KINDS = {
 } as const;
 export type SourceKind = keyof typeof SOURCE_KINDS;
 
-/** Status yang dilihat pengguna, dihitung dari kartu dan versinya (tidak disimpan). */
+/** Status yang dilihat pengguna, dihitung dari kartu dan versinya (tidak disimpan). menunggu = resmi, tetapi ada perubahan yang belum disetujui. */
 export const ENTRY_STATUSES = {
   resmi: "Resmi",
-  menunggu: "Resmi, ada perubahan nunggu",
-  draf: "Draf",
+  menunggu: "Resmi",
+  draf: "Menunggu",
   ditolak: "Ditolak",
   arsip: "Diarsipkan",
 } as const;
@@ -247,18 +239,31 @@ function insertRevision(conn: DB, u: Actor, entryId: number, brandId: number, ba
   );
 }
 
-/** Kartu baru. Versi pertamanya menunggu persetujuan (Draf), siapa pun penulisnya. */
-export function createEntry(conn: DB, u: Actor, brandId: number, category: string | null, i: RevisionInput): Result<{ id: number; revisionId: number }> {
+const NOT_ADMIN = "Meresmikan kartu khusus admin divisi ini.";
+
+/** Judul bawaan kartu baru: nama kategorinya, diberi nomor bila kategori itu sudah punya kartu. */
+function defaultTitle(conn: DB, brandId: number, category: string): string {
+  const n = conn.prepare("SELECT COUNT(*) FROM brand_entries WHERE brand_id=? AND category=? AND archived_at IS NULL").pluck().get(brandId, category) as number;
+  return `${BRAND_CATEGORIES[category].label}${n ? ` ${n + 1}` : ""}`;
+}
+
+/**
+ * Kartu baru. Tanpa judul, judulnya nama kategori. Versi pertamanya menunggu persetujuan, kecuali
+ * official = true (hanya admin divisi): langsung resmi, dicatat sebagai keputusan admin itu.
+ */
+export function createEntry(conn: DB, u: Actor, brandId: number, category: string | null, i: RevisionInput, official = false): Result<{ id: number; revisionId: number }> {
   const b = brandFor(conn, u, brandId);
   if (!b) return { ok: false, error: NOT_FOUND };
   if (b.archived_at) return { ok: false, error: "Brand ini udah diarsip." };
   if (!has(BRAND_CATEGORIES, category)) return { ok: false, error: "Pilih kategori dulu." };
-  const r = cleanRevision(i);
+  if (official && !canManageBrand(u, b.agency)) return { ok: false, error: NOT_ADMIN };
+  const r = cleanRevision({ ...i, title: i.title?.trim() || defaultTitle(conn, brandId, category) });
   if (typeof r === "string") return { ok: false, error: r };
   return conn.transaction((): Result<{ id: number; revisionId: number }> => {
     const id = Number(conn.prepare("INSERT INTO brand_entries (brand_id, category) VALUES (?, ?)").run(brandId, category).lastInsertRowid);
     const revisionId = insertRevision(conn, u, id, brandId, null, r);
     conn.prepare("UPDATE brand_entries SET head_revision_id=? WHERE id=?").run(revisionId, id);
+    if (official) makeOfficial(conn, u, id, revisionId);
     return { ok: true, id, revisionId };
   })();
 }
@@ -280,19 +285,23 @@ function entryFor(conn: DB, u: Actor, entryId: number): EntryRow | null {
  * Usulkan perubahan isi kartu. baseRevisionId = versi yang dibuka penyunting; bila orang lain sudah
  * menyimpan versi lebih baru, perubahan ditolak supaya tidak menimpa tanpa sadar. Versi menunggu yang
  * tergantikan ditandai "diganti". Versi yang disetujui tetap dipakai AI sampai versi baru disetujui.
+ * Tanpa judul, judul lama dipakai. official = true (hanya admin divisi): versi baru langsung resmi.
  */
-export function proposeRevision(conn: DB, u: Actor, entryId: number, baseRevisionId: number | null, i: RevisionInput): Result {
-  const r = cleanRevision(i);
-  if (typeof r === "string") return { ok: false, error: r };
-  return conn.transaction((): Result => {
+export function proposeRevision(conn: DB, u: Actor, entryId: number, baseRevisionId: number | null, i: RevisionInput, official = false): Result | { ok: false; error: string; conflict: true } {
+  return conn.transaction((): Result | { ok: false; error: string; conflict: true } => {
     const e = entryFor(conn, u, entryId);
     if (!e) return { ok: false, error: "Kartu nggak ketemu." };
+    if (official && !canManageBrand(u, e.agency)) return { ok: false, error: NOT_ADMIN };
+    const title = i.title?.trim() || (conn.prepare("SELECT title FROM brand_revisions WHERE id=?").pluck().get(e.head_revision_id) as string);
+    const r = cleanRevision({ ...i, title });
+    if (typeof r === "string") return { ok: false, error: r };
     if (e.brand_archived) return { ok: false, error: "Brand ini udah diarsip." };
     if (e.archived_at) return { ok: false, error: "Kartu ini diarsip. Aktifkan dulu sebelum edit." };
-    if (baseRevisionId !== e.head_revision_id) return { ok: false, error: "Kartu ini barusan diubah orang lain. Refresh dulu." };
+    if (baseRevisionId !== e.head_revision_id) return { ok: false, error: "Kartu ini barusan diubah orang lain.", conflict: true };
     conn.prepare("UPDATE brand_revisions SET decision='diganti', decided_by=?, decided_at=datetime('now') WHERE entry_id=? AND decision IS NULL").run(u.id, entryId);
     const id = insertRevision(conn, u, entryId, e.brand_id, baseRevisionId, r);
     conn.prepare("UPDATE brand_entries SET head_revision_id=? WHERE id=?").run(id, entryId);
+    if (official) makeOfficial(conn, u, entryId, id);
     return { ok: true, id };
   }).immediate();
 }
@@ -313,13 +322,18 @@ function pendingFor(conn: DB, u: Actor, revisionId: number): PendingRow | { erro
   return r;
 }
 
+/** Tandai sebuah versi disetujui dan jadikan versi resmi kartunya. Hak dan keadaan kartu dicek pemanggil. */
+function makeOfficial(conn: DB, u: Actor, entryId: number, revisionId: number): void {
+  conn.prepare("UPDATE brand_revisions SET decision='disetujui', decided_by=?, decided_at=datetime('now') WHERE id=?").run(u.id, revisionId);
+  conn.prepare("UPDATE brand_entries SET verified_revision_id=? WHERE id=?").run(revisionId, entryId);
+}
+
 /** Setujui versi terbaru sebuah kartu: mulai saat ini versi inilah yang dibaca AI. */
 export function approveRevision(conn: DB, u: Actor, revisionId: number): Result {
   return conn.transaction((): Result => {
     const r = pendingFor(conn, u, revisionId);
     if ("error" in r) return { ok: false, error: r.error };
-    conn.prepare("UPDATE brand_revisions SET decision='disetujui', decided_by=?, decided_at=datetime('now') WHERE id=?").run(u.id, revisionId);
-    conn.prepare("UPDATE brand_entries SET verified_revision_id=? WHERE id=?").run(revisionId, r.entry_id);
+    makeOfficial(conn, u, r.entry_id, revisionId);
     return { ok: true, id: revisionId };
   }).immediate();
 }
@@ -404,7 +418,7 @@ export function entryHistory(conn: DB, u: Actor, entryId: number): Revision[] {
 
 export type PendingRevision = Revision & { entry_id: number; category: string; current: Revision | null };
 
-/** Antrean "Usulan memori": versi terbaru yang belum diputuskan, dengan versi resmi untuk dibandingkan. */
+/** Versi terbaru satu brand yang belum diputuskan, dengan versi resmi untuk dibandingkan. */
 export function pendingRevisions(conn: DB, u: Actor, brandId: number): PendingRevision[] {
   return listEntries(conn, u, brandId)
     .filter((e) => e.status === "draf" || e.status === "menunggu")
@@ -483,7 +497,7 @@ export function brandContext(conn: DB, u: Actor, brandId: number): BrandContext 
   const order = Object.keys(BRAND_CATEGORIES);
   facts.sort((x, y) => order.indexOf(x.category) - order.indexOf(y.category));
   const have = new Set(facts.map((f) => f.category));
-  const missing = order.filter((k) => BRAND_CATEGORIES[k].group !== "pembelajaran" && !have.has(k)).map((k) => BRAND_CATEGORIES[k].label);
+  const missing = order.filter((k) => !BRAND_CATEGORIES[k].learning && !have.has(k)).map((k) => BRAND_CATEGORIES[k].label);
   const parts: string[] = [];
   const omitted: string[] = [];
   let size = 0;
@@ -597,10 +611,9 @@ export function clientOptions(conn: DB, u: Actor): { id: number; name: string }[
     .all(scope, scope) as { id: number; name: string }[];
 }
 
-/** Kategori Brand Knowledge (tanpa Pembelajaran) yang sudah punya kartu resmi, untuk tab Ringkasan. */
+/** Kategori inti yang sudah punya kartu resmi. */
 export function completeness(entries: Entry[]): { filled: number; total: number; missing: string[] } {
-  const keys = Object.keys(BRAND_CATEGORIES).filter((k) => BRAND_CATEGORIES[k].group !== "pembelajaran");
   const done = new Set(entries.filter((e) => e.verified && e.status !== "arsip").map((e) => e.category));
-  const missing = keys.filter((k) => !done.has(k));
-  return { filled: keys.length - missing.length, total: keys.length, missing };
+  const missing = CORE_CATEGORIES.filter((k) => !done.has(k));
+  return { filled: CORE_CATEGORIES.length - missing.length, total: CORE_CATEGORIES.length, missing };
 }
