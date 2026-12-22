@@ -8,7 +8,7 @@ import { Icon } from "@/lib/ui/Icon";
 import { Avatar } from "@/lib/ui/Avatar";
 import { avatarUrl } from "@/lib/avatars";
 import { NavLinks, type NavItem } from "@/lib/ui/Nav";
-import { MenuSheet } from "@/lib/ui/MenuSheet";
+import { MobileSidebar } from "@/lib/ui/MobileSidebar";
 import { ThemeToggle } from "@/lib/ui/ThemeToggle";
 import { SidebarToggle } from "@/lib/ui/SidebarToggle";
 import { initScript } from "@/lib/ui/initScript";
@@ -45,8 +45,8 @@ const featureNav = (allowed: Agency[]): NavItem[] =>
   sidebarFeatures(allowed).map(({ feature: f, href }) => ({ href, label: f.label, icon: f.icon, color: f.color, match: `^/projects/\\d+/${f.slug}(/|$)` }));
 const SIDEBAR_SLUGS = sidebarFeatures(AGENCY_CODES).map((s) => s.feature.slug);
 const FEATURE_PATH = `^/projects/\\d+/(${SIDEBAR_SLUGS.join("|")})(/|$)`;
-// Tab bar HP: empat menu harian; Sora jadi tombol bulat di sebelahnya dan sisanya ada di lembar Menu.
-const TABS = ["/", "/projects", "/tasks", "/chat"];
+// Tab bar HP (pilihan Hans 2026-12-22): empat menu harian. Menu lengkap ada di sidebar HP, Sora di tombol bulat.
+const TABS = ["/", "/tasks", "/chat", "/kalender"];
 
 export const metadata: Metadata = { title: "Narta Dev", robots: { index: false, follow: false } };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
@@ -61,7 +61,22 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       ]
     : NAV;
   const allowed = user ? AGENCY_CODES.filter((a) => canAccess(user, a)) : [];
-  // Profil, tema, dan keluar: dipakai di kaki sidebar dan di lembar Menu HP.
+  // Dipakai dua kali: sidebar desktop dan sidebar HP.
+  const menu = user && (
+    <>
+      <NavLinks items={nav.map((it) => (it.href === "/projects" ? { ...it, unless: FEATURE_PATH } : it))} />
+      <div className="side-grp" role="group" aria-label="Fitur">
+        <div className="sec"><span className="lbl">Fitur</span></div>
+        <NavLinks items={featureNav(allowed)} />
+      </div>
+      {isSuperAdmin(user) && (
+        <>
+          <div className="sec"><span className="lbl">Admin</span></div>
+          <NavLinks items={ADMIN} />
+        </>
+      )}
+    </>
+  );
   const who = user && (
     <div className="who">
       <Link href="/akun" className="me" title="Akun">
@@ -90,35 +105,20 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <div className="sec"><span className="lbl">Workspace</span></div>
                 <SidebarToggle />
               </div>
-              <NavLinks items={nav.map((it) => (it.href === "/projects" ? { ...it, unless: FEATURE_PATH } : it))} />
-              <div className="side-grp" role="group" aria-label="Fitur">
-                <div className="sec"><span className="lbl">Fitur</span></div>
-                <NavLinks items={featureNav(allowed)} />
-              </div>
-              {isSuperAdmin(user) && (
-                <>
-                  <div className="sec"><span className="lbl">Admin</span></div>
-                  <NavLinks items={ADMIN} />
-                </>
-              )}
+              {menu}
               {who}
             </nav>
+            <MobileSidebar badge={nav.find((it) => it.href === "/persetujuan")?.badge}>
+              <nav className="side" aria-label="Menu lengkap">
+                <div className="sec"><span className="lbl">Workspace</span></div>
+                {menu}
+              </nav>
+              {who}
+            </MobileSidebar>
             <main id="main">{children}</main>
             <div className="dock">
-              <nav className="tabs" aria-label="Navigasi utama">
-                <NavLinks items={nav.filter((it) => TABS.includes(it.href))} compact />
-                <MenuSheet tabs={[...TABS, "/asisten"]} badge={nav.find((it) => it.href === "/persetujuan")?.badge}>
-                  {who}
-                  <div className="tiles"><NavLinks items={nav.filter((it) => !TABS.includes(it.href) && it.href !== "/asisten")} /></div>
-                  <b className="tiles-h">Fitur</b>
-                  <div className="tiles"><NavLinks items={featureNav(allowed)} /></div>
-                  {isSuperAdmin(user) && (
-                    <>
-                      <b className="tiles-h">Admin</b>
-                      <div className="tiles"><NavLinks items={ADMIN} /></div>
-                    </>
-                  )}
-                </MenuSheet>
+              <nav className="tabs" aria-label="Menu utama">
+                <NavLinks items={TABS.flatMap((h) => nav.filter((it) => it.href === h))} compact />
               </nav>
               <AssistantFab />
             </div>

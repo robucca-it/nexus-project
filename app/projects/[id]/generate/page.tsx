@@ -38,7 +38,7 @@ export default async function GeneratePage({ params, searchParams }: { params: P
 
   return (
     <>
-      <PageHeader back={{ href: `/projects/${p.id}`, label: p.title }} title="Generate" icon="sparkle"
+      <PageHeader wide back={{ href: `/projects/${p.id}`, label: p.title }} title="Generate" icon="sparkle"
         sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>}>
         {!on && <FeatureSwitch agency={p.agency} slug="generate" projectId={p.id} />}
       </PageHeader>

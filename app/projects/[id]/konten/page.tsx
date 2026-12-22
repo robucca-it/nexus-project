@@ -121,8 +121,8 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
         {st && (
           <>
             <div className="grid2">
-              <div><label>Audiens</label><textarea name="audience" rows={2} defaultValue={st.audience ?? ""} /></div>
-              <div><label>Tone of voice</label><textarea name="tone" rows={2} defaultValue={st.tone ?? ""} /></div>
+              <div><label htmlFor="aud">Audiens</label><textarea id="aud" name="audience" rows={2} defaultValue={st.audience ?? ""} /></div>
+              <div><label htmlFor="tone">Tone of voice</label><textarea id="tone" name="tone" rows={2} defaultValue={st.tone ?? ""} /></div>
             </div>
             <label>Pilar konten (porsi total {shareTotal}%{shareTotal !== 100 && pillars.length ? ", sebaiknya 100%" : ""})</label>
             <table>
@@ -138,8 +138,8 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
               </tbody>
             </table>
             <div className="grid2">
-              <div><label>Hindari</label><textarea name="guardrails" rows={3} defaultValue={st.guardrails ?? ""} /></div>
-              <div><label>Perlu ditanya ke klien</label><textarea name="open_questions" rows={3} defaultValue={st.open_questions ?? ""} /></div>
+              <div><label htmlFor="guard">Hindari</label><textarea id="guard" name="guardrails" rows={3} defaultValue={st.guardrails ?? ""} /></div>
+              <div><label htmlFor="oq">Perlu ditanya ke klien</label><textarea id="oq" name="open_questions" rows={3} defaultValue={st.open_questions ?? ""} /></div>
             </div>
           </>
         )}
@@ -200,19 +200,19 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
                     </details>
                   )}
                   <div className="grid2">
-                    <div><label>Hashtag</label><textarea name="hashtags" rows={2} defaultValue={c.hashtags ?? ""} /></div>
-                    <div><label>CTA</label><textarea name="cta" rows={2} defaultValue={c.cta ?? ""} /></div>
+                    <div><label htmlFor={`ht${c.id}`}>Hashtag</label><textarea id={`ht${c.id}`} name="hashtags" rows={2} defaultValue={c.hashtags ?? ""} /></div>
+                    <div><label htmlFor={`cta${c.id}`}>CTA</label><textarea id={`cta${c.id}`} name="cta" rows={2} defaultValue={c.cta ?? ""} /></div>
                   </div>
                   {isVideo(c.platform) ? (
                     <>
-                      <label>Hook (3 detik pertama)</label><input name="hook" defaultValue={c.hook ?? ""} />
-                      <label>Script video</label><textarea name="script" rows={5} defaultValue={c.script ?? ""} />
+                      <label htmlFor={`hk${c.id}`}>Hook (3 detik pertama)</label><input id={`hk${c.id}`} name="hook" defaultValue={c.hook ?? ""} />
+                      <label htmlFor={`sc${c.id}`}>Script video</label><textarea id={`sc${c.id}`} name="script" rows={5} defaultValue={c.script ?? ""} />
                     </>
                   ) : (
                     <><input type="hidden" name="hook" value={c.hook ?? ""} /><input type="hidden" name="script" value={c.script ?? ""} /></>
                   )}
-                  <label>Shot list (satu per baris)</label>
-                  <textarea name="shot_list" rows={4} defaultValue={c.shot_list ?? ""} />
+                  <label htmlFor={`sl${c.id}`}>Shot list (satu per baris)</label>
+                  <textarea id={`sl${c.id}`} name="shot_list" rows={4} defaultValue={c.shot_list ?? ""} />
                   {!c.revision_todo && <input type="hidden" name="revision_todo" value="" />}
                   <div className="row" style={{ marginTop: 10 }}>
                     <input type="date" name="publish_date" defaultValue={c.publish_date} style={{ width: 160 }} aria-label="Tanggal terbit" />
