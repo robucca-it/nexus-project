@@ -82,6 +82,16 @@ export function setWaChat(conn: DB, userId: number, chatId: number | null): void
   conn.prepare("UPDATE wa_links SET chat_id=? WHERE user_id=?").run(chatId, userId);
 }
 
+/** Chat Sora milik orang ini di grup itu; null = belum ada. */
+export function groupChat(conn: DB, userId: number, group: string): number | null {
+  return (conn.prepare("SELECT chat_id FROM wa_group_chats WHERE user_id=? AND group_jid=?").pluck().get(userId, group) as number | undefined) ?? null;
+}
+
+export function setGroupChat(conn: DB, userId: number, group: string, chatId: number | null): void {
+  conn.prepare("DELETE FROM wa_group_chats WHERE user_id=? AND group_jid=?").run(userId, group);
+  if (chatId !== null) conn.prepare("INSERT INTO wa_group_chats (user_id, group_jid, chat_id) VALUES (?, ?, ?)").run(userId, group, chatId);
+}
+
 /** Nomor yang tampil di halaman Akun: dari jid nomor (bukan LID). */
 export function linkedNumber(l: Pick<WaLink, "jid" | "jid_alt">): string | null {
   for (const j of [l.jid, l.jid_alt]) {

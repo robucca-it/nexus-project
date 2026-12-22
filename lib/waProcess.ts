@@ -3,7 +3,7 @@
 // (instrumentation.ts) selama pengaturan wa_enabled = 1. Tidak butuh layanan atau langkah apa pun di server.
 //
 // Proses anak berbicara lewat IPC (tanpa port, tanpa token):
-//   anak -> app: {t:"qr", qr} | {t:"open", me} | {t:"close"} | {t:"logout"} | {t:"msg", id, jid, alt, text}
+//   anak -> app: {t:"qr", qr} | {t:"open", me} | {t:"close"} | {t:"logout"} | {t:"msg", id, jid, alt, group, text}
 //   app -> anak: {t:"ack", id} | {t:"reply", id, text, files: [{name, b64}]} | {t:"logout"}
 // Isi pesan tidak dicatat ke log.
 import { spawn, type ChildProcess } from "node:child_process";
@@ -108,7 +108,7 @@ type Msg =
   | { t: "open"; me: string }
   | { t: "close" }
   | { t: "logout" }
-  | { t: "msg"; id: string; jid: string; alt: string | null; text: string | null };
+  | { t: "msg"; id: string; jid: string; alt: string | null; group: string | null; text: string | null };
 
 async function onMessage(child: ChildProcess, model: Msg) {
   if (model.t === "qr") Object.assign(p, { state: "qr", qr: model.qr, error: null });
@@ -124,7 +124,7 @@ async function onMessage(child: ChildProcess, model: Msg) {
   } else if (model.t === "msg") {
     let reply: WaReply | null;
     try {
-      reply = await answerWhatsApp(db(), { jid: model.jid, alt: model.alt, text: model.text }, () => {
+      reply = await answerWhatsApp(db(), { jid: model.jid, alt: model.alt, group: model.group, text: model.text }, () => {
         if (child.connected) child.send({ t: "ack", id: model.id });
       });
     } catch (e) {

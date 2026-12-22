@@ -1,7 +1,8 @@
 // Jembatan WhatsApp untuk Sora. Dijalankan app sebagai proses anak (lib/waProcess.ts), bukan layanan sendiri.
 // Tersambung ke nomor khusus Sora sebagai "perangkat tertaut" (WhatsApp Web, lewat Baileys; jalur tidak resmi).
 // Semua komunikasi dengan app lewat IPC: QR dan status dikirim ke app (tampil di halaman Akun super admin),
-// tiap pesan teks pribadi diteruskan ke app dan jawabannya dikirim balik.
+// tiap pesan teks pribadi, dan pesan grup yang men-tag Sora, diteruskan ke app dan jawabannya dikirim balik.
+// Pesan grup lain dibuang di sini: tidak diteruskan ke app, tidak ditandai dibaca.
 // Jembatan tidak tahu siapa pengguna dan tidak menyimpan atau mencatat isi pesan; aturan akses ada di app.
 //
 // Lingkungan: WA_AUTH_DIR = folder sesi WhatsApp (diisi app).
@@ -21,6 +22,7 @@ import {
   useMultiFileAuthState,
   type WAMessage,
 } from "baileys";
+import { taggedText } from "./mention.ts";
 
 const AUTH_DIR = process.env.WA_AUTH_DIR ?? "";
 const STALE_SEC = 6 * 3600; // pesan lebih tua dari ini (mis. saat server mati lama) tidak dijawab
@@ -31,7 +33,7 @@ type ToApp =
   | { t: "open"; me: string }
   | { t: "close" }
   | { t: "logout" }
-  | { t: "msg"; id: string; jid: string; alt: string | null; text: string | null };
+  | { t: "msg"; id: string; jid: string; alt: string | null; group: string | null; text: string | null };
 type Reply = { text: string | null; files: { name: string; b64: string }[] };
 type FromApp = { t: "ack"; id: string } | ({ t: "reply"; id: string } & Reply) | { t: "logout" };
 
@@ -67,7 +69,7 @@ const sock = makeWASocket({
   browser: Browsers.ubuntu("Sora"),
   markOnlineOnConnect: false, // notifikasi tetap masuk ke HP Sora
   syncFullHistory: false,
-  shouldIgnoreJid: (jid) => Boolean(isJidGroup(jid) || isJidBroadcast(jid) || isJidNewsletter(jid)),
+  shouldIgnoreJid: (jid) => Boolean(isJidBroadcast(jid) || isJidNewsletter(jid)),
 });
 
 let forgetting = false;
@@ -108,6 +110,11 @@ function textOf(m: WAMessage): string | null {
   return c?.conversation ?? c?.extendedTextMessage?.text ?? c?.imageMessage?.caption ?? c?.videoMessage?.caption ?? c?.documentMessage?.caption ?? null;
 }
 
+function mentionsOf(m: WAMessage): string[] | null | undefined {
+  const c = normalizeMessageContent(m.message);
+  return (c?.extendedTextMessage ?? c?.imageMessage ?? c?.videoMessage ?? c?.documentMessage)?.contextInfo?.mentionedJid;
+}
+
 // Pesan yang sedang ditunggu dari app, per id.
 const pending = new Map<string, { accept: () => void; done: (r: Reply) => void }>();
 process.on("message", (raw) => {
@@ -122,7 +129,7 @@ process.on("message", (raw) => {
   }
 });
 
-function ask(jid: string, alt: string | null, text: string | null, accept: () => void): Promise<Reply> {
+function ask(jid: string, alt: string | null, group: string | null, text: string | null, accept: () => void): Promise<Reply> {
   const id = randomUUID();
   return new Promise((resolve) => {
     const timer = setTimeout(() => {
@@ -136,25 +143,31 @@ function ask(jid: string, alt: string | null, text: string | null, accept: () =>
         resolve(t);
       },
     });
-    toApp({ t: "msg", id, jid, alt, text });
+    toApp({ t: "msg", id, jid, alt, group, text });
   });
 }
 
 async function handle(m: WAMessage) {
   const jid = m.key.remoteJid;
-  if (!jid || m.key.fromMe || !(isPnUser(jid) || isLidUser(jid))) return;
+  if (!jid || m.key.fromMe) return;
+  const group = isJidGroup(jid) ? jid : null;
+  // Pengirim: lawan bicara di chat pribadi, anggota yang menulis di grup.
+  const from = group ? m.key.participant : jid;
+  if (!from || !(isPnUser(from) || isLidUser(from))) return;
   if (!m.message || m.message.protocolMessage || m.message.reactionMessage) return;
   const ts = Number(m.messageTimestamp ?? 0);
   if (ts && Date.now() / 1000 - ts > STALE_SEC) return;
+  const text = group ? taggedText([sock.user?.id, sock.user?.lid], mentionsOf(m), textOf(m)) : textOf(m);
+  if (group && text === null) return;
   // Centang biru dan "mengetik" hanya untuk pesan yang dilayani app; nomor asing tidak melihat apa pun.
   let accepted = false;
-  const reply = await ask(jid, m.key.remoteJidAlt ?? null, textOf(m), () => {
+  const reply = await ask(from, (group ? m.key.participantAlt : m.key.remoteJidAlt) ?? null, group, text, () => {
     accepted = true;
     void sock.readMessages([m.key]).catch(() => {});
     void sock.sendPresenceUpdate("composing", jid).catch(() => {});
   });
   if (accepted) await sock.sendPresenceUpdate("paused", jid).catch(() => {});
-  if (reply.text) await sock.sendMessage(jid, { text: reply.text });
+  if (reply.text) await sock.sendMessage(jid, { text: reply.text }, group ? { quoted: m } : {});
   for (const f of reply.files) {
     try {
       await sock.sendMessage(jid, { document: Buffer.from(f.b64, "base64"), mimetype: "application/pdf", fileName: f.name });
@@ -165,12 +178,12 @@ async function handle(m: WAMessage) {
   }
 }
 
-// Pesan dari satu nomor dijawab berurutan.
+// Pesan dari satu orang di satu chat dijawab berurutan; anggota grup lain tidak ikut menunggu.
 const queues = new Map<string, Promise<void>>();
 sock.ev.on("messages.upsert", ({ messages, type }) => {
   if (type !== "notify") return;
   for (const m of messages) {
-    const key = m.key.remoteJid ?? "";
+    const key = `${m.key.remoteJid ?? ""} ${m.key.participant ?? ""}`;
     const next = (queues.get(key) ?? Promise.resolve()).then(() => handle(m)).catch((e) => console.error("[wa] gagal menjawab:", e instanceof Error ? e.message : e));
     queues.set(key, next);
     void next.finally(() => {
