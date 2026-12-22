@@ -1235,14 +1235,15 @@ dialog.mside { display: none; }
     --pl: max(var(--gap), env(safe-area-inset-left)); --pr: max(var(--gap), env(safe-area-inset-right));
     /* Teks kecil di atas latar berwarna: kontras minimal 4,5:1 di terang dan gelap. */
     --muted: light-dark(#5c5c63, #a6a6ac); --link: light-dark(#0062c4, #5cb0ff); --warn: light-dark(#c40013, #ff7a70); --ai: light-dark(#4b49c4, #a5a2ff); }
-  /* Halaman dengan tombol Sora melayang: sisakan tempat supaya isi paling bawah tidak tertutup. */
+  /* Tombol Sora melayang: hanya ikut dihitung untuk posisi isian yang difokus, bukan jarak bawah halaman. */
   :root:has(.shell > .fab) { --fab: calc(56px + var(--gap)); }
   /* Isian yang sedang difokus tidak boleh tertutup judul, tab bar, atau tombol Sora. */
   html { scroll-padding: calc(76px + var(--top)) 0 calc(var(--dock) + var(--dock-b) + var(--fab) + var(--gap)); }
   textarea { resize: none; }
   .d-only { display: none !important; }
   .sl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .shell > main { padding: calc(var(--gap) + var(--top)) var(--pr) calc(var(--dock) + var(--dock-b) + var(--fab) + var(--gap)) var(--pl); }
+  .shell > main { padding: calc(var(--gap) + var(--top)) var(--pr) calc(var(--dock) + var(--dock-b) + var(--gap)) var(--pl); }
+  .shell > main > :nth-last-child(1 of :not(.d-only)) { margin-bottom: 0; }
   .panel { padding: 16px; }
 
   /* Judul halaman: satu baris yang menempel. .ph dan .ph-row dilepas supaya sticky berlaku sepanjang halaman. */
@@ -1294,6 +1295,8 @@ dialog.mside { display: none; }
   .fab { right: var(--pr); bottom: calc(var(--dock) + var(--dock-b) + var(--gap)); display: grid; place-items: center; width: 56px; height: 56px; min-height: 0; padding: 0; border-radius: 50%; color: var(--ai); }
   .fab span { display: none; }
   .fab svg { width: 26px; height: 26px; }
+  .fab { transition: opacity .16s, visibility .16s; }
+  .fab.fab-end { opacity: 0; visibility: hidden; } /* sudah di paling bawah: jangan menutupi isi terakhir */
   .shell:has(> main textarea:focus) > .fab { visibility: hidden; } /* jangan menutupi kolom yang sedang ditulis */
 
   /* Tombol dan sidebar menu lengkap. Tombolnya tetap di tempat, menumpang di baris judul atau baris pertama ruang. */
