@@ -57,6 +57,8 @@ const ADDED_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["media_jobs", "request", "TEXT"],
   // Waktu hasil yang gagal disimpan diambil ulang (lib/media.ts `retrySave`); batas "sehari" dihitung dari sini.
   ["media_jobs", "retried_at", "TEXT"],
+  // Rekening & kontak yang dipakai invoice ini (lib/invoices.ts). NULL hanya selama divisinya belum punya profil.
+  ["invoices", "profile_id", "INTEGER REFERENCES invoice_profiles(id)"],
 ];
 
 function migrate(conn: DB) {
@@ -72,10 +74,39 @@ function migrate(conn: DB) {
       have.add(column);
     }
   }
+  conn.exec("CREATE INDEX IF NOT EXISTS invoices_profile_idx ON invoices(profile_id)");
+  moveInvoiceProfiles(conn);
   rebuildAssistantChats(conn);
   for (const table of ["media_jobs", "media_spend_carry"]) widenMediaKind(conn, table);
   conn.exec("CREATE INDEX IF NOT EXISTS assistant_chats_brand_idx ON assistant_chats(brand_id)");
   conn.exec("CREATE INDEX IF NOT EXISTS assistant_chats_owner_idx ON assistant_chats(created_by) WHERE project_id IS NULL AND brand_id IS NULL");
+}
+
+/**
+ * Dulu tiap divisi hanya punya satu rekening, disimpan sebagai JSON di settings. Isinya dipindah menjadi profil
+ * utama dan semua invoice divisi itu diikat ke sana, supaya rekening di invoice lama tidak berubah saat
+ * profil utama diganti. Kunci lama diganti nama (bukan dihapus): pindahnya cukup sekali dan datanya masih ada.
+ */
+function moveInvoiceProfiles(conn: DB) {
+  const fields = ["bank", "account_no", "account_name", "phone", "email", "address", "signer"];
+  conn.transaction(() => {
+    for (const agency of ["NRT", "WPB"]) {
+      const key = `invoice_profile_${agency}`;
+      const row = conn.prepare("SELECT value, updated_by FROM settings WHERE key=?").get(key) as { value: string; updated_by: number | null } | undefined;
+      if (!row) continue;
+      let raw: Record<string, unknown> = {};
+      try {
+        raw = (JSON.parse(row.value) ?? {}) as Record<string, unknown>;
+      } catch { /* isi rusak: dulu juga dibaca sebagai kosong */ }
+      const values = fields.map((f) => (typeof raw[f] === "string" ? (raw[f] as string) : ""));
+      if (values.some(Boolean)) {
+        const id = conn.prepare(`INSERT INTO invoice_profiles (agency, is_main, ${fields.join(", ")}, updated_by) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?)`)
+          .run(agency, ...values, row.updated_by).lastInsertRowid;
+        conn.prepare("UPDATE invoices SET profile_id=? WHERE agency=? AND profile_id IS NULL").run(id, agency);
+      }
+      conn.prepare("UPDATE settings SET key=? WHERE key=?").run(`${key}_lama`, key);
+    }
+  }).immediate();
 }
 
 /**

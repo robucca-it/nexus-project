@@ -18,7 +18,7 @@ export async function invoiceFile(conn: DB, u: PdfUser, id: number): Promise<Pdf
   if (!inv || !canAccess(u, inv.agency)) return null;
   // Dimuat saat dipakai: lib/pdfPhotos.ts khusus server ("server-only").
   const photos = inv.photos.length ? await (await import("./pdfPhotos.ts")).loadPhotos(conn, objectStore(), inv.photos) : [];
-  return { name: fileName(inv.code), body: await invoicePdf(inv, getProfile(conn, inv.agency), photos) };
+  return { name: fileName(inv.code), body: await invoicePdf(inv, getProfile(conn, inv.agency, inv.profile_id), photos) };
 }
 
 /** Dokumen buatan Sora; aksesnya mengikuti percakapannya. */

@@ -155,7 +155,7 @@ Kartu **Asisten AI** di panel "Fitur proyek" halaman proyek membuka ruang diskus
 
 Sora membuat PDF A4 berkop surat divisi dengan gaya yang sama seperti invoice (penawaran, surat, notulen, berita acara, brief, laporan), dan menampilkan PDF invoice yang sudah ada. Hasilnya kartu **Unduh / Buka** di bawah jawaban. Halaman invoice juga punya tombol **Unduh PDF**.
 
-- PDF digambar di server dengan `pdfkit` (`lib/pdfRender.ts`), tanpa browser. Yang disimpan hanya isinya (tabel `assistant_docs`); berkasnya dibuat ulang setiap kali dibuka, jadi kop dan rekening selalu mengikuti profil di `/invoice/pengaturan`.
+- PDF digambar di server dengan `pdfkit` (`lib/pdfRender.ts`), tanpa browser. Yang disimpan hanya isinya (tabel `assistant_docs`); berkasnya dibuat ulang setiap kali dibuka, jadi kop dan rekening selalu mengikuti profil **utama** divisi di `/invoice/pengaturan`. Satu divisi boleh punya banyak rekening & kontak (tabel `invoice_profiles`); tiap invoice menyimpan pilihannya sendiri di `invoices.profile_id`.
 - Tidak perlu persetujuan karena tidak ada data yang berubah dan tidak ada yang dikirim. Invoice dan kwitansi ditolak di jalur ini: invoice baru tetap lewat menu Invoice atau usulan yang disetujui admin, supaya nomornya resmi.
 - Baris biaya, subtotal, pajak, dan total dihitung kode. Harga dan jumlah diminta hanya dari pengguna atau data aplikasi, tetapi kode tidak bisa membuktikan asalnya: periksa sebelum dikirim.
 - Akses mengikuti percakapannya: chat umum privat, chat proyek/brand untuk divisinya. Menghapus percakapan ikut menghapus PDF-nya.

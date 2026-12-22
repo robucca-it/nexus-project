@@ -35,7 +35,7 @@ export default async function SharedInvoicePage({ params }: Props) {
   return (
     <div className="inv-shared">
       <div className="noprint inv-shared-bar"><PrintButton>{t("Unduh PDF", "Download PDF")}</PrintButton></div>
-      <InvoiceSheet inv={inv} profile={getProfile(conn, inv.agency)} photoSrc={(f) => `/review/invoice/${token}/foto/${f}`} />
+      <InvoiceSheet inv={inv} profile={getProfile(conn, inv.agency, inv.profile_id)} photoSrc={(f) => `/review/invoice/${token}/foto/${f}`} />
     </div>
   );
 }

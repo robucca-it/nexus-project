@@ -10,8 +10,9 @@ import { useT } from "./Lang";
 
 export type FormRow = { d: string; u: string; q: string; p: string };
 export type FormProject = { id: number; label: string; client: string };
+export type FormProfile = { id: number; label: string };
 export type FormValues = {
-  seq: string; project_id: string; billed_to: string; subject: string; issue_date: string; due_date: string;
+  seq: string; project_id: string; profile_id: string; billed_to: string; subject: string; issue_date: string; due_date: string;
   note: string; discount: string; tax: string; paid: string; rows: FormRow[];
 };
 
@@ -20,11 +21,12 @@ const int = (s: string) => (/^\d{1,11}$/.test(s.trim()) ? Number(s.trim()) : 0);
 const num = (s: string) => { const n = Number(s.trim().replace(",", ".")); return Number.isFinite(n) && n > 0 ? n : 0; };
 const rp = (n: number) => `Rp ${Math.round(n).toLocaleString("id-ID")}`;
 
-export function InvoiceForm({ action, hidden, values, projects, submitText }: {
+export function InvoiceForm({ action, hidden, values, projects, profiles, submitText }: {
   action: (fd: FormData) => void | Promise<void>;
   hidden: Record<string, string>;
   values: FormValues;
   projects: FormProject[];
+  profiles: FormProfile[];
   submitText: string;
 }) {
   const t = useT();
@@ -59,6 +61,14 @@ export function InvoiceForm({ action, hidden, values, projects, submitText }: {
           <div><label htmlFor="if-date">{t("Tanggal invoice", "Invoice date")}</label><input id="if-date" type="date" name="issue_date" required defaultValue={values.issue_date} /></div>
           <div><label htmlFor="if-due">{t("Jatuh tempo", "Due date")}</label><input id="if-due" type="date" name="due_date" defaultValue={values.due_date} /></div>
         </div>
+        {profiles.length > 1 && (
+          <div>
+            <label htmlFor="if-prof">{t("Rekening & kontak", "Bank & contact details")}</label>
+            <select id="if-prof" name="profile_id" defaultValue={values.profile_id}>
+              {profiles.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+            </select>
+          </div>
+        )}
       </div>
 
       <div className="panel">
