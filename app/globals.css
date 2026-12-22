@@ -380,7 +380,7 @@ ul.due a > .overdue { color: var(--warn); }
 ul.due li.done b { color: var(--muted); text-decoration: line-through; }
 ul.due .av { margin-top: 6px; }
 
-/* Kalender gabungan: kisi bulan di layar lebar, daftar per hari di HP */
+/* Kalender gabungan di desktop. Versi HP (.cm) ada di bagian TAMPILAN HP. */
 .cal-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; margin-bottom: var(--gap); }
 .cal-bar .seg { margin-bottom: 0; }
 .chipx a.now { width: auto; padding: 0 12px; border-radius: 99px; font-size: 13px; font-weight: 500; color: var(--ink); }
@@ -397,7 +397,6 @@ ul.due .av { margin-top: 6px; }
 .cal-day.out { background: light-dark(rgba(0,0,0,.02), rgba(255,255,255,.03)); }
 .cal-day .d { display: flex; justify-content: flex-end; }
 .cal-day .d b { display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 4px; border-radius: 99px; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.cal-day .d i { display: none; }
 .cal-day.out .d b { color: var(--muted); opacity: .6; }
 .cal-day.today .d b { background: var(--warn); color: #fff; font-weight: 600; }
 a.cal-it { display: block; padding: 3px 6px 3px 8px; border-radius: 6px; border-left: 3px solid var(--k); background: color-mix(in srgb, var(--k) 12%, transparent); color: var(--ink); font-size: 12px; line-height: 1.3; min-width: 0; }
@@ -413,21 +412,6 @@ label.cal-more { cursor: pointer; font-size: 12px; font-weight: 500; color: var(
 .cal-toggle:checked + label.cal-more { display: none; }
 .cal-toggle:focus-visible + label.cal-more { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 .cal-none + .cal { border-top: 1px solid var(--line); }
-@media (max-width: 860px) {
-  .cal-head, .cal-day.none, .cal-day.out, .cal-none + .cal { display: none; }
-  .cal-week { display: block; }
-  .cal-day { min-height: 0; padding: 12px 16px 14px; border-left: 0; gap: 6px; }
-  .cal > .cal-week:nth-child(2) > .cal-day:not(.none):first-of-type { border-top: 0; }
-  .cal-day .d { justify-content: flex-start; }
-  .cal-day .d b { display: none; }
-  .cal-day .d i { display: block; font-style: normal; font-size: 13px; font-weight: 600; color: var(--muted); }
-  .cal-day.today .d i { color: var(--warn); }
-  a.cal-it { padding: 8px 10px 8px 12px; font-size: 15px; border-radius: 10px; }
-  a.cal-it span { white-space: normal; }
-  a.cal-it .s { font-size: 13px; }
-  label.cal-more, .cal-toggle { display: none; }
-  .cal-extra { display: flex; gap: 6px; }
-}
 
 /* Asisten AI per proyek: daftar percakapan di kiri, percakapan di kanan (bertumpuk di HP) */
 .chat-wrap { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: var(--gap); align-items: start; }
@@ -1402,11 +1386,27 @@ dialog.mside { display: none; }
   .ph.wide .ph-act > a.btn:not(.ghost) { order: -1; }
 
   /* Kalender */
-  .chipx a { width: 36px; height: 44px; } .ph-act .chipx { gap: 0; } .ph-act .chipx a.now { padding: 0 8px; }
+  .chipx a { width: 36px; height: 44px; }
   .cal-bar { gap: 10px; } .cal-bar .seg { width: 100%; }
-  .cal-legend { flex-wrap: nowrap; gap: 14px; width: 100%; overflow-x: auto; scrollbar-width: none; white-space: nowrap; font-size: 12.5px; color: var(--ink); }
-  a.cal-it.done { opacity: 1; } a.cal-it.done .t { color: color-mix(in srgb, var(--ink) 72%, transparent); }
-  .panel.cal-wrap { padding: 4px 0; }
+  .cm-top { display: flex; align-items: center; margin: -8px -12px 0 0; }
+  .cm-top h2 { flex: 1; min-width: 0; margin: 0; } .cm-top h2 span { font-weight: 400; color: var(--muted); }
+  .cm-top a { display: grid; place-items: center; min-width: 44px; height: 44px; color: var(--ink); } .cm-top a.now { padding: 0 8px; color: var(--link); font-size: 14px; font-weight: 500; }
+  .cm-top svg { width: 22px; height: 22px; }
+  .cm-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 0 -6px 8px; text-align: center; }
+  .cm-grid > span { padding: 6px 0; font-size: 12px; color: var(--muted); }
+  .cm-grid button { flex-direction: column; justify-content: flex-start; gap: 2px; width: 100%; height: 46px; padding: 2px 0 0; border-radius: 12px; background: none; color: var(--ink); }
+  .cm-grid button b { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .cm-grid button[aria-current=date] b { color: var(--link); font-weight: 700; }
+  .cm-grid button[aria-pressed=true] b { background: var(--ink); color: var(--bg); font-weight: 600; }
+  .cm-grid button span { display: flex; gap: 3px; } .cm-grid i { width: 5px; height: 5px; border-radius: 50%; background: var(--k); }
+  .cm-grid i.late { --k: var(--warn); } .cm-grid i.done { --k: var(--field); }
+  .cm-day { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); }
+  .cm-day h2 { margin: 0; font-size: 20px; }
+  .cm-add { position: relative; display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 12px; background: var(--accent); color: #fff; } .cm-add svg { width: 20px; height: 20px; }
+  .cm-add::after { content: ""; position: absolute; inset: -4px; }
+  .cm ul.due li { position: relative; } .cm ul.due li > svg { flex: none; width: 24px; height: 24px; margin-top: 8px; color: var(--k); } .cm ul.due li.done > svg { color: var(--ok); }
+  .cm ul.due a::after { content: ""; position: absolute; inset: 0; } .cm ul.due li:has(a:active) { background: var(--fill); }
+  .cm > .empty { padding: 20px 12px; border-top: 1px solid var(--line); }
 
   /* Chat dan ruang setinggi layar */
   main:has(> .mbc), main:has(> .team) { height: 100vh; height: 100dvh; }

@@ -17,6 +17,12 @@ export type CalItem = {
   late: boolean;
 };
 
+export const KIND_LABEL: Record<CalKind, string> = {
+  deadline: m("Tenggat proyek", "Project due date"), task: m("Tugas", "Task"), content: m("Publikasi konten", "Content publishing"), todo: m("Tugas pribadi", "Personal task"),
+};
+/** Kepala kolom kisi bulan, Senin dulu (lihat monthWeeks). */
+export const DAYS = [m("Sen", "Mon"), m("Sel", "Tue"), m("Rab", "Wed"), m("Kam", "Thu"), m("Jum", "Fri"), m("Sab", "Sat"), m("Min", "Sun")];
+
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const isMonth = (s: unknown): s is string => typeof s === "string" && MONTH_RE.test(s);
 
@@ -72,7 +78,7 @@ export function monthItems(conn: DB, me: { id: number; scope: string | null }, m
     .all(me.id, from, to) as { title: string; due_date: string; done_at: string | null }[];
   for (const t of todos) {
     const done = t.done_at !== null;
-    items.push({ date: t.due_date, kind: "todo", title: t.title, sub: m("Tugas pribadi", "Personal task"), href: "/tasks#todo", done, late: !done && t.due_date < today });
+    items.push({ date: t.due_date, kind: "todo", title: t.title, sub: KIND_LABEL.todo, href: "/tasks#todo", done, late: !done && t.due_date < today });
   }
 
   if (!mine) {

@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { scopeOf } from "@/lib/access";
 import { db } from "@/lib/db";
 import { TASK_STATUSES } from "@/lib/config";
-import { todayWIB } from "@/lib/util";
+import { isIsoDate, todayWIB } from "@/lib/util";
 import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { Empty, PageHeader } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
@@ -18,6 +18,8 @@ export default async function MyTasks({ searchParams }: { searchParams: SearchPa
   const t = await getT();
   const user = await requireUser();
   const today = todayWIB();
+  const { tgl } = await searchParams; // tanggal yang dibawa tombol + di kalender
+  const due = typeof tgl === "string" && isIsoDate(tgl) ? tgl : undefined;
   const tasks = db()
     .prepare(
       `SELECT t.id, t.title, t.status, t.due_date, t.assignee_id, p.id AS pid, p.code, p.agency
@@ -73,7 +75,7 @@ export default async function MyTasks({ searchParams }: { searchParams: SearchPa
           <label className="sr" htmlFor="todo-title">{t("Tugas pribadi baru", "New personal task")}</label>
           <input id="todo-title" name="title" required maxLength={300} placeholder={t("Contoh: hubungi vendor kaca", "Example: call the glass vendor")} autoComplete="off" />
           <label className="sr" htmlFor="todo-due">{t("Tanggal (opsional)", "Date (optional)")}</label>
-          <input id="todo-due" name="due_date" type="date" />
+          <input id="todo-due" name="due_date" type="date" key={due} defaultValue={due} />
           <Submit className="small" pendingText={t("Menambah…", "Adding…")}><Icon name="plus" />{t("Tambah", "Add")}</Submit>
         </form>
         {todos.open.length === 0 && todos.done.length === 0 ? <Empty title={t("Belum ada tugas pribadi", "No personal tasks yet")} /> : (
