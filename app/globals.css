@@ -1285,7 +1285,7 @@ dialog.mside { display: none; }
   main:has(> .room) > .alert { order: 1; margin: var(--gap) 0 0; }
   .team .chat-list, .as-list { margin-left: 52px; }
   .room > .mbc-log:first-child { padding-top: 56px; }
-  .room-top { padding-left: 52px; } .room-top > .icx:last-child { margin-left: auto; }
+  .room-top { min-height: 44px; padding-left: 52px; } .room-top > .icx:last-child { margin-left: auto; }
   .ph h1 > svg { display: none; }
 
   dialog.mside[open] { display: block; }
