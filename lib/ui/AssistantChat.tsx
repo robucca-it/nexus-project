@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { fmtBytes } from "@/lib/util";
 import { Icon } from "./Icon";
 import { ActionCards, type Card } from "./ActionCards";
 import { ChangeCards, type ChangeCard } from "./ChangeCards";
+import { PickedFiles } from "./PickedFiles";
+import { addFiles, type FileLimits } from "./pickFiles";
 
 export type ChatLine = { id: number; role: "user" | "assistant"; author: string | null; body: string; at: string };
 
@@ -32,7 +33,7 @@ type Props = {
   reject?: (fd: FormData) => Promise<void>;
   cancelChange?: (fd: FormData) => Promise<void>;
   /** Hanya di chat umum: lampirkan brief (PDF/gambar) atau tempel chat WA lalu jadikan lead. */
-  lead?: { accept: string; maxFiles: number; maxFileBytes: number; maxTotalBytes: number };
+  lead?: FileLimits;
 };
 
 // Tautan internal di jawaban (mis. "/leads/12") dibuat bisa diklik. Hanya jalur aplikasi sendiri.
@@ -71,20 +72,10 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
 
   function pick(e: React.ChangeEvent<HTMLInputElement>) {
     if (!lead) return;
-    const picked = Array.from(e.target.files ?? []);
+    const r = addFiles(files, Array.from(e.target.files ?? []), lead);
     e.target.value = "";
-    const types = lead.accept.split(",");
-    const next = [...files];
-    let problem: string | null = null;
-    for (const f of picked) {
-      if (!types.includes(f.type)) problem = `"${f.name}" bukan PDF, JPG, PNG, atau WebP.`;
-      else if (f.size > lead.maxFileBytes) problem = `"${f.name}" terlalu besar (maks ${fmtBytes(lead.maxFileBytes)} per file).`;
-      else if (next.length >= lead.maxFiles) problem = `Maks ${lead.maxFiles} file sekali kirim.`;
-      else if (next.reduce((n, x) => n + x.size, 0) + f.size > lead.maxTotalBytes) problem = `Total file kebesaran (maks ${fmtBytes(lead.maxTotalBytes)}).`;
-      else next.push(f);
-    }
-    setFiles(next);
-    setError(problem);
+    setFiles(r.files);
+    setError(r.problem);
   }
 
   async function makeLead() {
@@ -216,15 +207,7 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
               </label>
               <button type="button" className="ghost small" disabled={!!pending} onClick={() => void makeLead()}>Jadikan lead</button>
               {files.length > 0 && (
-                <ul className="upl-list pick">
-                  {files.map((f, i) => (
-                    <li key={`${f.name}:${f.size}:${i}`}>
-                      <span className="upl-n" title={f.name}>{f.name}</span>
-                      <span className="muted num">{fmtBytes(f.size)}</span>
-                      <button type="button" className="ib" aria-label={`Lepas file: ${f.name}`} title="Lepas" disabled={!!pending} onClick={() => setFiles((xs) => xs.filter((_, k) => k !== i))}><Icon name="close" /></button>
-                    </li>
-                  ))}
-                </ul>
+                <PickedFiles files={files} disabled={!!pending} onRemove={(i) => setFiles((xs) => xs.filter((_, k) => k !== i))} />
               )}
             </div>
           )}

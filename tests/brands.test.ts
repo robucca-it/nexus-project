@@ -24,6 +24,7 @@ import {
   projectBrand,
   proposalTargets,
   saveAiProposals,
+  saveDocumentCards,
   proposeRevision,
   rejectRevision,
   setBrandArchived,
@@ -404,6 +405,37 @@ test("saveAiProposals: kartu baru dan perubahan menunggu, tidak pernah resmi; ka
   // Versi resmi Tone tetap "Hangat." sampai disetujui.
   assert.match(brandContext(db, nrtStaff, brandId)!.text, /Hangat\.\n/);
   assert.equal(saveAiProposals(db, wpbAdmin, brandId, [{ entryId: null, category: "lesson", title: "x", body: "x", reason: "x" }], "s").created, 0, "divisi lain tidak bisa menulis");
+});
+
+test("saveDocumentCards: selalu menunggu, satu kartu per kategori, aman diunggah dua kali", () => {
+  const { db, nrtAdmin, nrtStaff, wpbAdmin, brandId } = seed();
+  assert.ok(createEntry(db, nrtAdmin, brandId, "tone_of_voice", rev("Tone", "Hangat."), true).ok);
+  assert.ok(createEntry(db, nrtAdmin, brandId, "positioning", rev("Posisi", "Tetap."), true).ok);
+  assert.ok(createEntry(db, nrtStaff, brandId, "values", rev("Nilai", "Tulisan staf")).ok);
+  assert.ok(createEntry(db, nrtAdmin, brandId, "products", rev("Produk 1", "a"), true).ok);
+  assert.ok(createEntry(db, nrtAdmin, brandId, "products", rev("Produk 2", "b"), true).ok);
+  const cards = [
+    { category: "overview", body: "Studio contoh.", source: "profil.pdf, hal. 1" },
+    { category: "overview", body: "Kembar.", source: "profil.pdf" },
+    { category: "tone_of_voice", body: "Hangat dan lugas.", source: "profil.pdf, hal. 4" },
+    { category: "positioning", body: "Tetap.", source: "profil.pdf" },
+    { category: "values", body: "Timpa", source: "profil.pdf" },
+    { category: "products", body: "Timpa", source: "profil.pdf" },
+    { category: "lesson", body: "Pembelajaran bukan dari dokumen", source: "profil.pdf" },
+  ];
+  // Admin yang mengunggah pun tidak membuat kartu langsung resmi.
+  const r = saveDocumentCards(db, nrtAdmin, brandId, cards);
+  assert.deepEqual([r.created, r.revised], [1, 1]);
+  assert.deepEqual(r.skipped, ["Nilai brand (masih ada yang menunggu)", "Produk dan layanan (punya beberapa kartu)"]);
+  assert.deepEqual(verifiedFacts(db, nrtStaff, brandId).map((f) => f.body).sort(), ["Hangat.", "Tetap.", "a", "b"]);
+  const ai = pendingRevisions(db, nrtAdmin, brandId).filter((p) => p.ai_generated);
+  assert.deepEqual(ai.map((p) => [p.title, p.body, p.current?.body ?? null, p.source_kind, p.source_ref]), [
+    ["Tone", "Hangat dan lugas.", "Hangat.", "dokumen", "profil.pdf, hal. 4"],
+    ["Gambaran brand", "Studio contoh.", null, "dokumen", "profil.pdf, hal. 1"],
+  ]);
+  const again = saveDocumentCards(db, nrtAdmin, brandId, cards);
+  assert.deepEqual([again.created, again.revised], [0, 0], "unggah ulang tidak menggandakan kartu");
+  assert.equal(saveDocumentCards(db, wpbAdmin, brandId, [{ category: "history", body: "x", source: "x" }]).created, 0, "divisi lain tidak bisa menulis");
 });
 
 test("brandQueue: admin melihat usulan semua brand divisinya, staf hanya miliknya, arsip dan yang sudah diputuskan tidak ikut", () => {
