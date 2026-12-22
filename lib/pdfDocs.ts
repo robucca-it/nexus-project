@@ -70,7 +70,7 @@ export function checkPdf(raw: Record<string, unknown>, today: string): { ok: tru
   const title = line(raw.judul, 60);
   if (!title) return no("Isi judul dokumen, mis. Penawaran.");
   if (/invoice|faktur|kwitansi|kuitansi|receipt/i.test(title))
-    return no("Invoice dan bukti pembayaran tidak dibuat lewat buat_pdf supaya nomornya tetap resmi. Invoice yang sudah ada: pdf_invoice. Invoice baru: usulkan_perubahan jenis buat_invoice, lalu pdf_invoice setelah disetujui.");
+    return no("Invoice dan bukti pembayaran tidak dibuat lewat buat_pdf supaya nomornya tetap resmi. Invoice yang sudah ada: pdf_invoice. Invoice baru: usulkan_perubahan jenis buat_invoice.");
   const date = line(raw.tanggal, 10) || today;
   if (!isIsoDate(date)) return no("Tanggal harus YYYY-MM-DD.");
 

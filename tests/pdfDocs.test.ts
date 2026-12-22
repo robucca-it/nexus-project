@@ -7,6 +7,7 @@ import { invoicePdf, specPdf } from "../lib/pdfRender.ts";
 import { createInvoice, getInvoice, getProfile } from "../lib/invoices.ts";
 import { turnPdfs } from "../lib/waAnswer.ts";
 import { startTurn, undoTurn, type Scope } from "../lib/assistant.ts";
+import { runTool } from "../lib/assistantTools.ts";
 
 const TODAY = "2026-12-22";
 function seed() {
@@ -142,7 +143,8 @@ test("PDF invoice memuat nomor, klien, dan total hitungan aplikasi", async () =>
   assert.ok(r.ok);
   const pdf = await invoicePdf(getInvoice(db, r.id)!, getProfile(db, "WPB"));
   const t = textOf(pdf);
-  for (const s of ["INV-0025-2026", "ROBUCCA SUHAT", "Rp1.400.000", "-Rp100.000", "Rp143.000", "Rp1.443.000", "Rp1.143.000", "DRAFT"]) assert.ok(t.includes(s), s);
+  for (const s of ["INV-0025-2026", "ROBUCCA SUHAT", "Rp1.400.000", "-Rp100.000", "Rp143.000", "Rp1.443.000", "Rp1.143.000"]) assert.ok(t.includes(s), s);
+  assert.ok(!t.includes("DRAFT"), "draf siap kirim, tanpa cap");
   assert.equal(pages(pdf), 1);
 });
 
@@ -159,4 +161,58 @@ test("PDF panjang: semua baris tergambar, berpindah halaman, kepala tabel berula
   assert.ok(pages(pdf) >= 4);
   assert.ok((t.match(/^NOMOR$/gm) ?? []).length >= 3);
   assert.ok(t.includes("Rp3.000.000") && t.includes(`Halaman 1/${pages(pdf)}`));
+});
+
+const kopi = {
+  jenis: "buat_invoice", divisi: "WPB", ditagih_ke: "Kopi Contoh", perihal: "Desain interior", tanggal: "2026-12-22", jatuh_tempo: "2027-01-05",
+  baris: [{ uraian: "Desain konsep", jumlah: 1, satuan: "paket", harga: 7_500_000 }, { uraian: "Gambar kerja", jumlah: 120, satuan: "m2", harga: 85_000 }],
+};
+const count = (db: ReturnType<typeof seed>["db"], table: "invoices" | "assistant_changes" | "assistant_docs") => db.prepare(`SELECT COUNT(*) FROM ${table}`).pluck().get();
+
+test("invoice dari admin: invoice bernomor dan PDF langsung jadi, dengan jejak", async () => {
+  const { db, sasa, chat } = seed();
+  const admin = { ...sasa, name: "Sasa", role: "admin" as const };
+  const { chat: c, turn } = chat(sasa);
+  const r = runTool(db, admin, c, "usulkan_perubahan", { ...kopi, diskon: 500_000, pajak_persen: 11, sudah_dibayar: 1_000_000, catatan: "Termin 1" }, TODAY);
+  assert.equal(r.error, false, r.text);
+  assert.match(r.text, /WPB-INV-0001-2026 - Kopi Contoh sudah dibuat/);
+  assert.match(r.text, /Rekening divisi ini belum diisi/);
+  const inv = getInvoice(db, db.prepare("SELECT id FROM invoices").pluck().get() as number)!;
+  assert.deepEqual([inv.status, inv.totals.total, inv.totals.due, inv.note], ["draf", 19_092_000, 18_092_000, "Termin 1"]);
+  assert.deepEqual(db.prepare("SELECT status, created_by, decided_by FROM assistant_changes").all(), [{ status: "disetujui", created_by: sasa.id, decided_by: sasa.id }]);
+  const files = await turnPdfs(db, sasa, turn);
+  assert.equal(files.length, 1);
+  assert.ok(textOf(files[0].body).includes("Rp18.092.000"));
+});
+
+test("invoice dari staf tetap menunggu admin, tanpa PDF", () => {
+  const { db, wawan, chat } = seed();
+  const r = runTool(db, { ...wawan, name: "Wawan", role: "staff" }, chat(wawan).chat, "usulkan_perubahan", kopi, TODAY);
+  assert.equal(r.error, false, r.text);
+  assert.match(r.text, /menekan Setujui/);
+  assert.deepEqual([count(db, "invoices"), count(db, "assistant_docs")], [0, 0]);
+  assert.equal(db.prepare("SELECT status FROM assistant_changes").pluck().get(), "menunggu");
+});
+
+test("invoice langsung: isian salah atau divisi lain tidak meninggalkan apa pun", () => {
+  const { db, wawan, sasa, nrt, chat } = seed();
+  const run = (u: typeof wawan, c: PdfChat, over: object) => runTool(db, { ...u, name: "X", role: "admin" }, c, "usulkan_perubahan", { ...kopi, ...over }, TODAY);
+  const c = chat(wawan).chat;
+  assert.match(run(wawan, c, { jatuh_tempo: "2026-12-01" }).text, /Jatuh tempo/);
+  assert.match(run(wawan, c, { diskon: 99_000_000 }).text, /Diskon melebihi/);
+  assert.ok(run(wawan, c, { pajak_persen: 150 }).error);
+  assert.ok(run(wawan, c, { divisi: "NRT" }).error);
+  // Chat proyek NRT terlihat tim NRT, jadi invoice WPB tidak boleh lahir di sana: gagal di langkah PDF, semuanya dibatalkan.
+  assert.match(run(sasa, chat(sasa, { kind: "proyek", projectId: nrt.id }).chat, {}).text, /chat umum/);
+  assert.deepEqual([count(db, "invoices"), count(db, "assistant_changes"), count(db, "assistant_docs")], [0, 0, 0]);
+});
+
+test("jawaban gagal setelah invoice dibuat: invoice giliran itu saja yang dibatalkan", () => {
+  const { db, sasa, chat } = seed();
+  const admin = { ...sasa, name: "Sasa", role: "admin" as const };
+  const first = chat(sasa), second = chat(sasa);
+  for (const x of [first, second]) assert.equal(runTool(db, admin, x.chat, "usulkan_perubahan", kopi, TODAY).error, false);
+  undoTurn(db, second.turn);
+  assert.deepEqual(db.prepare("SELECT seq FROM invoices").pluck().all(), [1]);
+  assert.deepEqual([count(db, "assistant_changes"), count(db, "assistant_docs")], [1, 1]);
 });

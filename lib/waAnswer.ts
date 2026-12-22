@@ -90,7 +90,7 @@ export async function answerWhatsApp(conn: DB, msg: { jid: string; alt: string |
     saveReply(conn, turn.chatId, r.truncated ? `${r.text}\n\n(Jawaban terpotong karena terlalu panjang. Minta Sora melanjutkan bila perlu.)` : r.text);
     // Kartu draf (Jalankan) dan usulan (Setujui) hanya bisa ditekan di web.
     const cards = conn
-      .prepare("SELECT (SELECT COUNT(*) FROM assistant_actions WHERE message_id=?) + (SELECT COUNT(*) FROM assistant_changes WHERE message_id=?) AS n")
+      .prepare("SELECT (SELECT COUNT(*) FROM assistant_actions WHERE message_id=?) + (SELECT COUNT(*) FROM assistant_changes WHERE message_id=? AND status='menunggu') AS n")
       .get(turn.messageId, turn.messageId) as { n: number };
     const base = waBaseUrl(conn);
     const files = await turnPdfs(conn, user, turn);

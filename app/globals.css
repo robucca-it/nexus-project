@@ -1200,6 +1200,7 @@ main.bare:has(> .inv-shared) { max-width: none; padding: 0; }
 @media print {
   @page { size: A4; margin: 0; }
   .inv { display: block; }
+  .inv-stamp.draft { display: none; }
   .inv-page { max-width: none; width: 210mm; min-height: 296mm; overflow: visible; border-radius: 0; box-shadow: none; padding: 16mm 16mm 0; break-after: page; }
   .inv-page:last-child { break-after: auto; }
   .inv-docs { min-height: 0; }

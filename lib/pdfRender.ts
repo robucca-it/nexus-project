@@ -300,7 +300,8 @@ export function invoicePdf(inv: Invoice, profile: InvoiceProfile, photos: PdfPho
   // Teks lembar invoice selalu berbahasa Inggris, sama dengan InvoiceSheet.
   const l: Labels = { ...LABEL.en, to: "Billed to", date: "Invoice date" };
   const s = new Sheet(inv.agency, profile, inv.code);
-  s.head("Invoice", inv.no, inv.status === "lunas" ? { text: "PAID", color: "#1f8a46" } : inv.status === "draf" ? { text: "DRAFT", color: "#8a8f98" } : inv.status === "batal" ? { text: "VOID", color: "#c8102e" } : null);
+  // Draf sengaja tanpa cap (permintaan pemilik produk): PDF-nya siap dikirim. Status Draf tetap tampil di aplikasi.
+  s.head("Invoice", inv.no, inv.status === "lunas" ? { text: "PAID", color: "#1f8a46" } : inv.status === "batal" ? { text: "VOID", color: "#c8102e" } : null);
   s.meta(l, inv.billed_to, inv.subject || null, [[l.date, longDate(inv.issue_date, "en-GB")], ...(inv.due_date ? [[l.due, longDate(inv.due_date, "en-GB")] as [string, string]] : []), [l.no, inv.no]]);
   s.flow("Dear Sir/Madam, please find our invoice for the agreed work and items listed below.", { color: MUTED });
   s.y += 8;
