@@ -108,7 +108,7 @@ export default async function PettyCashPage({ searchParams }: { searchParams: Se
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td data-l="Tanggal" className="num">{fmtDate(r.entry_date)}</td>
+                  <td data-l="Tanggal" className="nl num">{fmtDate(r.entry_date)}</td>
                   <td className="pri">
                     {mayEditPetty(user, r) ? <Link href={`/petty-cash/${r.id}`}>{r.description}</Link> : r.description}
                     <div className="row muted" style={{ gap: 8, fontWeight: 400, marginTop: 2 }}>
@@ -122,11 +122,11 @@ export default async function PettyCashPage({ searchParams }: { searchParams: Se
                       ))}
                     </div>
                   </td>
-                  <td data-l="Kategori">{r.category ?? "-"}</td>
-                  <td data-l="Proyek">{r.project_id ? <Link href={`/projects/${r.project_id}`}>{r.project_code}</Link> : "-"}</td>
+                  <td data-l="Kategori" className={r.category ? "nl" : "nil"}>{r.category ?? "-"}</td>
+                  <td data-l="Proyek" className={r.project_id ? "nl" : "nil"}>{r.project_id ? <Link href={`/projects/${r.project_id}`}>{r.project_code}</Link> : "-"}</td>
                   <td data-l="Dicatat">{r.creator ?? "-"}</td>
-                  <td data-l="Masuk" className="r num">{r.kind === "isi" ? fmtRp(r.amount) : "-"}</td>
-                  <td data-l="Keluar" className="r num">{r.kind === "keluar" ? fmtRp(r.amount) : "-"}</td>
+                  <td data-l="Masuk" className={`r num nl amt in${r.kind === "isi" ? "" : " nil"}`}>{r.kind === "isi" ? fmtRp(r.amount) : "-"}</td>
+                  <td data-l="Keluar" className={`r num nl amt out${r.kind === "keluar" ? "" : " nil"}`}>{r.kind === "keluar" ? fmtRp(r.amount) : "-"}</td>
                 </tr>
               ))}
             </tbody>
@@ -140,7 +140,7 @@ export default async function PettyCashPage({ searchParams }: { searchParams: Se
           <table className="rt">
             <tbody>
               {sum.byCategory.map((c) => (
-                <tr key={c.category}><td className="pri">{c.category}</td><td data-l="Catatan" className="num">{c.count}×</td><td data-l="Total" className="r num">{fmtRp(c.total)}</td></tr>
+                <tr key={c.category}><td className="pri">{c.category}</td><td data-l="Catatan" className="num">{c.count}×</td><td data-l="Total" className="r num nl amt">{fmtRp(c.total)}</td></tr>
               ))}
             </tbody>
           </table>

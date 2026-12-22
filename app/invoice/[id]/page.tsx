@@ -44,7 +44,7 @@ export default async function InvoicePage({ params, searchParams }: Props) {
   return (
     <>
       <div className="noprint">
-        <PageHeader back={{ href: "/invoice", label: "Invoice" }} title={inv.no}
+        <PageHeader wide back={{ href: "/invoice", label: "Invoice" }} title={inv.no}
           sub={<><AgencyTag agency={inv.agency} /><StatusTag status={inv.status} label={INVOICE_STATUSES[inv.status]} />
             {inv.project_id && <Link href={`/projects/${inv.project_id}`}>{inv.project_code} · {inv.project_title}</Link>}</>}>
           <Link href={`/invoice/${inv.id}/edit`} className="btn ghost small">Edit</Link>

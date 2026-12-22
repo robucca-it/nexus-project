@@ -9,6 +9,7 @@ import { Icon } from "@/lib/ui/Icon";
 import { Avatar } from "@/lib/ui/Avatar";
 import { avatarUrl } from "@/lib/avatars";
 import { NavLinks, type NavItem } from "@/lib/ui/Nav";
+import { MobileSidebar } from "@/lib/ui/MobileSidebar";
 import { ThemeToggle } from "@/lib/ui/ThemeToggle";
 import { SidebarToggle } from "@/lib/ui/SidebarToggle";
 import { initScript } from "@/lib/ui/initScript";
@@ -45,7 +46,8 @@ const featureNav = (allowed: Agency[]): NavItem[] =>
   sidebarFeatures(allowed).map(({ feature: f, href }) => ({ href, label: f.label, icon: f.icon, color: f.color, match: `^/projects/\\d+/${f.slug}(/|$)` }));
 const SIDEBAR_SLUGS = sidebarFeatures(AGENCY_CODES).map((s) => s.feature.slug);
 const FEATURE_PATH = `^/projects/\\d+/(${SIDEBAR_SLUGS.join("|")})(/|$)`;
-const ACCOUNT: NavItem = { href: "/akun", label: "Akun", icon: "account", color: "#8e8e93" };
+// Tab bar HP (pilihan Hans 2026-12-22): empat menu harian. Menu lengkap ada di sidebar HP, Sora di tombol bulat.
+const TABS = ["/", "/tasks", "/chat", "/kalender"];
 
 export const metadata: Metadata = { title: "Narta Dev", robots: { index: false, follow: false } };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
@@ -59,6 +61,35 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         ...(user.role === "admin" ? [{ ...APPROVALS, badge: pendingCount(db(), user) + brandQueueCount(db(), user), badgeLabel: "usulan menunggu" }] : []),
       ]
     : NAV;
+  const allowed = user ? AGENCY_CODES.filter((a) => canAccess(user, a)) : [];
+  // Dipakai dua kali: sidebar desktop dan sidebar HP.
+  const menu = user && (
+    <>
+      <NavLinks items={nav.map((it) => (it.href === "/projects" ? { ...it, unless: FEATURE_PATH } : it))} />
+      <div className="side-grp" role="group" aria-label="Fitur">
+        <div className="sec"><span className="lbl">Fitur</span></div>
+        <NavLinks items={featureNav(allowed)} />
+      </div>
+      {isSuperAdmin(user) && (
+        <>
+          <div className="sec"><span className="lbl">Admin</span></div>
+          <NavLinks items={ADMIN} />
+        </>
+      )}
+    </>
+  );
+  const who = user && (
+    <div className="who">
+      <Link href="/akun" className="me" title="Akun">
+        <Avatar name={user.name} photo={avatarUrl(user.id, user.avatar)} />
+        <span className="me-t"><b>{user.name}</b><span>{user.agency === "ALL" ? "Semua divisi" : user.agency}</span></span>
+      </Link>
+      <ThemeToggle />
+      <form action={logout}>
+        <button className="ib" aria-label="Keluar" title="Keluar"><Icon name="logout" /></button>
+      </form>
+    </div>
+  );
   return (
     <html lang="id" suppressHydrationWarning>
       <head>
@@ -75,36 +106,22 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <div className="sec"><span className="lbl">Workspace</span></div>
                 <SidebarToggle />
               </div>
-              <NavLinks items={nav.map((it) => (it.href === "/projects" ? { ...it, unless: FEATURE_PATH } : it))} />
-              <div className="side-grp" role="group" aria-label="Fitur">
-                <div className="sec"><span className="lbl">Fitur</span></div>
-                <NavLinks items={featureNav(AGENCY_CODES.filter((a) => canAccess(user, a)))} />
-              </div>
-              {isSuperAdmin(user) && (
-                <>
-                  <div className="sec"><span className="lbl">Admin</span></div>
-                  <NavLinks items={ADMIN} />
-                </>
-              )}
-              <div className="who">
-                <Link href="/akun" className="me" title="Akun">
-                  <Avatar name={user.name} photo={avatarUrl(user.id, user.avatar)} />
-                  <span className="me-t"><b>{user.name}</b><span>{user.agency === "ALL" ? "Semua divisi" : user.agency}</span></span>
-                </Link>
-                <ThemeToggle />
-                <form action={logout}>
-                  <button className="ib" aria-label="Keluar" title="Keluar"><Icon name="logout" /></button>
-                </form>
-              </div>
+              {menu}
+              {who}
             </nav>
-            <header className="topbar">
-              <ThemeToggle />
-            </header>
+            <MobileSidebar badge={nav.find((it) => it.href === "/persetujuan")?.badge}>
+              <nav className="side" aria-label="Menu lengkap">
+                <div className="sec"><span className="lbl">Workspace</span></div>
+                {menu}
+              </nav>
+              {who}
+            </MobileSidebar>
             <main id="main">{children}</main>
-            <nav className="tabs" aria-label="Navigasi utama">
-              {/* Brand, Invoice, Petty cash, dan Asisten tidak masuk tab bar HP (sudah penuh): tiga yang pertama dibuka dari halaman Proyek, Asisten lewat tombol melayang. */}
-              <NavLinks items={[...nav.filter((it) => it.href !== "/brands" && it.href !== "/asisten" && it.href !== "/persetujuan" && it.href !== "/invoice" && it.href !== "/petty-cash"), ACCOUNT]} compact />
-            </nav>
+            <div className="dock">
+              <nav className="tabs" aria-label="Menu utama">
+                <NavLinks items={TABS.flatMap((h) => nav.filter((it) => it.href === h))} compact />
+              </nav>
+            </div>
             <AssistantFab />
           </div>
         ) : (

@@ -104,7 +104,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
 
   return (
     <>
-      <PageHeader back={{ href: `/projects/${p.id}`, label: p.title }} title="Alur konten" sub={<><span className="num">{p.code}</span><span>{p.client}</span><BrandTag user={user} projectId={p.id} /></>}>
+      <PageHeader wide back={{ href: `/projects/${p.id}`, label: p.title }} title="Alur konten" sub={<><span className="num">{p.code}</span><span>{p.client}</span><BrandTag user={user} projectId={p.id} /></>}>
         <FeatureSwitch agency={p.agency} slug="konten" projectId={p.id} />
       </PageHeader>
       <Flash searchParams={searchParams} />
@@ -122,8 +122,8 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
         {st && (
           <>
             <div className="grid2">
-              <div><label>Audiens</label><textarea name="audience" rows={2} defaultValue={st.audience ?? ""} /></div>
-              <div><label>Tone of voice</label><textarea name="tone" rows={2} defaultValue={st.tone ?? ""} /></div>
+              <div><label htmlFor="aud">Audiens</label><textarea id="aud" name="audience" rows={2} defaultValue={st.audience ?? ""} /></div>
+              <div><label htmlFor="tone">Tone of voice</label><textarea id="tone" name="tone" rows={2} defaultValue={st.tone ?? ""} /></div>
             </div>
             <label>Pilar konten (porsi total {shareTotal}%{shareTotal !== 100 && pillars.length ? ", sebaiknya 100%" : ""})</label>
             <table>
@@ -139,8 +139,8 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
               </tbody>
             </table>
             <div className="grid2">
-              <div><label>Hindari</label><textarea name="guardrails" rows={3} defaultValue={st.guardrails ?? ""} /></div>
-              <div><label>Perlu ditanya ke klien</label><textarea name="open_questions" rows={3} defaultValue={st.open_questions ?? ""} /></div>
+              <div><label htmlFor="guard">Hindari</label><textarea id="guard" name="guardrails" rows={3} defaultValue={st.guardrails ?? ""} /></div>
+              <div><label htmlFor="oq">Perlu ditanya ke klien</label><textarea id="oq" name="open_questions" rows={3} defaultValue={st.open_questions ?? ""} /></div>
             </div>
           </>
         )}
@@ -201,19 +201,19 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
                     </details>
                   )}
                   <div className="grid2">
-                    <div><label>Hashtag</label><textarea name="hashtags" rows={2} defaultValue={c.hashtags ?? ""} /></div>
-                    <div><label>CTA</label><textarea name="cta" rows={2} defaultValue={c.cta ?? ""} /></div>
+                    <div><label htmlFor={`ht${c.id}`}>Hashtag</label><textarea id={`ht${c.id}`} name="hashtags" rows={2} defaultValue={c.hashtags ?? ""} /></div>
+                    <div><label htmlFor={`cta${c.id}`}>CTA</label><textarea id={`cta${c.id}`} name="cta" rows={2} defaultValue={c.cta ?? ""} /></div>
                   </div>
                   {isVideo(c.platform) ? (
                     <>
-                      <label>Hook (3 detik pertama)</label><input name="hook" defaultValue={c.hook ?? ""} />
-                      <label>Script video</label><textarea name="script" rows={5} defaultValue={c.script ?? ""} />
+                      <label htmlFor={`hk${c.id}`}>Hook (3 detik pertama)</label><input id={`hk${c.id}`} name="hook" defaultValue={c.hook ?? ""} />
+                      <label htmlFor={`sc${c.id}`}>Script video</label><textarea id={`sc${c.id}`} name="script" rows={5} defaultValue={c.script ?? ""} />
                     </>
                   ) : (
                     <><input type="hidden" name="hook" value={c.hook ?? ""} /><input type="hidden" name="script" value={c.script ?? ""} /></>
                   )}
-                  <label>Shot list (satu per baris)</label>
-                  <textarea name="shot_list" rows={4} defaultValue={c.shot_list ?? ""} />
+                  <label htmlFor={`sl${c.id}`}>Shot list (satu per baris)</label>
+                  <textarea id={`sl${c.id}`} name="shot_list" rows={4} defaultValue={c.shot_list ?? ""} />
                   {!c.revision_todo && <input type="hidden" name="revision_todo" value="" />}
                   <div className="row" style={{ marginTop: 10 }}>
                     <input type="date" name="publish_date" defaultValue={c.publish_date} style={{ width: 160 }} aria-label="Tanggal terbit" />
@@ -324,7 +324,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
           {count("revisi") > 0 && <AskAssistant projectId={p.id} text={`Ringkas revisi konten ${m}.`}>Ringkas {count("revisi")} revisi</AskAssistant>}
         </div>
         {links.length > 0 && (
-          <table style={{ marginTop: 14 }}>
+          <table className="rt" style={{ marginTop: 14 }}>
             <thead><tr><th>Link klien</th><th>Aktif sampai</th><th></th></tr></thead>
             <tbody>
               {links.map((l) => {
@@ -332,9 +332,9 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
                 const url = `${proto}://${host}/review/${l.token}`;
                 return (
                   <tr key={l.id}>
-                    <td>{active ? <input readOnly value={url} aria-label="Link preview" /> : <span className="muted">{l.revoked ? "Dicabut" : "Expired"}</span>}</td>
-                    <td>{l.expires_at.slice(0, 10)}</td>
-                    <td>{active && <form action={revokeReviewLink}><input type="hidden" name="id" value={l.id} /><Submit className="small danger" confirmText="Cabut link ini? Klien nggak bisa buka lagi.">Cabut</Submit></form>}</td>
+                    <td className="m-pri">{active ? <input readOnly value={url} aria-label="Link preview" /> : <span className="muted">{l.revoked ? "Dicabut" : "Expired"}</span>}</td>
+                    <td data-l="Aktif sampai">{l.expires_at.slice(0, 10)}</td>
+                    <td data-l="Cabut" className={active ? "nl" : "nil"}>{active && <form action={revokeReviewLink}><input type="hidden" name="id" value={l.id} /><Submit className="small danger" confirmText="Cabut link ini? Klien nggak bisa buka lagi.">Cabut</Submit></form>}</td>
                   </tr>
                 );
               })}

@@ -50,7 +50,7 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Sear
   const idr = (usd: number) => String(Math.round(usd * kurs));
   return (
     <>
-      <PageHeader title="Pemakaian AI" icon="sparkle" color="#30b0c7" sub={`Model ${status.model} · API key ${status.keySet ? "aktif" : "belum diisi"}`}>
+      <PageHeader wide title="Pemakaian AI" icon="sparkle" color="#30b0c7" sub={`Model ${status.model} · API key ${status.keySet ? "aktif" : "belum diisi"}`}>
         <form method="get" className="row" style={{ flexWrap: "nowrap" }}>
           <label className="sr" htmlFor="bulan">Bulan</label>
           <input id="bulan" type="month" name="bulan" defaultValue={asked} max={budget.month} style={{ flex: 1, minWidth: 180 }} />

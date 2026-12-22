@@ -2,16 +2,20 @@ import Link from "next/link";
 import { Icon, type IconName } from "./Icon";
 
 // Kepala halaman yang seragam: tautan kembali (opsional), judul, keterangan, dan aksi di kanan.
-export function PageHeader({ title, sub, back, icon, color, children }: {
-  title: React.ReactNode; sub?: React.ReactNode; back?: { href: string; label: string }; icon?: IconName; color?: string; children?: React.ReactNode;
+// Di HP judul jadi baris yang menempel di atas layar. Aksi ikut di baris itu; `wide` menaruhnya
+// di baris sendiri di bawah judul (untuk aksi yang banyak atau lebar).
+export function PageHeader({ title, sub, back, icon, color, wide, children }: {
+  title: React.ReactNode; sub?: React.ReactNode; back?: { href: string; label: string }; icon?: IconName; color?: string; wide?: boolean; children?: React.ReactNode;
 }) {
   return (
-    <header className="ph" style={color ? ({ "--c": color } as React.CSSProperties) : undefined}>
-      {back && <Link className="crumb" href={back.href}><Icon name="back" />{back.label}</Link>}
+    <header className={`ph${wide ? " wide" : ""}`} style={color ? ({ "--c": color } as React.CSSProperties) : undefined}>
       <div className="ph-row">
         <div className="ph-t">
-          <h1>{icon && <Icon name={icon} />}{title}</h1>
-          {sub && <p className="ph-sub">{sub}</p>}
+          {back && <Link className="crumb" href={back.href}><Icon name="back" /><span>{back.label}</span></Link>}
+          <div className="ph-tt">
+            <h1>{icon && <Icon name={icon} />}{title}</h1>
+            {sub && <p className="ph-sub">{sub}</p>}
+          </div>
         </div>
         {children && <div className="ph-act">{children}</div>}
       </div>

@@ -66,7 +66,7 @@ export default async function BudgetPage({ params, searchParams }: { params: Pro
 
   return (
     <>
-      <PageHeader back={{ href: `/projects/${p.id}`, label: p.title }} title="Anggaran"
+      <PageHeader wide back={{ href: `/projects/${p.id}`, label: p.title }} title="Anggaran"
         sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>}>
         <FeatureSwitch agency={p.agency} slug="anggaran" projectId={p.id} />
         {rab.items > 0 && <Link className="btn ghost small" href={`${base}/cetak`}>Cetak RAB</Link>}

@@ -107,7 +107,7 @@ export function TeamChat({ room, roomLabel, initial, maxChars }: { room: string;
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} />
         <button disabled={sending || !text.trim()} aria-busy={sending || undefined}>
-          {sending ? <span className="spin" aria-hidden="true" /> : <Icon name="chats" />}Kirim
+          {sending ? <span className="spin" aria-hidden="true" /> : <Icon name="arrowRight" />}<span className="sl">Kirim</span>
         </button>
       </form>
     </div>

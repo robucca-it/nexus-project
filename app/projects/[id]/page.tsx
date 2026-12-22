@@ -57,7 +57,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       .all(p.id, thisMonth) as { status: string; n: number }[]).map((r) => [r.status, r.n]),
   ) as Record<string, number>;
 
-  const mods = featuresFor(p.agency as Agency).map((f) => ({ href: featureHref(p.id, f, thisMonth), label: f.label, note: f.note, ai: f.ai }));
+  const mods = featuresFor(p.agency as Agency).map((f) => ({ href: featureHref(p.id, f, thisMonth), label: f.label, icon: f.icon, color: f.color, ai: f.ai }));
   const canDelete = mayDeleteProject(user);
   const toDelete = canDelete ? deleteSummary(conn, p.id) : [];
   const doneCount = tasks.filter((t) => t.status === "selesai").length;
@@ -72,7 +72,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       {/* Pintu ke semua fitur proyek ini. Sengaja berupa kartu berketerangan, bukan tombol kecil di kepala halaman: fitur per divisi harus terlihat tanpa dicari. */}
       <nav className="mods" aria-label="Fitur proyek">
         {mods.map((m) => (
-          <Link key={m.href} href={m.href}>
+          <Link key={m.href} href={m.href} style={{ "--c": m.color } as React.CSSProperties}>
+            <Icon name={m.icon} />
             <b>{m.ai && <Icon name="sparkle" />}{m.label}</b>
           </Link>
         ))}

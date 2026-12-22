@@ -49,12 +49,12 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
 
   return (
     <>
-      <PageHeader back={{ href: "/brands", label: "Brand" }} title={brand.name}
+      <PageHeader wide back={{ href: "/brands", label: "Brand" }} title={brand.name}
         sub={<>
           <AgencyTag agency={brand.agency} />
-          {brand.client && <span>{brand.client}</span>}
+          {brand.client && <span className="d-only">{brand.client}</span>}
           {!active && <span className="tag dot t-gray">Diarsipkan</span>}
-          <span className="num">{c.filled} dari {c.total} kartu inti resmi</span>
+          <span className="num">{c.filled} dari {c.total} kartu <span className="d-only">inti </span>resmi</span>
           {pending > 0 && (manage ? <Link href="/persetujuan" className="num">{pending} menunggu</Link> : <span className="num">{pending} menunggu</span>)}
         </>}>
         {manage && !editing && <Link href={`${base}?edit=1`} className="btn ghost small">Edit brand</Link>}
@@ -199,8 +199,8 @@ function Projects({ user, brandId, active, projects }: { user: Actor; brandId: n
           <tbody>
             {projects.map((p) => (
               <tr key={p.id}>
-                <td data-l="Proyek"><Link href={`/projects/${p.id}`}><b>{p.title}</b></Link> <span className="muted num">{p.code}</span></td>
-                <td data-l="Status"><StatusTag status={p.status} label={isKey(PROJECT_STATUSES, p.status) ? PROJECT_STATUSES[p.status] : p.status} /></td>
+                <td className="m-pri"><Link href={`/projects/${p.id}`}><b>{p.title}</b></Link> <span className="muted num">{p.code}</span></td>
+                <td data-l="Status" className="nl"><StatusTag status={p.status} label={isKey(PROJECT_STATUSES, p.status) ? PROJECT_STATUSES[p.status] : p.status} /></td>
                 <td>
                   <form action={setProjectBrandAction}>
                     <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="brand_id" value="" />{back}

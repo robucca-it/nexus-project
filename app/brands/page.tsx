@@ -55,9 +55,9 @@ export default async function BrandsPage({ searchParams }: { searchParams: Searc
               <tbody>
                 {brands.map((b) => (
                   <tr key={b.id}>
-                    <td data-l="Brand"><Link href={`/brands/${b.id}`}><b>{b.name}</b></Link></td>
-                    <td data-l="Divisi"><AgencyTag agency={b.agency} /></td>
-                    <td data-l="Klien">{b.client ?? <span className="muted">-</span>}</td>
+                    <td className="m-pri"><Link href={`/brands/${b.id}`}><b>{b.name}</b></Link></td>
+                    <td data-l="Divisi" className="nl"><AgencyTag agency={b.agency} /></td>
+                    <td data-l="Klien" className={b.client ? "nl" : "nil"}>{b.client ?? <span className="muted">-</span>}</td>
                     <td data-l="Kartu resmi" className="num">{b.verified}</td>
                     <td data-l="Menunggu" className="num">{b.pending ? <span className="tag dot t-orange">{b.pending}</span> : 0}</td>
                     <td data-l="Proyek" className="num">{b.projects}</td>

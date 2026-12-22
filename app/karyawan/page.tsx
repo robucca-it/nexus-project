@@ -49,11 +49,11 @@ export default async function KaryawanPage({ searchParams }: { searchParams: Sea
             {rows.map((u) => (
               <tr key={u.id}>
                 <td className="pri"><Named name={u.name} photo={avatarUrl(u.id, u.avatar)} />{u.id === me.id ? <span className="muted" style={{ fontWeight: 400 }}> (kamu)</span> : null}</td>
-                <td data-l="Email">{u.email}</td>
-                <td data-l="Divisi">{USER_AGENCIES[u.agency] ?? u.agency}</td>
-                <td data-l="Peran">{USER_ROLES[u.role] ?? u.role}</td>
+                <td data-l="Email" className="nl">{u.email}</td>
+                <td data-l="Divisi" className="nl">{USER_AGENCIES[u.agency] ?? u.agency}</td>
+                <td data-l="Peran" className="nl">{USER_ROLES[u.role] ?? u.role}</td>
                 <td data-l="Tugas terbuka" className="num">{u.open_tasks}</td>
-                <td><Link href={`/karyawan/${u.id}`}>Edit</Link></td>
+                <td className="m-act"><Link href={`/karyawan/${u.id}`}>Edit</Link></td>
               </tr>
             ))}
           </tbody>
