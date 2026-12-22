@@ -8,6 +8,7 @@ import { requireUser, startSession, endSession, type SessionUser } from "@/lib/a
 import { DUMMY_HASH, verifyPassword } from "@/lib/password";
 import { FailLimiter } from "@/lib/ratelimit";
 import { canAccess, canTouch } from "@/lib/access";
+import { brandOptionsFor, setProjectBrand } from "@/lib/brands";
 import { deleteProject, mayDeleteProject } from "@/lib/projectDelete";
 import { objectStore, StoreError } from "@/lib/storage";
 import { newReviewToken, normalizeHashtags, pillarsFromForm, saveContentEdit } from "@/lib/content";
@@ -20,6 +21,7 @@ import {
   REVIEW_LINK_DAYS,
   TASK_STATUSES,
   isKey,
+  type Agency,
 } from "@/lib/config";
 import { intOrNull, isIsoDate, str } from "@/lib/util";
 
@@ -39,6 +41,13 @@ function assigneeFor(projectId: number, fd: FormData): number | null {
     .prepare("SELECT 1 FROM users u JOIN projects p ON p.id=? WHERE u.id=? AND (u.agency='ALL' OR u.agency=p.agency)")
     .get(projectId, uid);
   return ok ? uid : null;
+}
+
+/** Brand pilihan untuk proyek baru; harus aktif dan satu divisi dengan proyeknya. null = tanpa brand. */
+function brandFor(user: SessionUser, agency: Agency, fd: FormData, back: string): number | null {
+  const id = intOrNull(fd, "brand_id");
+  if (id && !brandOptionsFor(db(), user, agency).some((b) => b.id === id)) fail(back, "Brand dan proyek harus satu divisi.");
+  return id || null;
 }
 
 // ---------- Auth ----------
@@ -147,6 +156,7 @@ export async function convertLead(fd: FormData) {
   if (!canAccess(user, lead.agency)) fail(back, "Lead ini punya divisi lain.");
   if (!isKey(PROJECT_KINDS, kind)) fail(back, "Pilih jenis proyek.");
   const agency = lead.agency;
+  const brandId = brandFor(user, agency, fd, back);
   const projectId = conn.transaction(() => {
     const client = conn
       .prepare("INSERT INTO clients (name, contact_name, phone, city) VALUES (?, ?, ?, ?)")
@@ -158,6 +168,7 @@ export async function convertLead(fd: FormData) {
       kind,
       scope: (lead.summary as string | null) ?? null,
     });
+    if (brandId) setProjectBrand(conn, user, p.id, brandId);
     conn.prepare("UPDATE leads SET status='deal', project_id=? WHERE id=?").run(p.id, id);
     return p.id;
   })();
@@ -174,13 +185,14 @@ export async function createProjectAction(fd: FormData) {
   if (!isKey(AGENCIES, agency) || !isKey(PROJECT_KINDS, kind) || !title || !clientName)
     fail("/projects", "Agency, jenis, judul, dan nama klien wajib diisi.");
   if (!canAccess(user, agency)) fail("/projects", "Kamu cuma bisa bikin proyek untuk divisi kamu.");
+  const brandId = brandFor(user, agency, fd, "/projects");
   const conn = db();
   const p = conn.transaction(() => {
     const existing = conn.prepare("SELECT id FROM clients WHERE name = ? COLLATE NOCASE").get(clientName) as
       | { id: number }
       | undefined;
     const clientId = existing?.id ?? Number(conn.prepare("INSERT INTO clients (name) VALUES (?)").run(clientName).lastInsertRowid);
-    return createProject(conn, {
+    const created = createProject(conn, {
       agency,
       clientId,
       title,
@@ -189,6 +201,8 @@ export async function createProjectAction(fd: FormData) {
       startDate: dateOrNull(fd, "start_date"),
       dueDate: dateOrNull(fd, "due_date"),
     });
+    if (brandId) setProjectBrand(conn, user, created.id, brandId);
+    return created;
   })();
   redirect(`/projects/${p.id}`);
 }

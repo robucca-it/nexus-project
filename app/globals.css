@@ -986,6 +986,8 @@ main:has(> .room) .ph-row { justify-content: flex-end; }
 .room { position: relative; }
 .room-top { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }
 .room-top > * { pointer-events: auto; }
+/* Label brand di pojok kiri kartu ruang */
+.room-top .room-brand { display: block; flex: 0 1 auto; min-width: 0; margin-right: auto; padding: 8px 14px; overflow: hidden; text-overflow: ellipsis; background: var(--panel); box-shadow: var(--shadow); color: var(--ink); }
 .room-top .psel select { background-color: var(--panel); box-shadow: var(--shadow); }
 /* Pemilih proyek sebagai satu tombol ikon: select asli transparan menutupi ikon */
 .psel.psel-ic, .icsel { position: relative; display: grid; place-items: center; width: 36px; height: 36px; flex: none; margin: 0; padding: 0; border-radius: 50%; background: var(--panel); box-shadow: var(--shadow); color: var(--ink); cursor: pointer; }
@@ -1003,7 +1005,7 @@ a.btn.icx:hover .icx-t, a.btn.icx:focus-visible .icx-t { max-width: 220px; opaci
 @media (max-width: 860px) { a.btn.icx { min-width: 44px; height: 44px; min-height: 44px; padding: 0 12px; } }
 @media (max-width: 860px) {
   .room-top { position: static; flex: none; margin-bottom: 8px; }
-  .room-top > :first-child:not(.psel-ic):not(.icx) { flex: 1 1 0; min-width: 0; }
+  .room-top > :first-child:not(.psel-ic):not(.icx):not(.room-brand) { flex: 1 1 0; min-width: 0; }
   .room-top { justify-content: space-between; }
   .psel.psel-ic, .icsel { width: 44px; height: 44px; }
   .mbc-bar.ic { display: flex; flex-wrap: wrap; }

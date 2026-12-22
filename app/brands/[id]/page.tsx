@@ -20,9 +20,9 @@ import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { Icon } from "@/lib/ui/Icon";
 import { Empty, PageHeader, StatusTag } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
-import { EntryTag, RevisionMeta, SourceFields } from "../ui";
+import { EntryTag, PendingList, RevisionMeta, SourceFields } from "../ui";
 import {
-  archiveBrandAction, createEntryAction, decideRevisionAction, setProjectBrandAction, updateBrandAction,
+  archiveBrandAction, createEntryAction, setProjectBrandAction, updateBrandAction,
 } from "../actions";
 
 const TABS = { ringkasan: "Ringkasan", pengetahuan: "Pengetahuan", usulan: "Usulan memori", proyek: "Proyek", pengaturan: "Pengaturan" } as const;
@@ -94,34 +94,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
         <div className="panel">
           <div className="ph2"><h2>Usulan memori</h2>{pending.length > 0 && <span className="muted num">{pending.length} nunggu</span>}</div>
           {pending.length === 0 ? <Empty title="Nggak ada usulan baru" /> : (
-            <ul className="bm-list">
-              {pending.map((p) => (
-                <li key={p.id} className="bm-item">
-                  <div className="bm-h">
-                    <span className="muted">{categoryLabel(p.category)}</span>
-                    <Link href={`/brands/${brand.id}/kartu/${p.entry_id}`}><b>{p.title}</b></Link>
-                    {p.ai_generated ? <span className="tag ai" title="Dari AI, cek dulu">AI</span> : null}
-                    <span className="tag dot t-orange">{p.current ? "Perubahan" : "Kartu baru"}</span>
-                  </div>
-                  <div className={p.current ? "grid2 bm-cmp" : undefined}>
-                    {p.current && (
-                      <div><span className="muted">Versi resmi</span><p className="bm-body">{p.current.body}</p></div>
-                    )}
-                    <div>{p.current && <span className="muted">Usulan</span>}<p className="bm-body">{p.body}</p></div>
-                  </div>
-                  <RevisionMeta r={p} />
-                  {manage && active && (
-                    <form action={decideRevisionAction} className="actions">
-                      <input type="hidden" name="brand_id" value={brand.id} />
-                      <input type="hidden" name="revision_id" value={p.id} />
-                      <Submit name="decision" value="setujui" className="small" pendingText="Menyetujui…"><Icon name="check" />Setujui</Submit>
-                      <Submit name="decision" value="tolak" className="small ghost" pendingText="Menolak…">Tolak</Submit>
-                      <Link href={`/brands/${brand.id}/kartu/${p.entry_id}`} className="btn ghost small">Edit dulu</Link>
-                    </form>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <PendingList items={pending.map((r) => ({ ...r, brand_id: brand.id }))} canDecide={manage && active} from="brand" />
           )}
         </div>
       )}

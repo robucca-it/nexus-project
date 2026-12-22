@@ -10,6 +10,7 @@ import {
 } from "./ai.ts";
 import { checkAction, claimAction, finishAction, getAction, type ActionRow } from "./assistantActions.ts";
 import { projectContext } from "./assistant.ts";
+import { brandContext } from "./brands.ts";
 import { insertPurchaseDraft, insertRabDraft } from "./budget.ts";
 import { cleanPillars, normalizeHashtags, parsePillars, toLines } from "./content.ts";
 import { insertDeckDraft } from "./decks.ts";
@@ -20,10 +21,10 @@ import { mediaProvider } from "./mediaProvider.ts";
 import { objectStore, StoreError } from "./storage.ts";
 import type { Agency } from "./config.ts";
 
-type Who = { id: number; agency: Agency | "ALL" };
+type Who = { id: number; agency: Agency | "ALL"; role?: "admin" | "staff" };
 type Done = { ok: true; message: string; href: string } | { ok: false; error: string };
 
-type Proj = { id: number; code: string; agency: string; kind: string; title: string; scope: string | null; start_date: string | null; due_date: string | null; client: string };
+type Proj = { id: number; code: string; agency: string; kind: string; title: string; scope: string | null; start_date: string | null; due_date: string | null; client: string; brand_id: number | null };
 
 function strategyOf(conn: DB, projectId: number) {
   const r = conn.prepare("SELECT brief, audience, tone, pillars, guardrails FROM content_strategies WHERE project_id=?").get(projectId) as
@@ -33,10 +34,12 @@ function strategyOf(conn: DB, projectId: number) {
 
 async function execute(conn: DB, u: Who, a: ActionRow): Promise<Done> {
   const p = conn
-    .prepare("SELECT p.id, p.code, p.agency, p.kind, p.title, p.scope, p.start_date, p.due_date, c.name AS client FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.id=?")
+    .prepare("SELECT p.id, p.code, p.agency, p.kind, p.title, p.scope, p.start_date, p.due_date, p.brand_id, c.name AS client FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.id=?")
     .get(a.project_id) as Proj;
   const base = `/projects/${p.id}`;
   const i = a.input;
+  // Kartu resmi brand proyek ini, untuk draf yang isinya bergantung pada brand (null = tanpa brand).
+  const brand = p.brand_id ? (brandContext(conn, { id: u.id, agency: u.agency, role: u.role ?? "staff" }, p.brand_id)?.text ?? null) : null;
   switch (a.kind) {
     case "tugas": {
       const plan = await planTasks({ agency: p.agency, kind: p.kind, title: p.title, scope: p.scope, startDate: p.start_date, dueDate: p.due_date }, u.id);
@@ -70,7 +73,7 @@ async function execute(conn: DB, u: Who, a: ActionRow): Promise<Done> {
     }
     case "strategi_konten": {
       const past = conn.prepare("SELECT idea FROM content_items WHERE project_id=? ORDER BY publish_date DESC LIMIT 40").pluck().all(p.id) as string[];
-      const s = await planStrategy({ clientName: p.client, brief: i.brief!, pastContent: past }, u.id);
+      const s = await planStrategy({ clientName: p.client, brief: i.brief!, pastContent: past, brand }, u.id);
       conn
         .prepare(
           `INSERT INTO content_strategies (project_id, brief, audience, tone, pillars, guardrails, open_questions, ai_generated, updated_at)
@@ -87,7 +90,7 @@ async function execute(conn: DB, u: Who, a: ActionRow): Promise<Done> {
       const count = i.jumlah ?? 12;
       const history = conn.prepare("SELECT idea FROM content_items WHERE project_id=? ORDER BY publish_date DESC LIMIT 40").pluck().all(p.id) as string[];
       const st = strategyOf(conn, p.id);
-      const plan = await planContent({ clientName: p.client, brief: i.arah!, month, count, history, strategy: st && st.pillars.length ? st : null }, u.id);
+      const plan = await planContent({ clientName: p.client, brief: i.arah!, month, count, history, strategy: st && st.pillars.length ? st : null, brand }, u.id);
       const ins = conn.prepare("INSERT INTO content_items (project_id, publish_date, platform, pillar, idea, caption, status, ai_generated) VALUES (?, ?, ?, ?, ?, ?, 'draf', 1)");
       const list = plan.items.slice(0, count);
       conn.transaction(() => {
@@ -99,7 +102,7 @@ async function execute(conn: DB, u: Who, a: ActionRow): Promise<Done> {
       const c = conn.prepare("SELECT id, publish_date, platform, pillar, idea, caption FROM content_items WHERE id=? AND project_id=?").get(i.konten_id, p.id) as
         { id: number; publish_date: string; platform: string; pillar: string | null; idea: string; caption: string | null } | undefined;
       if (!c) return { ok: false, error: "Kontennya udah nggak ada." };
-      const pkg = await contentPackage({ clientName: p.client, platform: c.platform, pillar: c.pillar, idea: c.idea, caption: c.caption, strategy: strategyOf(conn, p.id) }, u.id);
+      const pkg = await contentPackage({ clientName: p.client, platform: c.platform, pillar: c.pillar, idea: c.idea, caption: c.caption, strategy: strategyOf(conn, p.id), brand }, u.id);
       const alts = pkg.caption_variants.map((x) => x.trim()).filter(Boolean).slice(0, 5);
       conn
         .prepare(
@@ -143,7 +146,7 @@ async function execute(conn: DB, u: Who, a: ActionRow): Promise<Done> {
       return { ok: true, message: `Draf pembelian: ${r.items} barang. Jumlah, harga, dan vendor diisi tim.`, href: `${base}/anggaran?tab=pembelian` };
     }
     case "konsep": {
-      const d = await draftConcepts({ title: p.title, scope: p.scope! }, u.id);
+      const d = await draftConcepts({ title: p.title, scope: p.scope!, brand }, u.id);
       const r = insertConcepts(conn, p.id, u.id, d.directions);
       if (!r.ok) return { ok: false, error: r.error };
       return { ok: true, message: `${r.items} arah konsep masuk moodboard sebagai catatan.`, href: `${base}/moodboard` };
@@ -172,7 +175,7 @@ async function execute(conn: DB, u: Who, a: ActionRow): Promise<Done> {
     case "deck": {
       const context = projectContext(conn, p.id);
       if (!context) return { ok: false, error: "Proyek nggak ketemu." };
-      const d = await draftDeck(context, u.id);
+      const d = await draftDeck(context, brand, u.id);
       const r = insertDeckDraft(conn, p.id, u.id, d);
       if (!r.ok) return { ok: false, error: r.error };
       return { ok: true, message: `Draf ${r.slides} slide jadi. Cek tiap slide sebelum ditayangkan.`, href: `${base}/presentasi/${r.id}` };

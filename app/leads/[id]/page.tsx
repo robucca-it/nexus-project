@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
-import { LEAD_STATUSES, PROJECT_KINDS, isKey } from "@/lib/config";
+import { brandOptionsFor } from "@/lib/brands";
+import { AGENCIES, LEAD_STATUSES, PROJECT_KINDS, isKey } from "@/lib/config";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
 import { PageHeader, StatusTag } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
@@ -21,6 +22,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
   const { id } = await params;
   const l = db().prepare("SELECT * FROM leads WHERE id=?").get(Number(id)) as Lead | undefined;
   if (!l || !canAccess(user, l.agency, true)) notFound();
+  const brands = isKey(AGENCIES, l.agency) ? brandOptionsFor(db(), user, l.agency) : [];
   return (
     <>
       <PageHeader back={{ href: "/leads", label: "Lead & brief" }} title={l.client_name}
@@ -56,6 +58,15 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
                 <input type="hidden" name="id" value={l.id} />
                 <label htmlFor="l-kind">Jenis</label>
                 <select id="l-kind" name="kind" defaultValue="proyek">{Object.entries(PROJECT_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+                {brands.length > 0 && (
+                  <>
+                    <label htmlFor="l-brand">Brand</label>
+                    {/* Brand yang namanya sama dengan klien langsung terpilih; tetap bisa diganti. */}
+                    <select id="l-brand" name="brand_id" key={l.client_name} defaultValue={brands.find((b) => b.name.toLowerCase() === l.client_name.trim().toLowerCase())?.id ?? ""}>
+                      <option value="">Tanpa brand</option>{brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                    </select>
+                  </>
+                )}
                 <div className="actions"><Submit pendingText="Membuat…">Bikin proyek</Submit></div>
               </form>
             )}
