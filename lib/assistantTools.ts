@@ -133,7 +133,7 @@ export const TOOLS: ToolDef[] = [
   {
     name: "usulkan_memori",
     description:
-      "Usulkan kartu Brand Memory baru atau perubahan kartu (kartu_id). Masuk antrean persetujuan di halaman Brand sebagai draf, belum jadi pengetahuan resmi. Pakai hanya untuk fakta yang disampaikan atau disetujui pengguna, bukan asumsimu. Di chat umum isi `brand`; di chat proyek/brand dipakai brand chat itu.",
+      "Usulkan kartu Brand Memory baru atau perubahan kartu (kartu_id). Masuk menu Persetujuan sebagai draf, belum jadi pengetahuan resmi. Pakai hanya untuk fakta yang disampaikan atau disetujui pengguna, bukan asumsimu. Di chat umum isi `brand`; di chat proyek/brand dipakai brand chat itu.",
     input_schema: {
       type: "object",
       properties: {

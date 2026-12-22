@@ -29,7 +29,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Se
       {cards.length > 0 && (
         <section className="panel">
           <h2>Kartu brand</h2>
-          <PendingList items={cards} canDecide={user.role === "admin"} from="persetujuan" />
+          <PendingList items={cards} canDecide={user.role === "admin"} />
         </section>
       )}
       {(pending.length > 0 || cards.length === 0) && (

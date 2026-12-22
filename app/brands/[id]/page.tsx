@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { PROJECT_STATUSES, isKey } from "@/lib/config";
 import { db } from "@/lib/db";
 import {
   BRAND_CATEGORIES,
-  BRAND_GROUPS,
+  CORE_CATEGORIES,
   brandProjects,
   canManageBrand,
   clientOptions,
@@ -13,20 +13,16 @@ import {
   getBrand,
   linkableProjects,
   listEntries,
-  pendingRevisions,
+  type Actor,
   type Entry,
 } from "@/lib/brands";
 import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { Icon } from "@/lib/ui/Icon";
 import { Empty, PageHeader, StatusTag } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
-import { EntryTag, PendingList, RevisionMeta, SourceFields } from "../ui";
-import {
-  archiveBrandAction, createEntryAction, setProjectBrandAction, updateBrandAction,
-} from "../actions";
-
-const TABS = { ringkasan: "Ringkasan", pengetahuan: "Pengetahuan", usulan: "Usulan memori", proyek: "Proyek", pengaturan: "Pengaturan" } as const;
-type Tab = keyof typeof TABS;
+import { CardForm, FillRow } from "../CardForm";
+import { EntryTag, FORM_SOURCES } from "../ui";
+import { archiveBrandAction, setProjectBrandAction, updateBrandAction } from "../actions";
 
 const categoryLabel = (k: string) => BRAND_CATEGORIES[k]?.label ?? k;
 
@@ -34,202 +30,180 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
   const user = await requireUser();
   const sp = await searchParams;
   const id = Number((await params).id);
+  // Tab lama: usulan pindah ke menu Persetujuan (tautan di chat lama masih menunjuk ke sini).
+  if (sp.tab === "usulan") redirect("/persetujuan");
   const conn = db();
   const brand = Number.isSafeInteger(id) ? getBrand(conn, user, id) : null;
   if (!brand) notFound();
-  const tab: Tab = isKey(TABS, sp.tab) ? sp.tab : "ringkasan";
   const manage = canManageBrand(user, brand.agency);
   const active = !brand.archived_at;
+  const editing = manage && sp.edit === "1";
+  const projectTab = sp.tab === "proyek";
   const entries = listEntries(conn, user, brand.id);
-  const pending = pendingRevisions(conn, user, brand.id);
   const projects = brandProjects(conn, user, brand.id);
+  const c = completeness(entries);
+  const pending = active ? entries.filter((e) => e.status === "draf" || e.status === "menunggu").length : 0;
+  const base = `/brands/${brand.id}`;
 
   return (
     <>
       <PageHeader back={{ href: "/brands", label: "Brand" }} title={brand.name}
-        sub={<><AgencyTag agency={brand.agency} />{brand.client && <span>{brand.client}</span>}{!active && <span className="tag dot t-gray">Diarsipkan</span>}</>} />
+        sub={<>
+          <AgencyTag agency={brand.agency} />
+          {brand.client && <span>{brand.client}</span>}
+          {!active && <span className="tag dot t-gray">Diarsipkan</span>}
+          <span className="num">{c.filled} dari {c.total} kartu inti resmi</span>
+          {pending > 0 && (manage ? <Link href="/persetujuan" className="num">{pending} menunggu</Link> : <span className="num">{pending} menunggu</span>)}
+        </>}>
+        {manage && !editing && <Link href={`${base}?edit=1`} className="btn ghost small">Edit brand</Link>}
+      </PageHeader>
       <Flash searchParams={searchParams} />
       {!active && <div className="alert note">Brand ini diarsip. AI nggak baca dan isinya terkunci.</div>}
+
+      {editing && (
+        <div className="panel">
+          <div className="ph2"><h2>Edit brand</h2><Link href={base}>Tutup</Link></div>
+          <form action={updateBrandAction} key={`${brand.name}|${brand.client_id}`}>
+            <input type="hidden" name="brand_id" value={brand.id} />
+            <div className="grid2">
+              <div><label htmlFor="s-name">Nama brand</label><input id="s-name" name="name" required maxLength={100} defaultValue={brand.name} /></div>
+              <div><label htmlFor="s-cl">Klien</label>
+                <select id="s-cl" name="client_id" defaultValue={brand.client_id ?? ""}>
+                  <option value="">Tanpa klien</option>{clientOptions(conn, user).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </select></div>
+            </div>
+            <div className="actions"><Submit pendingText="Menyimpan…">Simpan</Submit></div>
+          </form>
+          <form action={archiveBrandAction} className="actions">
+            <input type="hidden" name="brand_id" value={brand.id} /><input type="hidden" name="archived" value={active ? "1" : "0"} />
+            {active
+              ? <Submit className="ghost danger" pendingText="Mengarsipkan…" confirmText={`Arsipkan "${brand.name}"? AI nggak akan baca lagi, tapi bisa diaktifkan lagi.`}>Arsipkan brand</Submit>
+              : <Submit pendingText="Mengaktifkan…">Aktifkan lagi</Submit>}
+          </form>
+        </div>
+      )}
+
       <nav className="seg" aria-label="Bagian brand">
-        {Object.entries(TABS).map(([k, v]) => (
-          <Link key={k} href={`/brands/${brand.id}${k === "ringkasan" ? "" : `?tab=${k}`}`} aria-current={tab === k ? "page" : undefined}>
-            {v}{k === "usulan" && pending.length > 0 ? ` (${pending.length})` : ""}
-          </Link>
-        ))}
+        <Link href={base} aria-current={projectTab ? undefined : "page"}>Pengetahuan</Link>
+        <Link href={`${base}?tab=proyek`} aria-current={projectTab ? "page" : undefined}>Proyek{projects.length > 0 ? ` (${projects.length})` : ""}</Link>
       </nav>
 
-      {tab === "ringkasan" && <Summary brandId={brand.id} entries={entries} pending={pending.length} projects={projects.length} />}
-
-      {tab === "pengetahuan" && (
-        <>
-          {active && (
-            <details className="disc" open={entries.length === 0}>
-              <summary><Icon name="plus" />Kartu baru</summary>
-              <form className="disc-b" action={createEntryAction}>
-                <input type="hidden" name="brand_id" value={brand.id} />
-                <div className="grid2">
-                  <div><label htmlFor="e-cat">Kategori</label>
-                    <select id="e-cat" name="category" required defaultValue="">
-                      <option value="" disabled>Pilih kategori</option>
-                      {Object.entries(BRAND_GROUPS).map(([g, gl]) => (
-                        <optgroup key={g} label={gl}>
-                          {Object.entries(BRAND_CATEGORIES).filter(([, c]) => c.group === g).map(([k, c]) => <option key={k} value={k}>{c.label}</option>)}
-                        </optgroup>
-                      ))}
-                    </select></div>
-                  <div><label htmlFor="e-title">Judul</label><input id="e-title" name="title" required maxLength={200} /></div>
-                </div>
-                <label htmlFor="e-body">Isi</label>
-                <textarea id="e-body" name="body" required maxLength={8000} rows={6} />
-                <SourceFields />
-                <div className="actions"><Submit pendingText="Menyimpan…">Simpan draf</Submit></div>
-              </form>
-            </details>
-          )}
-          <Knowledge brandId={brand.id} entries={entries} />
-        </>
-      )}
-
-      {tab === "usulan" && (
-        <div className="panel">
-          <div className="ph2"><h2>Usulan memori</h2>{pending.length > 0 && <span className="muted num">{pending.length} nunggu</span>}</div>
-          {pending.length === 0 ? <Empty title="Nggak ada usulan baru" /> : (
-            <PendingList items={pending.map((r) => ({ ...r, brand_id: brand.id }))} canDecide={manage && active} from="brand" />
-          )}
-        </div>
-      )}
-
-      {tab === "proyek" && (
-        <div className="panel">
-          <div className="ph2"><h2>Proyek</h2>{projects.length > 0 && <span className="muted num">{projects.length} proyek</span>}</div>
-          {active && <LinkForm brandId={brand.id} options={linkableProjects(conn, user, brand.id)} />}
-          {projects.length === 0 ? <Empty title="Belum ada proyek" /> : (
-            <table className="rt">
-              <thead><tr><th>Proyek</th><th>Status</th><th /></tr></thead>
-              <tbody>
-                {projects.map((p) => (
-                  <tr key={p.id}>
-                    <td data-l="Proyek"><Link href={`/projects/${p.id}`}><b>{p.title}</b></Link> <span className="muted num">{p.code}</span></td>
-                    <td data-l="Status"><StatusTag status={p.status} label={isKey(PROJECT_STATUSES, p.status) ? PROJECT_STATUSES[p.status] : p.status} /></td>
-                    <td>
-                      <form action={setProjectBrandAction}>
-                        <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="brand_id" value="" />
-                        <input type="hidden" name="from" value="brand" /><input type="hidden" name="from_brand_id" value={brand.id} /><input type="hidden" name="tab" value="proyek" />
-                        <Submit className="small ghost" pendingText="Melepas…" confirmText={`Lepas "${p.title}" dari brand ini?`}>Lepas</Submit>
-                      </form>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      )}
-
-      {tab === "pengaturan" && (
-        <div className="panel">
-          <div className="ph2"><h2>Pengaturan</h2></div>
-          {!manage ? <p className="muted">Hanya admin divisi {brand.agency} yang bisa mengubah nama, klien, atau mengarsipkan brand ini.</p> : (
-            <>
-              <form action={updateBrandAction} key={`${brand.name}|${brand.client_id}`}>
-                <input type="hidden" name="brand_id" value={brand.id} />
-                <div className="grid2">
-                  <div><label htmlFor="s-name">Nama brand</label><input id="s-name" name="name" required maxLength={100} defaultValue={brand.name} /></div>
-                  <div><label htmlFor="s-cl">Klien</label>
-                    <select id="s-cl" name="client_id" defaultValue={brand.client_id ?? ""}>
-                      <option value="">Tanpa klien</option>{clientOptions(conn, user).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                    </select></div>
-                </div>
-                <div className="actions"><Submit pendingText="Menyimpan…">Simpan</Submit></div>
-              </form>
-              <form action={archiveBrandAction} className="actions">
-                <input type="hidden" name="brand_id" value={brand.id} /><input type="hidden" name="archived" value={active ? "1" : "0"} />
-                {active
-                  ? <Submit className="ghost danger" pendingText="Mengarsipkan…" confirmText={`Arsipkan "${brand.name}"? AI nggak akan baca lagi, tapi bisa diaktifkan lagi.`}>Arsipkan brand</Submit>
-                  : <Submit pendingText="Mengaktifkan…">Aktifkan lagi</Submit>}
-              </form>
-            </>
-          )}
-        </div>
-      )}
+      {projectTab
+        ? <Projects user={user} brandId={brand.id} active={active} projects={projects} />
+        : <Knowledge brandId={brand.id} entries={entries} active={active} manage={manage} />}
     </>
   );
 }
 
-function Summary({ brandId, entries, pending, projects }: { brandId: number; entries: Entry[]; pending: number; projects: number }) {
-  const c = completeness(entries);
-  return (
-    <>
-      <div className="panel">
-        <dl className="facts">
-          <div><dt>Kategori terisi</dt><dd className="num">{c.filled} dari {c.total}</dd></div>
-          <div><dt>Kartu resmi</dt><dd className="num">{entries.filter((e) => e.verified && e.status !== "arsip").length}</dd></div>
-          <div><dt>Nunggu approval</dt><dd className="num">{pending ? <Link href={`/brands/${brandId}?tab=usulan`}>{pending}</Link> : 0}</dd></div>
-          <div><dt>Proyek terhubung</dt><dd className="num">{projects}</dd></div>
-        </dl>
-      </div>
-      <div className="panel">
-        <div className="ph2"><h2>Masih kosong</h2></div>
-        {c.missing.length === 0 ? <p className="muted">Semua kategori udah terisi.</p> : (
-          <>
-            <ul className="bm-miss">{c.missing.map((k) => <li key={k}>{categoryLabel(k)}</li>)}</ul>
-            <div className="actions"><Link href={`/brands/${brandId}?tab=pengetahuan`} className="btn ghost">Isi sekarang</Link></div>
-          </>
-        )}
-      </div>
-    </>
-  );
-}
-
-function Knowledge({ brandId, entries }: { brandId: number; entries: Entry[] }) {
-  if (entries.length === 0) return <div className="panel"><Empty title="Belum ada kartu" /></div>;
+function Knowledge({ brandId, entries, active, manage }: { brandId: number; entries: Entry[]; active: boolean; manage: boolean }) {
   const live = entries.filter((e) => e.status !== "arsip");
   const archived = entries.filter((e) => e.status === "arsip");
-  const card = (e: Entry) => {
-    // Yang ditampilkan = yang dibaca AI bila ada versi resmi; draf/ditolak menampilkan isinya sendiri.
-    const shown = e.verified && e.status !== "ditolak" ? e.verified : e.head;
-    return (
-      <li key={e.id} className="bm-item">
-        <div className="bm-h">
-          <span className="muted">{categoryLabel(e.category)}</span>
-          <Link href={`/brands/${brandId}/kartu/${e.id}`}><b>{shown.title}</b></Link>
-          <EntryTag status={e.status} />
-        </div>
-        <p className="bm-body bm-clip">{shown.body}</p>
-        <RevisionMeta r={shown} />
-      </li>
-    );
-  };
+  const form = { brandId, canPublish: manage, sources: FORM_SOURCES };
+  const optional = Object.keys(BRAND_CATEGORIES).filter((k) => !CORE_CATEGORIES.includes(k));
+  const others = live
+    .filter((e) => !CORE_CATEGORIES.includes(e.category))
+    .sort((a, b) => optional.indexOf(a.category) - optional.indexOf(b.category));
+  const pair = (k: string): [string, string] => [k, categoryLabel(k)];
   return (
     <>
-      {Object.entries(BRAND_GROUPS).map(([g, gl]) => {
-        const items = live.filter((e) => BRAND_CATEGORIES[e.category]?.group === g);
-        if (!items.length) return null;
-        return <div key={g} className="panel"><div className="ph2"><h2>{gl}</h2><span className="muted num">{items.length} kartu</span></div><ul className="bm-list">{items.map(card)}</ul></div>;
-      })}
+      <div className="panel">
+        <div className="bm-list">
+          {CORE_CATEGORIES.map((k) => {
+            const items = live.filter((e) => e.category === k);
+            if (items.length) return items.map((e) => <Card key={e.id} e={e} brandId={brandId} editable={active} />);
+            const { label, hint } = BRAND_CATEGORIES[k];
+            return (
+              <div key={k} className="bm-item">
+                {active
+                  ? <FillRow label={label}><CardForm {...form} category={{ key: k, label, hint }} /></FillRow>
+                  : <div className="bm-h"><b>{label}</b><span className="muted">Kosong</span></div>}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      {others.length > 0 && (
+        <div className="panel">
+          <div className="ph2"><h2>Kartu lain</h2><span className="muted num">{others.length} kartu</span></div>
+          <div className="bm-list">{others.map((e) => <Card key={e.id} e={e} brandId={brandId} editable={active} />)}</div>
+        </div>
+      )}
+      {active && (
+        // key: setelah kartu tersimpan, form tertutup dan kosong lagi.
+        <details className="disc" key={entries.length}>
+          <summary><Icon name="plus" />Tambah kartu</summary>
+          <div className="disc-b">
+            <CardForm {...form} groups={[{ label: "Opsional", items: optional.map(pair) }, { label: "Inti", items: CORE_CATEGORIES.map(pair) }]} />
+          </div>
+        </details>
+      )}
       {archived.length > 0 && (
         <details className="disc chev">
           <summary><Icon name="chevron" />Diarsipkan<span className="muted">{archived.length} kartu</span></summary>
-          <div className="disc-b"><ul className="bm-list">{archived.map(card)}</ul></div>
+          <div className="disc-b"><div className="bm-list">{archived.map((e) => <Card key={e.id} e={e} brandId={brandId} editable={false} />)}</div></div>
         </details>
       )}
     </>
   );
 }
 
-function LinkForm({ brandId, options }: { brandId: number; options: { id: number; code: string; title: string }[] }) {
-  if (options.length === 0) return <p className="muted">Nggak ada proyek yang bisa dihubungkan.</p>;
+/** Satu kartu di daftar. Isinya = yang dibaca AI bila ada versi resmi; selain itu versi terbarunya. */
+function Card({ e, brandId, editable }: { e: Entry; brandId: number; editable: boolean }) {
+  const shown = e.verified && e.status !== "ditolak" ? e.verified : e.head;
+  const label = categoryLabel(e.category);
+  const href = `/brands/${brandId}/kartu/${e.id}`;
   return (
-    <form action={setProjectBrandAction} className="bm-link">
-      <input type="hidden" name="brand_id" value={brandId} />
-      <input type="hidden" name="from" value="brand" /><input type="hidden" name="from_brand_id" value={brandId} /><input type="hidden" name="tab" value="proyek" />
-      <label htmlFor="l-p" className="sr">Proyek</label>
-      <select id="l-p" name="project_id" required defaultValue="">
-        <option value="" disabled>Pilih proyek</option>
-        {options.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.title}</option>)}
-      </select>
-      <Submit className="small" pendingText="Menghubungkan…">Hubungkan</Submit>
-    </form>
+    <div className="bm-item">
+      <div className="bm-h">
+        {shown.title !== label && <span className="muted">{label}</span>}
+        <Link href={href}><b>{shown.title}</b></Link>
+        <EntryTag status={e.status} />
+        {editable && <Link href={`${href}?edit=1`} className="btn ghost small bm-edit" aria-label={`Edit ${shown.title}`}>Edit</Link>}
+      </div>
+      <p className="bm-body bm-clip">{shown.body}</p>
+    </div>
   );
 }
 
+function Projects({ user, brandId, active, projects }: { user: Actor; brandId: number; active: boolean; projects: ReturnType<typeof brandProjects> }) {
+  const options = active ? linkableProjects(db(), user, brandId) : [];
+  const back = (
+    <>
+      <input type="hidden" name="from" value="brand" /><input type="hidden" name="from_brand_id" value={brandId} />
+    </>
+  );
+  return (
+    <div className="panel">
+      {options.length > 0 && (
+        <form action={setProjectBrandAction} className="bm-link">
+          <input type="hidden" name="brand_id" value={brandId} />{back}
+          <label htmlFor="l-p" className="sr">Proyek</label>
+          <select id="l-p" name="project_id" required defaultValue="">
+            <option value="" disabled>Pilih proyek</option>
+            {options.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.title}</option>)}
+          </select>
+          <Submit className="small" pendingText="Menghubungkan…">Hubungkan</Submit>
+        </form>
+      )}
+      {projects.length === 0 ? <Empty title="Belum ada proyek" /> : (
+        <table className="rt">
+          <thead><tr><th>Proyek</th><th>Status</th><th /></tr></thead>
+          <tbody>
+            {projects.map((p) => (
+              <tr key={p.id}>
+                <td data-l="Proyek"><Link href={`/projects/${p.id}`}><b>{p.title}</b></Link> <span className="muted num">{p.code}</span></td>
+                <td data-l="Status"><StatusTag status={p.status} label={isKey(PROJECT_STATUSES, p.status) ? PROJECT_STATUSES[p.status] : p.status} /></td>
+                <td>
+                  <form action={setProjectBrandAction}>
+                    <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="brand_id" value="" />{back}
+                    <Submit className="small ghost" pendingText="Melepas…" confirmText={`Lepas "${p.title}" dari brand ini?`}>Lepas</Submit>
+                  </form>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
