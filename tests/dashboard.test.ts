@@ -26,6 +26,8 @@ test("tugas mendatang: termasuk yang terlambat, tanpa yang selesai atau lewat ba
   t(w.id, "milik WPB", sekar, "2026-12-15", "todo");
   const all = upcomingTasks(db, null, "2026-12-21", null).map((x) => x.title);
   assert.deepEqual(all, ["terlambat", "milik WPB", "minggu ini"]);
+  // Status ikut dikirim: batal centang di dashboard mengembalikan status semula, bukan selalu "todo".
+  assert.deepEqual(upcomingTasks(db, null, "2026-12-21", null).map((x) => x.status), ["todo", "todo", "dikerjakan"]);
   assert.deepEqual(upcomingTasks(db, "NRT", "2026-12-21", null).map((x) => x.title), ["terlambat", "minggu ini"]);
   assert.deepEqual(upcomingTasks(db, null, "2026-12-21", sekar).map((x) => x.title), ["milik WPB"]);
 });

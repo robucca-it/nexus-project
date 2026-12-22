@@ -5,7 +5,7 @@ import type { DB } from "./db.ts";
 const ACTIVE = "p.status NOT IN ('batal','selesai','ditahan')";
 
 export type UpcomingTask = {
-  id: number; title: string; due_date: string; pid: number; code: string; agency: string;
+  id: number; title: string; status: string; due_date: string; pid: number; code: string; agency: string;
   client: string; assignee_id: number | null; assignee: string | null; assignee_avatar: string | null;
 };
 
@@ -13,7 +13,7 @@ export type UpcomingTask = {
 export function upcomingTasks(conn: DB, scope: string | null, until: string, picId: number | null): UpcomingTask[] {
   return conn
     .prepare(
-      `SELECT t.id, t.title, t.due_date, p.id AS pid, p.code, p.agency, c.name AS client, t.assignee_id, u.name AS assignee, u.avatar AS assignee_avatar
+      `SELECT t.id, t.title, t.status, t.due_date, p.id AS pid, p.code, p.agency, c.name AS client, t.assignee_id, u.name AS assignee, u.avatar AS assignee_avatar
        FROM tasks t JOIN projects p ON p.id=t.project_id JOIN clients c ON c.id=p.client_id LEFT JOIN users u ON u.id=t.assignee_id
        WHERE t.status!='selesai' AND t.due_date IS NOT NULL AND t.due_date <= ? AND ${ACTIVE}
          AND (? IS NULL OR p.agency=?) AND (? IS NULL OR t.assignee_id=?)

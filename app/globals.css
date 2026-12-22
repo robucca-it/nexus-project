@@ -360,8 +360,21 @@ button.check svg { width: 14px; height: 14px; }
   ul.todos li > .num { order: 3; flex-basis: 100%; padding-left: 36px; font-size: 14px; }
   /* Target sentuh 44px tanpa memperbesar lingkarannya. */
   button.check { position: relative; }
-  button.check::after { content: ""; position: absolute; inset: -10px; }
+  button.check::after { content: ""; position: absolute; inset: -12px; }
 }
+
+/* Deadline di dashboard: to-do list. Klien kecil di atas, tugas tebal, tanggal di bawah. */
+ul.due { list-style: none; margin: 0; padding: 0; }
+ul.due li { display: flex; align-items: flex-start; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); }
+ul.due li:last-child { padding-bottom: 2px; }
+ul.due .check { margin-top: 8px; } ul.due .check[aria-checked=false] { border-color: var(--link); }
+ul.due a { flex: 1; min-width: 0; color: var(--ink); }
+ul.due a:hover { text-decoration: none; } ul.due a:hover b { color: var(--link); }
+ul.due a > span { display: block; font-size: 13px; color: var(--muted); }
+ul.due b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 1px 0 3px; font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+ul.due a > .overdue { color: var(--warn); }
+ul.due li.done b { color: var(--muted); text-decoration: line-through; }
+ul.due .av { margin-top: 6px; }
 
 /* Kalender gabungan: kisi bulan di layar lebar, daftar per hari di HP */
 .cal-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; margin-bottom: var(--gap); }
