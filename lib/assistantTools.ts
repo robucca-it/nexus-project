@@ -6,7 +6,7 @@
 // dibuat setelah orang menekan "Jalankan" (lib/assistantActions.ts). Tidak bergantung pada Next.js.
 //
 // Batas privasi: to-do pribadi hanya dibaca di chat umum (privat). Chat proyek/brand terlihat
-// oleh seluruh divisi, jadi alat kalender di sana tidak memuat to-do pribadi.
+// oleh seluruh divisi, jadi alat kalender di sana tidak memuat to-do pribadi. Begitu juga chat dari grup WhatsApp.
 // Brand Memory sengaja tidak punya alat: hanya masuk lewat konteks chat proyek/brand, supaya
 // pengetahuan antarbrand tidak tercampur di satu percakapan.
 import type { DB } from "./db.ts";
@@ -417,7 +417,9 @@ function execTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, input: un
     case "kalender": {
       const month = str(i.bulan, 7);
       if (!isMonth(month)) return fail("Format bulan harus YYYY-MM.");
-      const items = monthItems(conn, { id: u.id, scope: ag }, month, today, i.hanya_saya === true).filter((x) => chatKind === "umum" || x.kind !== "todo");
+      // Percakapan dari grup WhatsApp, juga saat dilanjutkan di web: riwayatnya terbawa ke jawaban di grup.
+      const inGroup = conn.prepare("SELECT 1 FROM wa_group_chats WHERE chat_id=?").get(chat.chatId) !== undefined;
+      const items = monthItems(conn, { id: u.id, scope: ag }, month, today, i.hanya_saya === true).filter((x) => (chatKind === "umum" && !inGroup) || x.kind !== "todo");
       const KIND = { task: "Tugas", content: "Konten", deadline: "Deadline proyek", todo: "To-do pribadi" } as const;
       text = items.length
         ? items.slice(0, 120).map((x) => `- ${x.date} ${KIND[x.kind]}: ${x.title} (${x.sub})${x.done ? " [selesai]" : x.late ? " [terlambat]" : ""}`).join("\n")

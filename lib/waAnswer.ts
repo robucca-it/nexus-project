@@ -1,10 +1,12 @@
 // Jawab satu pesan WhatsApp yang masuk ke nomor Sora (dipanggil oleh lib/waProcess.ts).
 // Pesan dari nomor yang belum terhubung DIDIAMKAN (tidak dibalas, tidak ditandai dibaca): kalau QR keliru
 // di-scan dengan nomor pribadi, orang lain tidak menerima balasan otomatis apa pun.
+// Di grup (msg.group terisi) jembatan hanya meneruskan pesan yang men-tag Sora. Hak aksesnya tetap milik penanya, tetapi
+// jawabannya terbaca seluruh grup: percakapannya terpisah dari chat pribadi dan to-do pribadi tidak dibaca.
 // Kembalian: teks balasan beserta PDF yang dibuat Sora, atau null = jangan balas apa pun. onAccept dipanggil bila pesan akan dilayani.
 import { MAX_TOOL_ROUNDS, TOOLS, runTool } from "./assistantTools.ts";
 import { busyChats, chatContext, saveReply, startTurn, undoTurn } from "./assistant.ts";
-import { findLinkCode, linkByCode, setWaChat, toWhatsApp, userForJid, waBaseUrl } from "./whatsapp.ts";
+import { findLinkCode, groupChat, linkByCode, setGroupChat, setWaChat, toWhatsApp, userForJid, waBaseUrl } from "./whatsapp.ts";
 import type { DB } from "./db.ts";
 import { pick } from "./i18n.ts";
 import { chatPdfs } from "./pdfDocs.ts";
@@ -28,15 +30,20 @@ export async function turnPdfs(conn: DB, user: Parameters<typeof pdfFile>[1], tu
   return out;
 }
 
+const GROUP_NOTE =
+  "Pertanyaan ini datang dari GRUP WhatsApp dan jawabanmu terbaca semua anggotanya, mungkin termasuk klien. Jawab hanya yang ditanyakan, singkat, tanpa menambahkan data internal lain (harga, tagihan, kas, prospek, atau klien lain). Kamu hanya melihat pesan yang men-tag kamu, bukan obrolan grup lainnya.";
+
 const codeTries: Map<string, number[]> = ((globalThis as { __soraWaTries?: Map<string, number[]> }).__soraWaTries ??= new Map());
 const HOUR = 3_600_000;
 const MAX_CODE_TRIES = 5;
 
-export async function answerWhatsApp(conn: DB, msg: { jid: string; alt: string | null; text: string | null }, onAccept: () => void = () => {}): Promise<WaReply | null> {
+export async function answerWhatsApp(conn: DB, msg: { jid: string; alt: string | null; group?: string | null; text: string | null }, onAccept: () => void = () => {}): Promise<WaReply | null> {
   const { jid, alt, text } = msg;
+  const group = msg.group ?? null;
   const now = Date.now();
 
-  const code = text ? findLinkCode(text) : null;
+  // Kode tautan hanya lewat chat pribadi: di grup kodenya terbaca orang lain.
+  const code = text && !group ? findLinkCode(text) : null;
   if (code) {
     onAccept();
     // Batasi tebakan kode per nomor.
@@ -54,30 +61,35 @@ export async function answerWhatsApp(conn: DB, msg: { jid: string; alt: string |
   const user = userForJid(conn, jid, alt);
   if (!user) return null;
   onAccept();
+  const saved = group ? groupChat(conn, user.id, group) : user.chat_id;
+  const setChat = (id: number | null) => (group ? setGroupChat(conn, user.id, group, id) : setWaChat(conn, user.id, id));
+  if (group && text === "") return say("Tulis pertanyaan Anda di pesan yang sama saat men-tag Sora.");
   if (!text?.trim()) return say("Saat ini Sora hanya dapat membaca pesan teks.");
   if (/^\/?(baru|chat baru)$/i.test(text.trim())) {
-    setWaChat(conn, user.id, null);
+    setChat(null);
     return say("Percakapan baru dimulai.");
   }
-  if (user.chat_id !== null && busyChats.has(user.chat_id)) return say("Sora masih menjawab pesan sebelumnya. Mohon tunggu sebentar.");
+  if (saved !== null && busyChats.has(saved)) return say("Sora masih menjawab pesan sebelumnya. Mohon tunggu sebentar.");
 
   let note = "";
-  let turn = startTurn(conn, { user, scope: { kind: "umum" }, chatId: user.chat_id, text });
-  if (!turn.ok && user.chat_id !== null) {
+  let turn = startTurn(conn, { user, scope: { kind: "umum" }, chatId: saved, text });
+  if (!turn.ok && saved !== null) {
     // Chat WA penuh atau dihapus dari web: lanjut di chat baru.
     if (turn.code === "full") note = "_Percakapan sebelumnya sudah mencapai batas, jadi percakapan baru dimulai._\n\n";
     turn = startTurn(conn, { user, scope: { kind: "umum" }, chatId: null, text });
   }
   if (!turn.ok) return say(pick(turn.error, "id"));
   if (turn.createdChat) {
-    setWaChat(conn, user.id, turn.chatId);
-    conn.prepare("UPDATE assistant_chats SET title = substr('WhatsApp · ' || title, 1, 80) WHERE id=?").run(turn.chatId);
+    setChat(turn.chatId);
+    conn.prepare("UPDATE assistant_chats SET title = substr(? || title, 1, 80) WHERE id=?").run(group ? "Grup WhatsApp · " : "WhatsApp · ", turn.chatId);
   }
   const ctx = chatContext(conn, user, turn.scope);
   if (!ctx) {
     undoTurn(conn, turn);
     return say("Sora gagal menjawab. Silakan coba lagi.");
   }
+
+  const context = group ? `${ctx.context}\n${GROUP_NOTE}` : ctx.context;
 
   // Dimuat saat dipakai: lib/ai.ts khusus server ("server-only"), sedangkan jalur di atas diuji langsung.
   const { AiError, streamChat } = await import("./ai.ts");
@@ -86,7 +98,7 @@ export async function answerWhatsApp(conn: DB, msg: { jid: string; alt: string |
     const chat = { kind: ctx.kind, chatId: turn.chatId, messageId: turn.messageId, projectId: null, brandId: null, brandRead: null, whatsapp: true };
     const today = todayWIB();
     const tools = { defs: TOOLS, maxRounds: MAX_TOOL_ROUNDS, run: (name: string, args: unknown) => runTool(conn, user, chat, name, args, today), onTool: () => {} };
-    const r = await streamChat("assistant_chat", user.id, ctx.context, turn.turns, () => {}, ctx.brand?.text ?? null, ctx.kind, tools);
+    const r = await streamChat("assistant_chat", user.id, context, turn.turns, () => {}, ctx.brand?.text ?? null, ctx.kind, tools);
     saveReply(conn, turn.chatId, r.truncated ? `${r.text}\n\n(Jawaban terpotong karena terlalu panjang. Minta Sora melanjutkan bila perlu.)` : r.text);
     // Kartu draf (Jalankan) dan usulan (Setujui) hanya bisa ditekan di web.
     const cards = conn

@@ -1,8 +1,11 @@
 import { test } from "node:test";
 import assert from "./assertId.ts";
 import { openDb } from "../lib/db.ts";
-import { findLinkCode, getLink, linkByCode, linkedNumber, newLinkCode, setWaChat, toWhatsApp, unlink, userForJid } from "../lib/whatsapp.ts";
+import { findLinkCode, getLink, groupChat, linkByCode, linkedNumber, newLinkCode, setGroupChat, setWaChat, toWhatsApp, unlink, userForJid } from "../lib/whatsapp.ts";
 import { answerWhatsApp } from "../lib/waAnswer.ts";
+import { startTurn, undoTurn } from "../lib/assistant.ts";
+import { runTool } from "../lib/assistantTools.ts";
+import { taggedText } from "../wa-bridge/mention.ts";
 
 function seed() {
   const db = openDb(":memory:");
@@ -85,4 +88,58 @@ test("nomor asing didiamkan; kode dan perintah 'baru' dilayani", async () => {
   assert.match((await ask("baru"))!.text, /Percakapan baru/);
   assert.match((await ask(null))!.text, /pesan teks/);
   assert.equal(accepted, 3);
+});
+
+const GROUP = "120363000000000001@g.us";
+
+test("grup: hanya pesan yang men-tag Sora, lewat nomor atau LID", () => {
+  const mine = ["6281111:7@s.whatsapp.net", "555:7@lid"];
+  assert.equal(taggedText(mine, ["555@lid"], "@555 tugas hari ini?"), "tugas hari ini?");
+  assert.equal(taggedText(mine, ["6281111@s.whatsapp.net", "777@lid"], "tolong @6281111 cek tugas @777"), "tolong cek tugas @777");
+  assert.equal(taggedText(mine, ["555@lid"], "@555"), "");
+  assert.equal(taggedText(mine, ["555@lid"], "@5551 dan @555 halo\nbaris dua"), "@5551 dan halo\nbaris dua");
+  assert.equal(taggedText(mine, ["777@lid"], "@777 halo"), null, "tag orang lain");
+  assert.equal(taggedText(mine, ["555@s.whatsapp.net"], "@555 halo"), null, "nomor orang lain yang angkanya sama dengan LID Sora");
+  assert.equal(taggedText(mine, null, "Sora, halo"), null, "menyebut nama tanpa tag");
+  assert.equal(taggedText([undefined, null], ["555@lid"], "@555 halo"), null);
+});
+
+test("grup: penanya tanpa akun didiamkan, kode tautan tidak diproses, 'baru' hanya untuk chat grup itu", async () => {
+  const { db, ana, budi } = seed();
+  const ask = (text: string | null, jid = PN) => answerWhatsApp(db, { jid, alt: null, group: GROUP, text });
+  const code = newLinkCode(db, ana);
+  assert.equal(await ask(code), null);
+  assert.equal(getLink(db, ana)?.jid, null);
+  linkByCode(db, code.slice(5), PN, null);
+  assert.match((await ask(""))!.text, /men-tag Sora/);
+
+  const chat = (user: number) => {
+    const r = startTurn(db, { user: { id: user, agency: "NRT" }, scope: { kind: "umum" }, chatId: null, text: "x" });
+    assert.ok(r.ok);
+    return r;
+  };
+  const priv = chat(ana), grup = chat(ana), lain = chat(budi);
+  setWaChat(db, ana, priv.chatId);
+  setGroupChat(db, ana, GROUP, grup.chatId);
+  setGroupChat(db, budi, GROUP, lain.chatId);
+  assert.match((await ask("baru"))!.text, /Percakapan baru/);
+  assert.equal(groupChat(db, ana, GROUP), null);
+  assert.equal(getLink(db, ana)?.chat_id, priv.chatId, "chat pribadi tidak tersentuh");
+  assert.equal(groupChat(db, budi, GROUP), lain.chatId);
+  undoTurn(db, lain);
+  assert.equal(groupChat(db, budi, GROUP), null, "giliran pertama gagal: tidak menunjuk chat yang sudah dihapus");
+});
+
+test("grup: to-do pribadi tidak terbaca, juga saat chat-nya dilanjutkan di web", () => {
+  const { db, ana } = seed();
+  db.prepare("INSERT INTO todos (user_id, title, due_date) VALUES (?, 'Rahasia Ana', '2026-12-24')").run(ana);
+  const user = { id: ana, name: "Ana", agency: "NRT" as const };
+  const read = (group: boolean) => {
+    const t = startTurn(db, { user, scope: { kind: "umum" }, chatId: null, text: "x" });
+    assert.ok(t.ok);
+    if (group) setGroupChat(db, ana, GROUP, t.chatId);
+    return runTool(db, user, { kind: "umum", chatId: t.chatId, messageId: t.messageId, projectId: null }, "kalender", { bulan: "2026-12" }, "2026-12-22").text;
+  };
+  assert.match(read(false), /Rahasia Ana/);
+  assert.doesNotMatch(read(true), /Rahasia Ana/);
 });

@@ -171,6 +171,8 @@ Jembatan di `wa-bridge/` (paket terpisah, Baileys = WhatsApp Web, jalur tidak re
 
 Tiap orang menautkan nomornya sendiri di halaman Akun (kode `SORA-XXXXXX` dikirim dari WA-nya, berlaku 15 menit). Nomor yang belum terhubung tidak dibalas sama sekali. Ketik `baru` untuk chat baru. Kartu Jalankan/Setujui tetap di web; balasan WA memberi tautannya. Pesan masuk baru berupa teks; PDF buatan Sora dikirim balik sebagai file.
 
+**Di grup WhatsApp**: tambahkan nomor Sora ke grup, lalu tag Sora di pesan yang berisi pertanyaannya. Berlaku di semua grup, tetapi hanya untuk penanya yang nomornya terhubung; tag dari orang lain didiamkan. Sora hanya membaca pesan yang men-tag dirinya. Jawabannya memakai hak akses penanya dan **terbaca seluruh anggota grup**, jadi hati-hati di grup yang berisi klien. Percakapan grup terpisah dari chat pribadi (tabel `wa_group_chats`), dan to-do pribadi tidak dibaca di sana.
+
 ## Anggaran: RAB dan pembelian (WP Build)
 
 Kartu **Anggaran** di panel "Fitur proyek" halaman proyek WP Build membuka dua tab: RAB dan Pembelian. Proyek Studio Narta tidak punya halaman ini.

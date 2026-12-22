@@ -638,6 +638,14 @@ CREATE TABLE IF NOT EXISTS wa_links (
   chat_id INTEGER REFERENCES assistant_chats(id) ON DELETE SET NULL,
   linked_at TEXT
 );
+-- Chat Sora per orang per grup WhatsApp. Terpisah dari chat pribadi (wa_links.chat_id) supaya isi chat pribadi
+-- tidak pernah terbawa ke jawaban yang dibaca seluruh grup.
+CREATE TABLE IF NOT EXISTS wa_group_chats (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  group_jid TEXT NOT NULL,
+  chat_id INTEGER NOT NULL UNIQUE REFERENCES assistant_chats(id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, group_jid)
+);
 -- Bukti (foto nota/struk, PDF) per catatan petty cash (lib/pettyReceipts.ts). Isi di object storage;
 -- objek dihapus lewat kode sebelum barisnya (CASCADE hanya pengaman bila catatannya terhapus langsung).
 CREATE TABLE IF NOT EXISTS petty_receipts (
