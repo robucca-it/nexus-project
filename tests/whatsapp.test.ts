@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openDb } from "../lib/db.ts";
 import { findLinkCode, getLink, linkByCode, linkedNumber, newLinkCode, setWaChat, toWhatsApp, unlink, userForJid } from "../lib/whatsapp.ts";
+import { answerWhatsApp } from "../lib/waAnswer.ts";
 
 function seed() {
   const db = openDb(":memory:");
@@ -71,4 +72,17 @@ test("format WhatsApp: tebal, judul, tautan", () => {
   );
   assert.equal(toWhatsApp("Buka /persetujuan", null), "Buka /persetujuan");
   assert.equal(toWhatsApp("a/leads/1 dan https://x.id/leads/2", "https://o.id"), "a/leads/1 dan https://x.id/leads/2");
+});
+
+test("nomor asing didiamkan; kode dan perintah 'baru' dilayani", async () => {
+  const { db, ana } = seed();
+  let accepted = 0;
+  const ask = (text: string | null, jid = PN) => answerWhatsApp(db, { jid, alt: null, text }, () => accepted++);
+  assert.equal(await ask("halo"), null);
+  assert.equal(await ask(null), null);
+  assert.equal(accepted, 0);
+  assert.match((await ask(newLinkCode(db, ana)))!, /terhubung ke akun Ana/);
+  assert.match((await ask("baru"))!, /chat baru/);
+  assert.match((await ask(null))!, /pesan teks/);
+  assert.equal(accepted, 3);
 });

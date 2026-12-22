@@ -1,13 +1,15 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { requireUser, startSession } from "@/lib/auth";
+import { requireSuperAdmin, requireUser, startSession } from "@/lib/auth";
 import { verifyPassword } from "@/lib/password";
 import { setPassword } from "@/lib/users";
 import { removeAvatar, saveAvatar } from "@/lib/avatars";
-import { newLinkCode, soraNumber, unlink } from "@/lib/whatsapp";
+import { newLinkCode, soraNumber, unlink, waEnabled } from "@/lib/whatsapp";
+import { logoutWa, startWa, stopWa } from "@/lib/waProcess";
 
 const back = (k: "ok" | "err", m: string) => `/akun?${k}=${encodeURIComponent(m)}`;
 
@@ -45,7 +47,7 @@ export async function deleteAvatar() {
 
 export async function makeWaCode() {
   const user = await requireUser();
-  if (!soraNumber()) redirect(back("err", "WhatsApp Sora belum aktif."));
+  if (!waEnabled(db()) || !soraNumber(db())) redirect(back("err", "WhatsApp Sora belum aktif."));
   newLinkCode(db(), user.id);
   redirect(back("ok", "Kode dibuat."));
 }
@@ -54,4 +56,26 @@ export async function unlinkWa() {
   const user = await requireUser();
   unlink(db(), user.id);
   redirect(back("ok", "WhatsApp diputus."));
+}
+
+// Jembatan WhatsApp Sora: hanya super admin (scan QR = menentukan nomor yang jadi Sora).
+export async function startWaBridge() {
+  const user = await requireSuperAdmin();
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  const local = !host || /^(localhost|127\.0\.0\.1)(:|$)/.test(host);
+  startWa(db(), user.id, host ? `${local ? "http" : "https"}://${host}` : null);
+  redirect("/akun?ok=" + encodeURIComponent("WhatsApp Sora dinyalakan."));
+}
+
+export async function stopWaBridge() {
+  const user = await requireSuperAdmin();
+  stopWa(db(), user.id);
+  redirect(back("ok", "WhatsApp Sora dimatikan."));
+}
+
+export async function logoutWaNumber() {
+  await requireSuperAdmin();
+  logoutWa(db());
+  redirect(back("ok", "Nomor Sora dilepas."));
 }

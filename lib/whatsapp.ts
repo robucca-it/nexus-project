@@ -1,5 +1,5 @@
-// Sora lewat WhatsApp. Jembatan WA (wa-bridge/bridge.ts) berjalan sebagai proses terpisah di server,
-// menerima pesan dari nomor khusus Sora, lalu meneruskannya ke app (app/api/wa/route.ts).
+// Sora lewat WhatsApp. Jembatan WA (wa-bridge/bridge.ts) berjalan sebagai proses anak app (lib/waProcess.ts),
+// menerima pesan dari nomor khusus Sora, lalu app menjawabnya (lib/waAnswer.ts).
 // Modul ini: menautkan nomor WA ke akun lewat kode, mencari akun pengirim, dan merapikan jawaban
 // untuk format WhatsApp. Tanpa Next.js, supaya bisa diuji langsung.
 //
@@ -7,7 +7,7 @@
 // Karena itu nomor tidak diisi manual; pengguna membuat kode di halaman Akun lalu mengirim kode itu
 // DARI WhatsApp-nya sendiri. Kode sekali pakai, berlaku 15 menit.
 import crypto from "node:crypto";
-import type { DB } from "./db.ts";
+import { getSetting, type DB } from "./db.ts";
 import type { SessionUser } from "./auth.ts";
 
 export const LINK_CODE_MINUTES = 15;
@@ -91,10 +91,21 @@ export function linkedNumber(l: Pick<WaLink, "jid" | "jid_alt">): string | null 
   return null;
 }
 
-/** Nomor Sora dalam digit saja (dari WA_NUMBER), untuk tautan wa.me. */
-export function soraNumber(): string | null {
-  const d = (process.env.WA_NUMBER ?? "").replace(/\D/g, "");
+/** Pengaturan WhatsApp di tabel settings (diisi oleh lib/waProcess.ts dan halaman Akun super admin). */
+export const WA_KEYS = { enabled: "wa_enabled", number: "wa_number", baseUrl: "wa_base_url" } as const;
+
+/** Jembatan diminta menyala (super admin). */
+export const waEnabled = (conn: DB) => getSetting(conn, WA_KEYS.enabled) === "1";
+
+/** Nomor Sora dalam digit saja (tersimpan saat jembatan tersambung), untuk tautan wa.me. null = belum pernah tersambung. */
+export function soraNumber(conn: DB): string | null {
+  const d = (getSetting(conn, WA_KEYS.number) ?? "").replace(/\D/g, "");
   return d.length >= 8 ? d : null;
+}
+
+/** Alamat app untuk tautan di balasan WA (mis. https://office.studionarta.com). */
+export function waBaseUrl(conn: DB): string | null {
+  return getSetting(conn, WA_KEYS.baseUrl) || null;
 }
 
 /**

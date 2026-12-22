@@ -1,6 +1,7 @@
 node_modules/
 .next/
 data/*.db*
+data/wa-auth/
 .env*
 !.env.example
 next-env.d.ts
