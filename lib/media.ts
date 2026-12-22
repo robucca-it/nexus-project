@@ -17,6 +17,7 @@ import { MediaError, MediaRetry, TOO_LARGE, type ImageInput, type MediaProvider 
 import type { ObjectStore } from "./storage.ts";
 import { todayWIB } from "./util.ts";
 import { TRIPO_IMAGE_TO_3D, TRIPO_MAX_PROMPT, TRIPO_TEXT_TO_3D, TRIPO_VARIANTS, tripoBody, tripoVariant } from "./tripo.ts";
+import { m, plural } from "./i18n.ts";
 
 export const MAX_PROMPT = 2000;
 /** Job aktif (antre, diproses, disimpan) per orang dan seluruh aplikasi. */
@@ -70,35 +71,35 @@ const HF_RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4"] as const;
  * di daftar supaya riwayat lama masih berlabel. Menambah model = menambah baris di sini dan cabang di `inputFor`.
  */
 export const MEDIA_MODELS: readonly MediaModel[] = [
-  { key: "nb3", label: "Gambar dari teks (Nano Banana 3)", kind: "image", endpoint: "gemini-nano-banana-3", source: false, ratios: RATIOS, durations: null, audio: false, note: "Satu gambar 1K dari deskripsi, lewat Google Gemini." },
-  { key: "nb3-edit", label: "Ubah gambar (Nano Banana 3)", kind: "image", endpoint: "gemini-nano-banana-3", source: true, ratios: null, durations: null, audio: false, note: "Mengubah satu gambar dari Berkas proyek mengikuti instruksi; rasio ikut gambar asal." },
-  { key: "sdr5", label: "Gambar dari teks (Seedream 5.0 Pro)", kind: "image", endpoint: "bytedance/seedream/v5.0/pro/text-to-image", source: false, ratios: HF_RATIOS, durations: null, audio: false, note: "Satu gambar 1.5K lewat Higgsfield." },
-  { key: "sdr5-edit", label: "Ubah gambar (Seedream 5.0 Pro)", kind: "image", endpoint: "bytedance/seedream/v5.0/pro/edit", source: true, ratios: null, durations: null, audio: false, note: "Mengubah satu gambar dari Berkas proyek lewat Higgsfield; rasio ikut gambar asal." },
-  { key: "hsd25-t2v", label: "Video dari teks (Seedance 2.5)", kind: "video", endpoint: "bytedance/seedance-2.5/text-to-video", source: false, ratios: HF_RATIOS, durations: [5, 10], audio: true, note: "Video 720p lewat Higgsfield." },
-  { key: "hsd25-i2v", label: "Video dari gambar (Seedance 2.5)", kind: "video", endpoint: "bytedance/seedance-2.5/image-to-video", source: true, ratios: null, durations: I2V_DURATIONS, audio: true, note: "Menggerakkan satu gambar dari Berkas proyek, 720p lewat Higgsfield." },
+  { key: "nb3", label: m("Gambar dari teks (Nano Banana 3)", "Image from text (Nano Banana 3)"), kind: "image", endpoint: "gemini-nano-banana-3", source: false, ratios: RATIOS, durations: null, audio: false, note: m("Satu gambar 1K dari deskripsi, melalui Google Gemini.", "One 1K image from a description, via Google Gemini.") },
+  { key: "nb3-edit", label: m("Ubah gambar (Nano Banana 3)", "Edit image (Nano Banana 3)"), kind: "image", endpoint: "gemini-nano-banana-3", source: true, ratios: null, durations: null, audio: false, note: m("Mengubah satu gambar dari Berkas proyek sesuai instruksi; rasio mengikuti gambar asal.", "Edits one image from the project Files as instructed; keeps the original ratio.") },
+  { key: "sdr5", label: m("Gambar dari teks (Seedream 5.0 Pro)", "Image from text (Seedream 5.0 Pro)"), kind: "image", endpoint: "bytedance/seedream/v5.0/pro/text-to-image", source: false, ratios: HF_RATIOS, durations: null, audio: false, note: m("Satu gambar 1.5K melalui Higgsfield.", "One 1.5K image via Higgsfield.") },
+  { key: "sdr5-edit", label: m("Ubah gambar (Seedream 5.0 Pro)", "Edit image (Seedream 5.0 Pro)"), kind: "image", endpoint: "bytedance/seedream/v5.0/pro/edit", source: true, ratios: null, durations: null, audio: false, note: m("Mengubah satu gambar dari Berkas proyek melalui Higgsfield; rasio mengikuti gambar asal.", "Edits one image from the project Files via Higgsfield; keeps the original ratio.") },
+  { key: "hsd25-t2v", label: m("Video dari teks (Seedance 2.5)", "Video from text (Seedance 2.5)"), kind: "video", endpoint: "bytedance/seedance-2.5/text-to-video", source: false, ratios: HF_RATIOS, durations: [5, 10], audio: true, note: m("Video 720p melalui Higgsfield.", "720p video via Higgsfield.") },
+  { key: "hsd25-i2v", label: m("Video dari gambar (Seedance 2.5)", "Video from image (Seedance 2.5)"), kind: "video", endpoint: "bytedance/seedance-2.5/image-to-video", source: true, ratios: null, durations: I2V_DURATIONS, audio: true, note: m("Menganimasikan satu gambar dari Berkas proyek, 720p melalui Higgsfield.", "Animates one image from the project Files, 720p via Higgsfield.") },
   // Model 3D (GLB) dari satu gambar lewat Tripo; ditawarkan di halaman Model 3D, bukan di Generate.
-  { key: "tripo-i23d", label: "Model 3D dari gambar (Tripo)", kind: "model", endpoint: TRIPO_IMAGE_TO_3D, source: true, ratios: null, durations: null, audio: false, variants: TRIPO_OPTIONS, note: "Satu model GLB bertekstur dari satu gambar, lewat Tripo." },
-  { key: "tripo-t23d", label: "Model 3D dari teks (Tripo)", kind: "model", endpoint: TRIPO_TEXT_TO_3D, source: false, ratios: null, durations: null, audio: false, maxPrompt: TRIPO_MAX_PROMPT, variants: TRIPO_OPTIONS, note: "Satu model GLB bertekstur dari deskripsi, lewat Tripo." },
+  { key: "tripo-i23d", label: m("Model 3D dari gambar (Tripo)", "3D model from image (Tripo)"), kind: "model", endpoint: TRIPO_IMAGE_TO_3D, source: true, ratios: null, durations: null, audio: false, variants: TRIPO_OPTIONS, note: m("Satu model GLB bertekstur dari satu gambar, melalui Tripo.", "One textured GLB model from an image, via Tripo.") },
+  { key: "tripo-t23d", label: m("Model 3D dari teks (Tripo)", "3D model from text (Tripo)"), kind: "model", endpoint: TRIPO_TEXT_TO_3D, source: false, ratios: null, durations: null, audio: false, maxPrompt: TRIPO_MAX_PROMPT, variants: TRIPO_OPTIONS, note: m("Satu model GLB bertekstur dari deskripsi, melalui Tripo.", "One textured GLB model from a description, via Tripo.") },
   // Dipensiunkan: fal.ai tidak dipakai lagi (akun dikunci, 20 Des 2026).
-  { key: "nb2", label: "Gambar dari teks (Nano Banana 2)", kind: "image", endpoint: "fal-ai/nano-banana-2", source: false, ratios: RATIOS, durations: null, audio: false, note: "", retired: true },
-  { key: "nb2-edit", label: "Ubah gambar (Nano Banana 2)", kind: "image", endpoint: "fal-ai/nano-banana-2/edit", source: true, ratios: null, durations: null, audio: false, note: "", retired: true },
-  { key: "kling26-t2v", label: "Video dari teks (Kling 2.6 Pro)", kind: "video", endpoint: "fal-ai/kling-video/v2.6/pro/text-to-video", source: false, ratios: ["16:9", "9:16", "1:1"], durations: [5, 10], audio: true, note: "", retired: true },
-  { key: "kling26-i2v", label: "Video dari gambar (Kling 2.6 Pro)", kind: "video", endpoint: "fal-ai/kling-video/v2.6/pro/image-to-video", source: true, ratios: null, durations: [5, 10], audio: true, note: "", retired: true },
-  { key: "sd25-t2v", label: "Video dari teks (Seedance 2.5)", kind: "video", endpoint: "bytedance/seedance-2.5/us/text-to-video", source: false, ratios: ["16:9", "9:16", "1:1"], durations: [5, 10], audio: true, note: "", retired: true },
-  { key: "sd25-i2v", label: "Video dari gambar (Seedance 2.5)", kind: "video", endpoint: "bytedance/seedance-2.5/us/image-to-video", source: true, ratios: null, durations: [5, 10], audio: true, note: "", retired: true },
+  { key: "nb2", label: m("Gambar dari teks (Nano Banana 2)", "Image from text (Nano Banana 2)"), kind: "image", endpoint: "fal-ai/nano-banana-2", source: false, ratios: RATIOS, durations: null, audio: false, note: "", retired: true },
+  { key: "nb2-edit", label: m("Ubah gambar (Nano Banana 2)", "Edit image (Nano Banana 2)"), kind: "image", endpoint: "fal-ai/nano-banana-2/edit", source: true, ratios: null, durations: null, audio: false, note: "", retired: true },
+  { key: "kling26-t2v", label: m("Video dari teks (Kling 2.6 Pro)", "Video from text (Kling 2.6 Pro)"), kind: "video", endpoint: "fal-ai/kling-video/v2.6/pro/text-to-video", source: false, ratios: ["16:9", "9:16", "1:1"], durations: [5, 10], audio: true, note: "", retired: true },
+  { key: "kling26-i2v", label: m("Video dari gambar (Kling 2.6 Pro)", "Video from image (Kling 2.6 Pro)"), kind: "video", endpoint: "fal-ai/kling-video/v2.6/pro/image-to-video", source: true, ratios: null, durations: [5, 10], audio: true, note: "", retired: true },
+  { key: "sd25-t2v", label: m("Video dari teks (Seedance 2.5)", "Video from text (Seedance 2.5)"), kind: "video", endpoint: "bytedance/seedance-2.5/us/text-to-video", source: false, ratios: ["16:9", "9:16", "1:1"], durations: [5, 10], audio: true, note: "", retired: true },
+  { key: "sd25-i2v", label: m("Video dari gambar (Seedance 2.5)", "Video from image (Seedance 2.5)"), kind: "video", endpoint: "bytedance/seedance-2.5/us/image-to-video", source: true, ratios: null, durations: [5, 10], audio: true, note: "", retired: true },
 ];
 
-export const mediaModel = (key: unknown): MediaModel | undefined => MEDIA_MODELS.find((m) => m.key === key);
+export const mediaModel = (key: unknown): MediaModel | undefined => MEDIA_MODELS.find((row) => row.key === key);
 /** Model yang bisa dipilih untuk permintaan baru. */
-export const OFFERED_MODELS: readonly MediaModel[] = MEDIA_MODELS.filter((m) => !m.retired);
+export const OFFERED_MODELS: readonly MediaModel[] = MEDIA_MODELS.filter((row) => !row.retired);
 /** Model yang bisa dipilih dengan kunci penyedia yang terpasang. */
-export const availableModels = (provider: Pick<MediaProvider, "has"> | null): MediaModel[] => (provider ? OFFERED_MODELS.filter((m) => provider.has(m.endpoint)) : []);
+export const availableModels = (provider: Pick<MediaProvider, "has"> | null): MediaModel[] => (provider ? OFFERED_MODELS.filter((row) => provider.has(row.endpoint)) : []);
 /** Gambar bisa dibuat (kunci Gemini atau Higgsfield terpasang). Kunci Tripo saja tidak cukup untuk Generate/Moodboard/Alur konten. */
-export const imageOn = (provider: Pick<MediaProvider, "has"> | null): boolean => availableModels(provider).some((m) => m.kind === "image");
+export const imageOn = (provider: Pick<MediaProvider, "has"> | null): boolean => availableModels(provider).some((row) => row.kind === "image");
 /** Model 3D bisa dibuat (kunci Tripo terpasang). */
-export const modelOn = (provider: Pick<MediaProvider, "has"> | null): boolean => availableModels(provider).some((m) => m.kind === "model");
+export const modelOn = (provider: Pick<MediaProvider, "has"> | null): boolean => availableModels(provider).some((row) => row.kind === "model");
 /** Video bisa dibuat (kunci Higgsfield terpasang). */
-export const videoOn = (provider: Pick<MediaProvider, "has"> | null): boolean => availableModels(provider).some((m) => m.kind === "video");
+export const videoOn = (provider: Pick<MediaProvider, "has"> | null): boolean => availableModels(provider).some((row) => row.kind === "video");
 
 /**
  * Model bawaan untuk fitur yang memilih sendiri (Moodboard, Alur konten, Asisten): gambar pakai
@@ -107,7 +108,7 @@ export const videoOn = (provider: Pick<MediaProvider, "has"> | null): boolean =>
  */
 export function defaultModel(provider: Pick<MediaProvider, "has"> | null, kind: MediaKind, withSource: boolean): string | undefined {
   const order = kind === "video" ? (withSource ? ["hsd25-i2v"] : ["hsd25-t2v"]) : withSource ? ["nb3-edit", "sdr5-edit"] : ["nb3", "sdr5"];
-  const ok = new Set(availableModels(provider).map((m) => m.key));
+  const ok = new Set(availableModels(provider).map((row) => row.key));
   return order.find((k) => ok.has(k));
 }
 
@@ -124,8 +125,8 @@ export function fitRatio(key: string | undefined, asked: string | null | undefin
  * Masukan untuk penyedia. `sourceUrl` = URL unduh sementara gambar acuan di storage proyek. Untuk
  * Higgsfield, ini persis badan JSON yang dikirim (nama parameter dari halaman API model).
  */
-export function inputFor(m: MediaModel, prompt: string, p: MediaParams, sourceUrl: string | null): ImageInput | Record<string, unknown> {
-  switch (m.key) {
+export function inputFor(row: MediaModel, prompt: string, p: MediaParams, sourceUrl: string | null): ImageInput | Record<string, unknown> {
+  switch (row.key) {
     case "nb3":
       return { prompt, aspectRatio: p.ratio, imageSize: "1K" };
     case "nb3-edit":
@@ -142,11 +143,11 @@ export function inputFor(m: MediaModel, prompt: string, p: MediaParams, sourceUr
     case "tripo-t23d": {
       // Gambar ke 3D tidak memakai prompt; tekstur PBR supaya material tampil wajar di penampil.
       const v = tripoVariant(p.variant ?? TRIPO_VARIANTS[0].key);
-      if (!v) throw new MediaError("Pilih model 3D yang tersedia.");
-      return m.key === "tripo-i23d" ? { input: sourceUrl, ...tripoBody(v) } : { prompt, ...tripoBody(v) };
+      if (!v) throw new MediaError(m("Pilih model 3D yang tersedia.", "Select an available 3D model."));
+      return row.key === "tripo-i23d" ? { input: sourceUrl, ...tripoBody(v) } : { prompt, ...tripoBody(v) };
     }
     default:
-      throw new MediaError("Model nggak dikenal.");
+      throw new MediaError(m("Model tidak dikenali.", "Unknown model."));
   }
 }
 
@@ -166,7 +167,7 @@ export function getMediaBudget(conn: DB): number {
 
 export function setMediaBudget(conn: DB, raw: unknown, userId: number): { ok: true } | { ok: false; error: string } {
   const n = typeof raw === "string" && /^\d{1,5}([.,]\d{1,6})?$/.test(raw.trim()) ? Number(raw.trim().replace(",", ".")) : NaN;
-  if (!Number.isFinite(n) || n < 1 || n > MAX_BUDGET_USD) return { ok: false, error: `Pagu harus angka 1 sampai ${MAX_BUDGET_USD.toLocaleString("id-ID")} (USD).` };
+  if (!Number.isFinite(n) || n < 1 || n > MAX_BUDGET_USD) return { ok: false, error: m(`Batas anggaran harus berupa angka 1 sampai ${MAX_BUDGET_USD.toLocaleString("id-ID")} (USD).`, `The budget limit must be between 1 and ${MAX_BUDGET_USD.toLocaleString("en-US")} (USD).`) };
   setSetting(conn, BUDGET_KEY, String(n), userId);
   return { ok: true };
 }
@@ -252,36 +253,36 @@ export async function createJob(
   provider: MediaProvider,
   p: { projectId: number; userId: number; model: unknown; prompt: string | null; ratio?: string | null; duration?: number | null; audio?: boolean; variant?: string | null; sourceFileId?: number | null; board?: boolean; contentId?: number | null; request?: string | null },
 ): Promise<{ ok: true; id: number; estUsd: number } | Fail> {
-  const m = mediaModel(p.model);
-  if (!m || m.retired) return fail("Pilih jenis yang tersedia.");
+  const row = mediaModel(p.model);
+  if (!row || row.retired) return fail(m("Pilih jenis yang tersedia.", "Select an available type."));
   const prompt = (p.prompt ?? "").replace(/\r\n?/g, "\n").trim();
-  if (prompt.length < 3) return fail("Tulis deskripsinya dulu.");
-  const maxPrompt = m.maxPrompt ?? MAX_PROMPT;
-  if (prompt.length > maxPrompt) return fail(`Deskripsi kepanjangan (maks ${maxPrompt} karakter).`);
+  if (prompt.length < 3) return fail(m("Deskripsi wajib diisi.", "Description is required."));
+  const maxPrompt = row.maxPrompt ?? MAX_PROMPT;
+  if (prompt.length > maxPrompt) return fail(m(`Deskripsi terlalu panjang (maksimal ${maxPrompt} karakter).`, `The description is too long (maximum ${maxPrompt} characters).`));
   const params: MediaParams = {};
-  if (m.ratios) {
-    if (!p.ratio || !m.ratios.includes(p.ratio)) return fail("Pilih rasio yang tersedia.");
+  if (row.ratios) {
+    if (!p.ratio || !row.ratios.includes(p.ratio)) return fail(m("Pilih rasio yang tersedia.", "Select an available aspect ratio."));
     params.ratio = p.ratio;
   }
-  if (m.durations) {
-    if (!p.duration || !m.durations.includes(p.duration)) return fail("Pilih durasi yang tersedia.");
+  if (row.durations) {
+    if (!p.duration || !row.durations.includes(p.duration)) return fail(m("Pilih durasi yang tersedia.", "Select an available duration."));
     params.duration = p.duration;
   }
-  if (m.audio && p.audio) params.audio = true;
-  if (m.variants) {
-    const v = p.variant || m.variants[0].value;
-    if (!m.variants.some((x) => x.value === v)) return fail("Pilih model yang tersedia.");
+  if (row.audio && p.audio) params.audio = true;
+  if (row.variants) {
+    const v = p.variant || row.variants[0].value;
+    if (!row.variants.some((x) => x.value === v)) return fail(m("Pilih model yang tersedia.", "Select an available model."));
     params.variant = v;
   }
-  if (p.contentId != null && !conn.prepare("SELECT 1 FROM content_items WHERE id=? AND project_id=?").get(p.contentId, p.projectId)) return fail("Kontennya nggak ketemu.");
+  if (p.contentId != null && !conn.prepare("SELECT 1 FROM content_items WHERE id=? AND project_id=?").get(p.contentId, p.projectId)) return fail(m("Konten tidak ditemukan.", "Content not found."));
 
   let sourceId: number | null = null;
   let sourceUrl: string | null = null;
-  if (m.source) {
+  if (row.source) {
     const src = p.sourceFileId
       ? (conn.prepare("SELECT id, object_key FROM files WHERE id=? AND project_id=? AND status='ready' AND mime IN ('image/jpeg','image/png','image/webp')").get(p.sourceFileId, p.projectId) as { id: number; object_key: string } | undefined)
       : undefined;
-    if (!src) return fail("Pilih gambar acuan dulu (JPG, PNG, atau WebP).");
+    if (!src) return fail(m("Pilih gambar acuan terlebih dahulu (JPG, PNG, atau WebP).", "Select a reference image first (JPG, PNG, or WebP)."));
     sourceId = src.id;
     // Adaptor mengambil gambar acuan lewat URL sementara; satu jam cukup.
     sourceUrl = await store.presignGet(src.object_key, 3600);
@@ -289,39 +290,39 @@ export async function createJob(
 
   // Pemeriksaan murah dulu, supaya pagu yang sudah habis tidak memicu panggilan ke penyedia.
   const pre = mediaUsage(conn);
-  if (pre.over) return fail(`Pagu generate bulan ini (${usd(pre.budgetUsd, conn)}) udah habis.`);
+  if (pre.over) return fail(m(`Batas anggaran media bulan ini (${usd(pre.budgetUsd, conn)}) telah tercapai.`, `This month's media budget limit (${usd(pre.budgetUsd, conn)}) has been reached.`));
 
-  const input = inputFor(m, prompt, params, sourceUrl);
+  const input = inputFor(row, prompt, params, sourceUrl);
   let est: number;
   try {
-    est = await provider.estimate(m.endpoint, input);
+    est = await provider.estimate(row.endpoint, input);
   } catch (e) {
     if (e instanceof MediaError || e instanceof MediaRetry) return fail(e.message);
     throw e;
   }
-  if (est > MAX_JOB_USD) return fail(`Estimasinya ${usd(est, conn)}, lewat batas ${usd(MAX_JOB_USD, conn)} per permintaan.`);
+  if (est > MAX_JOB_USD) return fail(m(`Estimasi biaya ${usd(est, conn)} melebihi batas ${usd(MAX_JOB_USD, conn)} per permintaan.`, `The estimated cost of ${usd(est, conn)} exceeds the limit of ${usd(MAX_JOB_USD, conn)} per request.`));
 
   const reserved = conn
     .transaction((): { ok: true; id: number } | Fail => {
       const u = mediaUsage(conn);
-      if (u.spentUsd + est > u.budgetUsd) return fail(`Permintaan ini (${usd(est, conn)}) melebihi sisa pagu (${usd(Math.max(0, u.budgetUsd - u.spentUsd), conn)}).`);
+      if (u.spentUsd + est > u.budgetUsd) return fail(m(`Biaya permintaan ini (${usd(est, conn)}) melebihi sisa anggaran (${usd(Math.max(0, u.budgetUsd - u.spentUsd), conn)}).`, `This request (${usd(est, conn)}) exceeds the remaining budget (${usd(Math.max(0, u.budgetUsd - u.spentUsd), conn)}).`));
       const mine = conn.prepare(`SELECT COUNT(*) FROM media_jobs WHERE user_id=? AND status IN ${ACTIVE}`).pluck().get(p.userId) as number;
-      if (mine >= MAX_ACTIVE_PER_USER) return fail(`Kamu masih punya ${mine} permintaan yang jalan. Tunggu salah satunya selesai.`);
+      if (mine >= MAX_ACTIVE_PER_USER) return fail(m(`Anda masih memiliki ${mine} permintaan yang sedang berjalan. Tunggu hingga salah satunya selesai.`, `You still have ${mine} ${plural(mine, "request")} in progress. Wait for one to finish.`));
       const all = conn.prepare(`SELECT COUNT(*) FROM media_jobs WHERE status IN ${ACTIVE}`).pluck().get() as number;
-      if (all >= MAX_ACTIVE_TOTAL) return fail("Antrean lagi penuh. Coba lagi beberapa menit lagi.");
+      if (all >= MAX_ACTIVE_TOTAL) return fail(m("Antrean sedang penuh. Coba lagi dalam beberapa menit.", "The queue is full. Try again in a few minutes."));
       const info = conn
         .prepare("INSERT INTO media_jobs (project_id, user_id, kind, model, prompt, params, source_file_id, est_usd, board, content_id, request) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-        .run(p.projectId, p.userId, m.kind, m.key, prompt, JSON.stringify(params), sourceId, est, p.board && m.kind === "image" ? 1 : 0, p.contentId ?? null, p.request?.trim().slice(0, 1000) || null);
+        .run(p.projectId, p.userId, row.kind, row.key, prompt, JSON.stringify(params), sourceId, est, p.board && row.kind === "image" ? 1 : 0, p.contentId ?? null, p.request?.trim().slice(0, 1000) || null);
       return { ok: true, id: Number(info.lastInsertRowid) };
     })
     .immediate();
   if (!reserved.ok) return reserved;
 
   try {
-    const s = await provider.submit(m.endpoint, input);
+    const s = await provider.submit(row.endpoint, input);
     conn.prepare("UPDATE media_jobs SET request_id=?, status_url=?, response_url=?, cancel_url=?, polled_at=datetime('now') WHERE id=?").run(s.requestId, s.statusUrl, s.responseUrl, s.cancelUrl, reserved.id);
   } catch (e) {
-    const msg = e instanceof MediaError || e instanceof MediaRetry ? e.message : "Gagal kirim ke penyedia.";
+    const msg = e instanceof MediaError || e instanceof MediaRetry ? e.message : m("Permintaan gagal dikirim ke penyedia.", "The request could not be sent to the provider.");
     finish(conn, reserved.id, "failed", msg);
     if (!(e instanceof MediaError || e instanceof MediaRetry)) console.error("[media] kirim gagal:", e);
     return fail(msg);
@@ -329,12 +330,14 @@ export async function createJob(
   return { ok: true, id: reserved.id, estUsd: est };
 }
 
-const SAVE_FAILED = "Hasilnya gagal diambil. Biaya mungkin tetap ditagih.";
+const SAVE_FAILED = m("Hasil gagal diambil. Biaya mungkin tetap dikenakan.", "The result could not be retrieved. You may still be charged.");
+/** Teks kedua pesan di atas sebelum mode dua bahasa; masih tersimpan di job lama. */
+const LEGACY_ERRORS = `'Berkas hasil terlalu besar untuk disimpan.','Hasilnya gagal diambil. Biaya mungkin tetap ditagih.'`;
 /**
  * Job model 3D yang sudah jadi di Tripo tetapi gagal disimpan (kebesaran atau unduhan putus). Tripo
  * menyimpan hasil 7 hari dan sudah menagihnya, jadi menyimpan ulang tidak membuat model baru.
  */
-const RETRYABLE = `kind='model' AND status='failed' AND status_url LIKE 'tripo:%' AND error IN ('${TOO_LARGE}','${SAVE_FAILED}') AND created_at > datetime('now','-6 days')`;
+const RETRYABLE = `kind='model' AND status='failed' AND status_url LIKE 'tripo:%' AND error IN ('${TOO_LARGE}','${SAVE_FAILED}',${LEGACY_ERRORS}) AND created_at > datetime('now','-6 days')`;
 
 export const canRetrySave = (conn: DB, id: number): boolean => Boolean(conn.prepare(`SELECT 1 FROM media_jobs WHERE id=? AND ${RETRYABLE}`).get(id));
 
@@ -343,11 +346,11 @@ export function retrySave(conn: DB, id: number, projectId: number, userId: numbe
   return conn
     .transaction((): { ok: true } | Fail => {
       const j = conn.prepare(`SELECT est_usd FROM media_jobs WHERE id=? AND project_id=? AND ${RETRYABLE}`).get(id, projectId) as { est_usd: number } | undefined;
-      if (!j) return fail("Hasil ini nggak bisa diambil lagi.");
+      if (!j) return fail(m("Hasil ini sudah tidak dapat diambil.", "This result can no longer be retrieved."));
       const u = mediaUsage(conn);
-      if (u.spentUsd + j.est_usd > u.budgetUsd) return fail(`Sisa pagu generate (${usd(Math.max(0, u.budgetUsd - u.spentUsd), conn)}) nggak cukup.`);
+      if (u.spentUsd + j.est_usd > u.budgetUsd) return fail(m(`Sisa anggaran media (${usd(Math.max(0, u.budgetUsd - u.spentUsd), conn)}) tidak mencukupi.`, `The remaining media budget (${usd(Math.max(0, u.budgetUsd - u.spentUsd), conn)}) is not sufficient.`));
       const mine = conn.prepare(`SELECT COUNT(*) FROM media_jobs WHERE user_id=? AND status IN ${ACTIVE}`).pluck().get(userId) as number;
-      if (mine >= MAX_ACTIVE_PER_USER) return fail(`Kamu masih punya ${mine} permintaan yang jalan. Tunggu salah satunya selesai.`);
+      if (mine >= MAX_ACTIVE_PER_USER) return fail(m(`Anda masih memiliki ${mine} permintaan yang sedang berjalan. Tunggu hingga salah satunya selesai.`, `You still have ${mine} ${plural(mine, "request")} in progress. Wait for one to finish.`));
       conn.prepare("UPDATE media_jobs SET status='running', error=NULL, finished_at=NULL, attempts=0, retried_at=datetime('now'), polled_at=datetime('now','-1 minutes') WHERE id=?").run(id);
       return { ok: true };
     })
@@ -383,11 +386,11 @@ export async function syncJob(conn: DB, store: ObjectStore, provider: MediaProvi
   const j = conn.prepare(`SELECT id, project_id, user_id, kind, status, request_id, status_url, response_url, file_id, attempts, board FROM media_jobs WHERE id=? AND status IN ${ACTIVE}`).get(id) as JobRow | undefined;
   if (!j) return;
   if (conn.prepare(`SELECT 1 FROM media_jobs WHERE id=? AND COALESCE(retried_at, created_at) < datetime('now','-${STALE_HOURS} hours')`).get(id)) {
-    return finish(conn, id, "failed", "Nggak selesai dalam sehari. Biaya mungkin tetap ditagih, cek dasbor penyedia.");
+    return finish(conn, id, "failed", m("Permintaan tidak selesai dalam satu hari. Biaya mungkin tetap dikenakan; periksa dasbor penyedia.", "The request did not finish within a day. You may still be charged; check the provider dashboard."));
   }
   if (!j.request_id || !j.status_url || !j.response_url) {
     // Dicadangkan tetapi tidak pernah tercatat terkirim (proses berhenti di tengah pengiriman).
-    if (conn.prepare("SELECT 1 FROM media_jobs WHERE id=? AND created_at < datetime('now','-2 minutes')").get(id)) finish(conn, id, "failed", "Kirim ke penyedia nggak selesai.");
+    if (conn.prepare("SELECT 1 FROM media_jobs WHERE id=? AND created_at < datetime('now','-2 minutes')").get(id)) finish(conn, id, "failed", m("Pengiriman ke penyedia tidak selesai.", "The submission to the provider did not complete."));
     return;
   }
   // Jangan menanyai penyedia lebih sering dari tiap beberapa detik per job; klaim 'saving' yang macet diambil alih setelah 5 menit.
@@ -437,7 +440,7 @@ export async function syncJob(conn: DB, store: ObjectStore, provider: MediaProvi
       got = { bytes: d.bytes, size: d.bytes.byteLength };
     }
     const type = sniffMedia("file" in got ? got.head : got.bytes);
-    if (!type || !type.mime.startsWith(`${j.kind}/`)) throw new MediaError("Berkas hasil dari penyedia bukan format yang didukung.");
+    if (!type || !type.mime.startsWith(`${j.kind}/`)) throw new MediaError(m("Format file hasil dari penyedia tidak didukung.", "The provider returned an unsupported file format."));
     const name = `AI ${j.kind === "image" ? "gambar" : j.kind === "video" ? "video" : "model 3D"} ${id}.${type.ext}`;
 
     // Percobaan ulang memakai baris dan kunci yang sama (put menimpa), jadi tidak ada objek ganda.
@@ -486,11 +489,11 @@ export async function syncJobs(conn: DB, store: ObjectStore, provider: MediaProv
  */
 export async function cancelJob(conn: DB, provider: MediaProvider, projectId: number, id: number): Promise<{ ok: true } | Fail> {
   const j = conn.prepare("SELECT status, cancel_url FROM media_jobs WHERE id=? AND project_id=?").get(id, projectId) as { status: string; cancel_url: string | null } | undefined;
-  if (!j) return fail("Permintaan nggak ketemu.");
-  if (j.status !== "queued" && j.status !== "running") return fail("Permintaan ini udah selesai atau lagi disimpan.");
-  if (!j.cancel_url) return fail("Belum tercatat di penyedia. Coba lagi sebentar.");
+  if (!j) return fail(m("Permintaan tidak ditemukan.", "Request not found."));
+  if (j.status !== "queued" && j.status !== "running") return fail(m("Permintaan ini sudah selesai atau sedang disimpan.", "This request is already finished or being saved."));
+  if (!j.cancel_url) return fail(m("Permintaan belum tercatat di penyedia. Coba lagi beberapa saat lagi.", "The provider has not registered this request yet. Try again shortly."));
   try {
-    if (!(await provider.cancel(j.cancel_url))) return fail("Udah diproses, nggak bisa dibatalin. Hasilnya tetap muncul.");
+    if (!(await provider.cancel(j.cancel_url))) return fail(m("Permintaan sudah diproses dan tidak dapat dibatalkan. Hasilnya tetap akan ditampilkan.", "The request is already being processed and cannot be cancelled. The result will still appear."));
   } catch (e) {
     if (e instanceof MediaError || e instanceof MediaRetry) return fail(e.message);
     throw e;

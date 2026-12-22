@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import assert from "node:assert/strict";
+import assert from "./assertId.ts";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -97,7 +97,7 @@ test("tripo: kirim, status, hasil, unduh GLB tanpa kunci ke CDN", async () => {
   assert.equal(seen.at(-1)!.auth, null, "kunci tidak ikut ke CDN");
   assert.ok(seen.filter((x) => x.url.startsWith("https://openapi.tripo3d.ai")).every((x) => x.auth === "Bearer tsk_rahasia"));
   await assert.rejects(tp.download(url, 10), /terlalu besar/);
-  await assert.rejects(tp.download("http://plain.test/m.glb", 10_000), /nggak sah/);
+  await assert.rejects(tp.download("http://plain.test/m.glb", 10_000), /tidak valid/);
   await assert.rejects(tp.status("tripo:../../account"), MediaError, "task_id disaring");
   await assert.rejects(tp.status("hf:abc"), MediaError);
   assert.equal(await tp.cancel("tripo:t-1_A"), false, "Tripo tidak punya pembatalan");
@@ -108,7 +108,7 @@ test("tripo: gagal, batal, kedaluwarsa, dan selesai tanpa URL tidak dianggap suk
   const { tp } = fake({ "GET /tasks/r1": () => ok(data)() });
   const f = (await tp.status("tripo:r1")) as { state: string; error: string };
   assert.equal(f.state, "failed");
-  assert.match(f.error, /no object found.*Nggak ditagih/);
+  assert.match(f.error, /no object found.*Tidak dikenai biaya/);
   data = { status: "banned" };
   assert.equal((await tp.status("tripo:r1")).state, "failed");
   data = { status: "cancelled" };
@@ -138,7 +138,7 @@ test("tripo: galat kirim dan status dipetakan jelas", async () => {
     await assert.rejects(tp.submit(TRIPO_IMAGE_TO_3D, { input: "https://x" }), (e: Error) => e instanceof cls && re.test(e.message), `${status} ${JSON.stringify(b)}`);
   }
   const { tp: noId } = fake({ "POST /generation/image-to-model": ok({ task_id: "../x" }) });
-  await assert.rejects(noId.submit(TRIPO_IMAGE_TO_3D, {}), /nomor task/);
+  await assert.rejects(noId.submit(TRIPO_IMAGE_TO_3D, {}), /nomor tugas/);
   const { tp } = fake({ "GET /tasks/r2": json({}, 500), "GET /tasks/r3": json({ code: 2001 }, 404), "GET /tasks/r4": json({ code: 1 }, 200) });
   await assert.rejects(tp.status("tripo:r2"), MediaRetry, "gangguan status tidak menggagalkan job");
   await assert.rejects(tp.status("tripo:r3"), MediaError);
@@ -209,7 +209,7 @@ test("tripo: lewat lib/media, GLB tersimpan sebagai berkas proyek dan tidak munc
     "GET https://cdn.tripo.test/m1.glb": () => new Response(GLB),
   });
   const router = createMediaRouter(null, null, tp);
-  assert.deepEqual(await createJob(db, store, router, { projectId: p, userId: user, model: "tripo-i23d", prompt: "Model 3D dari fasad.png" }), { ok: false, error: "Pilih gambar acuan dulu (JPG, PNG, atau WebP)." });
+  assert.deepEqual(await createJob(db, store, router, { projectId: p, userId: user, model: "tripo-i23d", prompt: "Model 3D dari fasad.png" }), { ok: false, error: "Pilih gambar acuan terlebih dahulu (JPG, PNG, atau WebP)." });
   const r = await createJob(db, store, router, { projectId: p, userId: user, model: "tripo-i23d", prompt: "Model 3D dari fasad.png", sourceFileId: src });
   assert.ok(r.ok && r.estUsd === 0.3, JSON.stringify(r));
   assert.equal((seen[0].body as { input: string }).input, "https://bucket.test/projects/1/src");
@@ -294,7 +294,7 @@ test("tripo: model 3D dari teks, batas 1024 karakter, harga US$ 0,20", async () 
   const store = { presignGet: async (k: string) => `https://bucket.test/${k}`, put: async () => {} } as unknown as ObjectStore;
   const { tp, seen } = fake({ "POST /generation/text-to-model": ok({ task_id: "txt1" }) });
   const router = createMediaRouter(null, null, tp);
-  assert.deepEqual(await createJob(db, store, router, { projectId: p, userId: user, model: "tripo-t23d", prompt: "a".repeat(1025) }), { ok: false, error: "Deskripsi kepanjangan (maks 1024 karakter)." });
+  assert.deepEqual(await createJob(db, store, router, { projectId: p, userId: user, model: "tripo-t23d", prompt: "a".repeat(1025) }), { ok: false, error: "Deskripsi terlalu panjang (maksimal 1024 karakter)." });
   assert.equal(seen.length, 0);
   const r = await createJob(db, store, router, { projectId: p, userId: user, model: "tripo-t23d", prompt: "  kursi rotan minimalis  " });
   assert.ok(r.ok && r.estUsd === 0.2, JSON.stringify(r));
@@ -359,7 +359,7 @@ test("downloadToFile: dialirkan ke disk, batas ukuran dicek sambil jalan, sisa d
     assert.equal(existsSync(tooBig), false, "tanpa Content-Length: dihentikan di tengah dan dihapus");
     const declared = (async () => new Response(big, { headers: { "content-length": String(big.length) } })) as typeof fetch;
     await assert.rejects(downloadToFile(declared, "https://cdn.test/c.glb", 10, "Tripo", join(dir, "c.glb")), /terlalu besar/);
-    await assert.rejects(downloadToFile(f, "http://cdn.test/d.glb", 10, "Tripo", join(dir, "d.glb")), /nggak sah/);
+    await assert.rejects(downloadToFile(f, "http://cdn.test/d.glb", 10, "Tripo", join(dir, "d.glb")), /tidak valid/);
     await assert.rejects(downloadToFile(f, "https://cdn.test/a.glb", 300_000, "Tripo", ok1), MediaRetry, "tidak menimpa berkas yang ada");
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -380,7 +380,7 @@ test("tripo: hasil yang gagal disimpan bisa diambil lagi tanpa generate ulang", 
   assert.equal(canRetrySave(db, job("Berkas hasil terlalu besar untuk disimpan.", "tripo:m9", "-7 days")), false, "hasil Tripo sudah kedaluwarsa");
   assert.equal(canRetrySave(db, job("Berkas hasil terlalu besar untuk disimpan.", "hf:x")), false, "hanya Tripo");
   assert.equal(mediaUsage(db, month).spentUsd, 0);
-  assert.deepEqual(retrySave(db, big, p + 1, user), { ok: false, error: "Hasil ini nggak bisa diambil lagi." }, "proyek lain");
+  assert.deepEqual(retrySave(db, big, p + 1, user), { ok: false, error: "Hasil ini sudah tidak dapat diambil." }, "proyek lain");
   assert.deepEqual(retrySave(db, big, p, user), { ok: true });
   assert.equal(mediaUsage(db, month).spentUsd, 0.55, "biaya dicatat lagi");
   assert.equal(retrySave(db, big, p, user).ok, false, "tidak bisa dua kali");

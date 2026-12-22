@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import assert from "node:assert/strict";
+import assert from "./assertId.ts";
 import { openDb, type DB } from "../lib/db.ts";
 import { createPetty } from "../lib/pettyCash.ts";
 import {
@@ -43,7 +43,7 @@ test("unggah bukti: pending -> ready, kunci per divisi, tampil hanya setelah dik
   assert.match(keyOf(db, id), /^petty\/WPB\/[0-9a-f]{32}$/);
   assert.equal(receiptsFor(db, [entry]).size, 0);
   assert.equal(readyReceipt(db, id), undefined);
-  assert.deepEqual(await finishReceipt(db, store, id), { ok: false, error: "File-nya belum sampai di storage. Upload ulang, ya." });
+  assert.deepEqual(await finishReceipt(db, store, id), { ok: false, error: "File belum tersimpan di penyimpanan. Unggah kembali." });
   objects.set(keyOf(db, id), 999);
   assert.equal((await finishReceipt(db, store, id)).ok, false); // ukuran tidak cocok: objek dibuang
   assert.equal(objects.has(keyOf(db, id)), false);
@@ -63,11 +63,11 @@ test("validasi bukti", async () => {
     assert.equal(r.ok, false);
     return (r as { error: string }).error;
   };
-  assert.match(await err({ entryId: 9999 }), /Catatan/);
+  assert.match(await err({ entryId: 9999 }), /Transaksi/);
   assert.match(await err({ mime: "application/zip", name: "a.zip" }), /foto/);
   assert.match(await err({ mime: "image/gif", name: "a.gif" }), /foto/);
   assert.match(await err({ size: 0 }), /kosong/);
-  assert.match(await err({ size: MAX_RECEIPT_BYTES + 1 }), /kebesaran/);
+  assert.match(await err({ size: MAX_RECEIPT_BYTES + 1 }), /melebihi batas/);
   assert.ok((await beginReceipt(db, store, { entryId: entry, userId: u, name: "nota.pdf", mime: "application/pdf", size: 10 })).ok);
   assert.ok((await beginReceipt(db, store, { entryId: entry, userId: u, name: "IMG_1.HEIC", mime: "image/heic", size: 10 })).ok);
 });

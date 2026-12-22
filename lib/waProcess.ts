@@ -12,6 +12,7 @@ import path from "node:path";
 import { db, setSetting, type DB } from "./db.ts";
 import { WA_KEYS, waEnabled } from "./whatsapp.ts";
 import { answerWhatsApp } from "./waAnswer.ts";
+import { m } from "./i18n.ts";
 
 export type WaState = "mati" | "menyambung" | "qr" | "tersambung" | "galat";
 export type WaStatus = { state: WaState; qr: string | null; me: string | null; error: string | null };
@@ -69,7 +70,7 @@ function launch() {
   p.retry = null;
   const dir = BRIDGE_DIR();
   if (!existsSync(path.join(dir, "node_modules", "baileys"))) {
-    Object.assign(p, { state: "galat", error: "Paket jembatan belum terpasang. Jalankan npm ci lalu coba lagi." });
+    Object.assign(p, { state: "galat", error: m("Paket jembatan belum terpasang. Jalankan npm ci, lalu coba lagi.", "The bridge package is not installed. Run npm ci and try again.") });
     return;
   }
   Object.assign(p, { state: "menyambung", qr: null, error: null, startedAt: Date.now() });
@@ -80,7 +81,7 @@ function launch() {
     stdio: ["ignore", "inherit", "inherit", "ipc"],
   });
   p.child = child;
-  child.on("message", (m) => void onMessage(child, m as Msg));
+  child.on("message", (model) => void onMessage(child, model as Msg));
   child.on("error", (e) => console.error("[wa] gagal menjalankan jembatan:", e.message));
   child.on("exit", (code, signal) => {
     if (p.child !== child) return; // sudah dimatikan atau diganti
@@ -88,7 +89,7 @@ function launch() {
     if (!waEnabled(db())) return;
     if (p.state === "qr" && ++p.unscanned >= MAX_UNSCANNED_QR) {
       setSetting(db(), WA_KEYS.enabled, "0");
-      Object.assign(p, { state: "mati", qr: null, error: "QR nggak di-scan, jadi dimatikan. Nyalakan lagi kalau mau coba." });
+      Object.assign(p, { state: "mati", qr: null, error: m("Kode QR tidak dipindai sehingga koneksi dinonaktifkan. Aktifkan kembali untuk mencoba lagi.", "The QR code was not scanned, so the connection was disabled. Enable it again to retry.") });
       return;
     }
     // Mati cepat berulang kali = ada masalah: tunggu makin lama (maks 5 menit).
@@ -96,7 +97,7 @@ function launch() {
     p.fails = quick ? p.fails + 1 : 0;
     const delay = code === 0 && !quick ? 2_000 : Math.min(10_000 * 2 ** Math.max(0, p.fails - 1), 300_000);
     if (code === 0) Object.assign(p, { state: "menyambung", qr: null });
-    else Object.assign(p, { state: "galat", qr: null, error: `Jembatan berhenti (${signal ?? code}). Dicoba lagi otomatis.` });
+    else Object.assign(p, { state: "galat", qr: null, error: m(`Jembatan berhenti (${signal ?? code}). Sistem mencoba ulang secara otomatis.`, `The bridge stopped (${signal ?? code}). Retrying automatically.`) });
     p.retry = setTimeout(launch, delay);
     p.retry.unref();
   });
@@ -109,27 +110,27 @@ type Msg =
   | { t: "logout" }
   | { t: "msg"; id: string; jid: string; alt: string | null; text: string | null };
 
-async function onMessage(child: ChildProcess, m: Msg) {
-  if (m.t === "qr") Object.assign(p, { state: "qr", qr: m.qr, error: null });
-  else if (m.t === "open") {
-    const num = /^(\d+)/.exec(m.me)?.[1] ?? null;
-    Object.assign(p, { state: "tersambung", qr: null, me: num ? `+${num}` : m.me, error: null, fails: 0, unscanned: 0 });
+async function onMessage(child: ChildProcess, model: Msg) {
+  if (model.t === "qr") Object.assign(p, { state: "qr", qr: model.qr, error: null });
+  else if (model.t === "open") {
+    const num = /^(\d+)/.exec(model.me)?.[1] ?? null;
+    Object.assign(p, { state: "tersambung", qr: null, me: num ? `+${num}` : model.me, error: null, fails: 0, unscanned: 0 });
     if (num) setSetting(db(), WA_KEYS.number, num);
-  } else if (m.t === "close") {
+  } else if (model.t === "close") {
     if (p.state !== "qr") Object.assign(p, { state: "menyambung" });
-  } else if (m.t === "logout") {
+  } else if (model.t === "logout") {
     setSetting(db(), WA_KEYS.number, "");
     Object.assign(p, { state: "menyambung", qr: null, me: null });
-  } else if (m.t === "msg") {
+  } else if (model.t === "msg") {
     let text: string | null;
     try {
-      text = await answerWhatsApp(db(), { jid: m.jid, alt: m.alt, text: m.text }, () => {
-        if (child.connected) child.send({ t: "ack", id: m.id });
+      text = await answerWhatsApp(db(), { jid: model.jid, alt: model.alt, text: model.text }, () => {
+        if (child.connected) child.send({ t: "ack", id: model.id });
       });
     } catch (e) {
       console.error("[wa]", e);
-      text = "Sora gagal jawab. Coba tanya lagi.";
+      text = m("Sora gagal menjawab. Silakan coba lagi.", "Sora could not respond. Please try again.");
     }
-    if (child.connected) child.send({ t: "reply", id: m.id, text });
+    if (child.connected) child.send({ t: "reply", id: model.id, text });
   }
 }

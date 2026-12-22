@@ -3,6 +3,7 @@
 // Tidak bergantung pada Next.js supaya bisa diuji langsung.
 import type { DB } from "./db.ts";
 import { addDays } from "./util.ts";
+import { m } from "./i18n.ts";
 
 export type CalKind = "task" | "content" | "deadline" | "todo";
 export type CalItem = {
@@ -16,9 +17,11 @@ export type CalItem = {
   late: boolean;
 };
 
-export const KIND_LABEL: Record<CalKind, string> = { deadline: "Deadline proyek", task: "Tugas", content: "Konten terbit", todo: "To-do pribadi" };
-/** "Selasa, 22 Desember" */
-export const dayLabel = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+export const KIND_LABEL: Record<CalKind, string> = {
+  deadline: m("Tenggat proyek", "Project due date"), task: m("Tugas", "Task"), content: m("Publikasi konten", "Content publishing"), todo: m("Tugas pribadi", "Personal task"),
+};
+/** Kepala kolom kisi bulan, Senin dulu (lihat monthWeeks). */
+export const DAYS = [m("Sen", "Mon"), m("Sel", "Tue"), m("Rab", "Wed"), m("Kam", "Thu"), m("Jum", "Fri"), m("Sab", "Sat"), m("Min", "Sun")];
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const isMonth = (s: unknown): s is string => typeof s === "string" && MONTH_RE.test(s);
@@ -75,7 +78,7 @@ export function monthItems(conn: DB, me: { id: number; scope: string | null }, m
     .all(me.id, from, to) as { title: string; due_date: string; done_at: string | null }[];
   for (const t of todos) {
     const done = t.done_at !== null;
-    items.push({ date: t.due_date, kind: "todo", title: t.title, sub: "To-do pribadi", href: "/tasks#todo", done, late: !done && t.due_date < today });
+    items.push({ date: t.due_date, kind: "todo", title: t.title, sub: KIND_LABEL.todo, href: "/tasks#todo", done, late: !done && t.due_date < today });
   }
 
   if (!mine) {
@@ -100,7 +103,7 @@ export function monthItems(conn: DB, me: { id: number; scope: string | null }, m
       .all(from, to, me.scope, me.scope) as { id: number; code: string; title: string; due_date: string; status: string; client: string }[];
     for (const p of projects) {
       const done = p.status === "selesai";
-      items.push({ date: p.due_date, kind: "deadline", title: p.title, sub: `Deadline proyek · ${p.code} · ${p.client}`, href: `/projects/${p.id}`, done, late: !done && p.due_date < today });
+      items.push({ date: p.due_date, kind: "deadline", title: p.title, sub: m(`Tenggat proyek · ${p.code} · ${p.client}`, `Project due date · ${p.code} · ${p.client}`), href: `/projects/${p.id}`, done, late: !done && p.due_date < today });
     }
   }
 

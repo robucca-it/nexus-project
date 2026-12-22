@@ -9,8 +9,10 @@ import { Icon } from "@/lib/ui/Icon";
 import { Empty, PageHeader } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
 import { createBrandAction } from "./actions";
+import { getT } from "@/lib/i18nServer";
 
 export default async function BrandsPage({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getT();
   const user = await requireUser();
   const sp = await searchParams;
   const archived = sp.arsip === "1";
@@ -22,45 +24,45 @@ export default async function BrandsPage({ searchParams }: { searchParams: Searc
 
   return (
     <>
-      <PageHeader title="Brand" icon="brand" color="#ff2d55" />
+      <PageHeader title={t("Brand", "Brands")} icon="brand" color="#ff2d55" />
       <Flash searchParams={searchParams} />
-      <nav className="seg" aria-label="Saring brand">
-        <Link href="/brands" aria-current={!archived ? "page" : undefined}>Aktif</Link>
-        <Link href="/brands?arsip=1" aria-current={archived ? "page" : undefined}>Diarsipkan</Link>
+      <nav className="seg" aria-label={t("Saring brand", "Filter brands")}>
+        <Link href="/brands" aria-current={!archived ? "page" : undefined}>{t("Aktif", "Active")}</Link>
+        <Link href="/brands?arsip=1" aria-current={archived ? "page" : undefined}>{t("Diarsipkan", "Archived")}</Link>
       </nav>
 
       {agencies.length > 0 && !archived && (
         <details className="disc" open={brands.length === 0}>
-          <summary><Icon name="plus" />Brand baru</summary>
+          <summary><Icon name="plus" />{t("Brand baru", "New brand")}</summary>
           <form className="disc-b" action={createBrandAction}>
             <div className="grid3">
-              <div><label htmlFor="b-name">Nama brand</label><input id="b-name" name="name" required maxLength={100} /></div>
-              <div><label htmlFor="b-ag">Divisi pemilik</label>
-                <select id="b-ag" name="agency" required defaultValue={scope ?? undefined}>{agencies.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
-              <div><label htmlFor="b-cl">Klien (opsional)</label>
-                <select id="b-cl" name="client_id" defaultValue=""><option value="">Tanpa klien</option>{clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+              <div><label htmlFor="b-name">{t("Nama brand", "Brand name")}</label><input id="b-name" name="name" required maxLength={100} /></div>
+              <div><label htmlFor="b-ag">{t("Divisi pemilik", "Owning division")}</label>
+                <select id="b-ag" name="agency" required defaultValue={scope ?? undefined}>{agencies.map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></div>
+              <div><label htmlFor="b-cl">{t("Klien (opsional)", "Client (optional)")}</label>
+                <select id="b-cl" name="client_id" defaultValue=""><option value="">{t("Tanpa klien", "No client")}</option>{clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
             </div>
-            <p className="muted">Divisi nggak bisa diganti setelah dibuat.</p>
-            <div className="actions"><Submit pendingText="Membuat…">Bikin brand</Submit></div>
+            <p className="muted">{t("Divisi tidak dapat diubah setelah brand dibuat.", "The division cannot be changed after the brand is created.")}</p>
+            <div className="actions"><Submit pendingText={t("Membuat…", "Creating…")}>{t("Buat brand", "Create brand")}</Submit></div>
           </form>
         </details>
       )}
 
       <div className="panel">
         {brands.length === 0
-          ? <Empty title={archived ? "Belum ada brand yang diarsip" : "Belum ada brand"} />
+          ? <Empty title={archived ? t("Belum ada brand yang diarsipkan", "No archived brands") : t("Belum ada brand", "No brands yet")} />
           : (
             <table className="rt">
-              <thead><tr><th>Brand</th><th>Divisi</th><th>Klien</th><th>Kartu resmi</th><th>Menunggu</th><th>Proyek</th></tr></thead>
+              <thead><tr><th>Brand</th><th>{t("Divisi", "Division")}</th><th>{t("Klien", "Client")}</th><th>{t("Kartu terverifikasi", "Verified cards")}</th><th>{t("Menunggu persetujuan", "Pending approval")}</th><th>{t("Proyek", "Projects")}</th></tr></thead>
               <tbody>
                 {brands.map((b) => (
                   <tr key={b.id}>
                     <td className="m-pri"><Link href={`/brands/${b.id}`}><b>{b.name}</b></Link></td>
-                    <td data-l="Divisi" className="nl"><AgencyTag agency={b.agency} /></td>
-                    <td data-l="Klien" className={b.client ? "nl" : "nil"}>{b.client ?? <span className="muted">-</span>}</td>
-                    <td data-l="Kartu resmi" className="num">{b.verified}</td>
-                    <td data-l="Menunggu" className="num">{b.pending ? <span className="tag dot t-orange">{b.pending}</span> : 0}</td>
-                    <td data-l="Proyek" className="num">{b.projects}</td>
+                    <td data-l={t("Divisi", "Division")} className="nl"><AgencyTag agency={b.agency} /></td>
+                    <td data-l={t("Klien", "Client")} className={b.client ? "nl" : "nil"}>{b.client ?? <span className="muted">-</span>}</td>
+                    <td data-l={t("Kartu terverifikasi", "Verified cards")} className="num">{b.verified}</td>
+                    <td data-l={t("Menunggu persetujuan", "Pending approval")} className="num">{b.pending ? <span className="tag dot t-orange">{b.pending}</span> : 0}</td>
+                    <td data-l={t("Proyek", "Projects")} className="num">{b.projects}</td>
                   </tr>
                 ))}
               </tbody>

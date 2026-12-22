@@ -6,7 +6,6 @@ import { MAX_FILE_BYTES } from "@/lib/config";
 import { db } from "@/lib/db";
 import { ensureModelInfo, listModels, sizeLabel, type ModelInfo } from "@/lib/model3d";
 import { objectStore, StoreError } from "@/lib/storage";
-import { fmtBytes, fmtDate } from "@/lib/util";
 import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { FileUpload } from "@/lib/ui/FileUpload";
 import { Icon } from "@/lib/ui/Icon";
@@ -23,11 +22,13 @@ import { TRIPO_MAX_PROMPT } from "@/lib/tripo";
 import { MediaPoller } from "@/lib/ui/MediaForm";
 import { pollMedia } from "../generate/actions";
 import { generate3d, retryModel } from "./actions";
+import { getT } from "@/lib/i18nServer";
 
 // Model di atas ukuran ini tidak dimuat otomatis: pengguna menekan tombol dulu.
 const AUTOLOAD_BYTES = 40 * 1024 * 1024;
 
 export default async function ModelPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
+  const t = await getT();
   const user = await requireUser();
   const { id } = await params;
   const sp = await searchParams;
@@ -66,21 +67,21 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
 
   return (
     <>
-      <PageHeader back={{ href: `/projects/${p.id}`, label: p.title }} title="Model 3D"
+      <PageHeader back={{ href: `/projects/${p.id}`, label: p.title }} title={t("Model 3D", "3D model")}
         sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>} />
       <Flash searchParams={searchParams} errorsOnly />
 
-      <section className="panel mbc vc room" aria-label="Model 3D">
+      <section className="panel mbc vc room" aria-label={t("Model 3D", "3D model")}>
         <div className="vc-stage">
           {waiting ? (
-            <div className="mbc-empty vc-wait"><GenLoading ratio="1:1" label="Lagi bikin model 3D…" /></div>
+            <div className="mbc-empty vc-wait"><GenLoading ratio="1:1" label={t("Membuat model 3D…", "Generating 3D model…")} /></div>
           ) : current && store ? (
             <ModelViewer key={current.id} src={`/files/${current.id}`} name={current.name} bytes={current.size_bytes} auto={current.size_bytes <= AUTOLOAD_BYTES} />
           ) : (
             <div className="empty mbc-empty">
               <Icon name="cube" />
-              <b>Belum ada model</b>
-              <span className="muted">Upload file .glb. Dari SketchUp, ekspor ke GLB dulu.</span>
+              <b>{t("Belum ada model", "No models yet")}</b>
+              <span className="muted">{t("Unggah file .glb. Untuk SketchUp, ekspor ke GLB terlebih dahulu.", "Upload a .glb file. From SketchUp, export to GLB first.")}</span>
             </div>
           )}
         </div>
@@ -88,31 +89,31 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
         <div className="mbc-box">
           <div className="mbc-form vc-box">
             {models.length > 0 && (
-              <nav className="vc-tabs" aria-label="Pilih model">
+              <nav className="vc-tabs" aria-label={t("Pilih model", "Select model")}>
                 {models.map((m) => (
-                  <Link key={m.id} href={`/projects/${p.id}/model?f=${m.id}`} aria-current={m.id === current?.id ? "page" : undefined} title={`${m.name} · ${fmtBytes(m.size_bytes)} · ${fmtDate(m.uploaded_on, true)}${m.uploader ? ` · ${m.uploader}` : ""}`}>{m.name}</Link>
+                  <Link key={m.id} href={`/projects/${p.id}/model?f=${m.id}`} aria-current={m.id === current?.id ? "page" : undefined} title={`${m.name} · ${t.bytes(m.size_bytes)} · ${t.date(m.uploaded_on, true)}${m.uploader ? ` · ${m.uploader}` : ""}`}>{m.name}</Link>
                 ))}
               </nav>
             )}
             {current && info?.ok && (
               <details className="vc-info">
                 <summary className="muted num">
-                  {info.size ? sizeLabel(info.size) : "Ukuran nggak diketahui"} · {info.meshes.toLocaleString("id-ID")} objek · {info.triangles.toLocaleString("id-ID")} segitiga{info.generator ? ` · ${info.generator}` : ""}
+                  {info.size ? sizeLabel(info.size) : t("Ukuran tidak diketahui", "Dimensions unknown")} · {info.meshes.toLocaleString(t.locale)}{t(" objek · ", " objects · ")}{info.triangles.toLocaleString(t.locale)}{t(" segitiga", " triangles")}{info.generator ? ` · ${info.generator}` : ""}
                 </summary>
-                {info.needs.length > 0 && <p className="muted m3d-note">Butuh ekstensi: {info.needs.join(", ")}. Kalau nggak muncul, ekspor ulang tanpa kompresi.</p>}
-                {info.parts.length > 0 && <p className="m3d-names"><b>Komponen ({info.parts.length}):</b> {info.parts.join(" · ")}</p>}
-                {info.materials.length > 0 && <p className="m3d-names"><b>Material ({info.materials.length}):</b> {info.materials.join(" · ")}</p>}
+                {info.needs.length > 0 && <p className="muted m3d-note">{t("Butuh ekstensi: ", "Required extensions: ")}{info.needs.join(", ")}{t(". Jika model tidak tampil, ekspor ulang tanpa kompresi.", ". If the model does not display, export it again without compression.")}</p>}
+                {info.parts.length > 0 && <p className="m3d-names"><b>{t("Komponen (", "Components (")}{info.parts.length}):</b> {info.parts.join(" · ")}</p>}
+                {info.materials.length > 0 && <p className="m3d-names"><b>{t("Material (", "Materials (")}{info.materials.length}):</b> {info.materials.join(" · ")}</p>}
               </details>
             )}
-            {current && info && !info.ok && <p className="muted m3d-note">Ringkasan nggak tersedia: {info.error}</p>}
+            {current && info && !info.ok && <p className="muted m3d-note">{t("Ringkasan tidak tersedia: ", "Summary unavailable: ")}{t(info.error)}</p>}
             {lastFailed && (
               <div className="m3d-fail">
-                <p className="m3d-note err-text" role="alert">Generate 3D gagal: {lastFailed.error ?? "alasan nggak diketahui."}</p>
+                <p className="m3d-note err-text" role="alert">{t("Pembuatan model 3D gagal: ", "3D generation failed: ")}{lastFailed.error ? t(lastFailed.error) : t("alasan tidak diketahui.", "unknown reason.")}</p>
                 {retry && (
                   <form action={retryModel}>
                     <input type="hidden" name="project_id" value={p.id} />
                     <input type="hidden" name="job_id" value={lastFailed.id} />
-                    <Submit className="small" pendingText="Mengambil…">Ambil lagi</Submit>
+                    <Submit className="small" pendingText={t("Mengambil…", "Retrieving…")}>{t("Ambil kembali", "Retrieve again")}</Submit>
                   </form>
                 )}
               </div>
@@ -122,12 +123,12 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
               hidden={current && <><input type="hidden" name="id" value={current.id} /><input type="hidden" name="from" value="model" /></>}
               projectSwitch={<FeatureSwitch agency={p.agency} slug="model" projectId={p.id} icon />}
               upload={store
-                ? <FileUpload projectId={p.id} maxBytes={MAX_FILE_BYTES} latestId={models[0]?.id ?? 0} model label="Upload model (.glb)" accept=".glb,model/gltf-binary" hint="" icon />
-                : <span className="muted">{isSuperAdmin(user) ? "Storage belum aktif (lihat README)." : "Storage lagi off. Kabari admin."}</span>}
+                ? <FileUpload projectId={p.id} maxBytes={MAX_FILE_BYTES} latestId={models[0]?.id ?? 0} model label={t("Unggah model (.glb)", "Upload model (.glb)")} accept=".glb,model/gltf-binary" hint="" icon />
+                : <span className="muted">{isSuperAdmin(user) ? t("Penyimpanan belum aktif (lihat README).", "Storage is not enabled (see README).") : t("Penyimpanan belum aktif. Hubungi admin.", "Storage is not enabled. Contact an admin.")}</span>}
               tail={current && (
                 <>
-                  <a className="ic-act" href={`/files/${current.id}`} aria-label={`Unduh ${current.name}`} title="Unduh"><Icon name="download" /></a>
-                  <Submit className="ic-act danger" formAction={deleteFile} formNoValidate aria-label={`Hapus model ${current.name}`} title="Hapus" confirmText={`Hapus "${current.name}"? Nggak bisa dibalikin.`}><Icon name="trash" /></Submit>
+                  <a className="ic-act" href={`/files/${current.id}`} aria-label={t(`Unduh ${current.name}`, `Download ${current.name}`)} title={t("Unduh", "Download")}><Icon name="download" /></a>
+                  <Submit className="ic-act danger" formAction={deleteFile} formNoValidate aria-label={t(`Hapus model ${current.name}`, `Delete model ${current.name}`)} title={t("Hapus", "Delete")} confirmText={t(`Hapus "${current.name}"? Tindakan ini tidak dapat dibatalkan.`, `Delete "${current.name}"? This cannot be undone.`)}><Icon name="trash" /></Submit>
                 </>
               )} />
           </div>

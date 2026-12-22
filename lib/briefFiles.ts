@@ -1,6 +1,7 @@
 // Berkas (PDF atau gambar) yang dibaca AI untuk mengisi lead atau menyusun kartu brand. Berkas hanya
 // diteruskan ke layanan AI pada saat itu dan tidak disimpan di aplikasi (tabel files milik proyek).
 import { fmtBytes } from "./util.ts";
+import { m } from "./i18n.ts";
 
 export const MAX_BRIEF_FILES = 5;
 /** Per berkas. Batas API untuk satu gambar 10 MB setelah base64, kira-kira 7,5 MB mentah. */
@@ -43,17 +44,17 @@ export function pdfPagesHint(b: Buffer): number | null {
 }
 
 export function checkBriefFiles(raw: { name: string; data: Buffer }[]): { ok: true; files: BriefFile[] } | { ok: false; error: string } {
-  if (raw.length > MAX_BRIEF_FILES) return { ok: false, error: `Maks ${MAX_BRIEF_FILES} file sekali kirim.` };
-  if (raw.reduce((n, f) => n + f.data.length, 0) > MAX_BRIEF_TOTAL_BYTES) return { ok: false, error: `Total file kebesaran (maks ${fmtBytes(MAX_BRIEF_TOTAL_BYTES)}).` };
+  if (raw.length > MAX_BRIEF_FILES) return { ok: false, error: m(`Maksimal ${MAX_BRIEF_FILES} file per pengiriman.`, `Maximum ${MAX_BRIEF_FILES} files per submission.`) };
+  if (raw.reduce((n, f) => n + f.data.length, 0) > MAX_BRIEF_TOTAL_BYTES) return { ok: false, error: m(`Total ukuran file melebihi batas (maksimal ${fmtBytes(MAX_BRIEF_TOTAL_BYTES)}).`, `Total file size exceeds the limit (maximum ${fmtBytes(MAX_BRIEF_TOTAL_BYTES)}).`) };
   const files: BriefFile[] = [];
   for (const f of raw) {
     const name = f.name.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 120) || "berkas";
-    if (f.data.length > MAX_BRIEF_FILE_BYTES) return { ok: false, error: `"${name}" terlalu besar (maks ${fmtBytes(MAX_BRIEF_FILE_BYTES)} per berkas).` };
+    if (f.data.length > MAX_BRIEF_FILE_BYTES) return { ok: false, error: m(`"${name}" terlalu besar (maksimal ${fmtBytes(MAX_BRIEF_FILE_BYTES)} per file).`, `"${name}" is too large (maximum ${fmtBytes(MAX_BRIEF_FILE_BYTES)} per file).`) };
     const mime = sniffBrief(f.data);
-    if (!mime) return { ok: false, error: `"${name}" bukan PDF, JPG, PNG, atau WebP.` };
+    if (!mime) return { ok: false, error: m(`"${name}" bukan file PDF, JPG, PNG, atau WebP.`, `"${name}" is not a PDF, JPG, PNG, or WebP file.`) };
     if (mime === "application/pdf") {
       const pages = pdfPagesHint(f.data);
-      if (pages !== null && pages > MAX_BRIEF_PDF_PAGES) return { ok: false, error: `"${name}" berisi ${pages} halaman. Maksimal ${MAX_BRIEF_PDF_PAGES} halaman; kirim bagian yang penting saja.` };
+      if (pages !== null && pages > MAX_BRIEF_PDF_PAGES) return { ok: false, error: m(`"${name}" berisi ${pages} halaman. Batasnya ${MAX_BRIEF_PDF_PAGES} halaman; kirim bagian yang relevan saja.`, `"${name}" has ${pages} pages. The limit is ${MAX_BRIEF_PDF_PAGES}; send only the relevant section.`) };
     }
     files.push({ name, mime, data: f.data });
   }

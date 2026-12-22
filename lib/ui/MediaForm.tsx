@@ -6,22 +6,24 @@ import { Icon } from "./Icon";
 import { Submit } from "./Submit";
 import { IconSelect } from "./IconSelect";
 import { TypingTextarea } from "./TypingTextarea";
+import { useT } from "./Lang";
+import { m } from "../i18n";
 
 export type MediaModelView = { key: string; label: string; kind: "image" | "video"; source: boolean; ratios: readonly string[] | null; durations: readonly number[] | null; audio: boolean; note: string };
 
 const EXAMPLES = {
   image: [
-    "Fasad kafe industrial dua lantai, kaca besar, cahaya senja…",
-    "Villa tropis dengan kolam renang, atap landai, kayu dan batu alam…",
-    "Interior kantor kreatif, rak kayu, banyak tanaman, cahaya pagi…",
+    m("Fasad kafe industrial dua lantai, kaca besar, cahaya senja…", "Two-storey industrial café facade, large glass panels, dusk light…"),
+    m("Villa tropis dengan kolam renang, atap landai, kayu dan batu alam…", "Tropical villa with a swimming pool, sloped roof, wood and natural stone…"),
+    m("Interior kantor kreatif, rak kayu, banyak tanaman, cahaya pagi…", "Creative office interior, wooden shelves, lots of plants, morning light…"),
   ],
   edit: [
-    "Dinding jadi bata ekspos, cahaya sore…",
-    "Ganti lantai jadi kayu terang, tambah tanaman di sudut…",
+    m("Dinding jadi bata ekspos, cahaya sore…", "Change the wall to exposed brick, afternoon light…"),
+    m("Ganti lantai jadi kayu terang, tambah tanaman di sudut…", "Change the floor to light wood, add plants in the corner…"),
   ],
   video: [
-    "Kamera pelan masuk ke kafe industrial pas senja…",
-    "Drone mengitari villa tropis saat matahari terbit…",
+    m("Kamera bergerak pelan ke dalam kafe industrial saat senja…", "Slow camera push into an industrial café at dusk…"),
+    m("Drone mengitari villa tropis saat matahari terbit…", "Drone orbiting a tropical villa at sunrise…"),
   ],
 };
 
@@ -31,6 +33,7 @@ export function MediaForm({ action, projectId, models, images, maxPrompt, disabl
   action: (fd: FormData) => void | Promise<void>; projectId: number; models: MediaModelView[]; images: { id: number; name: string }[]; maxPrompt: number; disabled?: boolean;
   projectSwitch?: ReactNode;
 }) {
+  const t = useT();
   const [key, setKey] = useState(models[0].key);
   const [audio, setAudio] = useState(false);
   const m = models.find((x) => x.key === key) ?? models[0];
@@ -39,30 +42,30 @@ export function MediaForm({ action, projectId, models, images, maxPrompt, disabl
   return (
     <form action={action} className="mbc-form">
       <input type="hidden" name="project_id" value={projectId} />
-      <TypingTextarea name="prompt" required minLength={3} maxLength={maxPrompt} rows={2} aria-label={m.source ? "Instruksi" : "Deskripsi"}
-        placeholder={m.source ? "Tulis perubahan yang kamu mau…" : "Tulis deskripsi gambar atau video…"} examples={examples} />
+      <TypingTextarea name="prompt" required minLength={3} maxLength={maxPrompt} rows={2} aria-label={m.source ? t("Instruksi", "Instructions") : t("Deskripsi", "Description")}
+        placeholder={m.source ? t("Tulis perubahan yang diinginkan…", "Describe the changes you want…") : t("Tulis deskripsi gambar atau video…", "Describe an image or video…")} examples={examples} />
       <div className="mbc-bar ic">
         {projectSwitch}
         <IconSelect name="model" defaultValue={key} onChange={setKey} icon={m.kind === "video" ? "video" : "photo"} label="Model"
-          options={models.map((x) => ({ value: x.key, label: x.label, group: x.kind === "video" ? "Video" : "Gambar" }))} />
+          options={models.map((x) => ({ value: x.key, label: t(x.label), group: x.kind === "video" ? "Video" : t("Gambar", "Image") }))} />
         <Fragment key={m.key}>
         {m.source && (
-          <IconSelect name="source_file_id" required defaultValue="" icon="upload" label="Gambar acuan"
-            placeholder={images.length ? "Pilih acuan" : "Belum ada gambar di Berkas"}
+          <IconSelect name="source_file_id" required defaultValue="" icon="upload" label={t("Gambar acuan", "Reference image")}
+            placeholder={images.length ? t("Pilih acuan", "Select reference") : t("Belum ada gambar di Berkas", "No images in Files yet")}
             options={images.map((f) => ({ value: String(f.id), label: f.name }))} />
         )}
-        {m.ratios && <IconSelect name="ratio" defaultValue={m.ratios[0]} icon="ratio" label="Rasio" options={[...m.ratios]} />}
-        {m.durations && <IconSelect name="duration" defaultValue={String(m.durations.includes(5) ? 5 : m.durations[0])} icon="clock" label="Durasi"
-          options={m.durations.map((d) => ({ value: String(d), label: `${d} detik` }))} />}
+        {m.ratios && <IconSelect name="ratio" defaultValue={m.ratios[0]} icon="ratio" label={t("Rasio", "Aspect ratio")} options={[...m.ratios]} />}
+        {m.durations && <IconSelect name="duration" defaultValue={String(m.durations.includes(5) ? 5 : m.durations[0])} icon="clock" label={t("Durasi", "Duration")}
+          options={m.durations.map((d) => ({ value: String(d), label: t(`${d} detik`, `${d} seconds`) }))} />}
         {m.audio && (
-          <label className={`icsel${audio ? " on" : ""}`} title={audio ? "Dengan suara" : "Tanpa suara"}>
+          <label className={`icsel${audio ? " on" : ""}`} title={audio ? t("Dengan suara", "With audio") : t("Tanpa suara", "Without audio")}>
             <Icon name="sound" />
-            <input type="checkbox" name="audio" value="1" checked={audio} onChange={(e) => setAudio(e.target.checked)} aria-label="Dengan suara" />
+            <input type="checkbox" name="audio" value="1" checked={audio} onChange={(e) => setAudio(e.target.checked)} aria-label={t("Dengan suara", "With audio")} />
           </label>
         )}
         </Fragment>
         <span className="grow" />
-        <Submit className="small ai" disabled={disabled || noSource} pendingText="Mengirim…"><Icon name="sparkle" />Generate</Submit>
+        <Submit className="small ai" disabled={disabled || noSource} pendingText={t("Mengirim…", "Sending…")}><Icon name="sparkle" />{t("Buat", "Generate")}</Submit>
       </div>
     </form>
   );
@@ -70,6 +73,7 @@ export function MediaForm({ action, projectId, models, images, maxPrompt, disabl
 
 // Selama ada job aktif: minta server memajukan job tiap beberapa detik, lalu muat ulang daftar.
 export function MediaPoller({ projectId, active, poll }: { projectId: number; active: number; poll: (projectId: number) => Promise<{ active: number }> }) {
+  const t = useT();
   const router = useRouter();
   useEffect(() => {
     if (active === 0) return;
@@ -88,5 +92,5 @@ export function MediaPoller({ projectId, active, poll }: { projectId: number; ac
     timer = setTimeout(tick, 3000);
     return () => { stop = true; clearTimeout(timer); };
   }, [active, projectId, poll, router]);
-  return active > 0 ? <p className="muted gen-live" role="status"><span className="spin" aria-hidden="true" />{active} lagi diproses…</p> : null;
+  return active > 0 ? <p className="muted gen-live" role="status"><span className="spin" aria-hidden="true" />{active}{t(" sedang diproses…", " in progress…")}</p> : null;
 }

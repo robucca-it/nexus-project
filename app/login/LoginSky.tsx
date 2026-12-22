@@ -2,6 +2,7 @@
 
 import { useState, type PointerEvent } from "react";
 import styles from "./sky.module.css";
+import { useT } from "@/lib/ui/Lang";
 
 function Swifts() {
   return (
@@ -20,6 +21,7 @@ function Swifts() {
 }
 
 export function LoginSky() {
+  const t = useT();
   const [paused, setPaused] = useState(false);
   const [gust, setGust] = useState(0);
 
@@ -33,7 +35,7 @@ export function LoginSky() {
 
   return (
     <div className={styles.art} data-paused={paused}>
-      <button type="button" className={styles.sky} aria-label="Terbangkan burung"
+      <button type="button" className={styles.sky} aria-label={t("Terbangkan burung", "Release birds")}
         disabled={paused} onClick={() => setGust(gust + 1)}
         onPointerMove={steer} onPointerDown={steer}
         onPointerLeave={({ currentTarget }) => {
@@ -60,7 +62,7 @@ export function LoginSky() {
         </span>
       </button>
       <button type="button" className={styles.pause} onClick={() => setPaused(!paused)}
-        aria-label={paused ? "Lanjutkan animasi" : "Jeda animasi"}>
+        aria-label={paused ? t("Lanjutkan animasi", "Resume animation") : t("Jeda animasi", "Pause animation")}>
         <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
           <path d={paused ? "M5 3 17 10 5 17Z" : "M5 4h3v12H5zM12 4h3v12h-3z"} />
         </svg>

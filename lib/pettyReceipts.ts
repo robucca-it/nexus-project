@@ -8,6 +8,7 @@ import type { DB } from "./db.ts";
 import type { ObjectStore, PutTarget } from "./storage.ts";
 import { cleanFileName, cleanMime } from "./files.ts";
 import { fmtBytes } from "./util.ts";
+import { m } from "./i18n.ts";
 
 export const MAX_RECEIPT_BYTES = 15 * 1024 * 1024;
 export const MAX_RECEIPTS = 5;
@@ -21,18 +22,18 @@ export async function beginReceipt(
   conn: DB, store: ObjectStore, p: { entryId: number; userId: number; name: unknown; mime: unknown; size: unknown },
 ): Promise<{ ok: true; id: number; put: PutTarget } | { ok: false; error: string }> {
   const agency = conn.prepare("SELECT agency FROM petty_cash WHERE id=?").pluck().get(p.entryId) as string | undefined;
-  if (!agency) return { ok: false, error: "Catatan nggak ketemu." };
+  if (!agency) return { ok: false, error: m("Transaksi tidak ditemukan.", "Transaction not found.") };
   const name = cleanFileName(p.name);
-  if (!name) return { ok: false, error: "Nama file nggak valid." };
-  if (typeof p.size !== "number" || !Number.isSafeInteger(p.size) || p.size <= 0) return { ok: false, error: "File-nya kosong." };
-  if (p.size > MAX_RECEIPT_BYTES) return { ok: false, error: `File kebesaran (maks ${fmtBytes(MAX_RECEIPT_BYTES)}).` };
+  if (!name) return { ok: false, error: m("Nama file tidak valid.", "Invalid file name.") };
+  if (typeof p.size !== "number" || !Number.isSafeInteger(p.size) || p.size <= 0) return { ok: false, error: m("File kosong.", "The file is empty.") };
+  if (p.size > MAX_RECEIPT_BYTES) return { ok: false, error: m(`Ukuran file melebihi batas (maksimal ${fmtBytes(MAX_RECEIPT_BYTES)}).`, `The file is too large (maximum ${fmtBytes(MAX_RECEIPT_BYTES)}).`) };
   const mime = cleanMime(p.mime);
-  if (!RECEIPT_MIME.test(mime)) return { ok: false, error: "Bukti harus foto (JPG, PNG, WebP, HEIC) atau PDF." };
+  if (!RECEIPT_MIME.test(mime)) return { ok: false, error: m("Bukti harus berupa foto (JPG, PNG, WebP, HEIC) atau PDF.", "Receipts must be a photo (JPG, PNG, WebP, HEIC) or PDF.") };
   // Yang dihitung: bukti siap pakai + unggahan yang masih mungkin berjalan (URL unggah berlaku 1 jam).
   const n = conn
     .prepare("SELECT COUNT(*) FROM petty_receipts WHERE entry_id=? AND (status='ready' OR created_at >= datetime('now','-1 hour'))")
     .pluck().get(p.entryId) as number;
-  if (n >= MAX_RECEIPTS) return { ok: false, error: `Maksimal ${MAX_RECEIPTS} bukti per catatan.` };
+  if (n >= MAX_RECEIPTS) return { ok: false, error: m(`Maksimal ${MAX_RECEIPTS} bukti per catatan.`, `Up to ${MAX_RECEIPTS} receipts per transaction.`) };
   // Kunci acak: tidak bisa ditebak dan tidak memuat nama asli.
   const key = `petty/${agency}/${randomBytes(16).toString("hex")}`;
   const put = await store.presignPut(key, { mime, filename: name });
@@ -46,13 +47,13 @@ export async function beginReceipt(
 export async function finishReceipt(conn: DB, store: ObjectStore, id: number): Promise<{ ok: true } | { ok: false; error: string }> {
   const r = conn.prepare("SELECT object_key, size_bytes, status FROM petty_receipts WHERE id=?").get(id) as
     | { object_key: string; size_bytes: number; status: string } | undefined;
-  if (!r) return { ok: false, error: "Bukti nggak ketemu." };
+  if (!r) return { ok: false, error: m("Bukti tidak ditemukan.", "Receipt not found.") };
   if (r.status === "ready") return { ok: true };
   const head = await store.head(r.object_key);
-  if (!head) return { ok: false, error: "File-nya belum sampai di storage. Upload ulang, ya." };
+  if (!head) return { ok: false, error: m("File belum tersimpan di penyimpanan. Unggah kembali.", "The file has not reached storage. Upload it again.") };
   if (head.size !== r.size_bytes) {
     await store.remove(r.object_key);
-    return { ok: false, error: "Ukuran file-nya nggak cocok. Upload ulang, ya." };
+    return { ok: false, error: m("Ukuran file tidak sesuai. Unggah kembali.", "The file size does not match. Upload it again.") };
   }
   conn.prepare("UPDATE petty_receipts SET status='ready' WHERE id=? AND status='pending'").run(id);
   return { ok: true };
@@ -74,7 +75,7 @@ export async function removeReceipt(conn: DB, store: ObjectStore, id: number): P
  */
 export async function deleteEntryWithReceipts(conn: DB, store: ObjectStore | null, entryId: number): Promise<{ ok: true } | { ok: false; error: string }> {
   const ids = conn.prepare("SELECT id FROM petty_receipts WHERE entry_id=?").pluck().all(entryId) as number[];
-  if (ids.length > 0 && !store) return { ok: false, error: "Storage belum aktif, bukti nggak bisa dihapus." };
+  if (ids.length > 0 && !store) return { ok: false, error: m("Penyimpanan belum aktif, sehingga bukti tidak dapat dihapus.", "Storage is not enabled, so the receipt cannot be deleted.") };
   for (const id of ids) await removeReceipt(conn, store!, id);
   conn.prepare("DELETE FROM petty_cash WHERE id=?").run(entryId);
   return { ok: true };

@@ -8,6 +8,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clampPitch, forward, right, walkSetup, type WalkSetup } from "./walk3d";
+import { m } from "../i18n.ts";
 
 export type Move = "fwd" | "back" | "left" | "right";
 export type ModelHandle = {
@@ -27,9 +28,9 @@ type Callbacks = { onProgress(loaded: number, total: number): void; onReady(): v
 
 function explain(e: unknown): string {
   const text = e instanceof Error ? e.message : String(e);
-  if (/draco/i.test(text)) return "Model ini memakai kompresi Draco yang belum didukung penampil. Ekspor ulang tanpa kompresi Draco.";
-  if (/fetch|network|load|http|40\d|50\d/i.test(text)) return "Model gagal diunduh. Cek koneksi lalu refresh.";
-  return "File ini nggak bisa dibuka sebagai GLB.";
+  if (/draco/i.test(text)) return m("Model ini memakai kompresi Draco yang belum didukung. Ekspor ulang tanpa kompresi Draco.", "This model uses Draco compression, which is not supported. Export it again without Draco compression.");
+  if (/fetch|network|load|http|40\d|50\d/i.test(text)) return m("Model gagal diunduh. Periksa koneksi, lalu muat ulang halaman.", "The model could not be downloaded. Check your connection and reload the page.");
+  return m("File ini tidak dapat dibuka sebagai GLB.", "This file could not be opened as GLB.");
 }
 
 function triangles(root: THREE.Object3D): number {
@@ -75,7 +76,7 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   } catch {
-    cb.onError("Browser ini nggak support 3D (WebGL).");
+    cb.onError(m("Peramban ini tidak mendukung tampilan 3D (WebGL).", "This browser does not support 3D (WebGL)."));
     return { dispose() {}, reset() {}, walk() {}, press() {} };
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -259,7 +260,7 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
     (gltf) => {
       if (dead) return free(gltf.scene);
       const box = new THREE.Box3().setFromObject(gltf.scene);
-      if (box.isEmpty()) return cb.onError("Model ini kosong, nggak ada yang bisa ditampilkan.");
+      if (box.isEmpty()) return cb.onError(m("Model ini kosong.", "This model is empty."));
       model = gltf.scene;
       scene.add(model);
       // Bingkai seluruh model: jarak dari ukuran terbesar, batas dekat/jauh mengikuti skala model.

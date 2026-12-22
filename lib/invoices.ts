@@ -9,8 +9,9 @@ import type { Agency } from "./config.ts";
 import { lineTotal, parsePrice, parseQty, MAX_LINE_TOTAL } from "./budget.ts";
 import { isTokenShape, newReviewToken } from "./content.ts";
 import { isIsoDate } from "./util.ts";
+import { m } from "./i18n.ts";
 
-export const INVOICE_STATUSES = { draf: "Draf", terkirim: "Terkirim", lunas: "Lunas", batal: "Batal" } as const;
+export const INVOICE_STATUSES = { draf: m("Draf", "Draft"), terkirim: m("Terkirim", "Sent"), lunas: m("Lunas", "Paid"), batal: m("Batal", "Void") } as const;
 export type InvoiceStatus = keyof typeof INVOICE_STATUSES;
 export const isInvoiceStatus = (s: unknown): s is InvoiceStatus => typeof s === "string" && Object.prototype.hasOwnProperty.call(INVOICE_STATUSES, s);
 
@@ -156,40 +157,40 @@ type Parsed = { seq: number; year: number; billedTo: string; subject: string; is
 
 function parseInput(conn: DB, input: InvoiceInput): { ok: true; v: Parsed } | { ok: false; error: string } {
   const billedTo = clean(input.billedTo, 200);
-  if (!billedTo) return { ok: false, error: "Isi nama klien yang ditagih." };
+  if (!billedTo) return { ok: false, error: m("Nama klien yang ditagih wajib diisi.", "The billed client's name is required.") };
   const issue = input.issueDate?.trim() ?? "";
-  if (!isIsoDate(issue)) return { ok: false, error: "Tanggal invoice nggak valid." };
+  if (!isIsoDate(issue)) return { ok: false, error: m("Tanggal invoice tidak valid.", "Invalid invoice date.") };
   const due = input.dueDate?.trim() || null;
-  if (due && (!isIsoDate(due) || due < issue)) return { ok: false, error: "Jatuh tempo harus tanggal setelah tanggal invoice." };
+  if (due && (!isIsoDate(due) || due < issue)) return { ok: false, error: m("Jatuh tempo harus setelah tanggal invoice.", "The due date must be after the invoice date.") };
   const year = Number(issue.slice(0, 4));
   const seqRaw = input.seq?.trim() ?? "";
   const seq = seqRaw === "" ? nextInvoiceSeq(conn, input.agency, year) : /^\d{1,4}$/.test(seqRaw) ? Number(seqRaw) : NaN;
-  if (!Number.isInteger(seq) || seq < 1 || seq > 9999) return { ok: false, error: "Nomor invoice harus angka 1 sampai 9999." };
+  if (!Number.isInteger(seq) || seq < 1 || seq > 9999) return { ok: false, error: m("Nomor invoice harus berupa angka 1 sampai 9999.", "The invoice number must be between 1 and 9999.") };
 
   const items: Parsed["items"] = [];
   for (const [n, it] of input.items.entries()) {
     const description = clean(it.description, 300);
     const blank = !description && !it.qty?.trim() && !it.price?.trim() && !it.unit?.trim();
     if (blank) continue;
-    const label = `Baris ${n + 1}`;
-    if (!description) return { ok: false, error: `${label}: isi uraiannya.` };
+    const label = m(`Baris ${n + 1}`, `Line ${n + 1}`);
+    if (!description) return { ok: false, error: m(`${label}: uraian wajib diisi.`, `${label}: a description is required.`) };
     const q = parseQty(it.qty);
-    if (!q.ok || q.value === null || q.value === 0) return { ok: false, error: `${label}: jumlah harus angka lebih dari 0 (maksimal 3 desimal).` };
+    if (!q.ok || q.value === null || q.value === 0) return { ok: false, error: m(`${label}: jumlah harus lebih dari 0 (maksimal 3 desimal).`, `${label}: quantity must be greater than 0 (up to 3 decimals).`) };
     const p = parsePrice(it.price);
-    if (!p.ok || p.value === null) return { ok: false, error: `${label}: harga harus Rupiah bulat tanpa titik atau koma.` };
-    if ((lineTotal(q.value, p.value) ?? 0) > MAX_LINE_TOTAL) return { ok: false, error: `${label}: jumlahnya kebesaran.` };
+    if (!p.ok || p.value === null) return { ok: false, error: m(`${label}: harga harus berupa Rupiah bulat tanpa titik atau koma.`, `${label}: price must be a whole Rupiah amount without separators.`) };
+    if ((lineTotal(q.value, p.value) ?? 0) > MAX_LINE_TOTAL) return { ok: false, error: m(`${label}: nilai melebihi batas.`, `${label}: the amount exceeds the limit.`) };
     items.push({ description, unit: clean(it.unit, 30) || null, qty: q.value, price: p.value });
   }
-  if (items.length === 0) return { ok: false, error: "Tambah minimal satu baris tagihan." };
-  if (items.length > MAX_INVOICE_ITEMS) return { ok: false, error: `Maksimal ${MAX_INVOICE_ITEMS} baris.` };
+  if (items.length === 0) return { ok: false, error: m("Tambahkan minimal satu baris tagihan.", "Add at least one line item.") };
+  if (items.length > MAX_INVOICE_ITEMS) return { ok: false, error: m(`Maksimal ${MAX_INVOICE_ITEMS} baris.`, `Up to ${MAX_INVOICE_ITEMS} lines.`) };
 
   const d = parsePrice(input.discount), pd = parsePrice(input.paid), tx = parseTaxPct(input.taxPct);
-  if (!d.ok) return { ok: false, error: "Diskon harus Rupiah bulat tanpa titik atau koma." };
-  if (!pd.ok) return { ok: false, error: "Sudah dibayar harus Rupiah bulat tanpa titik atau koma." };
-  if (!tx.ok) return { ok: false, error: "Pajak harus persen 0 sampai 100, misalnya 11." };
+  if (!d.ok) return { ok: false, error: m("Diskon harus berupa Rupiah bulat tanpa titik atau koma.", "The discount must be a whole Rupiah amount without separators.") };
+  if (!pd.ok) return { ok: false, error: m("Jumlah yang sudah dibayar harus berupa Rupiah bulat tanpa titik atau koma.", "The amount paid must be a whole Rupiah amount without separators.") };
+  if (!tx.ok) return { ok: false, error: m("Pajak harus berupa persentase 0 sampai 100, misalnya 11.", "Tax must be a percentage from 0 to 100, for example 11.") };
   const t = computeTotals(items.map((i) => ({ qty_milli: i.qty, unit_price: i.price })), d.value ?? 0, tx.value, pd.value ?? 0);
-  if ((d.value ?? 0) > t.subtotal) return { ok: false, error: "Diskon lebih besar dari subtotal." };
-  if (t.paid > t.total) return { ok: false, error: "Sudah dibayar lebih besar dari total." };
+  if ((d.value ?? 0) > t.subtotal) return { ok: false, error: m("Diskon melebihi subtotal.", "The discount exceeds the subtotal.") };
+  if (t.paid > t.total) return { ok: false, error: m("Jumlah yang sudah dibayar melebihi total.", "The amount paid exceeds the total.") };
 
   return { ok: true, v: { seq, year, billedTo, subject: clean(input.subject, 200), issue, due, note: input.note?.trim().slice(0, 1000) || null, discount: d.value ?? 0, taxBp: tx.value, paid: pd.value ?? 0, items } };
 }
@@ -211,7 +212,7 @@ function writeItems(conn: DB, id: number, items: Parsed["items"]) {
 }
 
 export function createInvoice(conn: DB, input: InvoiceInput, userId: number): Result {
-  if (!projectOk(conn, input.projectId, input.agency)) return { ok: false, error: "Proyek nggak ketemu di divisi ini." };
+  if (!projectOk(conn, input.projectId, input.agency)) return { ok: false, error: m("Proyek tidak ditemukan di divisi ini.", "Project not found in this division.") };
   try {
     return conn.transaction((): Result => {
       const r = parseInput(conn, input);
@@ -225,15 +226,15 @@ export function createInvoice(conn: DB, input: InvoiceInput, userId: number): Re
       return { ok: true, id };
     }).immediate();
   } catch (e) {
-    if (isUniqueClash(e)) return { ok: false, error: "Nomor invoice itu udah dipakai di divisi ini tahun ini." };
+    if (isUniqueClash(e)) return { ok: false, error: m("Nomor invoice tersebut sudah digunakan di divisi ini tahun ini.", "That invoice number is already used in this division this year.") };
     throw e;
   }
 }
 
 export function updateInvoice(conn: DB, id: number, input: Omit<InvoiceInput, "agency">): Result {
   const cur = conn.prepare("SELECT agency, project_id FROM invoices WHERE id=?").get(id) as { agency: Agency; project_id: number | null } | undefined;
-  if (!cur) return { ok: false, error: "Invoice nggak ketemu." };
-  if (!projectOk(conn, input.projectId, cur.agency)) return { ok: false, error: "Proyek nggak ketemu di divisi ini." };
+  if (!cur) return { ok: false, error: m("Invoice tidak ditemukan.", "Invoice not found.") };
+  if (!projectOk(conn, input.projectId, cur.agency)) return { ok: false, error: m("Proyek tidak ditemukan di divisi ini.", "Project not found in this division.") };
   try {
     return conn.transaction((): Result => {
       const r = parseInput(conn, { ...input, agency: cur.agency });
@@ -248,7 +249,7 @@ export function updateInvoice(conn: DB, id: number, input: Omit<InvoiceInput, "a
       return { ok: true, id };
     }).immediate();
   } catch (e) {
-    if (isUniqueClash(e)) return { ok: false, error: "Nomor invoice itu udah dipakai di divisi ini tahun ini." };
+    if (isUniqueClash(e)) return { ok: false, error: m("Nomor invoice tersebut sudah digunakan di divisi ini tahun ini.", "That invoice number is already used in this division this year.") };
     throw e;
   }
 }
@@ -261,8 +262,8 @@ export function setInvoiceStatus(conn: DB, id: number, status: unknown): boolean
 /** Hanya draf yang boleh dihapus: invoice yang sudah dikirim dibatalkan saja supaya nomornya tetap tercatat. */
 export function deleteInvoice(conn: DB, id: number): { ok: true } | { ok: false; error: string } {
   const st = conn.prepare("SELECT status FROM invoices WHERE id=?").pluck().get(id) as string | undefined;
-  if (!st) return { ok: false, error: "Invoice nggak ketemu." };
-  if (st !== "draf") return { ok: false, error: "Cuma draf yang bisa dihapus. Ubah statusnya jadi Batal." };
+  if (!st) return { ok: false, error: m("Invoice tidak ditemukan.", "Invoice not found.") };
+  if (st !== "draf") return { ok: false, error: m("Hanya draf yang dapat dihapus. Ubah statusnya menjadi Batal.", "Only drafts can be deleted. Change the status to Void instead.") };
   conn.prepare("DELETE FROM invoices WHERE id=?").run(id);
   return { ok: true };
 }
@@ -275,11 +276,11 @@ export function photoChoices(conn: DB, projectId: number): { id: number; name: s
 /** Ganti daftar foto dokumentasi. Id yang bukan gambar proyek invoice ini diabaikan. */
 export function setInvoicePhotos(conn: DB, id: number, fileIds: number[]): { ok: true; n: number } | { ok: false; error: string } {
   const projectId = conn.prepare("SELECT project_id FROM invoices WHERE id=?").pluck().get(id) as number | null | undefined;
-  if (projectId === undefined) return { ok: false, error: "Invoice nggak ketemu." };
-  if (projectId === null) return { ok: false, error: "Tautkan invoice ke proyek dulu buat pilih foto." };
+  if (projectId === undefined) return { ok: false, error: m("Invoice tidak ditemukan.", "Invoice not found.") };
+  if (projectId === null) return { ok: false, error: m("Hubungkan invoice ke proyek terlebih dahulu untuk memilih foto.", "Link the invoice to a project before selecting photos.") };
   const allowed = new Set(photoChoices(conn, projectId).map((f) => f.id));
   const pick = [...new Set(fileIds)].filter((f) => allowed.has(f));
-  if (pick.length > MAX_INVOICE_PHOTOS) return { ok: false, error: `Maksimal ${MAX_INVOICE_PHOTOS} foto.` };
+  if (pick.length > MAX_INVOICE_PHOTOS) return { ok: false, error: m(`Maksimal ${MAX_INVOICE_PHOTOS} foto.`, `Up to ${MAX_INVOICE_PHOTOS} photos.`) };
   conn.transaction(() => {
     conn.prepare("DELETE FROM invoice_photos WHERE invoice_id=?").run(id);
     const ins = conn.prepare("INSERT INTO invoice_photos (invoice_id, file_id, position) VALUES (?, ?, ?)");

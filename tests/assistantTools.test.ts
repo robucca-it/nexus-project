@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import assert from "node:assert/strict";
+import assert from "./assertId.ts";
 import { openDb, createProject } from "../lib/db.ts";
 import { TOOLS, TOOL_LABELS, MAX_TOOL_ROUNDS, runTool } from "../lib/assistantTools.ts";
 import { approveRevision, createBrand, createEntry, setProjectBrand } from "../lib/brands.ts";
@@ -58,7 +58,7 @@ test("detail_proyek dan daftar_tugas: proyek divisi lain = tidak ditemukan", () 
     assert.deepEqual([r.error, r.text], [true, "Proyek tidak ditemukan atau tidak bisa diakses pengguna ini."]);
   }
   const t = runTool(db, A, C("umum"), "daftar_tugas", { kode_proyek: n1.code }, TODAY).text;
-  assert.ok(t.includes("Foto produk") && t.includes("(telat)") && t.includes("Caption minggu 3") && !t.includes("Sudah beres"));
+  assert.ok(t.includes("Foto produk") && t.includes("(terlambat)") && t.includes("Caption minggu 3") && !t.includes("Sudah beres"));
   const mine = runTool(db, A, C("umum"), "daftar_tugas", { kode_proyek: n1.code, hanya_saya: true }, TODAY).text;
   assert.ok(mine.includes("Foto produk") && !mine.includes("Caption"));
   const soon = runTool(db, A, C("umum"), "daftar_tugas", { sampai: "2026-12-18" }, TODAY).text;

@@ -2,6 +2,7 @@
 // bola, kamera di tengahnya. Dimuat dinamis hanya di halaman tur. Menggambar hanya saat pandangan
 // berubah. Seret untuk melihat sekeliling, gulir atau cubit untuk memperbesar, panah untuk papan ketik.
 import * as THREE from "three";
+import { m } from "../i18n.ts";
 
 export type PanoHandle = { show(src: string): void; reset(): void; dispose(): void };
 type Callbacks = { onLoading(): void; onReady(info: { ratio: number }): void; onError(message: string): void };
@@ -13,7 +14,7 @@ export function mountPano(canvas: HTMLCanvasElement, cb: Callbacks): PanoHandle 
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   } catch {
-    cb.onError("Browser ini nggak support tur 360 (WebGL).");
+    cb.onError(m("Peramban ini tidak mendukung tur 360° (WebGL).", "This browser does not support 360° tours (WebGL)."));
     return { show() {}, reset() {}, dispose() {} };
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -129,7 +130,7 @@ export function mountPano(canvas: HTMLCanvasElement, cb: Callbacks): PanoHandle 
           cb.onReady({ ratio: img.width / Math.max(img.height, 1) });
         },
         undefined,
-        () => { if (!dead && mine === ticket) cb.onError("Panorama gagal dimuat. Cek koneksi lalu coba lagi."); },
+        () => { if (!dead && mine === ticket) cb.onError(m("Panorama gagal dimuat. Periksa koneksi, lalu coba lagi.", "The panorama could not be loaded. Check your connection and try again.")); },
       );
     },
     dispose() {

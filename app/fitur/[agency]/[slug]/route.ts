@@ -7,6 +7,7 @@ import { AGENCIES, AGENCY_CODES, isKey } from "@/lib/config";
 import { divisionFor, featureHref, findFeature } from "@/lib/features";
 import { todayWIB } from "@/lib/util";
 import { defaultFeatureProject, ensureGeneralProject } from "@/lib/workspace";
+import { m } from "@/lib/i18n";
 
 // Pintu masuk fitur dari sidebar: langsung membuka fiturnya, tanpa memilih proyek dulu.
 //   ?p=<id>  proyek pilihan dari pemilih di halaman fitur (harus divisi yang sama)
@@ -25,9 +26,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ agency: string;
   const jar = await cookies();
   const allowed = AGENCY_CODES.filter((a) => canAccess(user, a));
   const agency = params.agency === "semua" ? divisionFor(slug, allowed, jar.get(LAST)?.value) : params.agency;
-  if (!isKey(AGENCIES, agency) || !canAccess(user, agency)) return new Response("Tidak ditemukan", { status: 404 });
+  if (!isKey(AGENCIES, agency) || !canAccess(user, agency)) return new Response(m("Tidak ditemukan", "Not found"), { status: 404 });
   const f = findFeature(agency, slug);
-  if (!f) return new Response("Tidak ditemukan", { status: 404 });
+  if (!f) return new Response(m("Tidak ditemukan", "Not found"), { status: 404 });
   const conn = db();
   const cookie = `fitur_${agency}`;
   const inAgency = (v: string | null | undefined) =>

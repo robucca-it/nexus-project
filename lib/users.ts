@@ -1,9 +1,10 @@
 // Kelola karyawan (akun login). Tidak bergantung pada Next.js supaya bisa diuji langsung.
 import type { DB } from "./db.ts";
 import { hashPassword } from "./password.ts";
+import { m } from "./i18n.ts";
 
-export const USER_AGENCIES = { ALL: "Semua divisi", NRT: "Studio Narta", WPB: "WP Build" } as const;
-export const USER_ROLES = { admin: "Admin", staff: "Staf" } as const;
+export const USER_AGENCIES = { ALL: m("Semua divisi", "All divisions"), NRT: "Studio Narta", WPB: "WP Build" } as const;
+export const USER_ROLES = { admin: "Admin", staff: m("Staf", "Staff") } as const;
 export type UserAgency = keyof typeof USER_AGENCIES;
 export type UserRole = keyof typeof USER_ROLES;
 
@@ -17,16 +18,16 @@ const has = (o: object, k: unknown): boolean => typeof k === "string" && Object.
 function clean(i: UserInput): Clean | string {
   const name = i.name?.trim().slice(0, 100);
   const email = i.email?.trim().toLowerCase().slice(0, 200);
-  if (!name) return "Nama belum diisi.";
-  if (!email || !EMAIL_RE.test(email)) return "Email nggak valid.";
-  if (!has(USER_AGENCIES, i.agency)) return "Pilih divisi dulu.";
-  if (!has(USER_ROLES, i.role)) return "Pilih peran dulu.";
+  if (!name) return m("Nama wajib diisi.", "Name is required.");
+  if (!email || !EMAIL_RE.test(email)) return m("Email tidak valid.", "Invalid email.");
+  if (!has(USER_AGENCIES, i.agency)) return m("Pilih divisi terlebih dahulu.", "Select a division first.");
+  if (!has(USER_ROLES, i.role)) return m("Pilih peran terlebih dahulu.", "Select a role first.");
   return { name, email, agency: i.agency as UserAgency, role: i.role as UserRole };
 }
 
 function passwordError(pw: string | null): string | null {
-  if (!pw || pw.length < 10) return "Password min. 10 karakter.";
-  if (pw.length > 200) return "Password kepanjangan.";
+  if (!pw || pw.length < 10) return m("Kata sandi minimal 10 karakter.", "The password must be at least 10 characters.");
+  if (pw.length > 200) return m("Kata sandi terlalu panjang.", "The password is too long.");
   return null;
 }
 
@@ -51,7 +52,7 @@ export function createUser(conn: DB, input: UserInput, password: string | null):
       .run(c.name, c.email, hashPassword(password!), c.agency, c.role);
     return { ok: true, id: Number(info.lastInsertRowid) };
   } catch (e) {
-    if (isUniqueError(e)) return { ok: false, error: "Email udah dipakai karyawan lain." };
+    if (isUniqueError(e)) return { ok: false, error: m("Email sudah digunakan karyawan lain.", "This email is already used by another employee.") };
     throw e;
   }
 }
@@ -60,14 +61,14 @@ export function updateUser(conn: DB, id: number, input: UserInput): Result {
   const c = clean(input);
   if (typeof c === "string") return { ok: false, error: c };
   const tx = conn.transaction((): Result => {
-    if (!conn.prepare("SELECT 1 FROM users WHERE id=?").get(id)) return { ok: false, error: "Karyawan nggak ketemu." };
+    if (!conn.prepare("SELECT 1 FROM users WHERE id=?").get(id)) return { ok: false, error: m("Karyawan tidak ditemukan.", "Employee not found.") };
     const staysSuper = c.agency === "ALL" && c.role === "admin";
     if (isSuper(conn, id) && !staysSuper && otherSuperAdmins(conn, id) === 0)
-      return { ok: false, error: "Minimal harus ada satu super admin." };
+      return { ok: false, error: m("Minimal harus ada satu super admin.", "There must be at least one super admin.") };
     try {
       conn.prepare("UPDATE users SET name=?, email=?, agency=?, role=? WHERE id=?").run(c.name, c.email, c.agency, c.role, id);
     } catch (e) {
-      if (isUniqueError(e)) return { ok: false, error: "Email udah dipakai karyawan lain." };
+      if (isUniqueError(e)) return { ok: false, error: m("Email sudah digunakan karyawan lain.", "This email is already used by another employee.") };
       throw e;
     }
     return { ok: true, id };
@@ -81,11 +82,11 @@ export function updateUser(conn: DB, id: number, input: UserInput): Result {
  * Sesi yang masih terbuka langsung tidak berlaku karena user-nya tidak ada lagi.
  */
 export function deleteUser(conn: DB, actorId: number, id: number): Result {
-  if (actorId === id) return { ok: false, error: "Kamu nggak bisa hapus akun sendiri." };
+  if (actorId === id) return { ok: false, error: m("Anda tidak dapat menghapus akun Anda sendiri.", "You cannot delete your own account.") };
   const tx = conn.transaction((): Result => {
-    if (!conn.prepare("SELECT 1 FROM users WHERE id=?").get(id)) return { ok: false, error: "Karyawan nggak ketemu." };
+    if (!conn.prepare("SELECT 1 FROM users WHERE id=?").get(id)) return { ok: false, error: m("Karyawan tidak ditemukan.", "Employee not found.") };
     if (isSuper(conn, id) && otherSuperAdmins(conn, id) === 0)
-      return { ok: false, error: "Minimal harus ada satu super admin." };
+      return { ok: false, error: m("Minimal harus ada satu super admin.", "There must be at least one super admin.") };
     conn.prepare("UPDATE leads SET owner_id=NULL WHERE owner_id=?").run(id);
     conn.prepare("DELETE FROM users WHERE id=?").run(id);
     return { ok: true, id };
@@ -100,5 +101,5 @@ export function setPassword(conn: DB, id: number, password: string | null, now =
   const r = conn
     .prepare("UPDATE users SET password_hash=?, sessions_valid_after=? WHERE id=?")
     .run(hashPassword(password!), Math.floor(now / 1000), id);
-  return r.changes ? { ok: true, id } : { ok: false, error: "Karyawan nggak ketemu." };
+  return r.changes ? { ok: true, id } : { ok: false, error: m("Karyawan tidak ditemukan.", "Employee not found.") };
 }

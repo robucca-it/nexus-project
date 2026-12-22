@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import assert from "node:assert/strict";
+import assert from "./assertId.ts";
 import { openDb } from "../lib/db.ts";
 import { findLinkCode, getLink, linkByCode, linkedNumber, newLinkCode, setWaChat, toWhatsApp, unlink, userForJid } from "../lib/whatsapp.ts";
 import { answerWhatsApp } from "../lib/waAnswer.ts";
@@ -82,7 +82,7 @@ test("nomor asing didiamkan; kode dan perintah 'baru' dilayani", async () => {
   assert.equal(await ask(null), null);
   assert.equal(accepted, 0);
   assert.match((await ask(newLinkCode(db, ana)))!, /terhubung ke akun Ana/);
-  assert.match((await ask("baru"))!, /chat baru/);
+  assert.match((await ask("baru"))!, /Percakapan baru/);
   assert.match((await ask(null))!, /pesan teks/);
   assert.equal(accepted, 3);
 });

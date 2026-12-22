@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import assert from "node:assert/strict";
+import assert from "./assertId.ts";
 import { openDb, createProject } from "../lib/db.ts";
 import { attachResult, contentBrief, contentItem, contentJobs, defaultRatio } from "../lib/contentMedia.ts";
 import { createJob } from "../lib/media.ts";
@@ -53,14 +53,14 @@ test("visual konten: daftar hasil per posting dan pelampiran hanya untuk hasil s
   assert.equal(m.get(b), undefined);
   assert.ok(oldFail && noFile);
 
-  assert.deepEqual(attachResult(db, p1, plain), { ok: false, error: "Hasilnya nggak ketemu." }, "job Generate biasa tidak bisa dilampirkan ke konten");
-  assert.deepEqual(attachResult(db, p1, other), { ok: false, error: "Hasilnya nggak ketemu." }, "job proyek lain tidak bisa");
-  assert.deepEqual(attachResult(db, p1, run), { ok: false, error: "Hasilnya nggak ketemu." }, "belum selesai");
+  assert.deepEqual(attachResult(db, p1, plain), { ok: false, error: "Hasil tidak ditemukan." }, "job Generate biasa tidak bisa dilampirkan ke konten");
+  assert.deepEqual(attachResult(db, p1, other), { ok: false, error: "Hasil tidak ditemukan." }, "job proyek lain tidak bisa");
+  assert.deepEqual(attachResult(db, p1, run), { ok: false, error: "Hasil tidak ditemukan." }, "belum selesai");
   assert.equal(db.prepare("SELECT content_id FROM files WHERE id=?").pluck().get(fa), null, "hasil tidak otomatis jadi lampiran");
   assert.deepEqual(attachResult(db, p1, done), { ok: true, contentId: a });
   assert.equal(db.prepare("SELECT content_id FROM files WHERE id=?").pluck().get(fa), a);
   assert.equal(contentJobs(db, p1, [a]).get(a)?.find((j) => j.id === done)?.attached, 1);
-  assert.deepEqual(attachResult(db, p1, done), { ok: false, error: "Udah dilampirkan." });
+  assert.deepEqual(attachResult(db, p1, done), { ok: false, error: "Sudah dilampirkan." });
 });
 
 test("visual konten: createJob menolak posting dari proyek lain", async () => {
@@ -72,7 +72,7 @@ test("visual konten: createJob menolak posting dari proyek lain", async () => {
     async submit() { calls.push("submit"); return { requestId: "r1", statusUrl: "q/s", responseUrl: "q/r", cancelUrl: "q/c" }; },
   } as unknown as MediaProvider;
   const store = {} as ObjectStore;
-  assert.deepEqual(await createJob(db, store, provider, { projectId: p1, userId: u, model: "nb3", prompt: "kopi", ratio: "4:5", contentId: x }), { ok: false, error: "Kontennya nggak ketemu." });
+  assert.deepEqual(await createJob(db, store, provider, { projectId: p1, userId: u, model: "nb3", prompt: "kopi", ratio: "4:5", contentId: x }), { ok: false, error: "Konten tidak ditemukan." });
   assert.deepEqual(calls, []);
   const r = await createJob(db, store, provider, { projectId: p1, userId: u, model: "nb3", prompt: "kopi", ratio: "4:5", contentId: a });
   assert.ok(r.ok);

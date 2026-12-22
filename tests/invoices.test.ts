@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import assert from "node:assert/strict";
+import assert from "./assertId.ts";
 import { openDb, createProject } from "../lib/db.ts";
 import {
   computeTotals, createInvoice, createInvoiceLink, deleteInvoice, findSharedInvoice, getInvoice, getProfile, invoiceCode, invoiceNo,
@@ -52,7 +52,7 @@ test("nomor kosong = berikutnya; nomor dobel di divisi yang sama ditolak, di div
   const auto = createInvoice(db, sample({ seq: null }), u);
   assert.ok(auto.ok && getInvoice(db, auto.id)!.seq === 26);
   const dup = createInvoice(db, sample(), u);
-  assert.deepEqual(dup, { ok: false, error: "Nomor invoice itu udah dipakai di divisi ini tahun ini." });
+  assert.deepEqual(dup, { ok: false, error: "Nomor invoice tersebut sudah digunakan di divisi ini tahun ini." });
   assert.ok(createInvoice(db, sample({ agency: "NRT" }), u).ok);
 });
 
@@ -74,7 +74,7 @@ test("isian salah ditolak dengan pesan jelas", () => {
   assert.match(bad({ items: [] }), /minimal satu/);
   assert.match(bad({ items: [{ description: "X", unit: null, qty: "0", price: "1" }] }), /Baris 1: jumlah/);
   assert.match(bad({ items: [{ description: "X", unit: null, qty: "1", price: "1.000" }] }), /Baris 1: harga/);
-  assert.match(bad({ items: [{ description: "", unit: null, qty: "1", price: "1" }] }), /Baris 1: isi uraian/);
+  assert.match(bad({ items: [{ description: "", unit: null, qty: "1", price: "1" }] }), /Baris 1: uraian wajib diisi/);
   assert.match(bad({ discount: "9999999" }), /Diskon/);
   assert.match(bad({ paid: "9999999" }), /dibayar/);
   assert.match(bad({ seq: "0" }), /Nomor/);

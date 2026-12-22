@@ -6,12 +6,14 @@ import { Icon } from "./Icon";
 import { IconSelect } from "./IconSelect";
 import { Submit } from "./Submit";
 import { TypingTextarea } from "./TypingTextarea";
+import { useT } from "./Lang";
+import { m } from "../i18n";
 
 const EXAMPLES = [
-  "Kursi rotan minimalis dengan bantalan krem…",
-  "Lampu gantung anyaman bambu, bentuk kubah…",
-  "Meja makan kayu jati untuk enam orang…",
-  "Pot tanaman beton bulat, tekstur kasar…",
+  m("Kursi rotan minimalis dengan bantalan krem…", "Minimalist rattan chair with cream cushions…"),
+  m("Lampu gantung anyaman bambu, bentuk kubah…", "Woven bamboo pendant lamp, dome shape…"),
+  m("Meja makan kayu jati untuk enam orang…", "Teak dining table for six…"),
+  m("Pot tanaman beton bulat, tekstur kasar…", "Round concrete planter, rough texture…"),
 ];
 
 /**
@@ -24,6 +26,7 @@ export function Model3dForm({ action, projectId, genOn, images, variants, disabl
   action: (fd: FormData) => void | Promise<void>; projectId: number; genOn: boolean; images: { id: number; name: string }[]; variants: readonly { value: string; label: string }[];
   disabled: boolean; maxPrompt: number; maxBytes: number; sent: number; hidden?: ReactNode; projectSwitch?: ReactNode; upload: ReactNode; tail: ReactNode;
 }) {
+  const t = useT();
   const [picked, setPicked] = useState("");
   const [att, setAtt] = useState<{ id: number | null; busy: boolean }>({ id: null, busy: false });
   const src = att.id || att.busy || picked;
@@ -33,7 +36,7 @@ export function Model3dForm({ action, projectId, genOn, images, variants, disabl
       {hidden}
       {genOn && (
         <TypingTextarea name="prompt" rows={2} required={!src} minLength={3} maxLength={maxPrompt} disabled={Boolean(src)}
-          aria-label="Deskripsi objek 3D" placeholder={src ? "Dibuat dari gambar yang dipilih" : "Tulis objek 3D yang kamu mau…"} examples={src ? [] : EXAMPLES} />
+          aria-label={t("Deskripsi objek 3D", "3D object description")} placeholder={src ? t("Dibuat dari gambar yang dipilih", "Generated from the selected image") : t("Tulis objek 3D yang diinginkan…", "Describe the 3D object you want…")} examples={src ? [] : EXAMPLES} />
       )}
       <div className="mbc-bar ic">
         {projectSwitch}
@@ -41,17 +44,17 @@ export function Model3dForm({ action, projectId, genOn, images, variants, disabl
         {genOn && (
           <>
             {variants.length > 0 && <IconSelect name="variant" defaultValue={variants[0].value} icon="cube" label="Model" options={[...variants]} />}
-            <BoardAttach projectId={projectId} maxBytes={maxBytes} sent={sent} icon="plus" label="Tambah gambar dari komputer"
+            <BoardAttach projectId={projectId} maxBytes={maxBytes} sent={sent} icon="plus" label={t("Tambah gambar dari komputer", "Add an image from your computer")}
               onState={(id, busy) => { setAtt({ id, busy }); if (id || busy) setPicked(""); }} />
             {!att.id && !att.busy && images.length > 0 && (
-              <IconSelect name="source_file_id" defaultValue="" icon="photo" label="Pilih gambar proyek" onChange={setPicked}
-                options={[{ value: "", label: "Dari teks" }, ...images.map((f) => ({ value: String(f.id), label: f.name }))]} />
+              <IconSelect name="source_file_id" defaultValue="" icon="photo" label={t("Pilih gambar proyek", "Select a project image")} onChange={setPicked}
+                options={[{ value: "", label: t("Dari teks", "From text") }, ...images.map((f) => ({ value: String(f.id), label: f.name }))]} />
             )}
           </>
         )}
         <span className="grow" />
         {tail}
-        {genOn && <Submit className="small ai" disabled={disabled} pendingText="Mengirim…"><Icon name="sparkle" />Generate</Submit>}
+        {genOn && <Submit className="small ai" disabled={disabled} pendingText={t("Mengirim…", "Sending…")}><Icon name="sparkle" />{t("Buat", "Generate")}</Submit>}
       </div>
     </form>
   );

@@ -8,6 +8,7 @@ import { budgetState } from "./aiUsage.ts";
 import { getKurs, rp } from "./money.ts";
 import type { BriefFile } from "./briefFiles.ts";
 import { BRAND_CATEGORIES, DOC_CATEGORIES } from "./brands.ts";
+import { m, pickDeep, type Lang } from "./i18n.ts";
 
 // Satu pintu untuk semua panggilan AI:
 // - output terstruktur (divalidasi zod), bukan parsing teks bebas;
@@ -42,7 +43,7 @@ export function aiStatus(): { model: string; keySet: boolean } {
 let client: Anthropic | null = null;
 function getClient(): Anthropic {
   if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
-    throw new AiError("Fitur AI belum aktif: ANTHROPIC_API_KEY belum diisi di .env.local.");
+    throw new AiError(m("Fitur AI belum aktif: ANTHROPIC_API_KEY belum diatur.", "AI is not enabled: ANTHROPIC_API_KEY is not set."));
   }
   client ??= new Anthropic();
   return client;
@@ -52,7 +53,7 @@ function getClient(): Anthropic {
 function assertWithinBudget() {
   const conn = db();
   const budget = budgetState(conn);
-  if (budget.over) throw new AiError(`Pagu biaya AI bulan ini (${rp(budget.budgetUsd, getKurs(conn))}) sudah tercapai. Minta admin menaikkannya di halaman Pemakaian AI.`);
+  if (budget.over) throw new AiError(m(`Batas anggaran AI bulan ini (${rp(budget.budgetUsd, getKurs(conn))}) telah tercapai. Minta admin menaikkannya di halaman Penggunaan AI.`, `This month's AI budget limit (${rp(budget.budgetUsd, getKurs(conn))}) has been reached. Ask an admin to raise it on the AI usage page.`));
 }
 
 type Used = { model: string; input: number; output: number; cacheRead: number; cacheWrite: number };
@@ -73,10 +74,10 @@ function logCall(feature: string, userId: number, used: Used | null, error: stri
 /** Galat SDK menjadi pesan untuk pengguna; galat yang bukan dari layanan AI diteruskan apa adanya. */
 function friendly(e: unknown): unknown {
   if (e instanceof AiError) return e;
-  if (e instanceof Anthropic.RateLimitError) return new AiError("Batas pemakaian AI tercapai. Coba beberapa menit lagi.");
-  if (e instanceof Anthropic.AuthenticationError) return new AiError("Kunci API AI tidak valid.");
-  if (e instanceof Anthropic.APIConnectionError) return new AiError("Tidak bisa terhubung ke layanan AI.");
-  if (e instanceof Anthropic.APIError) return new AiError(`Layanan AI error (${e.status ?? "?"}).`, e.status);
+  if (e instanceof Anthropic.RateLimitError) return new AiError(m("Batas penggunaan AI tercapai. Coba lagi dalam beberapa menit.", "The AI rate limit has been reached. Try again in a few minutes."));
+  if (e instanceof Anthropic.AuthenticationError) return new AiError(m("Kunci API AI tidak valid.", "The AI API key is invalid."));
+  if (e instanceof Anthropic.APIConnectionError) return new AiError(m("Tidak dapat terhubung ke layanan AI.", "Could not connect to the AI service."));
+  if (e instanceof Anthropic.APIError) return new AiError(m(`Layanan AI mengalami kesalahan (${e.status ?? "?"}).`, `The AI service returned an error (${e.status ?? "?"}).`), e.status);
   return e;
 }
 
@@ -97,13 +98,13 @@ async function structured<S extends z.ZodType>(
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       output_config: { effort, format: betaZodOutputFormat(schema) },
-      messages: [{ role: "user", content: prompt }],
+      messages: [{ role: "user", content: pickDeep(prompt, "id") }],
     });
     used = usedOf(res);
-    if (res.stop_reason === "refusal") throw new AiError("AI menolak permintaan ini. Isi manual.");
-    if (res.stop_reason === "max_tokens") throw new AiError("Jawaban AI terpotong. Coba input yang lebih pendek.");
+    if (res.stop_reason === "refusal") throw new AiError(m("AI menolak permintaan ini. Isi secara manual.", "The AI declined this request. Enter it manually."));
+    if (res.stop_reason === "max_tokens") throw new AiError(m("Jawaban AI terpotong. Gunakan masukan yang lebih pendek.", "The AI response was cut off. Use a shorter input."));
     const out = res.parsed_output;
-    if (out == null) throw new AiError("Format jawaban AI tidak valid. Coba lagi.");
+    if (out == null) throw new AiError(m("Format jawaban AI tidak valid. Coba lagi.", "The AI returned an invalid format. Try again."));
     logCall(feature, userId, used, null);
     return out as z.infer<S>;
   } catch (e) {
@@ -169,13 +170,17 @@ const TOOL_RULES = `Kamu punya alat untuk MEMBACA data aplikasi dengan hak akses
 - Brand Memory: setiap jawaban hanya memakai pengetahuan satu brand. Sebut nama brand-nya, dan bedakan fakta resmi dari asumsimu.
 - Untuk membuat draf di proyek (tugas, laporan, strategi/kalender/paket konten, ringkasan revisi, RAB, pembelian, konsep moodboard, presentasi) atau gambar/video (jenis media), pakai siapkan_draf. Alat itu hanya menyiapkan kartu; draf dibuat setelah pengguna menekan Jalankan. Jangan pernah bilang drafnya sudah dibuat.
 - Siapkan draf hanya bila pengguna memintanya. Bila isian penting (brief, arah konten, bulan, periode, konsep visual yang dipilih) belum jelas dari percakapan, tanyakan dulu.
-- Lead dari chat WA panjang atau PDF/gambar brief: sarankan tombol "Jadikan lead" di chat umum. Lead sederhana yang diketik pengguna boleh lewat usulkan_perubahan jenis tambah_lead.
+- Lead dari chat WA panjang atau PDF/gambar brief: sarankan tombol "Buat prospek" di chat umum. Lead sederhana yang diketik pengguna boleh lewat usulkan_perubahan jenis tambah_lead.
 - Untuk menambah atau mengubah data (tugas, proyek, lead, konten, pembelian, draf invoice, petty cash, to-do pribadi), pakai usulkan_perubahan bila pengguna memintanya atau menyetujui saranmu. Data baru berubah setelah admin menyetujui kartunya. Cari id dulu dengan alat baca yang sesuai (daftar_tugas, daftar_lead, daftar_konten, anggaran_proyek). Bila beberapa hal perlu diubah, buat satu usulan per data.
 - Angka uang dan jumlah di usulan (harga, nominal, baris invoice) hanya boleh dari yang ditulis pengguna. Bila belum ada, tanyakan; jangan menghitung atau memperkirakan.
 - Company profile atau brand guideline: arahkan pengguna ke "Isi dari dokumen" di halaman brand-nya.
 - Fakta brand baru yang disampaikan pengguna boleh diusulkan ke Brand Memory dengan usulkan_memori; tetap jadi draf sampai admin menyetujui.
 - Saran perubahan boleh kamu tawarkan, tapi buat usulannya hanya setelah pengguna setuju.
-- Menghapus data dan mengirim apa pun ke klien tidak bisa lewat Sora; itu dilakukan tim di halaman terkait.`;
+- Menghapus data dan mengirim apa pun ke klien tidak bisa lewat Sora; itu dilakukan tim di halaman terkait.
+- Sebut menu dengan nama yang tampil di aplikasi: Prospek & brief, Tugas saya, Kas kecil, Perencanaan konten, Pembuatan media, Anggaran, Tur virtual 360°, Penggunaan AI. Pakai bahasa profesional dan sapaan "Anda".`;
+
+// Di blok terakhir (setelah konteks) supaya cache aturan dan brand tetap sama untuk kedua bahasa.
+const ENGLISH_NOTE = `Pengguna memakai antarmuka berbahasa Inggris. Jawab dalam bahasa Inggris profesional, kecuali pengguna menulis dalam bahasa lain atau meminta bahasa lain. Nama menu dan tombol: Prospek & brief = Leads & briefs, Tugas saya = My tasks, Kas kecil = Petty cash, Perencanaan konten = Content planning, Pembuatan media = Media generation, Anggaran = Budget, Tur virtual 360° = 360° virtual tour, Penggunaan AI = AI usage, Persetujuan = Approvals, Jalankan = Run, Setujui = Approve, "Buat prospek" = "Create lead", "Isi dari dokumen" = "Import from documents". Teks untuk klien Indonesia (caption, brief) tetap bahasa Indonesia kecuali diminta lain. Tandai asumsi dengan kata "Assumption:".`;
 
 /**
  * Percakapan dengan asisten, dialirkan potong demi potong lewat onText. Melewati pagu dan
@@ -194,8 +199,10 @@ export async function streamChat(
   brand: string | null = null,
   kind: NoBrandKind = "proyek",
   tools: ChatTools | null = null,
+  lang: Lang = "id",
 ): Promise<{ text: string; truncated: boolean; toolCalls: number }> {
   const system = chatSystem(context, brand, kind);
+  if (lang === "en") system.push({ type: "text", text: ENGLISH_NOTE });
   if (tools) system[0] = { ...system[0], text: `${system[0].text}\n\n${TOOL_RULES}` };
   const messages = cachedTurns(turns);
   let text = "";
@@ -209,12 +216,12 @@ export async function streamChat(
       const stream = getClient().beta.messages.stream({
         model: MODEL,
         max_tokens: 8000,
-        system,
+        system: pickDeep(system, "id"),
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
         output_config: { effort: "low" },
-        messages,
-        ...(tools ? { tools: tools.defs, tool_choice: last ? { type: "none" as const } : { type: "auto" as const } } : {}),
+        messages: pickDeep(messages, "id"),
+        ...(tools ? { tools: pickDeep(tools.defs, "id"), tool_choice: last ? { type: "none" as const } : { type: "auto" as const } } : {}),
       });
       // Teks dari putaran sebelumnya dan putaran ini dipisah satu baris kosong.
       let started = false;
@@ -225,12 +232,12 @@ export async function streamChat(
       });
       const res = await stream.finalMessage();
       used = usedOf(res);
-      if (res.stop_reason === "refusal") throw new AiError("AI menolak permintaan ini. Coba ubah pertanyaannya.");
+      if (res.stop_reason === "refusal") throw new AiError(m("AI menolak permintaan ini. Ubah pertanyaan Anda.", "The AI declined this request. Rephrase your question."));
       const part = res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("").trim();
       if (part) text = text ? `${text}\n\n${part}` : part;
       const calls = res.content.filter((b) => b.type === "tool_use");
       if (!tools || res.stop_reason !== "tool_use" || !calls.length) {
-        if (!text) throw new AiError("AI tidak memberi jawaban. Coba lagi.");
+        if (!text) throw new AiError(m("AI tidak memberi jawaban. Coba lagi.", "The AI did not return a response. Try again."));
         logCall(feature, userId, used, null);
         return { text, truncated: res.stop_reason === "max_tokens", toolCalls };
       }
@@ -315,7 +322,7 @@ async function structuredFromFiles<S extends z.ZodType>(feature: string, userId:
   try {
     return await structured(feature, userId, schema, [...fileBlocks(files), { type: "text", text: prompt }], effort);
   } catch (e) {
-    if (e instanceof AiError && (e.status === 400 || e.status === 413)) throw new AiError("AI tidak bisa membaca berkas ini. PDF berpassword, rusak, atau terlalu panjang tidak didukung.");
+    if (e instanceof AiError && (e.status === 400 || e.status === 413)) throw new AiError(m("AI tidak bisa membaca berkas ini. PDF berpassword, rusak, atau terlalu panjang tidak didukung.", "The AI could not read these files. Password-protected, damaged, or very long PDFs are not supported."));
     throw e;
   }
 }

@@ -1,6 +1,7 @@
 // Foto profil yang diunggah sendiri (mis. Memoji dari iPhone). Gambar disimpan di tabel `avatars`;
 // users.avatar berisi versi supaya URL berubah tiap ganti foto (cache browser aman).
 import type { DB } from "./db.ts";
+import { m } from "./i18n.ts";
 
 /** Batas ukuran file. Browser sudah memperkecil ke 256 px PNG (biasanya < 100 KB). */
 export const MAX_AVATAR_BYTES = 512 * 1024;
@@ -19,10 +20,10 @@ export function sniffImage(b: Uint8Array): AvatarMime | null {
 }
 
 export function saveAvatar(conn: DB, userId: number, data: Uint8Array, now = Date.now()): { ok: true } | { ok: false; error: string } {
-  if (data.length === 0) return { ok: false, error: "Pilih gambar dulu." };
-  if (data.length > MAX_AVATAR_BYTES) return { ok: false, error: "Gambarnya kebesaran (maks 512 KB)." };
+  if (data.length === 0) return { ok: false, error: m("Pilih gambar terlebih dahulu.", "Select an image first.") };
+  if (data.length > MAX_AVATAR_BYTES) return { ok: false, error: m("Ukuran gambar melebihi batas (maksimal 512 KB).", "The image is too large (maximum 512 KB).") };
   const mime = sniffImage(data);
-  if (!mime) return { ok: false, error: "Format ini nggak didukung. Pakai PNG, JPG, atau WebP." };
+  if (!mime) return { ok: false, error: m("Format ini tidak didukung. Gunakan PNG, JPG, atau WebP.", "Unsupported format. Use PNG, JPG, or WebP.") };
   const tx = conn.transaction(() => {
     const u = conn.prepare("UPDATE users SET avatar=? WHERE id=?").run(now.toString(36), userId);
     if (u.changes === 0) return false;
@@ -30,7 +31,7 @@ export function saveAvatar(conn: DB, userId: number, data: Uint8Array, now = Dat
       .run(userId, mime, Buffer.from(data));
     return true;
   });
-  return tx() ? { ok: true } : { ok: false, error: "Akun nggak ketemu." };
+  return tx() ? { ok: true } : { ok: false, error: m("Akun tidak ditemukan.", "Account not found.") };
 }
 
 export function removeAvatar(conn: DB, userId: number) {

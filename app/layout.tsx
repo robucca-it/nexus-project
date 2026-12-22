@@ -19,25 +19,28 @@ import { sidebarFeatures } from "@/lib/features";
 import { db } from "@/lib/db";
 import { unreadTotal } from "@/lib/teamChat";
 import { AssistantFab } from "@/lib/ui/AssistantFab";
+import { LangProvider, LangToggle } from "@/lib/ui/Lang";
+import { getT } from "@/lib/i18nServer";
+import { m } from "@/lib/i18n";
 
 // Urutan menu dari Hans (2026-12-22).
 const NAV: NavItem[] = [
   { href: "/", label: "Dashboard", icon: "dashboard", color: "#0071e3" },
-  { href: "/brands", label: "Brand", icon: "brand", color: "#ff2d55" },
-  { href: "/projects", label: "Proyek", icon: "projects", color: "#ff9500" },
-  { href: "/leads", label: "Lead & brief", short: "Lead", icon: "leads", color: "#5856d6" },
-  { href: "/tasks", label: "Tugas saya", short: "Tugas", icon: "tasks", color: "#28a745" },
-  { href: "/kalender", label: "Kalender", icon: "calendar", color: "#ff3b30" },
-  { href: "/invoice", label: "Invoice", icon: "receipt", color: "#ff9500" },
-  { href: "/petty-cash", label: "Petty cash", icon: "wallet", color: "#00c7be" },
-  { href: "/chat", label: "Chat", icon: "chats", color: "#34c759" },
+  { href: "/brands", label: m("Brand", "Brands"), icon: "brand", color: "#ff2d55" },
+  { href: "/projects", label: m("Proyek", "Projects"), icon: "projects", color: "#ff9500" },
+  { href: "/leads", label: m("Prospek & brief", "Leads & briefs"), short: m("Prospek", "Leads"), icon: "leads", color: "#5856d6" },
+  { href: "/tasks", label: m("Tugas saya", "My tasks"), short: m("Tugas", "Tasks"), icon: "tasks", color: "#28a745" },
+  { href: "/kalender", label: m("Kalender", "Calendar"), icon: "calendar", color: "#ff3b30" },
+  { href: "/invoice", label: m("Invoice", "Invoices"), icon: "receipt", color: "#ff9500" },
+  { href: "/petty-cash", label: m("Kas kecil", "Petty cash"), icon: "wallet", color: "#00c7be" },
+  { href: "/chat", label: m("Chat tim", "Team chat"), short: "Chat", icon: "chats", color: "#34c759" },
   { href: "/asisten", label: "Sora", icon: "sparkle", color: "#5856d6" },
 ];
 // Antrean persetujuan usulan Sora dan kartu brand: hanya di sidebar admin (staf melihat usulannya di kartu chat).
-const APPROVALS: NavItem = { href: "/persetujuan", label: "Persetujuan", icon: "check", color: "#34c759" };
+const APPROVALS: NavItem = { href: "/persetujuan", label: m("Persetujuan", "Approvals"), icon: "check", color: "#34c759" };
 const ADMIN: NavItem[] = [
-  { href: "/karyawan", label: "Karyawan", icon: "people", color: "#af52de" },
-  { href: "/pemakaian-ai", label: "Pemakaian AI", icon: "sparkle", color: "#30b0c7" },
+  { href: "/karyawan", label: m("Karyawan", "Employees"), icon: "people", color: "#af52de" },
+  { href: "/pemakaian-ai", label: m("Penggunaan AI", "AI usage"), icon: "sparkle", color: "#30b0c7" },
 ];
 // Satu menu fitur untuk dua divisi: admin melihat semuanya, staf hanya fitur divisinya.
 // Tiap tautan langsung membuka fiturnya (lihat app/fitur/[agency]/[slug]/route.ts).
@@ -53,12 +56,13 @@ export const metadata: Metadata = { title: "Narta Dev", robots: { index: false, 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const t = await getT();
   const user = await currentUser();
   // Tanda pesan chat belum dibaca; diperbarui setiap pindah halaman.
   const nav = user
     ? [
         ...NAV.map((it) => (it.href === "/chat" ? { ...it, badge: unreadTotal(db(), user) } : it)),
-        ...(user.role === "admin" ? [{ ...APPROVALS, badge: pendingCount(db(), user) + brandQueueCount(db(), user), badgeLabel: "usulan menunggu" }] : []),
+        ...(user.role === "admin" ? [{ ...APPROVALS, badge: pendingCount(db(), user) + brandQueueCount(db(), user), badgeLabel: m("usulan menunggu persetujuan", "suggestions pending approval") }] : []),
       ]
     : NAV;
   const allowed = user ? AGENCY_CODES.filter((a) => canAccess(user, a)) : [];
@@ -66,8 +70,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const menu = user && (
     <>
       <NavLinks items={nav.map((it) => (it.href === "/projects" ? { ...it, unless: FEATURE_PATH } : it))} />
-      <div className="side-grp" role="group" aria-label="Fitur">
-        <div className="sec"><span className="lbl">Fitur</span></div>
+      <div className="side-grp" role="group" aria-label={t("Fitur", "Features")}>
+        <div className="sec"><span className="lbl">{t("Fitur", "Features")}</span></div>
         <NavLinks items={featureNav(allowed)} />
       </div>
       {isSuperAdmin(user) && (
@@ -78,47 +82,50 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       )}
     </>
   );
-  const who = user && (
+  // `lang`: tombol bahasa hanya di kaki sidebar HP; di desktop tempatnya di atas, di sebelah tombol ciutkan.
+  const who = (lang: boolean) => user && (
     <div className="who">
-      <Link href="/akun" className="me" title="Akun">
+      <Link href="/akun" className="me" title={t("Akun", "Account")}>
         <Avatar name={user.name} photo={avatarUrl(user.id, user.avatar)} />
-        <span className="me-t"><b>{user.name}</b><span>{user.agency === "ALL" ? "Semua divisi" : user.agency}</span></span>
+        <span className="me-t"><b>{user.name}</b><span>{user.agency === "ALL" ? t("Semua divisi", "All divisions") : user.agency}</span></span>
       </Link>
+      {lang && <LangToggle />}
       <ThemeToggle />
       <form action={logout}>
-        <button className="ib" aria-label="Keluar" title="Keluar"><Icon name="logout" /></button>
+        <button className="ib" aria-label={t("Keluar", "Sign out")} title={t("Keluar", "Sign out")}><Icon name="logout" /></button>
       </form>
     </div>
   );
   return (
-    <html lang="id" suppressHydrationWarning>
+    <html lang={t.lang} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: initScript }} />
       </head>
       <body>
+        <LangProvider lang={t.lang}>
         {user && <div className="ambient" aria-hidden="true"><i /><i /><i /></div>}
         {user ? (
           <div className="shell">
-            <a className="skip" href="#main">Langsung ke konten</a>
-            <nav className="side" aria-label="Navigasi utama">
+            <a className="skip" href="#main">{t("Langsung ke konten utama", "Skip to main content")}</a>
+            <nav className="side" aria-label={t("Navigasi utama", "Main navigation")}>
               {/* Label Workspace sebaris dengan tombol ciutkan, jadi menu mulai dari atas (permintaan Hans 2026-12-22). */}
               <div className="side-top">
                 <div className="sec"><span className="lbl">Workspace</span></div>
-                <SidebarToggle />
+                <div className="side-acts"><LangToggle /><SidebarToggle /></div>
               </div>
               {menu}
-              {who}
+              {who(false)}
             </nav>
             <MobileSidebar badge={nav.find((it) => it.href === "/persetujuan")?.badge}>
-              <nav className="side" aria-label="Menu lengkap">
+              <nav className="side" aria-label={t("Menu lengkap", "Full menu")}>
                 <div className="sec"><span className="lbl">Workspace</span></div>
                 {menu}
               </nav>
-              {who}
+              {who(true)}
             </MobileSidebar>
             <main id="main">{children}</main>
             <div className="dock">
-              <nav className="tabs" aria-label="Menu utama">
+              <nav className="tabs" aria-label={t("Menu utama", "Main menu")}>
                 <NavLinks items={TABS.flatMap((h) => nav.filter((it) => it.href === h))} compact />
               </nav>
             </div>
@@ -127,6 +134,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         ) : (
           <main className="bare" id="main">{children}</main>
         )}
+        </LangProvider>
       </body>
     </html>
   );

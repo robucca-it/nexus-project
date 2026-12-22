@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type TextareaHTMLAttributes } from "react";
+import { useT } from "./Lang";
 
 const TYPE_MS = 45;
 const ERASE_MS = 18;
@@ -14,7 +15,8 @@ const HOLD_MS = 1800;
  */
 export function TypingTextarea({ examples, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & { examples: string[] }) {
   const ref = useRef<HTMLTextAreaElement>(null);
-  const key = examples.join("\n");
+  const t = useT();
+  const key = examples.map((x) => t(x)).join("\n");
   const still = props.placeholder ?? "";
   useEffect(() => {
     const el = ref.current;

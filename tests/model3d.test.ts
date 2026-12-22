@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import assert from "node:assert/strict";
+import { pickDeep } from "../lib/i18n.ts";
+import assert from "./assertId.ts";
 import { openDb, createProject } from "../lib/db.ts";
 import { projectContext } from "../lib/assistant.ts";
 import { beginUpload, finishUpload, removeFile } from "../lib/files.ts";
@@ -158,9 +159,9 @@ test("ringkasan model: berkas yang bukan GLB dicatat dengan alasannya, gangguan 
   const fake = await upload(p1, "palsu.glb", new TextEncoder().encode("ini bukan model 3D sama sekali, hanya teks"));
   assert.ok(fake.ok);
   const r = await ensureModelInfo(db, store, fake);
-  assert.deepEqual(r, { ok: false, error: "Berkas ini bukan GLB (glTF biner)." });
+  assert.deepEqual(r, { ok: false, error: "File ini bukan GLB (glTF biner)." });
   const reads = state.reads;
-  assert.deepEqual(await ensureModelInfo(db, store, fake), r);
+  assert.deepEqual(await ensureModelInfo(db, store, fake), pickDeep(r, "id"));
   assert.equal(state.reads, reads, "kegagalan isi berkas juga disimpan, tidak dibaca ulang");
 
   const broken = await upload(p1, "rusak.glb", glb(HOUSE).map((x, i) => (i === 40 ? 0xff : x)));
@@ -172,7 +173,7 @@ test("ringkasan model: berkas yang bukan GLB dicatat dengan alasannya, gangguan 
   const huge = await upload(p1, "raksasa.glb", big);
   assert.ok(huge.ok);
   const before = state.reads;
-  assert.deepEqual(await ensureModelInfo(db, store, huge), { ok: false, error: "Model terlalu rumit untuk diringkas." });
+  assert.deepEqual(await ensureModelInfo(db, store, huge), { ok: false, error: "Model terlalu kompleks untuk diringkas." });
   assert.equal(state.reads, before + 1, "bagian JSON yang terlalu besar tidak diunduh");
 
   const good = await upload(p1, "baik.glb", glb(HOUSE));

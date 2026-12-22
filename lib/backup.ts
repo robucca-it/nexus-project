@@ -10,6 +10,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import zlib from "node:zlib";
 import { getSetting, setSetting, type DB } from "./db.ts";
+import { m, pick } from "./i18n.ts";
 import type { ObjectStore } from "./storage.ts";
 import { addDays, todayWIB } from "./util.ts";
 
@@ -58,11 +59,11 @@ export async function runBackup(conn: DB, store: ObjectStore, now = new Date()):
   try {
     await conn.backup(tmp);
     const check = quickCheck(tmp);
-    if (check !== "ok") throw new Error(`Salinan database tidak lolos pemeriksaan (${check.slice(0, 100)}).`);
+    if (check !== "ok") throw new Error(m(`Salinan database tidak lolos pemeriksaan (${check.slice(0, 100)}).`, `The database copy failed its integrity check (${check.slice(0, 100)}).`));
     const body = await gzip(await fs.promises.readFile(tmp));
     await store.put(key, body, { mime: "application/gzip", filename: `narta-ops-${date}.db.gz` });
     const head = await store.head(key);
-    if (!head || head.size !== body.length) throw new Error("Backup terunggah tetapi ukurannya di penyimpanan tidak cocok.");
+    if (!head || head.size !== body.length) throw new Error(m("Cadangan terunggah, tetapi ukurannya di penyimpanan tidak sesuai.", "The backup was uploaded, but its size in storage does not match."));
     for (let i = 0; i < PRUNE_SPAN_DAYS; i++) {
       // Gagal menghapus salinan tua tidak membatalkan backup yang baru berhasil.
       await store.remove(backupKey(addDays(date, -(BACKUP_KEEP_DAYS + i)))).catch(() => {});
@@ -129,12 +130,12 @@ export async function backupIfDue(conn: DB, store: ObjectStore, now = new Date()
     return "done";
   } catch (e) {
     try {
-      setSetting(conn, K_ERROR, (e instanceof Error ? e.message : String(e)).slice(0, 300));
+      setSetting(conn, K_ERROR, (e instanceof Error ? e.message : String(e)).slice(0, 600));
       setSetting(conn, K_ERROR_AT, now.toISOString());
     } catch {
       // Database sendiri bermasalah: tidak ada tempat mencatat, cukup log proses.
     }
-    console.error("[backup] gagal:", e instanceof Error ? e.message : e);
+    console.error("[backup] gagal:", e instanceof Error ? pick(e.message, "id") : e);
     return "failed";
   } finally {
     running = false;

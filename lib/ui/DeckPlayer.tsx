@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SlideView, type SlideData } from "./SlideView";
+import { useT } from "./Lang";
 
 // Mode tayang: satu slide per layar, pindah dengan tombol, papan ketik, atau klik saat layar penuh.
 // Saat dicetak, semua slide tampil, satu per halaman (aturan @media print di globals.css).
 export function DeckPlayer({ slides, footer }: { slides: SlideData[]; footer: string }) {
+  const t = useT();
   const stage = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
   const [canFull, setCanFull] = useState(false);
@@ -35,12 +37,12 @@ export function DeckPlayer({ slides, footer }: { slides: SlideData[]; footer: st
   return (
     <div className="deck">
       <div className="deck-bar noprint">
-        <button type="button" className="small ghost" onClick={() => step(-1)} disabled={at === 0}>Prev</button>
+        <button type="button" className="small ghost" onClick={() => step(-1)} disabled={at === 0}>{t("Sebelumnya", "Previous")}</button>
         <span className="num" aria-live="polite">{at + 1} / {slides.length}</span>
-        <button type="button" className="small ghost" onClick={() => step(1)} disabled={at === last}>Next</button>
+        <button type="button" className="small ghost" onClick={() => step(1)} disabled={at === last}>{t("Berikutnya", "Next")}</button>
         <span className="deck-gap" />
-        {canFull && <button type="button" className="small ghost" onClick={full}>Fullscreen</button>}
-        <button type="button" className="small" onClick={() => window.print()}>Print / PDF</button>
+        {canFull && <button type="button" className="small ghost" onClick={full}>{t("Layar penuh", "Full screen")}</button>}
+        <button type="button" className="small" onClick={() => window.print()}>{t("Cetak / PDF", "Print / PDF")}</button>
       </div>
       {/* Klik pada slide hanya berarti "berikutnya" saat layar penuh, supaya teks tetap bisa diseleksi di halaman biasa. */}
       <div className="deck-stage" ref={stage} onClick={() => { if (document.fullscreenElement) step(1); }}>

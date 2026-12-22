@@ -17,6 +17,7 @@ import type { DB } from "./db.ts";
 import { MAX_FILE_BYTES } from "./config.ts";
 import type { ObjectStore, PutTarget } from "./storage.ts";
 import { fmtBytes } from "./util.ts";
+import { m } from "./i18n.ts";
 
 /** uploaded_on: tanggal unggah menurut WIB (YYYY-MM-DD); created_at di tabel tersimpan dalam UTC. */
 export type FileRow = { id: number; name: string; mime: string; size_bytes: number; uploaded_on: string; uploader: string | null; content_id: number | null; board: number; drawing_id: number | null; pano: number };
@@ -53,31 +54,31 @@ export async function beginUpload(
   p: { projectId: number; userId: number; name: unknown; mime: unknown; size: unknown; contentId?: number | null; board?: boolean; drawingId?: number | null; model?: boolean; pano?: boolean },
 ): Promise<{ ok: true; id: number; put: PutTarget } | { ok: false; error: string }> {
   const name = cleanFileName(p.name);
-  if (!name) return { ok: false, error: "Nama file nggak valid." };
-  if (typeof p.size !== "number" || !Number.isSafeInteger(p.size) || p.size <= 0) return { ok: false, error: "File-nya kosong." };
-  if (p.size > MAX_FILE_BYTES) return { ok: false, error: `File kebesaran (maks ${fmtBytes(MAX_FILE_BYTES)}).` };
+  if (!name) return { ok: false, error: m("Nama file tidak valid.", "Invalid file name.") };
+  if (typeof p.size !== "number" || !Number.isSafeInteger(p.size) || p.size <= 0) return { ok: false, error: m("File kosong.", "The file is empty.") };
+  if (p.size > MAX_FILE_BYTES) return { ok: false, error: m(`Ukuran file melebihi batas (maksimal ${fmtBytes(MAX_FILE_BYTES)}).`, `The file is too large (maximum ${fmtBytes(MAX_FILE_BYTES)}).`) };
   const mime = cleanMime(p.mime);
   // Lampiran konten: kontennya harus milik proyek yang sama.
   const contentId = p.contentId ?? null;
-  if (contentId !== null && !conn.prepare("SELECT 1 FROM content_items WHERE id=? AND project_id=?").get(contentId, p.projectId)) return { ok: false, error: "Konten nggak ketemu." };
+  if (contentId !== null && !conn.prepare("SELECT 1 FROM content_items WHERE id=? AND project_id=?").get(contentId, p.projectId)) return { ok: false, error: m("Konten tidak ditemukan.", "Content not found.") };
   // Moodboard menampilkan berkas sebagai gambar, jadi hanya jenis gambar yang umum.
   const board = p.board === true;
-  if (board && (contentId !== null || previewKind(mime) !== "image")) return { ok: false, error: "Moodboard cuma terima JPG, PNG, WebP, atau GIF." };
+  if (board && (contentId !== null || previewKind(mime) !== "image")) return { ok: false, error: m("Moodboard hanya menerima JPG, PNG, WebP, atau GIF.", "The moodboard only accepts JPG, PNG, WebP, or GIF.") };
   // Versi gambar kerja: gambarnya harus milik proyek yang sama, dan jenisnya harus bisa dibuka di browser.
   const drawingId = p.drawingId ?? null;
   if (drawingId !== null) {
-    if (contentId !== null || board || !conn.prepare("SELECT 1 FROM drawings WHERE id=? AND project_id=?").get(drawingId, p.projectId)) return { ok: false, error: "Gambar kerja nggak ketemu." };
-    if (mime !== "application/pdf" && previewKind(mime) !== "image") return { ok: false, error: "Harus PDF, JPG, PNG, atau WebP." };
+    if (contentId !== null || board || !conn.prepare("SELECT 1 FROM drawings WHERE id=? AND project_id=?").get(drawingId, p.projectId)) return { ok: false, error: m("Gambar kerja tidak ditemukan.", "Drawing not found.") };
+    if (mime !== "application/pdf" && previewKind(mime) !== "image") return { ok: false, error: m("File harus berupa PDF, JPG, PNG, atau WebP.", "The file must be a PDF, JPG, PNG, or WebP.") };
   }
   // Halaman Model 3D hanya bisa menampilkan GLB; isi berkasnya diperiksa saat ringkasan dibuat.
-  if (p.model && (contentId !== null || board || drawingId !== null || !/\.glb$/i.test(name))) return { ok: false, error: "Model 3D harus file .glb. Dari SketchUp, ekspor ke GLB dulu." };
+  if (p.model && (contentId !== null || board || drawingId !== null || !/\.glb$/i.test(name))) return { ok: false, error: m("Model 3D harus berupa file .glb. Untuk SketchUp, ekspor ke GLB terlebih dahulu.", "3D models must be .glb files. From SketchUp, export to GLB first.") };
   // Panorama tur 360: gambar yang bisa dijadikan tekstur di browser, dengan batas ukuran sendiri.
   const pano = p.pano === true;
   if (pano) {
-    if (contentId !== null || board || drawingId !== null || p.model || !/^image\/(jpeg|png|webp)$/.test(mime)) return { ok: false, error: "Panorama harus JPG, PNG, atau WebP." };
-    if (p.size > MAX_PANO_BYTES) return { ok: false, error: `Panoramanya kebesaran (maks ${fmtBytes(MAX_PANO_BYTES)}).` };
+    if (contentId !== null || board || drawingId !== null || p.model || !/^image\/(jpeg|png|webp)$/.test(mime)) return { ok: false, error: m("Panorama harus berupa JPG, PNG, atau WebP.", "Panoramas must be JPG, PNG, or WebP.") };
+    if (p.size > MAX_PANO_BYTES) return { ok: false, error: m(`Ukuran panorama melebihi batas (maksimal ${fmtBytes(MAX_PANO_BYTES)}).`, `The panorama is too large (maximum ${fmtBytes(MAX_PANO_BYTES)}).`) };
     const count = conn.prepare("SELECT COUNT(*) FROM files WHERE project_id=? AND pano=1").pluck().get(p.projectId) as number;
-    if (count >= MAX_TOUR_SCENES) return { ok: false, error: `Satu tur maksimal ${MAX_TOUR_SCENES} panorama.` };
+    if (count >= MAX_TOUR_SCENES) return { ok: false, error: m(`Satu tur maksimal ${MAX_TOUR_SCENES} panorama.`, `Up to ${MAX_TOUR_SCENES} panoramas per tour.`) };
   }
   // Kunci acak 128-bit: tidak bisa ditebak dan tidak memuat nama asli (nama bisa berisi nama klien).
   const key = `projects/${p.projectId}/${randomBytes(16).toString("hex")}`;
@@ -98,13 +99,13 @@ export async function finishUpload(conn: DB, store: ObjectStore, id: number): Pr
   const f = conn.prepare("SELECT object_key, size_bytes, status FROM files WHERE id=?").get(id) as
     | { object_key: string; size_bytes: number; status: string }
     | undefined;
-  if (!f) return { ok: false, error: "File nggak ketemu." };
+  if (!f) return { ok: false, error: m("File tidak ditemukan.", "File not found.") };
   if (f.status === "ready") return { ok: true };
   const head = await store.head(f.object_key);
-  if (!head) return { ok: false, error: "File-nya belum sampai di storage. Upload ulang, ya." };
+  if (!head) return { ok: false, error: m("File belum tersimpan di penyimpanan. Unggah kembali.", "The file has not reached storage. Upload it again.") };
   if (head.size !== f.size_bytes) {
     await store.remove(f.object_key);
-    return { ok: false, error: "Ukuran file-nya nggak cocok. Upload ulang, ya." };
+    return { ok: false, error: m("Ukuran file tidak sesuai. Unggah kembali.", "The file size does not match. Upload it again.") };
   }
   conn.prepare("UPDATE files SET status='ready' WHERE id=? AND status='pending'").run(id);
   return { ok: true };

@@ -11,6 +11,7 @@ import { beginUpload, finishUpload, removeFile, sweepStaleUploads } from "@/lib/
 import { ensureModelInfo, isGlbName } from "@/lib/model3d";
 import { objectStore, StoreError, type PutTarget } from "@/lib/storage";
 import { intOrNull } from "@/lib/util";
+import { m } from "@/lib/i18n";
 
 // Unggah berkas proyek. Isi berkas tidak lewat action ini: browser mengirimnya langsung ke
 // object storage dengan URL dari requestUpload, lalu memanggil confirmUpload.
@@ -20,8 +21,8 @@ import { intOrNull } from "@/lib/util";
 
 // retry: gangguan sementara di sisi storage; permintaan yang sama boleh dicoba lagi.
 type Fail = { ok: false; error: string; retry?: true };
-const OFF = "Storage belum aktif.";
-const DOWN = "Storage lagi nggak bisa dihubungi. Coba lagi nanti.";
+const OFF = m("Penyimpanan belum aktif.", "Storage is not enabled.");
+const DOWN = m("Penyimpanan tidak dapat dihubungi. Coba lagi nanti.", "Storage is unavailable. Try again later.");
 
 const UploadInput = z.object({
   projectId: z.number().int().positive(),
@@ -53,7 +54,7 @@ export async function requestUpload(input: unknown): Promise<{ ok: true; id: num
   const store = objectStore();
   if (!store) return { ok: false, error: OFF };
   const p = UploadInput.safeParse(input);
-  if (!p.success || !canTouch(db(), user, "project", p.data.projectId)) return { ok: false, error: "Proyek nggak ketemu." };
+  if (!p.success || !canTouch(db(), user, "project", p.data.projectId)) return { ok: false, error: m("Proyek tidak ditemukan.", "Project not found.") };
   // Setelah respons terkirim: bersihkan unggahan lama yang tidak pernah selesai.
   after(() => sweepStaleUploads(db(), store).catch((e) => console.error("[berkas] sapuan gagal:", e)));
   try {
@@ -68,7 +69,7 @@ export async function confirmUpload(fileId: unknown): Promise<{ ok: true } | Fai
   const store = objectStore();
   if (!store) return { ok: false, error: OFF };
   const id = idOf(fileId);
-  if (!canTouch(db(), user, "file", id)) return { ok: false, error: "File nggak ketemu." };
+  if (!canTouch(db(), user, "file", id)) return { ok: false, error: m("File tidak ditemukan.", "File not found.") };
   try {
     const r = await finishUpload(db(), store, id!);
     // Model 3D: buat ringkasannya setelah respons terkirim supaya halaman Model dan Asisten AI langsung punya datanya.
@@ -117,5 +118,5 @@ export async function deleteFile(fd: FormData) {
   }
   if (error) redirect(flash("err", error));
   revalidatePath(`/projects/${f.project_id}`, "layout");
-  redirect(flash("ok", resets ? "File dihapus. Gambar kerjanya balik ke Draf." : "File dihapus."));
+  redirect(flash("ok", resets ? m("File dihapus. Status gambar kerja kembali ke Draf.", "File deleted. The drawing status has been reset to Draft.") : m("File dihapus.", "File deleted.")));
 }

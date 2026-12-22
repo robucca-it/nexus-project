@@ -9,6 +9,7 @@ import {
 } from "@/lib/budget";
 import { db } from "@/lib/db";
 import { intOrNull, str } from "@/lib/util";
+import { m, plural } from "@/lib/i18n";
 
 // Anggaran hanya untuk proyek WP Build. Aturan akses sama dengan tugas: semua anggota divisi
 // proyek (dan super admin) boleh melihat dan mengubah.
@@ -37,13 +38,13 @@ export async function addSection(fd: FormData) {
   const { p, path } = await gate(fd);
   const r = addRabSection(db(), p.id, str(fd, "name", 200));
   if (!r.ok) back(path, "err", r.error);
-  back(path, "ok", "Kelompok ditambah.", { at: `s${r.id}` });
+  back(path, "ok", m("Kelompok ditambahkan.", "Section added."), { at: `s${r.id}` });
 }
 
 export async function saveSection(fd: FormData) {
   const { p, path } = await gate(fd);
   const sectionId = intOrNull(fd, "section_id");
-  if (!sectionId) back(path, "err", "Kelompok nggak ketemu.");
+  if (!sectionId) back(path, "err", m("Kelompok tidak ditemukan.", "Section not found."));
   // Id baris diambil dari nama kolom form; lib hanya memakai id yang memang milik kelompok ini.
   const rows = new Map<number, RabRowInput & { was: string | null }>();
   for (const key of fd.keys()) {
@@ -53,9 +54,9 @@ export async function saveSection(fd: FormData) {
   const r = saveRabSection(db(), p.id, sectionId, { name: str(fd, "name", 200), rows, add: rowFrom(fd, "new") });
   if (!r.ok) back(path, "err", r.error);
   const at = `s${sectionId}`;
-  const done = [r.changed ? `${r.changed} perubahan disimpan` : "", r.added ? "1 baris ditambahkan" : ""].filter(Boolean).join(", ");
-  if (r.rejected.length) back(path, "err", `${done ? `${done}, tetapi ` : ""}${r.rejected.length} baris TIDAK disimpan: ${r.rejected.slice(0, 5).join("; ")}${r.rejected.length > 5 ? "; dan lainnya" : ""}.`, { at });
-  back(path, "ok", done ? `${done[0].toUpperCase()}${done.slice(1)}.` : "Nggak ada yang berubah.", { at });
+  const done = [r.changed ? m(`${r.changed} perubahan disimpan`, `${r.changed} ${plural(r.changed, "change")} saved`) : "", r.added ? m("1 baris ditambahkan", "1 line added") : ""].filter(Boolean).join(", ");
+  if (r.rejected.length) back(path, "err", m(`${done ? `${done}, tetapi ` : ""}${r.rejected.length} baris TIDAK disimpan: ${r.rejected.slice(0, 5).join("; ")}${r.rejected.length > 5 ? "; dan lainnya" : ""}.`, `${done ? `${done}, but ` : ""}${r.rejected.length} lines were NOT saved: ${r.rejected.slice(0, 5).join("; ")}${r.rejected.length > 5 ? "; and more" : ""}.`), { at });
+  back(path, "ok", done ? `${done[0].toUpperCase()}${done.slice(1)}.` : m("Tidak ada perubahan.", "No changes."), { at });
 }
 
 /**
@@ -67,13 +68,13 @@ export async function removeItem(itemId: number, fd: FormData) {
   const { p, path } = await gate(fd);
   const sectionId = intOrNull(fd, "section_id");
   const ok = deleteRabItem(db(), p.id, Number.isSafeInteger(itemId) ? itemId : 0);
-  back(path, ok ? "ok" : "err", ok ? "Baris dihapus." : "Baris nggak ketemu.", { at: sectionId ? `s${sectionId}` : undefined });
+  back(path, ok ? "ok" : "err", ok ? m("Baris dihapus.", "Line deleted.") : m("Baris tidak ditemukan.", "Line not found."), { at: sectionId ? `s${sectionId}` : undefined });
 }
 
 export async function removeSection(fd: FormData) {
   const { p, path } = await gate(fd);
   const ok = deleteRabSection(db(), p.id, intOrNull(fd, "section_id") ?? 0);
-  back(path, ok ? "ok" : "err", ok ? "Kelompok dihapus." : "Kelompok nggak ketemu.");
+  back(path, ok ? "ok" : "err", ok ? m("Kelompok dihapus.", "Section deleted.") : m("Kelompok tidak ditemukan.", "Section not found."));
 }
 
 // ---------- Pembelian ----------
@@ -86,11 +87,11 @@ export async function savePurchaseAction(fd: FormData) {
     vendor: str(fd, "vendor", 200), neededBy: str(fd, "needed_by", 10), status: str(fd, "status", 20), picId: intOrNull(fd, "pic_id"),
   });
   if (!r.ok) back(path, "err", r.error, { tab: "pembelian", at: id ? `p${id}` : "baru" });
-  back(path, "ok", id ? "Pembelian disimpan." : "Pembelian ditambah.", { tab: "pembelian" });
+  back(path, "ok", id ? m("Pembelian disimpan.", "Purchase saved.") : m("Pembelian ditambahkan.", "Purchase added."), { tab: "pembelian" });
 }
 
 export async function removePurchase(fd: FormData) {
   const { p, path } = await gate(fd);
   const ok = deletePurchase(db(), p.id, intOrNull(fd, "id") ?? 0);
-  back(path, ok ? "ok" : "err", ok ? "Pembelian dihapus." : "Pembelian nggak ketemu.", { tab: "pembelian" });
+  back(path, ok ? "ok" : "err", ok ? m("Pembelian dihapus.", "Purchase deleted.") : m("Pembelian tidak ditemukan.", "Purchase not found."), { tab: "pembelian" });
 }

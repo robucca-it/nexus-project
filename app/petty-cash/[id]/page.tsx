@@ -14,10 +14,13 @@ import { Submit } from "@/lib/ui/Submit";
 import { todayWIB } from "@/lib/util";
 import { deletePettyAction, deleteReceiptAction, updatePettyAction } from "../actions";
 import { PettyFields, projectOptions } from "../fields";
+import { getT, pageTitle } from "@/lib/i18nServer";
+import { m } from "@/lib/i18n";
 
-export const metadata = { title: "Edit petty cash · Narta Dev" };
+export const generateMetadata = pageTitle(m("Ubah kas kecil", "Edit petty cash"));
 
 export default async function EditPettyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
+  const t = await getT();
   const user = await requireUser();
   const conn = db();
   const e = getPettyEntry(conn, Number((await params).id));
@@ -26,18 +29,18 @@ export default async function EditPettyPage({ params, searchParams }: { params: 
   const storage = objectStore() !== null;
   return (
     <>
-      <PageHeader back={{ href: `/petty-cash?bulan=${e.entry_date.slice(0, 7)}`, label: "Petty cash" }} title="Edit catatan" sub={e.creator ? `Dicatat ${e.creator}` : undefined} />
+      <PageHeader back={{ href: `/petty-cash?bulan=${e.entry_date.slice(0, 7)}`, label: t("Kas kecil", "Petty cash") }} title={t("Ubah transaksi", "Edit transaction")} sub={e.creator ? t(`Dicatat oleh ${e.creator}`, `Recorded by ${e.creator}`) : undefined} />
       <Flash searchParams={searchParams} />
       <form className="panel" action={updatePettyAction} key={`${e.entry_date}|${e.kind}|${e.amount}|${e.category}|${e.project_id}`}>
         <input type="hidden" name="id" value={e.id} />
         <PettyFields e={e} today={todayWIB()} projects={projectOptions(conn, e.agency)} n="e" />
         <div className="actions">
-          <Submit pendingText="Menyimpan…">Simpan</Submit>
-          <Submit className="danger" formAction={deletePettyAction} formNoValidate confirmText={`Hapus "${e.description}"${receipts.length ? " beserta buktinya" : ""}? Nggak bisa dibalikin.`}>Hapus</Submit>
+          <Submit pendingText={t("Menyimpan…", "Saving…")}>{t("Simpan", "Save")}</Submit>
+          <Submit className="danger" formAction={deletePettyAction} formNoValidate confirmText={t(`Hapus "${e.description}"${receipts.length ? " beserta buktinya" : ""}? Tindakan ini tidak dapat dibatalkan.`, `Delete "${e.description}"${receipts.length ? " and its receipts" : ""}? This cannot be undone.`)}>{t("Hapus", "Delete")}</Submit>
         </div>
       </form>
       <section className="panel" aria-labelledby="bukti">
-        <h2 id="bukti">Bukti</h2>
+        <h2 id="bukti">{t("Bukti transaksi", "Receipts")}</h2>
         {receipts.length > 0 && (
           <div className="pc-rcpts">
             {receipts.map((b) => (
@@ -49,7 +52,7 @@ export default async function EditPettyPage({ params, searchParams }: { params: 
                 <form action={deleteReceiptAction} className="row">
                   <span title={b.name}>{b.name}</span>
                   <input type="hidden" name="receipt" value={b.id} />
-                  <Submit className="ib" aria-label={`Hapus bukti ${b.name}`} title="Hapus" confirmText={`Hapus bukti "${b.name}"? Nggak bisa dibalikin.`}><Icon name="trash" /></Submit>
+                  <Submit className="ib" aria-label={t(`Hapus bukti ${b.name}`, `Delete receipt ${b.name}`)} title={t("Hapus", "Delete")} confirmText={t(`Hapus bukti "${b.name}"? Tindakan ini tidak dapat dibatalkan.`, `Delete receipt "${b.name}"? This cannot be undone.`)}><Icon name="trash" /></Submit>
                 </form>
               </div>
             ))}
@@ -57,7 +60,7 @@ export default async function EditPettyPage({ params, searchParams }: { params: 
         )}
         {storage
           ? <ReceiptUpload entryId={e.id} accept={RECEIPT_ACCEPT} maxBytes={MAX_RECEIPT_BYTES} left={MAX_RECEIPTS - receipts.length} />
-          : <p className="muted">Storage belum aktif.</p>}
+          : <p className="muted">{t("Penyimpanan belum aktif.", "Storage is not enabled.")}</p>}
       </section>
     </>
   );

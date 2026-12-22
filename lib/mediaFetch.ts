@@ -5,22 +5,23 @@ import { rm } from "node:fs/promises";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { MediaError, MediaRetry, TOO_LARGE, type Downloaded } from "./mediaProvider.ts";
+import { m } from "./i18n.ts";
 
 const DOWNLOAD_TIMEOUT_MS = 180_000;
 
 /** `who` = nama penyedia untuk pesan galat. `allowed` = awalan tambahan selain https:// (server tiruan saat uji). */
 async function open(fetchFn: typeof fetch, url: string, maxBytes: number, who: string, allowed: string | undefined, timeoutMs: number): Promise<Response> {
-  if (!url.startsWith("https://") && !(allowed && url.startsWith(allowed))) throw new MediaError("Alamat hasil nggak sah.");
+  if (!url.startsWith("https://") && !(allowed && url.startsWith(allowed))) throw new MediaError(m("Alamat hasil tidak valid.", "The result address is invalid."));
   let r: Response;
   try {
     r = await fetchFn(url, { signal: AbortSignal.timeout(timeoutMs) });
   } catch (e) {
-    throw new MediaRetry(`Hasil dari ${who} gagal diunduh.`, { cause: e });
+    throw new MediaRetry(m(`Hasil dari ${who} gagal diunduh.`, `The result from ${who} could not be downloaded.`), { cause: e });
   }
   if (!r.ok) {
     await r.body?.cancel().catch(() => {});
-    if (r.status >= 500 || r.status === 429) throw new MediaRetry(`Unduh hasil gagal (${r.status}).`);
-    throw new MediaError(`Hasil di ${who} nggak bisa diunduh (${r.status}).`);
+    if (r.status >= 500 || r.status === 429) throw new MediaRetry(m(`Hasil gagal diunduh (${r.status}).`, `The result could not be downloaded (${r.status}).`));
+    throw new MediaError(m(`Hasil di ${who} tidak dapat diunduh (${r.status}).`, `The result on ${who} could not be downloaded (${r.status}).`));
   }
   const len = Number(r.headers.get("content-length"));
   if (len > maxBytes) {
@@ -35,7 +36,7 @@ export async function downloadLimited(fetchFn: typeof fetch, url: string, maxByt
   const chunks: Uint8Array[] = [];
   let size = 0;
   const reader = r.body?.getReader();
-  if (!reader) throw new MediaRetry(`Hasil dari ${who} kosong.`);
+  if (!reader) throw new MediaRetry(m(`Hasil dari ${who} kosong.`, `The result from ${who} is empty.`));
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
@@ -64,7 +65,7 @@ const FILE_TIMEOUT_MS = 15 * 60_000;
  */
 export async function downloadToFile(fetchFn: typeof fetch, url: string, maxBytes: number, who: string, dest: string, allowed?: string): Promise<{ size: number }> {
   const r = await open(fetchFn, url, maxBytes, who, allowed, FILE_TIMEOUT_MS);
-  if (!r.body) throw new MediaRetry(`Hasil dari ${who} kosong.`);
+  if (!r.body) throw new MediaRetry(m(`Hasil dari ${who} kosong.`, `The result from ${who} is empty.`));
   let size = 0;
   const limit = new Transform({
     transform(chunk: Buffer, _enc, done) {
@@ -77,7 +78,7 @@ export async function downloadToFile(fetchFn: typeof fetch, url: string, maxByte
   } catch (e) {
     await rm(dest, { force: true }).catch(() => {});
     if (e instanceof MediaError) throw e;
-    throw new MediaRetry(`Hasil dari ${who} gagal diunduh.`, { cause: e });
+    throw new MediaRetry(m(`Hasil dari ${who} gagal diunduh.`, `The result from ${who} could not be downloaded.`), { cause: e });
   }
   return { size };
 }

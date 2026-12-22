@@ -5,6 +5,7 @@
 import type { DB } from "./db.ts";
 import { PURCHASE_STATUSES, isKey } from "./config.ts";
 import { isIsoDate } from "./util.ts";
+import { m } from "./i18n.ts";
 
 // Batas dipilih supaya semua penjumlahan tetap bilangan bulat yang aman di JavaScript:
 // paling banyak 1.000 baris x Rp 1 triliun = 1e15, di bawah 2^53 (sekitar 9e15).
@@ -63,11 +64,11 @@ type Numbers = { ok: true; qty: number | null; price: number | null } | { ok: fa
 
 function parseNumbers(qty: string | null | undefined, price: string | null | undefined): Numbers {
   const q = parseQty(qty);
-  if (!q.ok) return { ok: false, error: "volume harus angka dengan paling banyak 3 desimal" };
+  if (!q.ok) return { ok: false, error: m("volume harus berupa angka dengan maksimal 3 desimal", "quantity must be a number with up to 3 decimals") };
   const p = parsePrice(price);
-  if (!p.ok) return { ok: false, error: "harga satuan harus Rupiah bulat tanpa titik atau koma" };
+  if (!p.ok) return { ok: false, error: m("harga satuan harus berupa Rupiah bulat tanpa titik atau koma", "unit price must be a whole Rupiah amount without separators") };
   const total = lineTotal(q.value, p.value);
-  if (total !== null && total > MAX_LINE_TOTAL) return { ok: false, error: "jumlah baris melebihi Rp 1 triliun" };
+  if (total !== null && total > MAX_LINE_TOTAL) return { ok: false, error: m("jumlah baris melebihi Rp 1 triliun", "line amount exceeds Rp 1 trillion") };
   return { ok: true, qty: q.value, price: p.value };
 }
 
@@ -105,9 +106,9 @@ type Result = { ok: true } | { ok: false; error: string };
 
 export function addRabSection(conn: DB, projectId: number, name: string | null): ({ ok: true; id: number }) | { ok: false; error: string } {
   const n = clean(name, 120);
-  if (!n) return { ok: false, error: "Isi nama kelompoknya dulu." };
+  if (!n) return { ok: false, error: m("Nama kelompok wajib diisi.", "Section name is required.") };
   const count = conn.prepare("SELECT COUNT(*) FROM rab_sections WHERE project_id=?").pluck().get(projectId) as number;
-  if (count >= MAX_RAB_SECTIONS) return { ok: false, error: `RAB maksimal ${MAX_RAB_SECTIONS} kelompok.` };
+  if (count >= MAX_RAB_SECTIONS) return { ok: false, error: m(`RAB maksimal ${MAX_RAB_SECTIONS} kelompok.`, `The BOQ can have up to ${MAX_RAB_SECTIONS} sections.`) };
   return { ok: true, id: Number(conn.prepare("INSERT INTO rab_sections (project_id, name) VALUES (?, ?)").run(projectId, n).lastInsertRowid) };
 }
 
@@ -141,7 +142,7 @@ export function saveRabSection(
 ): { ok: true; changed: number; added: number; rejected: string[] } | { ok: false; error: string } {
   return conn.transaction(() => {
     const section = conn.prepare("SELECT id, name FROM rab_sections WHERE id=? AND project_id=?").get(sectionId, projectId) as { id: number; name: string } | undefined;
-    if (!section) return { ok: false as const, error: "Kelompok nggak ketemu, mungkin udah dihapus." };
+    if (!section) return { ok: false as const, error: m("Kelompok tidak ditemukan atau sudah dihapus.", "The section was not found or has been deleted.") };
     const rejected: string[] = [];
     let changed = 0, added = 0;
     const name = clean(input.name, 120);
@@ -156,7 +157,7 @@ export function saveRabSection(
       if (!row) continue;
       const description = clean(row.description, 300);
       const label = description || it.description;
-      if (!description) { rejected.push(`"${label}": uraian tidak boleh kosong`); continue; }
+      if (!description) { rejected.push(m(`"${label}": uraian tidak boleh kosong`, `"${label}": description is required`)); continue; }
       const n = parseNumbers(row.qty, row.price);
       if (!n.ok) { rejected.push(`"${label}": ${n.error}`); continue; }
       const next = { description, unit: clean(row.unit, 20) || null, qty_milli: n.qty, unit_price: n.price };
@@ -169,12 +170,12 @@ export function saveRabSection(
       const description = clean(input.add.description, 300);
       const typed = [input.add.unit, input.add.qty, input.add.price].some((v) => v?.trim());
       if (!description) {
-        if (typed) rejected.push("baris baru: isi uraiannya dulu");
+        if (typed) rejected.push(m("baris baru: uraian wajib diisi", "new line: description is required"));
       } else {
         const n = parseNumbers(input.add.qty, input.add.price);
         const count = conn.prepare("SELECT COUNT(*) FROM rab_items i JOIN rab_sections s ON s.id=i.section_id WHERE s.project_id=?").pluck().get(projectId) as number;
         if (!n.ok) rejected.push(`"${description}": ${n.error}`);
-        else if (count >= MAX_RAB_ITEMS) rejected.push(`"${description}": RAB sudah ${MAX_RAB_ITEMS} baris`);
+        else if (count >= MAX_RAB_ITEMS) rejected.push(m(`"${description}": RAB sudah mencapai ${MAX_RAB_ITEMS} baris`, `"${description}": the BOQ already has ${MAX_RAB_ITEMS} lines`));
         else {
           conn.prepare("INSERT INTO rab_items (section_id, description, unit, qty_milli, unit_price) VALUES (?, ?, ?, ?, ?)")
             .run(sectionId, description, clean(input.add.unit, 20) || null, n.qty, n.price);
@@ -193,7 +194,7 @@ export function saveRabSection(
 export function insertRabDraft(conn: DB, projectId: number, sections: { name: string; items: { description: string; unit: string }[] }[]): { ok: true; sections: number; items: number } | { ok: false; error: string } {
   return conn.transaction(() => {
     if ((conn.prepare("SELECT COUNT(*) FROM rab_sections WHERE project_id=?").pluck().get(projectId) as number) > 0)
-      return { ok: false as const, error: "RAB udah ada isinya. Draf AI cuma buat RAB kosong." };
+      return { ok: false as const, error: m("RAB sudah berisi data. Draf AI hanya tersedia untuk RAB kosong.", "The BOQ already has data. AI drafts are only available for an empty BOQ.") };
     const insS = conn.prepare("INSERT INTO rab_sections (project_id, name) VALUES (?, ?)");
     const insI = conn.prepare("INSERT INTO rab_items (section_id, description, unit, ai_generated) VALUES (?, ?, ?, 1)");
     let ns = 0, ni = 0;
@@ -205,7 +206,7 @@ export function insertRabDraft(conn: DB, projectId: number, sections: { name: st
       ns++;
       for (const i of items) { insI.run(sid, i.d, i.u || null); ni++; }
     }
-    if (ni === 0) return { ok: false as const, error: "Hasil AI-nya belum bisa dipakai. Coba lagi, atau lengkapi scope-nya." };
+    if (ni === 0) return { ok: false as const, error: m("Hasil AI tidak dapat digunakan. Coba lagi atau lengkapi lingkup pekerjaan.", "The AI result could not be used. Try again or add more detail to the scope.") };
     return { ok: true as const, sections: ns, items: ni };
   })();
 }
@@ -250,28 +251,28 @@ export type PurchaseInput = {
 /** Tambah (id null) atau ubah satu pembelian. PIC harus anggota divisi proyek atau super admin. */
 export function savePurchase(conn: DB, projectId: number, id: number | null, input: PurchaseInput): Result {
   const item = clean(input.item, 200);
-  if (!item) return { ok: false, error: "Isi nama barang/jasa dulu." };
+  if (!item) return { ok: false, error: m("Nama barang atau jasa wajib diisi.", "The goods or service name is required.") };
   const n = parseNumbers(input.qty, input.price);
   if (!n.ok) return { ok: false, error: `"${item}": ${n.error}.` };
   const neededBy = input.neededBy?.trim() || null;
-  if (neededBy !== null && !isIsoDate(neededBy)) return { ok: false, error: "Tanggalnya nggak valid." };
+  if (neededBy !== null && !isIsoDate(neededBy)) return { ok: false, error: m("Tanggal tidak valid.", "Invalid date.") };
   const status = input.status ?? "rencana";
-  if (!isKey(PURCHASE_STATUSES, status)) return { ok: false, error: "Status nggak dikenal." };
+  if (!isKey(PURCHASE_STATUSES, status)) return { ok: false, error: m("Status tidak dikenali.", "Unknown status.") };
   if (input.picId !== null) {
     const okPic = conn
       .prepare("SELECT 1 FROM users u JOIN projects p ON p.id=? WHERE u.id=? AND u.agency IN (p.agency, 'ALL')")
       .get(projectId, input.picId);
-    if (!okPic) return { ok: false, error: "PIC harus dari divisi proyek ini." };
+    if (!okPic) return { ok: false, error: m("PIC harus berasal dari divisi proyek ini.", "The assignee must belong to this project's division.") };
   }
   const vals = [item, clean(input.spec, 500) || null, clean(input.unit, 20) || null, n.qty, n.price, clean(input.vendor, 120) || null, neededBy, status, input.picId];
   if (id === null) {
     const count = conn.prepare("SELECT COUNT(*) FROM purchases WHERE project_id=?").pluck().get(projectId) as number;
-    if (count >= MAX_PURCHASES) return { ok: false, error: `Daftar pembelian maksimal ${MAX_PURCHASES} baris.` };
+    if (count >= MAX_PURCHASES) return { ok: false, error: m(`Daftar pembelian maksimal ${MAX_PURCHASES} baris.`, `The procurement list can have up to ${MAX_PURCHASES} lines.`) };
     conn.prepare("INSERT INTO purchases (item, spec, unit, qty_milli, unit_price, vendor, needed_by, status, pic_id, project_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(...vals, projectId);
     return { ok: true };
   }
   const done = conn.prepare("UPDATE purchases SET item=?, spec=?, unit=?, qty_milli=?, unit_price=?, vendor=?, needed_by=?, status=?, pic_id=? WHERE id=? AND project_id=?").run(...vals, id, projectId);
-  return done.changes === 1 ? { ok: true } : { ok: false, error: "Pembelian nggak ketemu, mungkin udah dihapus." };
+  return done.changes === 1 ? { ok: true } : { ok: false, error: m("Pembelian tidak ditemukan atau sudah dihapus.", "The purchase was not found or has been deleted.") };
 }
 
 export function deletePurchase(conn: DB, projectId: number, id: number): boolean {
@@ -282,7 +283,7 @@ export function deletePurchase(conn: DB, projectId: number, id: number): boolean
 export function insertPurchaseDraft(conn: DB, projectId: number, items: { item: string; spec: string; unit: string }[]): { ok: true; items: number } | { ok: false; error: string } {
   return conn.transaction(() => {
     if ((conn.prepare("SELECT COUNT(*) FROM purchases WHERE project_id=?").pluck().get(projectId) as number) > 0)
-      return { ok: false as const, error: "Pembelian udah ada isinya. Draf AI cuma buat daftar kosong." };
+      return { ok: false as const, error: m("Daftar pembelian sudah berisi data. Draf AI hanya tersedia untuk daftar kosong.", "The procurement list already has data. AI drafts are only available for an empty list.") };
     const ins = conn.prepare("INSERT INTO purchases (project_id, item, spec, unit, ai_generated) VALUES (?, ?, ?, ?, 1)");
     let n = 0;
     for (const i of items.slice(0, 60)) {
@@ -291,7 +292,7 @@ export function insertPurchaseDraft(conn: DB, projectId: number, items: { item: 
       ins.run(projectId, item, clean(i.spec, 500) || null, clean(i.unit, 20) || null);
       n++;
     }
-    if (n === 0) return { ok: false as const, error: "Hasil AI-nya belum bisa dipakai. Coba lagi, atau lengkapi scope-nya." };
+    if (n === 0) return { ok: false as const, error: m("Hasil AI tidak dapat digunakan. Coba lagi atau lengkapi lingkup pekerjaan.", "The AI result could not be used. Try again or add more detail to the scope.") };
     return { ok: true as const, items: n };
   })();
 }

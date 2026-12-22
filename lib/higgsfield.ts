@@ -16,6 +16,7 @@
 // pernah dikirim ke {api}. Hasil diunduh dari CDN mereka tanpa kunci.
 import { MediaError, MediaRetry, type Downloaded, type MediaProvider } from "./mediaProvider.ts";
 import { downloadLimited, downloadToFile } from "./mediaFetch.ts";
+import { m } from "./i18n.ts";
 
 export type HiggsfieldConfig = { auth: string; api: string };
 
@@ -73,7 +74,7 @@ export function createHiggsfieldProvider(cfg: HiggsfieldConfig, fetchFn: typeof 
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch (e) {
-      throw new MediaRetry("Higgsfield lagi nggak bisa dihubungi.", { cause: e });
+      throw new MediaRetry(m("Higgsfield tidak dapat dihubungi.", "Higgsfield is unavailable."), { cause: e });
     }
     const text = await r.text().catch(() => "");
     let body: unknown = null;
@@ -87,16 +88,16 @@ export function createHiggsfieldProvider(cfg: HiggsfieldConfig, fetchFn: typeof 
 
   const idOf = (url: string): string => {
     const id = url.startsWith(HF_PREFIX) ? url.slice(HF_PREFIX.length) : "";
-    if (!REQUEST_ID.test(id)) throw new MediaError("Permintaan ini bukan milik Higgsfield.");
+    if (!REQUEST_ID.test(id)) throw new MediaError(m("Permintaan ini bukan milik Higgsfield.", "This request does not belong to Higgsfield."));
     return id;
   };
 
   async function statusOf(id: string): Promise<{ status: string; images?: { url?: unknown }[]; video?: { url?: unknown } }> {
     const { r, body } = await call(`/requests/${id}/status`);
-    if (r.status === 404) throw new MediaError("Permintaan nggak ditemukan di Higgsfield.");
-    if (!r.ok) throw new MediaRetry(`Status dari Higgsfield belum bisa dibaca (${r.status}).`);
+    if (r.status === 404) throw new MediaError(m("Permintaan tidak ditemukan di Higgsfield.", "The request was not found on Higgsfield."));
+    if (!r.ok) throw new MediaRetry(m(`Status dari Higgsfield belum dapat dibaca (${r.status}).`, `The Higgsfield status could not be read (${r.status}).`));
     const b = body as { status?: unknown } | null;
-    if (typeof b?.status !== "string") throw new MediaRetry("Jawaban status dari Higgsfield nggak terbaca.");
+    if (typeof b?.status !== "string") throw new MediaRetry(m("Respons status dari Higgsfield tidak dapat dibaca.", "The Higgsfield status response could not be read."));
     return b as { status: string };
   }
 
@@ -105,25 +106,25 @@ export function createHiggsfieldProvider(cfg: HiggsfieldConfig, fetchFn: typeof 
 
     async estimate(endpoint, input) {
       const p = HF_PRICES[endpoint];
-      if (!p) throw new MediaError("Harganya nggak bisa dipastikan, jadi nggak dikirim.");
+      if (!p) throw new MediaError(m("Biaya tidak dapat dipastikan, sehingga permintaan tidak dikirim.", "The cost could not be confirmed, so the request was not sent."));
       if ("perImage" in p) return p.perImage;
       const sec = Number(input.duration);
-      if (!Number.isInteger(sec) || sec < 4 || sec > 30) throw new MediaError("Durasi video nggak sah.");
+      if (!Number.isInteger(sec) || sec < 4 || sec > 30) throw new MediaError(m("Durasi video tidak valid.", "Invalid video duration."));
       return Math.round(p.perSecond * sec * 100) / 100;
     },
 
     async submit(endpoint, input) {
-      if (!(endpoint in HF_PRICES)) throw new MediaError("Model ini nggak tersedia di Higgsfield.");
+      if (!(endpoint in HF_PRICES)) throw new MediaError(m("Model ini tidak tersedia di Higgsfield.", "This model is not available on Higgsfield."));
       const { r, body } = await call(`/${endpoint}`, { method: "POST", body: JSON.stringify(input) });
       const detail = detailOf(body);
       if (!r.ok) {
-        if (r.status >= 500 || r.status === 429) throw new MediaRetry(`Higgsfield lagi sibuk atau bermasalah (${r.status}).`);
-        if (r.status === 401) throw new MediaError("Kunci API Higgsfield ditolak. Super admin perlu cek HF_CREDENTIALS.");
-        if (r.status === 403) throw new MediaError("Saldo API Higgsfield nggak cukup. Super admin perlu isi saldo.");
-        throw new MediaError(`Higgsfield menolak permintaan (${r.status})${detail ? `: ${detail}` : "."}`);
+        if (r.status >= 500 || r.status === 429) throw new MediaRetry(m(`Higgsfield sedang sibuk atau mengalami gangguan (${r.status}).`, `Higgsfield is busy or unavailable (${r.status}).`));
+        if (r.status === 401) throw new MediaError(m("Kunci API Higgsfield ditolak. Super admin perlu memeriksa HF_CREDENTIALS.", "The Higgsfield API key was rejected. A super admin needs to check HF_CREDENTIALS."));
+        if (r.status === 403) throw new MediaError(m("Saldo API Higgsfield tidak mencukupi. Super admin perlu mengisi saldo.", "The Higgsfield API balance is insufficient. A super admin needs to top it up."));
+        throw new MediaError(m(`Higgsfield menolak permintaan (${r.status})${detail ? `: ${detail}` : "."}`, `Higgsfield rejected the request (${r.status})${detail ? `: ${detail}` : "."}`));
       }
       const id = (body as { request_id?: unknown } | null)?.request_id;
-      if (typeof id !== "string" || !REQUEST_ID.test(id)) throw new MediaError("Jawaban Higgsfield nggak berisi nomor permintaan.");
+      if (typeof id !== "string" || !REQUEST_ID.test(id)) throw new MediaError(m("Respons Higgsfield tidak memuat nomor permintaan.", "The Higgsfield response did not include a request number."));
       const url = `${HF_PREFIX}${id}`;
       return { requestId: id, statusUrl: url, responseUrl: url, cancelUrl: url };
     },
@@ -138,11 +139,11 @@ export function createHiggsfieldProvider(cfg: HiggsfieldConfig, fetchFn: typeof 
         case "completed":
           return { state: "done" };
         case "nsfw":
-          return { state: "failed", error: "Ditolak moderasi Higgsfield. Ubah deskripsinya. Kredit dikembalikan." };
+          return { state: "failed", error: m("Ditolak oleh moderasi Higgsfield. Ubah deskripsinya. Kredit dikembalikan.", "Rejected by Higgsfield's moderation. Change the description. Credits were refunded.") };
         case "failed":
-          return { state: "failed", error: "Higgsfield gagal membuatnya. Kredit dikembalikan, coba kirim ulang." };
+          return { state: "failed", error: m("Higgsfield gagal membuat hasil. Kredit dikembalikan; kirim ulang permintaan.", "Higgsfield could not generate the result. Credits were refunded; submit the request again.") };
         case "canceled":
-          return { state: "failed", error: "Permintaan dibatalkan di Higgsfield." };
+          return { state: "failed", error: m("Permintaan dibatalkan di Higgsfield.", "The request was cancelled on Higgsfield.") };
         default:
           return { state: "running" };
       }
@@ -150,9 +151,9 @@ export function createHiggsfieldProvider(cfg: HiggsfieldConfig, fetchFn: typeof 
 
     async result(responseUrl, kind) {
       const s = await statusOf(idOf(responseUrl));
-      if (s.status !== "completed") throw new MediaRetry("Hasil Higgsfield belum siap.");
+      if (s.status !== "completed") throw new MediaRetry(m("Hasil Higgsfield belum siap.", "The Higgsfield result is not ready yet."));
       const url = kind === "image" ? s.images?.[0]?.url : s.video?.url;
-      if (typeof url !== "string" || !url.startsWith("https://") || !URL.canParse(url)) throw new MediaError("Higgsfield selesai tapi nggak mengirim alamat hasil.");
+      if (typeof url !== "string" || !url.startsWith("https://") || !URL.canParse(url)) throw new MediaError(m("Higgsfield selesai, tetapi tidak mengirim alamat hasil.", "Higgsfield finished but did not return the result address."));
       return url;
     },
 
@@ -160,8 +161,8 @@ export function createHiggsfieldProvider(cfg: HiggsfieldConfig, fetchFn: typeof 
       const { r } = await call(`/requests/${idOf(cancelUrl)}/cancel`, { method: "POST" });
       if (r.status === 202 || r.ok) return true;
       if (r.status === 400 || r.status === 409) return false;
-      if (r.status >= 500 || r.status === 429) throw new MediaRetry(`Higgsfield lagi sibuk (${r.status}). Coba lagi.`);
-      throw new MediaError(`Higgsfield menolak pembatalan (${r.status}).`);
+      if (r.status >= 500 || r.status === 429) throw new MediaRetry(m(`Higgsfield sedang sibuk (${r.status}). Coba lagi.`, `Higgsfield is busy (${r.status}). Try again.`));
+      throw new MediaError(m(`Higgsfield menolak pembatalan (${r.status}).`, `Higgsfield rejected the cancellation (${r.status}).`));
     },
 
     download: (url, maxBytes): Promise<Downloaded> => downloadLimited(fetchFn, url, maxBytes, "Higgsfield", `${cfg.api}/`),

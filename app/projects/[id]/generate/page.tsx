@@ -17,10 +17,13 @@ import { cancel, generate, pollMedia } from "./actions";
 import { FeatureSwitch } from "@/lib/ui/FeatureSwitch";
 import { ImagePreview } from "@/lib/ui/ImagePreview";
 import { GenLoading } from "@/lib/ui/GenLoading";
+import { getT } from "@/lib/i18nServer";
+import { m } from "@/lib/i18n";
 
-const WAIT: Partial<Record<MediaJob["status"], string>> = { queued: "Antre…", running: "Lagi dibuat…", saving: "Menyimpan…" };
+const WAIT: Partial<Record<MediaJob["status"], string>> = { queued: m("Dalam antrean…", "Queued…"), running: m("Sedang dibuat…", "Generating…"), saving: m("Menyimpan…", "Saving…") };
 
 export default async function GeneratePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
+  const t = await getT();
   const user = await requireUser();
   const { id } = await params;
   const conn = db();
@@ -39,7 +42,7 @@ export default async function GeneratePage({ params, searchParams }: { params: P
 
   return (
     <>
-      <PageHeader wide back={{ href: `/projects/${p.id}`, label: p.title }} title="Generate" icon="sparkle"
+      <PageHeader wide back={{ href: `/projects/${p.id}`, label: p.title }} title={t("Pembuatan media", "Media generation")} icon="sparkle"
         sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>}>
         {!on && <FeatureSwitch agency={p.agency} slug="generate" projectId={p.id} />}
       </PageHeader>
@@ -47,21 +50,21 @@ export default async function GeneratePage({ params, searchParams }: { params: P
 
       {!on ? (
         <div className="panel">
-          <Empty title="Generate belum aktif">
+          <Empty title={t("Fitur pembuatan media belum aktif", "Media generation is not enabled")}>
             {isSuperAdmin(user)
-              ? <>{store === null ? "Storage (S3_*) belum aktif. " : ""}{!imageOn(provider) ? "GEMINI_API_KEY atau HF_CREDENTIALS belum dipasang." : ""}</>
-              : "Kabari super admin untuk mengaktifkannya."}
+              ? <>{store === null ? t("Penyimpanan (S3_*) belum aktif. ", "Storage (S3_*) is not enabled. ") : ""}{!imageOn(provider) ? t("GEMINI_API_KEY atau HF_CREDENTIALS belum diatur.", "GEMINI_API_KEY or HF_CREDENTIALS is not set.") : ""}</>
+              : t("Hubungi super admin untuk mengaktifkannya.", "Contact a super admin to enable it.")}
           </Empty>
         </div>
       ) : (
-        <section className="panel mbc room" aria-label="Generate">
+        <section className="panel mbc room" aria-label={t("Pembuatan media", "Media generation")}>
           <div className="room-top"><BrandTag user={user} projectId={p.id} pill /></div>
           <div className="chat-log mbc-log">
             {jobs.length === 0 && (
               <div className="empty mbc-empty">
                 <Icon name="sparkle" />
-                <b>Belum ada hasil</b>
-                <span className="muted">Tulis deskripsi gambar di bawah.</span>
+                <b>{t("Belum ada hasil", "No results yet")}</b>
+                <span className="muted">{t("Tulis deskripsi gambar di bawah.", "Describe an image below.")}</span>
               </div>
             )}
             {[...jobs].reverse().map((j) => <Job key={j.id} j={j} projectId={p.id} />)}
@@ -69,7 +72,7 @@ export default async function GeneratePage({ params, searchParams }: { params: P
             <ScrollEnd n={jobs.length} />
           </div>
           <div className="mbc-box">
-            {usage.over && <div className="alert err">Pagu bulan ini udah habis.</div>}
+            {usage.over && <div className="alert err">{t("Batas anggaran bulan ini telah tercapai.", "This month's budget limit has been reached.")}</div>}
             <MediaForm action={generate} projectId={p.id} models={availableModels(provider).flatMap(({ key, label, kind, source, ratios, durations, audio, note }) => (kind === "model" ? [] : [{ key, label, kind, source, ratios, durations, audio, note }]))} images={sourceImages(conn, p.id)} maxPrompt={MAX_PROMPT} disabled={usage.over}
               projectSwitch={<FeatureSwitch agency={p.agency} slug="generate" projectId={p.id} icon />} />
           </div>
@@ -79,9 +82,10 @@ export default async function GeneratePage({ params, searchParams }: { params: P
   );
 }
 
-function Job({ j, projectId }: { j: MediaJob; projectId: number }) {
+async function Job({ j, projectId }: { j: MediaJob; projectId: number }) {
+  const t = await getT();
   const m = mediaModel(j.model);
-  const meta = [m?.label ?? j.model, j.params.ratio, j.params.duration ? `${j.params.duration} detik` : null, j.params.audio ? "dengan suara" : null, j.source_name ? `acuan: ${j.source_name}` : null].filter(Boolean).join(" · ");
+  const meta = [t(m?.label ?? j.model), j.params.ratio, j.params.duration ? t(`${j.params.duration} detik`, `${j.params.duration} seconds`) : null, j.params.audio ? t("dengan suara", "with audio") : null, j.source_name ? t(`acuan: ${j.source_name}`, `reference: ${j.source_name}`) : null].filter(Boolean).join(" · ");
   const wait = WAIT[j.status];
   return (
     <>
@@ -92,25 +96,25 @@ function Job({ j, projectId }: { j: MediaJob; projectId: number }) {
         {j.file_id !== null ? (
           <div className="body mbc-media">
             {j.kind === "image"
-              ? <ImagePreview id={j.file_id} alt={`Hasil: ${j.prompt.slice(0, 80)}`} className="mbc-img" />
+              ? <ImagePreview id={j.file_id} alt={t(`Hasil: ${j.prompt.slice(0, 80)}`, `Result: ${j.prompt.slice(0, 80)}`)} className="mbc-img" />
               : <video className="mbc-vid" src={`/files/${j.file_id}`} controls preload="metadata" playsInline />}
-            {j.kind !== "image" && <div className="mbc-act"><a className="btn ghost small" href={`/files/${j.file_id}`}>Unduh</a></div>}
+            {j.kind !== "image" && <div className="mbc-act"><a className="btn ghost small" href={`/files/${j.file_id}`}>{t("Unduh", "Download")}</a></div>}
           </div>
         ) : wait ? (
           <div className="body mbc-media">
-            <GenLoading ratio={j.params.ratio} label={wait}>
+            <GenLoading ratio={j.params.ratio} label={t(wait)}>
               {(j.status === "queued" || j.status === "running") && (
                 <form action={cancel}>
                   <input type="hidden" name="project_id" value={projectId} /><input type="hidden" name="id" value={j.id} />
-                  <Submit className="small ghost" pendingText="Membatalkan…">Batalkan</Submit>
+                  <Submit className="small ghost" pendingText={t("Membatalkan…", "Cancelling…")}>{t("Batalkan", "Cancel")}</Submit>
                 </form>
               )}
             </GenLoading>
           </div>
         ) : j.status === "failed" ? (
-          <div className="body mbc-err">Gagal: {j.error ?? "tanpa keterangan"}</div>
+          <div className="body mbc-err">{t("Gagal: ", "Failed: ")}{j.error ? t(j.error) : t("tanpa keterangan", "no details")}</div>
         ) : (
-          <div className="body muted">{j.status === "cancelled" ? "Dibatalkan" : "File sudah dihapus"}</div>
+          <div className="body muted">{j.status === "cancelled" ? t("Dibatalkan", "Cancelled") : t("File sudah dihapus", "File has been deleted")}</div>
         )}
       </div>
     </>

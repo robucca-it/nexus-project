@@ -18,6 +18,7 @@
 // Harga per model: lihat TRIPO_VARIANTS.
 import { MediaError, MediaRetry, type MediaProvider } from "./mediaProvider.ts";
 import { downloadLimited, downloadToFile } from "./mediaFetch.ts";
+import { m } from "./i18n.ts";
 
 export type TripoConfig = { auth: string; api: string };
 
@@ -95,7 +96,7 @@ export function createTripoProvider(cfg: TripoConfig, fetchFn: typeof fetch = fe
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch (e) {
-      throw new MediaRetry("Tripo lagi nggak bisa dihubungi.", { cause: e });
+      throw new MediaRetry(m("Tripo tidak dapat dihubungi.", "Tripo is unavailable."), { cause: e });
     }
     const text = await r.text().catch(() => "");
     let body: Record<string, unknown> | null = null;
@@ -110,17 +111,17 @@ export function createTripoProvider(cfg: TripoConfig, fetchFn: typeof fetch = fe
 
   const idOf = (url: string): string => {
     const id = url.startsWith(TRIPO_PREFIX) ? url.slice(TRIPO_PREFIX.length) : "";
-    if (!TASK_ID.test(id)) throw new MediaError("Permintaan ini bukan milik Tripo.");
+    if (!TASK_ID.test(id)) throw new MediaError(m("Permintaan ini bukan milik Tripo.", "This request does not belong to Tripo."));
     return id;
   };
 
   async function task(id: string): Promise<Task> {
     const { r, body } = await call(`/tasks/${id}`);
-    if (r.status === 404) throw new MediaError("Permintaan nggak ditemukan di Tripo.");
-    if (r.status === 401) throw new MediaRetry("Kunci API Tripo ditolak saat cek status.");
-    if (!r.ok) throw new MediaRetry(`Status dari Tripo belum bisa dibaca (${r.status}).`);
+    if (r.status === 404) throw new MediaError(m("Permintaan tidak ditemukan di Tripo.", "The request was not found on Tripo."));
+    if (r.status === 401) throw new MediaRetry(m("Kunci API Tripo ditolak saat memeriksa status.", "The Tripo API key was rejected while checking the status."));
+    if (!r.ok) throw new MediaRetry(m(`Status dari Tripo belum dapat dibaca (${r.status}).`, `The Tripo status could not be read (${r.status}).`));
     const d = body?.data as Task | undefined;
-    if (body?.code !== 0 || typeof d?.status !== "string") throw new MediaRetry("Jawaban status dari Tripo nggak terbaca.");
+    if (body?.code !== 0 || typeof d?.status !== "string") throw new MediaRetry(m("Respons status dari Tripo tidak dapat dibaca.", "The Tripo status response could not be read."));
     return d;
   }
 
@@ -129,25 +130,25 @@ export function createTripoProvider(cfg: TripoConfig, fetchFn: typeof fetch = fe
 
     async estimate(endpoint, input) {
       const p = tripoPrice(endpoint, input);
-      if (p === undefined) throw new MediaError("Harganya nggak bisa dipastikan, jadi nggak dikirim.");
+      if (p === undefined) throw new MediaError(m("Biaya tidak dapat dipastikan, sehingga permintaan tidak dikirim.", "The cost could not be confirmed, so the request was not sent."));
       return p;
     },
 
     async submit(endpoint, input) {
       const path = PATHS[endpoint];
-      if (!path) throw new MediaError("Model ini nggak tersedia di Tripo.");
+      if (!path) throw new MediaError(m("Model ini tidak tersedia di Tripo.", "This model is not available on Tripo."));
       const { r, body } = await call(path, { method: "POST", body: JSON.stringify(input) });
       const code = body?.code;
       const detail = clip(body?.message);
       if (!r.ok || code !== 0) {
-        if (r.status >= 500 || r.status === 429) throw new MediaRetry(`Tripo lagi sibuk atau bermasalah (${r.status}). Coba lagi sebentar.`);
-        if (r.status === 401) throw new MediaError("Kunci API Tripo ditolak. Super admin perlu cek TRIPO_API_KEY.");
-        if (code === 2010) throw new MediaError("Saldo API Tripo nggak cukup. Super admin perlu isi saldo.");
-        if (code === 2008) throw new MediaError("Permintaan ditolak moderasi Tripo. Coba gambar atau deskripsi lain.");
-        throw new MediaError(`Tripo menolak permintaan (${r.status}${typeof code === "number" ? `/${code}` : ""})${detail ? `: ${detail}` : "."}`);
+        if (r.status >= 500 || r.status === 429) throw new MediaRetry(m(`Tripo sedang sibuk atau mengalami gangguan (${r.status}). Coba lagi beberapa saat lagi.`, `Tripo is busy or unavailable (${r.status}). Try again shortly.`));
+        if (r.status === 401) throw new MediaError(m("Kunci API Tripo ditolak. Super admin perlu memeriksa TRIPO_API_KEY.", "The Tripo API key was rejected. A super admin needs to check TRIPO_API_KEY."));
+        if (code === 2010) throw new MediaError(m("Saldo API Tripo tidak mencukupi. Super admin perlu mengisi saldo.", "The Tripo API balance is insufficient. A super admin needs to top it up."));
+        if (code === 2008) throw new MediaError(m("Permintaan ditolak oleh moderasi Tripo. Gunakan gambar atau deskripsi lain.", "The request was rejected by Tripo's moderation. Use another image or description."));
+        throw new MediaError(m(`Tripo menolak permintaan (${r.status}${typeof code === "number" ? `/${code}` : ""})${detail ? `: ${detail}` : "."}`, `Tripo rejected the request (${r.status}${typeof code === "number" ? `/${code}` : ""})${detail ? `: ${detail}` : "."}`));
       }
       const id = (body?.data as { task_id?: unknown } | undefined)?.task_id;
-      if (typeof id !== "string" || !TASK_ID.test(id)) throw new MediaError("Jawaban Tripo nggak berisi nomor task.");
+      if (typeof id !== "string" || !TASK_ID.test(id)) throw new MediaError(m("Respons Tripo tidak memuat nomor tugas.", "The Tripo response did not include a task number."));
       const url = `${TRIPO_PREFIX}${id}`;
       return { requestId: id, statusUrl: url, responseUrl: url, cancelUrl: url };
     },
@@ -165,10 +166,10 @@ export function createTripoProvider(cfg: TripoConfig, fetchFn: typeof fetch = fe
         case "banned":
         case "expired": {
           const msg = clip(t.error_message);
-          return { state: "failed", error: `Tripo gagal membuat model${msg ? `: ${msg}` : ""}. Nggak ditagih, coba lagi dengan gambar atau deskripsi lain.` };
+          return { state: "failed", error: m(`Tripo gagal membuat model${msg ? `: ${msg}` : ""}. Tidak dikenai biaya; coba lagi dengan gambar atau deskripsi lain.`, `Tripo could not create the model${msg ? `: ${msg}` : ""}. You were not charged; try another image or description.`) };
         }
         case "cancelled":
-          return { state: "failed", error: "Task dibatalkan di Tripo." };
+          return { state: "failed", error: m("Tugas dibatalkan di Tripo.", "The task was cancelled on Tripo.") };
         default:
           return { state: "running" };
       }
@@ -176,11 +177,11 @@ export function createTripoProvider(cfg: TripoConfig, fetchFn: typeof fetch = fe
 
     async result(responseUrl) {
       const t = await task(idOf(responseUrl));
-      if (t.status !== "success") throw new MediaRetry("Hasil Tripo belum siap.");
-      if (t.files_expired === true) throw new MediaError("Berkas hasil di Tripo sudah kedaluwarsa.");
+      if (t.status !== "success") throw new MediaRetry(m("Hasil Tripo belum siap.", "The Tripo result is not ready yet."));
+      if (t.files_expired === true) throw new MediaError(m("File hasil di Tripo sudah kedaluwarsa.", "The result file on Tripo has expired."));
       const url = t.output?.model_url ?? t.output?.pbr_model;
       if (typeof url !== "string" || !URL.canParse(url) || !(url.startsWith("https://") || url.startsWith(`${cfg.api}/`))) {
-        throw new MediaError("Tripo selesai tapi nggak mengirim alamat model.");
+        throw new MediaError(m("Tripo selesai, tetapi tidak mengirim alamat model.", "Tripo finished but did not return the model address."));
       }
       return url;
     },

@@ -46,7 +46,7 @@ Update otomatis: setiap merge ke `main` menjalankan `.github/workflows/ci-deploy
 
 ## Fitur proyek
 
-Semua fitur per proyek dibuka dari panel **Fitur proyek** di bagian atas halaman proyek: kartu berlabel dengan satu baris keterangan. Isi panel mengikuti divisi proyeknya. Proyek WP Build: Review gambar, Moodboard, Model 3D, Tur 360, Anggaran. Proyek Studio Narta: Alur konten. Keduanya: Presentasi, Generate, dan Asisten AI. Fitur WP Build tidak muncul di proyek Studio Narta, dan sebaliknya.
+Semua fitur per proyek dibuka dari panel **Fitur proyek** di bagian atas halaman proyek: kartu berlabel dengan satu baris keterangan. Isi panel mengikuti divisi proyeknya. Proyek WP Build: Tinjauan gambar, Moodboard, Model 3D, Tur virtual 360°, Anggaran. Proyek Studio Narta: Perencanaan konten. Keduanya: Presentasi, Pembuatan media, dan Sora. Fitur WP Build tidak muncul di proyek Studio Narta, dan sebaliknya.
 
 ## Berkas proyek
 
@@ -86,7 +86,7 @@ Yang perlu diketahui:
 
 ### Lampiran konten
 
-Di halaman **Alur konten** (Studio Narta), tiap butir konten punya bagian **Lampiran visual**: gambar atau video konten itu, diunggah dengan mesin Berkas yang sama (jadi baru tampil setelah penyimpanan diatur).
+Di halaman **Perencanaan konten** (Studio Narta), tiap butir konten punya bagian **Lampiran visual**: gambar atau video konten itu, diunggah dengan mesin Berkas yang sama (jadi baru tampil setelah penyimpanan diatur).
 
 - Lampiran adalah berkas proyek biasa yang ditautkan ke satu butir konten (`files.content_id`); ia juga tampil di panel Berkas proyek dengan tanda "lampiran konten".
 - Klien melihatnya di link pratinjau (`/review/[token]`) tanpa login: gambar dan video MP4/WebM tampil langsung, berkas lain sebagai tautan unduh. Jalur klien (`/review/[token]/berkas/[id]`) hanya membuka lampiran dari konten yang sedang tampil di link itu; link yang dicabut atau kedaluwarsa menutup semuanya, dan berkas proyek yang tidak dilampirkan ke konten tidak pernah terbuka lewat jalur ini.
@@ -114,7 +114,16 @@ systemctl start narta
 - Isi backup: seluruh database (termasuk hash password dan data klien) tanpa enkripsi tambahan, jadi keamanannya sama dengan bucket privat dan token R2-nya. Isi berkas proyek tidak ikut (sudah ada di bucket).
 - Bila app mati lebih dari dua minggu berturut-turut, beberapa salinan yang lebih tua dari 30 hari bisa tertinggal di bucket; hapus manual dari dashboard bila perlu.
 
-## Pemakaian AI dan pagu biaya
+## Bahasa antarmuka (Indonesia dan Inggris)
+
+Tombol **ID/EN** ada di atas sidebar, di halaman login, dan di halaman klien. Pilihan disimpan di cookie `narta-lang` per browser; bawaannya bahasa Indonesia.
+
+- Teks dibuat dengan `m("Indonesia", "English")` di `lib/*.ts`, `actions.ts`, `route.ts`, dan konstanta; ditampilkan dengan `t()` (`getT()` di server, `useT()` di komponen client). Di dalam komponen boleh langsung `t("Indonesia", "English")`.
+- Hasil `m()` memuat kedua bahasa dalam satu string, jadi selalu lewatkan `t()` sebelum ditampilkan. Teks yang keluar dari antarmuka (prompt AI, WhatsApp, CSV, log) dipilih dengan `pick(teks, "id")`.
+- Gaya bahasa: formal dan ringkas, sapaan "Anda", istilah industri yang lazim. Isi yang ditulis tim atau klien tidak diterjemahkan. Lembar invoice selalu berbahasa Inggris; draf AI untuk klien dan balasan WhatsApp selalu berbahasa Indonesia.
+- Tes memakai `tests/assertId.ts` untuk mencocokkan teks Indonesia.
+
+## Penggunaan AI dan batas anggaran
 
 Halaman `/pemakaian-ai` (hanya super admin, juga ada di halaman Akun) menampilkan pemakaian AI per bulan kalender WIB: jumlah panggilan, token, perkiraan biaya per fitur dan per orang, serta kegagalan terbaru.
 
@@ -130,7 +139,7 @@ Di **Lead & brief**, form "Dari chat atau berkas" membuat draf lead dari chat Wh
 - Jenis berkas: PDF, JPG, PNG, WebP, dikenali dari isinya. Maks 5 berkas, 7 MB per berkas, 10 MB sekali kirim, PDF maks 50 halaman (`lib/briefFiles.ts`). Batas halaman hanya bisa diperiksa bila jumlah halaman terbaca dari PDF-nya; pagar kerasnya tetap batas ukuran dan pagu biaya AI.
 - Berkas diteruskan ke layanan AI saat itu juga dan **tidak disimpan** di aplikasi. Yang tercatat di lead hanya nama berkasnya. Simpan berkas aslinya sendiri, atau unggah ke panel Berkas setelah lead menjadi proyek.
 - Kiriman masuk lewat `/asisten/lead` (route handler, tombol "Jadikan lead" di chat umum Asisten): login dan ukuran diperiksa sebelum isi kiriman dibaca ke memori.
-- PDF berpassword tidak bisa dibaca layanan AI. Biaya membaca PDF kira-kira beberapa ribu token per halaman, tercatat di Pemakaian AI sebagai "Brief dari PDF/gambar".
+- PDF berpassword tidak bisa dibaca layanan AI. Biaya membaca PDF kira-kira beberapa ribu token per halaman, tercatat di Penggunaan AI sebagai "Brief dari PDF/gambar".
 
 ## Asisten AI per proyek
 
@@ -219,7 +228,7 @@ Kartu **Presentasi** di panel "Fitur proyek" halaman proyek (kedua divisi) beris
 
 ## Generate gambar dan video
 
-Kartu **Generate** (kedua divisi), Moodboard, Alur konten, dan Asisten membuat gambar dan video lewat dua jalur, lalu menyimpan hasilnya sebagai berkas proyek. fal.ai tidak dipakai lagi sejak 20 Des 2026 (akun dikunci).
+Kartu **Pembuatan media** (kedua divisi), Moodboard, Perencanaan konten, dan Asisten membuat gambar dan video lewat dua jalur, lalu menyimpan hasilnya sebagai berkas proyek. fal.ai tidak dipakai lagi sejak 20 Des 2026 (akun dikunci).
 
 | Jalur | Kunci env | Model |
 | --- | --- | --- |
@@ -227,10 +236,10 @@ Kartu **Generate** (kedua divisi), Moodboard, Alur konten, dan Asisten membuat g
 | Higgsfield API | `HF_CREDENTIALS` (`KEY_ID:KEY_SECRET`) | Seedream 5.0 Pro: gambar dari teks dan ubah gambar, 1.5K. Seedance 2.5: video dari teks dan dari gambar, 720p, 5 atau 10 detik |
 | Tripo API | `TRIPO_API_KEY` | Tripo 3.1: model 3D (GLB bertekstur PBR) dari teks (maks 1024 karakter) atau dari satu gambar, hanya di menu Model 3D (WP Build) |
 
-- **Pilihan model** (daftar `MEDIA_MODELS` di `lib/media.ts`) hanya menampilkan model yang kunci penyedianya terpasang. Moodboard, Alur konten, dan Asisten memilih sendiri: gambar pakai Nano Banana 3 bila Gemini terpasang, kalau tidak Seedream 5.0 Pro; video pakai Seedance 2.5. Nano Banana tidak tersedia di API Higgsfield (katalog 21 Des 2026), jadi jalur Gemini tetap dipakai untuk model itu. Model fal.ai lama tetap di daftar sebagai "dipensiunkan" supaya riwayat masih berlabel.
+- **Pilihan model** (daftar `MEDIA_MODELS` di `lib/media.ts`) hanya menampilkan model yang kunci penyedianya terpasang. Moodboard, Perencanaan konten, dan Asisten memilih sendiri: gambar pakai Nano Banana 3 bila Gemini terpasang, kalau tidak Seedream 5.0 Pro; video pakai Seedance 2.5. Nano Banana tidak tersedia di API Higgsfield (katalog 21 Des 2026), jadi jalur Gemini tetap dipakai untuk model itu. Model fal.ai lama tetap di daftar sebagai "dipensiunkan" supaya riwayat masih berlabel.
 - **Alur Gemini**: dipanggil di latar belakang proses server (tanpa antrean). Hasil ditahan di memori sampai halaman yang terbuka menyimpannya ke bucket. Bila server restart di tengah jalan, permintaan itu ditandai gagal.
-- **Alur Higgsfield** (`lib/higgsfield.ts`): permintaan masuk antrean Higgsfield; app menanyakan status saat halaman Generate, Moodboard, atau Alur konten terbuka, lalu mengunduh hasil dari CDN mereka (tanpa kunci) ke bucket. Status `failed` dan `nsfw` (kredit dikembalikan), `canceled`, dan selesai tanpa URL dicatat gagal. Permintaan yang masih antre bisa dibatalkan.
-- **Alur Tripo** (`lib/tripo.ts`): tombol "Generate 3D" di halaman Model 3D mengirim deskripsi teks, atau satu gambar proyek bila dipilih (URL bertanda tangan 1 jam), ke antrean Tripo. Hasil GLB diunduh ke bucket dan langsung muncul sebagai model di halaman itu. Status `failed`, `banned`, `expired`, dan `cancelled` dicatat gagal (Tripo tidak menagih task gagal). Tripo tidak punya pembatalan. Kunci Tripo saja tidak mengaktifkan Generate, Moodboard, atau Alur konten.
+- **Alur Higgsfield** (`lib/higgsfield.ts`): permintaan masuk antrean Higgsfield; app menanyakan status saat halaman Pembuatan media, Moodboard, atau Perencanaan konten terbuka, lalu mengunduh hasil dari CDN mereka (tanpa kunci) ke bucket. Status `failed` dan `nsfw` (kredit dikembalikan), `canceled`, dan selesai tanpa URL dicatat gagal. Permintaan yang masih antre bisa dibatalkan.
+- **Alur Tripo** (`lib/tripo.ts`): tombol "Generate 3D" di halaman Model 3D mengirim deskripsi teks, atau satu gambar proyek bila dipilih (URL bertanda tangan 1 jam), ke antrean Tripo. Hasil GLB diunduh ke bucket dan langsung muncul sebagai model di halaman itu. Status `failed`, `banned`, `expired`, dan `cancelled` dicatat gagal (Tripo tidak menagih task gagal). Tripo tidak punya pembatalan. Kunci Tripo saja tidak mengaktifkan Generate, Moodboard, atau Perencanaan konten.
 - **Hasil** diperiksa bahwa isinya memang gambar atau video, lalu muncul di panel Berkas. Hanya hasil yang tersimpan yang berstatus "Selesai".
 - **Pagu media** terpisah dari pagu AI teks: bawaan US$ 30 per bulan kalender WIB (tampil dan diisi dalam Rupiah), diubah super admin di `/pemakaian-ai`. Batas lain: US$ 5 per permintaan, 3 permintaan aktif per orang, 8 untuk seluruh aplikasi, deskripsi maks 2000 karakter.
 - **Angka biaya adalah perkiraan**: Nano Banana 3 US$ 0,05 per gambar; Seedream 5.0 Pro US$ 0,054 per gambar 1.5K (harga halaman model); Seedance 2.5 720p US$ 0,264 per detik, dari tagihan asli video uji 5 detik dengan suara (US$ 1,32, 21 Des 2026); harga 720p tidak tercantum di dokumentasi Higgsfield. Tripo 3.1 bertekstur US$ 0,30 per model dari gambar dan US$ 0,20 dari teks (halaman harga Tripo, 21 Des 2026). Tagihan resmi di Google Cloud Billing, dasbor API Higgsfield, dan platform Tripo.
@@ -242,7 +251,7 @@ Mengaktifkan (sekali; butuh penyimpanan berkas yang sudah aktif; boleh salah sat
 1. Gemini: buat API key di [Google AI Studio](https://aistudio.google.com/apikey) dan aktifkan billing. Higgsfield: buat API key di konsol API Higgsfield dan isi saldo (prabayar, terpisah dari langganan web). Tripo: buat API key di platform.tripo3d.ai dan isi saldo (prabayar). Kunci hanya dimasukkan di server, jangan dikirim lewat chat atau disimpan di repo.
 2. Di server sebagai root: `bash /opt/narta/app/deploy/setup-media.sh`. Skrip meminta ketiga kunci (Enter untuk membiarkan yang sudah ada, isian tidak ditampilkan), mengujinya tanpa biaya (`scripts/media-check.ts`; untuk Tripo sekalian mencetak saldo), dan hanya bila lulus menulis `GEMINI_API_KEY` / `HF_CREDENTIALS` / `TRIPO_API_KEY` ke `/etc/narta.env` (menghapus `FAL_KEY` lama) lalu me-restart layanan.
 
-Tanpa kunci penyedia atau tanpa `S3_*`, halaman Generate hanya menampilkan keterangan "belum aktif" dan tidak ada permintaan yang keluar dari server.
+Tanpa kunci penyedia atau tanpa `S3_*`, halaman Pembuatan media hanya menampilkan keterangan "belum aktif" dan tidak ada permintaan yang keluar dari server.
 
 Uji lokal Higgsfield dengan SDK resmi (berbayar, 1 video 5 detik 720p): isi `HF_CREDENTIALS` di `.env.local`, lalu `node --experimental-strip-types scripts/higgsfield/index.ts`.
 

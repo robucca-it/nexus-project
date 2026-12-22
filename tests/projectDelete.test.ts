@@ -1,5 +1,6 @@
 import { test } from "node:test";
-import assert from "node:assert/strict";
+import { pick } from "../lib/i18n.ts";
+import assert from "./assertId.ts";
 import { openDb, createProject, type DB } from "../lib/db.ts";
 import { codeMatches, deleteProject, deleteSummary, mayDeleteProject } from "../lib/projectDelete.ts";
 import { mediaUsage } from "../lib/media.ts";
@@ -70,10 +71,10 @@ test("hanya admin yang boleh; kode harus diketik persis (tanpa peka huruf/spasi 
 
 test("ringkasan menyebut data yang ikut terhapus", () => {
   const { db, id } = seed();
-  const s = Object.fromEntries(deleteSummary(db, id).map((r) => [r.label, r.n]));
+  const s = Object.fromEntries(deleteSummary(db, id).map((r) => [pick(r.label, "id"), r.n]));
   assert.equal(s["berkas"], 2);
-  assert.equal(s["link klien"], 3);
-  assert.equal(s["riwayat generate"], 3);
+  assert.equal(s["tautan klien"], 3);
+  assert.equal(s["riwayat pembuatan media"], 3);
   assert.equal(s["laporan"], undefined, "jenis kosong tidak ditampilkan");
 });
 
@@ -123,7 +124,7 @@ test("generate yang masih berjalan menahan penghapusan", async () => {
   job(id, "running", 0.2);
   const r = await deleteProject(db, f.store, id, code);
   assert.equal(r.ok, false);
-  assert.match((r as { error: string }).error, /generate/);
+  assert.match((r as { error: string }).error, /pembuatan media/);
   assert.equal(count(db, "SELECT COUNT(*) FROM projects WHERE id=?", id), 1);
   assert.equal(f.objects.size, 3, "belum ada berkas yang dihapus");
 });

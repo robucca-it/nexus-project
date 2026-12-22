@@ -5,7 +5,6 @@ import { MAX_CHAT_MESSAGES, MAX_MESSAGE_CHARS, canUseScope, chatContext, chatMes
 import { listBrands } from "@/lib/brands";
 import { scopeOf } from "@/lib/access";
 import { db } from "@/lib/db";
-import { fmtDate } from "@/lib/util";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
 import { AssistantChat } from "@/lib/ui/AssistantChat";
 import { BRIEF_LIMITS } from "@/lib/briefFiles";
@@ -18,12 +17,14 @@ import { changeCard } from "@/lib/ui/changeCard";
 import type { ChangeCard } from "@/lib/ui/ChangeCards";
 import { chatActions } from "@/lib/assistantActions";
 import type { Card } from "@/lib/ui/ActionCards";
+import { getT, pageTitle } from "@/lib/i18nServer";
 
-export const metadata = { title: "Sora · Narta Dev" };
+export const generateMetadata = pageTitle("Sora");
 
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
 
 export default async function AssistantPage({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getT();
   const user = await requireUser();
   const conn = db();
   const sp = await searchParams;
@@ -65,61 +66,61 @@ export default async function AssistantPage({ searchParams }: { searchParams: Se
     <>
       <PageHeader title="Sora" icon="sparkle" color="#5856d6" />
       <Flash searchParams={searchParams} />
-      {!aiStatus().keySet && <div className="alert err">AI belum aktif di server ini.</div>}
+      {!aiStatus().keySet && <div className="alert err">{t("AI belum aktif di server ini.", "AI is not enabled on this server.")}</div>}
       <section className="panel mbc as-card room" aria-label="Sora">
-        <aside className="chat-list as-list" aria-label="Daftar chat">
+        <aside className="chat-list as-list" aria-label={t("Daftar percakapan", "Conversation list")}>
           <div className="as-head">
-            <h2>Percakapan</h2>
-            {chat && <Link className="btn ghost small" href={scopeHref(scope)}><Icon name="plus" />Chat baru</Link>}
+            <h2>{t("Percakapan", "Conversations")}</h2>
+            {chat && <Link className="btn ghost small" href={scopeHref(scope)} title={t("Percakapan baru", "New conversation")}><Icon name="plus" />{t("Baru", "New")}</Link>}
           </div>
-          {chats.length === 0 ? <p className="muted">Belum ada chat.</p> : (
+          {chats.length === 0 ? <p className="muted">{t("Belum ada percakapan.", "No conversations yet.")}</p> : (
             <ul>
               {chats.map((c) => (
                 <li key={c.id}>
                   <Link href={`/asisten?c=${c.id}`} aria-current={c.id === chat?.id ? "page" : undefined}>
                     <b>{c.title}</b>
-                    <span className="muted ctx-l">{c.label}</span>
-                    <span className="muted">{c.creator ?? "Akun terhapus"} · {fmtDate(c.last_at)} · {c.messages} pesan</span>
+                    <span className="muted ctx-l">{t(c.label)}</span>
+                    <span className="muted">{c.creator ?? t("Akun dihapus", "Deleted account")} · {t.date(c.last_at)} · {c.messages}{t(" pesan", c.messages === 1 ? " message" : " messages")}</span>
                   </Link>
                 </li>
               ))}
             </ul>
           )}
         </aside>
-        <div className="chat-main as-main" role="region" aria-label={chat ? `Chat: ${chat.title}` : "Chat baru"}>
+        <div className="chat-main as-main" role="region" aria-label={chat ? t(`Percakapan: ${chat.title}`, `Conversation: ${chat.title}`) : t("Percakapan baru", "New conversation")}>
           <div className="ph2">
-            <h2>{chat ? chat.title : "Chat baru"}</h2>
+            <h2>{chat ? chat.title : t("Percakapan baru", "New conversation")}</h2>
             {chat && (
               <form action={deleteChatAction}>
                 <input type="hidden" name="chat_id" value={chat.id} />
-                <Submit className="ib danger" aria-label="Hapus chat ini" title="Hapus chat"
-                  confirmText={scope.kind === "umum" ? "Hapus chat ini? Nggak bisa dibalikin." : "Hapus chat ini buat semua tim? Nggak bisa dibalikin."}><Icon name="trash" /></Submit>
+                <Submit className="ib danger" aria-label={t("Hapus percakapan ini", "Delete this conversation")} title={t("Hapus percakapan", "Delete conversation")}
+                  confirmText={scope.kind === "umum" ? t("Hapus percakapan ini? Tindakan ini tidak dapat dibatalkan.", "Delete this conversation? This cannot be undone.") : t("Hapus percakapan ini untuk seluruh tim? Tindakan ini tidak dapat dibatalkan.", "Delete this conversation for the whole team? This cannot be undone.")}><Icon name="trash" /></Submit>
               </form>
             )}
           </div>
           {chat ? (
             <p className="muted chat-ctx">
               <Icon name={scope.kind === "proyek" ? "projects" : scope.kind === "brand" ? "brand" : "lock"} />
-              {scope.kind === "proyek" && project ? <Link href={`/projects/${project.id}`}>{project.code} · {project.title}</Link> : <span>{chat.label}</span>}
-              {scope.kind === "umum" ? <span>Cuma kamu yang bisa lihat</span> : <BrandNote brand={brand} />}
+              {scope.kind === "proyek" && project ? <Link href={`/projects/${project.id}`}>{project.code} · {project.title}</Link> : <span>{t(chat.label)}</span>}
+              {scope.kind === "umum" ? <span>{t("Hanya Anda yang dapat melihat", "Visible only to you")}</span> : <BrandNote brand={brand} />}
             </p>
           ) : (
             <form className="chat-ctx chat-pick" action="/asisten">
-              <label className="sr" htmlFor="ctx-pick">Konteks chat</label>
+              <label className="sr" htmlFor="ctx-pick">{t("Konteks percakapan", "Conversation context")}</label>
               <select id="ctx-pick" name="ke" defaultValue={scopeKey} key={scopeKey}>
-                <option value="umum">Umum (privat)</option>
+                <option value="umum">{t("Umum (privat)", "General (private)")}</option>
                 {projects.length > 0 && (
-                  <optgroup label="Proyek">
+                  <optgroup label={t("Proyek", "Projects")}>
                     {projects.map((p) => <option key={p.id} value={`proyek:${p.id}`}>{p.code} · {p.title}</option>)}
                   </optgroup>
                 )}
                 {brands.length > 0 && (
-                  <optgroup label="Brand">
+                  <optgroup label={t("Brand", "Brands")}>
                     {brands.map((b) => <option key={b.id} value={`brand:${b.id}`}>{b.name}</option>)}
                   </optgroup>
                 )}
               </select>
-              <button className="ghost small">Pakai</button>
+              <button className="ghost small">{t("Terapkan", "Apply")}</button>
               {scope.kind !== "umum" && <BrandNote brand={brand} />}
             </form>
           )}
@@ -129,14 +130,14 @@ export default async function AssistantPage({ searchParams }: { searchParams: Se
             initialText={chat ? undefined : ask} cards={cards} run={runActionAction} cancel={cancelActionAction}
             changes={changes} approve={approveChangeAction} reject={rejectChangeAction} cancelChange={cancelChangeAction}
             lead={scope.kind === "umum" ? BRIEF_LIMITS : undefined}
-            placeholder={scope.kind === "proyek" ? "Tanya soal proyek ini" : scope.kind === "brand" ? "Tanya soal brand ini" : "Tanya apa aja"} />
+            placeholder={scope.kind === "proyek" ? t("Tanyakan tentang proyek ini", "Ask about this project") : scope.kind === "brand" ? t("Tanyakan tentang brand ini", "Ask about this brand") : t("Tanyakan apa saja", "Ask anything")} />
           {chat && brand && messages.length >= 2 && (
             <form action={proposeMemoryAction} className="bm-propose">
               <input type="hidden" name="chat_id" value={chat.id} />
               <div>
-                <b>Simpan ke Brand Memory</b>
+                <b>{t("Simpan ke Brand Memory", "Save to Brand Memory")}</b>
               </div>
-              <Submit className="ghost small" pendingText="Lagi nyusun…"><Icon name="sparkle" />Usulkan memori</Submit>
+              <Submit className="ghost small" pendingText={t("Menyusun…", "Drafting…")}><Icon name="sparkle" />{t("Usulkan memori", "Suggest memory")}</Submit>
             </form>
           )}
         </div>
@@ -145,11 +146,12 @@ export default async function AssistantPage({ searchParams }: { searchParams: Se
   );
 }
 
-function BrandNote({ brand }: { brand: { brandId: number; name: string; used: number; missing: string[] } | null }) {
-  if (!brand) return <span>Tanpa Brand Memory</span>;
+async function BrandNote({ brand }: { brand: { brandId: number; name: string; used: number; missing: string[] } | null }) {
+  const t = await getT();
+  if (!brand) return <span>{t("Tanpa Brand Memory", "No Brand Memory")}</span>;
   return (
     <span>
-      <Link href={`/brands/${brand.brandId}`}>{brand.name}</Link>: {brand.used} kartu{brand.missing.length ? `, ${brand.missing.length} kategori kosong` : ""}
+      <Link href={`/brands/${brand.brandId}`}>{brand.name}</Link>: {brand.used}{t(" kartu", brand.used === 1 ? " card" : " cards")}{brand.missing.length ? t(`, ${brand.missing.length} kategori kosong`, `, ${brand.missing.length} empty ${brand.missing.length === 1 ? "category" : "categories"}`) : ""}
     </span>
   );
 }

@@ -8,8 +8,11 @@ import { login } from "../actions";
 import { LoginSky } from "./LoginSky";
 import { PasswordField } from "./PasswordField";
 import styles from "./login.module.css";
+import { LangToggle } from "@/lib/ui/Lang";
+import { getT } from "@/lib/i18nServer";
 
 export default async function LoginPage({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getT();
   if (await currentUser()) redirect("/");
   return (
     <div className={`auth ${styles.page}`}>
@@ -17,10 +20,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
       <section className={styles.card}>
         <header className={styles.header}>
           <span className="logo" aria-hidden="true">N</span>
-          <ThemeToggle />
+          <span className={styles.tools}><LangToggle /><ThemeToggle /></span>
         </header>
         <div className={styles.content}>
-          <h1>Welcome back.</h1>
+          <h1>{t("Selamat datang kembali.", "Welcome back.")}</h1>
           <div role="status">
             <Flash searchParams={searchParams} />
           </div>
@@ -28,11 +31,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
             <label htmlFor="email">Email</label>
             <div className={styles.field}>
               <Icon name="mail" />
-              <input id="email" name="email" type="email" placeholder="kamu@email.com" required autoComplete="username" />
+              <input id="email" name="email" type="email" placeholder={t("nama@perusahaan.com", "name@company.com")} required autoComplete="username" />
             </div>
             <PasswordField />
-            <Submit className={styles.submit} pendingText="Lagi dicek…">
-              Masuk <Icon name="arrowRight" />
+            <Submit className={styles.submit} pendingText={t("Memverifikasi…", "Signing in…")}>
+              {t("Masuk ", "Sign in ")}<Icon name="arrowRight" />
             </Submit>
           </form>
         </div>

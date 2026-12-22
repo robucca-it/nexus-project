@@ -5,10 +5,13 @@ import { db } from "@/lib/db";
 import { MAX_TEAM_MESSAGE, listRooms, markRead, openRoom, roomMessages } from "@/lib/teamChat";
 import type { SearchParams } from "@/lib/ui/Flash";
 import { TeamChat } from "@/lib/ui/TeamChat";
+import { getT, pageTitle } from "@/lib/i18nServer";
+import { m, plural } from "@/lib/i18n";
 
-export const metadata = { title: "Chat · Narta Dev" };
+export const generateMetadata = pageTitle(m("Chat Tim", "Team Chat"));
 
 export default async function ChatPage({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getT();
   const user = await requireUser();
   const conn = db();
   const room = openRoom(conn, user, (await searchParams).r ?? "all");
@@ -18,21 +21,21 @@ export default async function ChatPage({ searchParams }: { searchParams: SearchP
   const rooms = listRooms(conn, user, room);
   return (
     <>
-      <h1 className="sr">Chat</h1>
+      <h1 className="sr">{t("Chat tim", "Team chat")}</h1>
       <div className="chat-wrap team">
-        <aside className="panel chat-list" aria-label="Ruang chat">
-          {([["Tim", rooms.filter((r) => r.scope !== "project")], ["Proyek", rooms.filter((r) => r.scope === "project")]] as const).map(([title, list]) => (
+        <aside className="panel chat-list" aria-label={t("Ruang chat", "Chat rooms")}>
+          {([[t("Tim", "Team"), rooms.filter((r) => r.scope !== "project")], [t("Proyek", "Projects"), rooms.filter((r) => r.scope === "project")]] as const).map(([title, list]) => (
             <div key={title}>
               <h2>{title}</h2>
               {list.length === 0 ? (
-                <p className="muted chat-note">Belum ada proyek aktif.</p>
+                <p className="muted chat-note">{t("Belum ada proyek aktif.", "No active projects.")}</p>
               ) : (
                 <ul>
                   {list.map((r) => (
                     <li key={r.key}>
                       <Link href={`/chat?r=${r.key}`} aria-current={r.key === room.key ? "page" : undefined}>
-                        <b>{r.label}{r.key !== room.key && r.unread > 0 && <span className="badge" aria-label={`${r.unread} chat baru`}>{r.unread > 99 ? "99+" : r.unread}</span>}</b>
-                        <span className="muted">{r.sub}{r.lastAt ? ` · ${r.lastAt.slice(11)}` : ""}</span>
+                        <b>{t(r.label)}{r.key !== room.key && r.unread > 0 && <span className="badge" aria-label={t(`${r.unread} pesan baru`, `${r.unread} ${plural(r.unread, "new message")}`)}>{r.unread > 99 ? "99+" : r.unread}</span>}</b>
+                        <span className="muted">{t(r.sub)}{r.lastAt ? ` · ${r.lastAt.slice(11)}` : ""}</span>
                       </Link>
                     </li>
                   ))}
@@ -41,12 +44,12 @@ export default async function ChatPage({ searchParams }: { searchParams: SearchP
             </div>
           ))}
         </aside>
-        <section className="panel chat-main" aria-label={`Chat: ${room.label}`}>
+        <section className="panel chat-main" aria-label={`Chat: ${t(room.label)}`}>
           <div className="ph2">
-            <h2>{room.label}</h2>
-            {room.projectId && <Link className="btn ghost small" href={`/projects/${room.projectId}`}>Ke proyek</Link>}
+            <h2>{t(room.label)}</h2>
+            {room.projectId && <Link className="btn ghost small" href={`/projects/${room.projectId}`}>{t("Buka proyek", "Open project")}</Link>}
           </div>
-          <TeamChat key={room.key} room={room.key} roomLabel={room.label} initial={messages} maxChars={MAX_TEAM_MESSAGE} />
+          <TeamChat key={room.key} room={room.key} roomLabel={t(room.label)} initial={messages} maxChars={MAX_TEAM_MESSAGE} />
         </section>
       </div>
     </>

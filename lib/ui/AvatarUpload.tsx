@@ -3,16 +3,18 @@
 import { useState, useTransition } from "react";
 import { cutout } from "@/lib/avatarCutout";
 import { Avatar } from "./Avatar";
+import { useT } from "./Lang";
+import { m } from "../i18n";
 
 const OUT = 256; // px, PNG transparan
 
 async function prepare(file: File): Promise<Blob> {
-  if (file.size > 20 * 1024 * 1024) throw new Error("File kebesaran (maks 20 MB).");
+  if (file.size > 20 * 1024 * 1024) throw new Error(m("Ukuran file melebihi batas (maksimal 20 MB).", "The file is too large (maximum 20 MB)."));
   let bmp: ImageBitmap;
   try {
     bmp = await createImageBitmap(file);
   } catch {
-    throw new Error("Gambarnya nggak kebaca. Pakai PNG, JPG, atau WebP.");
+    throw new Error(m("Gambar tidak dapat dibaca. Gunakan PNG, JPG, atau WebP.", "The image could not be read. Use PNG, JPG, or WebP."));
   }
   const k = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
   const w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
@@ -22,7 +24,7 @@ async function prepare(file: File): Promise<Blob> {
   bmp.close();
   const img = sctx.getImageData(0, 0, w, h);
   const box = cutout(img.data, w, h);
-  if (!box) throw new Error("Gambar kosong.");
+  if (!box) throw new Error(m("Gambar kosong.", "The image is empty."));
   sctx.putImageData(img, 0, 0);
   const sq = Object.assign(document.createElement("canvas"), { width: box.side, height: box.side });
   sq.getContext("2d")!.drawImage(src, -box.x, -box.y);
@@ -30,7 +32,7 @@ async function prepare(file: File): Promise<Blob> {
   const octx = out.getContext("2d")!;
   octx.imageSmoothingQuality = "high";
   octx.drawImage(sq, 0, 0, OUT, OUT);
-  return new Promise((res, rej) => out.toBlob((b) => (b ? res(b) : rej(new Error("Gagal memproses gambar."))), "image/png"));
+  return new Promise((res, rej) => out.toBlob((b) => (b ? res(b) : rej(new Error(m("Gagal memproses gambar.", "The image could not be processed.")))), "image/png"));
 }
 
 export function AvatarUpload({ name, photo, upload, remove, children }: {
@@ -40,6 +42,7 @@ export function AvatarUpload({ name, photo, upload, remove, children }: {
   upload: (fd: FormData) => Promise<void>;
   remove: () => Promise<void>;
 }) {
+  const t = useT();
   const [draft, setDraft] = useState<{ blob: Blob; url: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -55,7 +58,7 @@ export function AvatarUpload({ name, photo, upload, remove, children }: {
       const blob = await prepare(f);
       setDraft((d) => { if (d) URL.revokeObjectURL(d.url); return { blob, url: URL.createObjectURL(blob) }; });
     } catch (x) {
-      setErr(x instanceof Error ? x.message : "Gagal memproses gambar.");
+      setErr(x instanceof Error ? x.message : t("Gagal memproses gambar.", "The image could not be processed."));
     } finally {
       setBusy(false);
     }
@@ -75,13 +78,13 @@ export function AvatarUpload({ name, photo, upload, remove, children }: {
         <div className="row">
           <label className={`btn small${draft ? " ghost" : ""}`} aria-disabled={busy || pending}>
             <input type="file" accept="image/png,image/jpeg,image/webp,image/heic" onChange={pick} disabled={busy || pending} />
-            {busy ? "Memproses…" : draft ? "Pilih gambar lain" : "Pilih gambar"}
+            {busy ? t("Memproses…", "Processing…") : draft ? t("Pilih gambar lain", "Choose another image") : t("Pilih gambar", "Choose image")}
           </label>
-          {draft && <button type="button" className="small" onClick={save} disabled={pending}>{pending ? "Menyimpan…" : "Simpan foto"}</button>}
-          {draft && <button type="button" className="small ghost" onClick={() => { URL.revokeObjectURL(draft.url); setDraft(null); }} disabled={pending}>Batal</button>}
-          {!draft && photo && <button type="button" className="small ghost" onClick={() => start(() => remove())} disabled={pending}>{pending ? "Menghapus…" : "Hapus foto"}</button>}
+          {draft && <button type="button" className="small" onClick={save} disabled={pending}>{pending ? t("Menyimpan…", "Saving…") : t("Simpan foto", "Save photo")}</button>}
+          {draft && <button type="button" className="small ghost" onClick={() => { URL.revokeObjectURL(draft.url); setDraft(null); }} disabled={pending}>{t("Batal", "Cancel")}</button>}
+          {!draft && photo && <button type="button" className="small ghost" onClick={() => start(() => remove())} disabled={pending}>{pending ? t("Menghapus…", "Deleting…") : t("Hapus foto", "Delete photo")}</button>}
         </div>
-        {err && <p className="alert err" role="alert" style={{ margin: "12px 0 0" }}>{err}</p>}
+        {err && <p className="alert err" role="alert" style={{ margin: "12px 0 0" }}>{t(err)}</p>}
       </div>
     </div>
   );

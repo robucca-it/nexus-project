@@ -2,12 +2,13 @@
 
 import { confirmUpload } from "@/app/files/actions";
 import type { PutTarget } from "@/lib/storage";
+import { m } from "../i18n.ts";
 
 // Langkah unggah berkas dari browser yang dipakai bersama FileUpload dan lampiran Moodboard.
 
 /** Kegagalan yang pesannya layak ditampilkan apa adanya; galat lain dianggap gangguan koneksi ke server. */
 export class UploadError extends Error {}
-export const OFFLINE = "Nggak bisa nyambung ke server. Cek koneksi lalu coba lagi.";
+export const OFFLINE = m("Tidak dapat terhubung ke server. Periksa koneksi, lalu coba lagi.", "Could not connect to the server. Check your connection and try again.");
 const CONFIRM_TRIES = 3;
 
 // Konfirmasi aman diulang. Dicoba lagi bila koneksi ke server putus atau storage sedang tidak bisa
@@ -39,10 +40,10 @@ export function putFile(target: PutTarget, file: File, onProgress: (pct: number)
       last = pct;
       onProgress(pct);
     };
-    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new UploadError(`Upload ditolak storage (kode ${xhr.status}).`)));
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new UploadError(m(`Unggahan ditolak oleh penyimpanan (kode ${xhr.status}).`, `Storage rejected the upload (code ${xhr.status}).`))));
     // Status 0: koneksi putus, atau browser memblokir karena CORS bucket belum mengizinkan situs ini.
-    xhr.onerror = () => reject(new UploadError("Upload gagal. Cek koneksi lalu coba lagi. Kalau masih gagal, minta admin cek CORS storage."));
-    xhr.onabort = () => reject(new UploadError("Dibatalkan."));
+    xhr.onerror = () => reject(new UploadError(m("Unggahan gagal. Periksa koneksi, lalu coba lagi. Jika masih gagal, minta admin memeriksa konfigurasi CORS penyimpanan.", "The upload failed. Check your connection and try again. If it still fails, ask an admin to check the storage CORS configuration.")));
+    xhr.onabort = () => reject(new UploadError(m("Dibatalkan.", "Cancelled.")));
     xhr.send(file);
   });
 }

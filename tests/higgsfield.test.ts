@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import assert from "node:assert/strict";
+import assert from "./assertId.ts";
 import { createHiggsfieldProvider, higgsfieldConfigFromEnv } from "../lib/higgsfield.ts";
 import { createGeminiProvider, createMediaRouter, geminiConfigFromEnv, MediaError, MediaRetry, type MediaProvider } from "../lib/mediaProvider.ts";
 import { createJob, syncJob, mediaModel, inputFor, MAX_JOB_USD } from "../lib/media.ts";

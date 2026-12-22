@@ -5,6 +5,7 @@
 // Tidak bergantung pada Next.js supaya bisa diuji langsung.
 import { getSetting, setSetting, type DB } from "./db.ts";
 import { todayWIB } from "./util.ts";
+import { m } from "./i18n.ts";
 
 /**
  * Harga daftar USD per 1 juta token (input, output, baca cache), Claude API, dicatat 2026-11-03.
@@ -52,7 +53,7 @@ export function getBudget(conn: DB): number {
 
 export function setBudget(conn: DB, raw: unknown, userId: number): { ok: true } | { ok: false; error: string } {
   const n = typeof raw === "string" && /^\d{1,5}([.,]\d{1,6})?$/.test(raw.trim()) ? Number(raw.trim().replace(",", ".")) : NaN;
-  if (!Number.isFinite(n) || n < 1 || n > MAX_BUDGET_USD) return { ok: false, error: `Pagu harus angka 1 sampai ${MAX_BUDGET_USD.toLocaleString("id-ID")} (USD).` };
+  if (!Number.isFinite(n) || n < 1 || n > MAX_BUDGET_USD) return { ok: false, error: m(`Batas anggaran harus berupa angka 1 sampai ${MAX_BUDGET_USD.toLocaleString("id-ID")} (USD).`, `The budget limit must be between 1 and ${MAX_BUDGET_USD.toLocaleString("en-US")} (USD).`) };
   setSetting(conn, BUDGET_KEY, String(n), userId);
   return { ok: true };
 }
@@ -115,21 +116,21 @@ export function recentErrors(conn: DB, limit = 10): AiErrorRow[] {
 
 /** Nama fitur AI untuk ditampilkan; kunci yang belum terdaftar ditampilkan apa adanya. */
 export const AI_FEATURE_LABELS: Record<string, string> = {
-  lead_extract: "Brief dari chat",
-  lead_extract_file: "Brief dari PDF/gambar",
-  task_plan: "Pecah scope jadi tugas",
-  content_strategy: "Strategi konten",
-  content_plan: "Rencana konten bulanan",
-  content_package: "Paket konten per post",
-  revision_summary: "Ringkasan revisi klien",
-  monthly_report: "Draf laporan bulanan",
-  assistant_chat: "Sora (percakapan)",
-  rab_structure: "Draf kerangka RAB",
-  purchase_list: "Draf daftar pembelian",
-  concept_directions: "Arah konsep moodboard",
-  deck_outline: "Kerangka presentasi",
-  brand_memory_proposal: "Usulan Brand Memory",
-  brand_cards_file: "Kartu brand dari dokumen",
+  lead_extract: m("Brief dari percakapan", "Brief from conversation"),
+  lead_extract_file: m("Brief dari PDF/gambar", "Brief from PDF/image"),
+  task_plan: m("Tugas dari lingkup pekerjaan", "Tasks from scope"),
+  content_strategy: m("Strategi konten", "Content strategy"),
+  content_plan: m("Rencana konten bulanan", "Monthly content plan"),
+  content_package: m("Paket per konten", "Content package"),
+  revision_summary: m("Ringkasan revisi klien", "Client revision summary"),
+  monthly_report: m("Draf laporan bulanan", "Monthly report draft"),
+  assistant_chat: m("Sora (percakapan)", "Sora (conversation)"),
+  rab_structure: m("Draf kerangka RAB", "BOQ outline draft"),
+  purchase_list: m("Draf daftar pembelian", "Procurement list draft"),
+  concept_directions: m("Arah konsep moodboard", "Moodboard concept directions"),
+  deck_outline: m("Kerangka presentasi", "Presentation outline"),
+  brand_memory_proposal: m("Usulan Brand Memory", "Brand Memory suggestions"),
+  brand_cards_file: m("Kartu brand dari dokumen", "Brand cards from documents"),
 };
 
 export const fmtUsd = (n: number) => `US$ ${n.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

@@ -10,6 +10,7 @@ import {
   updateInvoice, type InvoiceInput,
 } from "@/lib/invoices";
 import { intOrNull, str } from "@/lib/util";
+import { m, plural } from "@/lib/i18n";
 
 // Invoice: semua anggota divisi (dan super admin) boleh membuat, mengubah, dan mengirim invoice divisinya,
 // sama seperti anggaran. Profil divisi (rekening, kontak) hanya admin divisi atau super admin.
@@ -43,20 +44,20 @@ export async function createInvoiceAction(fd: FormData) {
   if (!isKey(AGENCIES, agency) || !canAccess(user, agency)) redirect("/invoice");
   const r = createInvoice(db(), { ...inputFrom(fd), agency: agency as Agency }, user.id);
   if (!r.ok) back(`/invoice/baru?divisi=${agency}`, "err", r.error);
-  back(`/invoice/${r.id}`, "ok", "Invoice dibuat.");
+  back(`/invoice/${r.id}`, "ok", m("Invoice dibuat.", "Invoice created."));
 }
 
 export async function updateInvoiceAction(fd: FormData) {
   const { id, path } = await gate(fd);
   const r = updateInvoice(db(), id, inputFrom(fd));
   if (!r.ok) back(`${path}/edit`, "err", r.error);
-  back(path, "ok", "Invoice disimpan.");
+  back(path, "ok", m("Invoice disimpan.", "Invoice saved."));
 }
 
 export async function statusAction(fd: FormData) {
   const { id, path } = await gate(fd);
   const ok = setInvoiceStatus(db(), id, str(fd, "status", 20));
-  back(path, ok ? "ok" : "err", ok ? "Status diubah." : "Status nggak valid.");
+  back(path, ok ? "ok" : "err", ok ? m("Status diperbarui.", "Status updated.") : m("Status tidak valid.", "Invalid status."));
 }
 
 export async function linkAction(fd: FormData) {
@@ -64,30 +65,30 @@ export async function linkAction(fd: FormData) {
   const conn = db();
   // Link klien hanya untuk invoice yang siap dikirim; draf otomatis jadi "Terkirim".
   const st = conn.prepare("SELECT status FROM invoices WHERE id=?").pluck().get(id) as string;
-  if (st === "batal") back(path, "err", "Invoice batal nggak bisa dikirim.");
+  if (st === "batal") back(path, "err", m("Invoice yang dibatalkan tidak dapat dikirim.", "A void invoice cannot be sent."));
   if (st === "draf") setInvoiceStatus(conn, id, "terkirim");
   createInvoiceLink(conn, id);
-  back(path, "ok", st === "draf" ? "Link klien siap. Status jadi Terkirim." : "Link klien siap.");
+  back(path, "ok", st === "draf" ? m("Tautan klien siap. Status diubah menjadi Terkirim.", "Client link ready. Status changed to Sent.") : m("Tautan klien siap.", "Client link ready."));
 }
 
 export async function revokeLinkAction(fd: FormData) {
   const { id, path } = await gate(fd);
   const ok = revokeInvoiceLink(db(), id);
-  back(path, ok ? "ok" : "err", ok ? "Link dicabut." : "Belum ada link.");
+  back(path, ok ? "ok" : "err", ok ? m("Tautan dicabut.", "Link revoked.") : m("Belum ada tautan.", "No link yet."));
 }
 
 export async function photosAction(fd: FormData) {
   const { id, path } = await gate(fd);
   const ids = fd.getAll("photo").map((v) => Number(v)).filter((n) => Number.isSafeInteger(n) && n > 0);
   const r = setInvoicePhotos(db(), id, ids);
-  back(path, r.ok ? "ok" : "err", r.ok ? `${r.n} foto dokumentasi.` : r.error);
+  back(path, r.ok ? "ok" : "err", r.ok ? m(`${r.n} foto dokumentasi tersimpan.`, `${r.n} ${plural(r.n, "documentation photo")} saved.`) : r.error);
 }
 
 export async function deleteInvoiceAction(fd: FormData) {
   const { id, path } = await gate(fd);
   const r = deleteInvoice(db(), id);
   if (!r.ok) back(path, "err", r.error);
-  back("/invoice", "ok", "Invoice dihapus.");
+  back("/invoice", "ok", m("Invoice dihapus.", "Invoice deleted."));
 }
 
 export async function profileAction(fd: FormData) {
@@ -96,5 +97,5 @@ export async function profileAction(fd: FormData) {
   if (!isKey(AGENCIES, agency) || !mayEditProfile(user, agency as Agency)) redirect("/invoice");
   const f = (k: string) => str(fd, k, 300);
   saveProfile(db(), agency as Agency, { bank: f("bank"), account_no: f("account_no"), account_name: f("account_name"), phone: f("phone"), email: f("email"), address: f("address"), signer: f("signer") }, user.id);
-  back("/invoice/pengaturan", "ok", `Profil ${AGENCIES[agency as Agency]} disimpan.`);
+  back("/invoice/pengaturan", "ok", m(`Profil ${AGENCIES[agency as Agency]} disimpan.`, `${AGENCIES[agency as Agency]} profile saved.`));
 }

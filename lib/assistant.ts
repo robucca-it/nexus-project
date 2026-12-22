@@ -3,6 +3,7 @@
 import { modelContext } from "./model3d.ts";
 import type { DB } from "./db.ts";
 import { AGENCIES, PROJECT_KINDS, PROJECT_STATUSES, TASK_STATUSES, type Agency } from "./config.ts";
+import { m, pick } from "./i18n.ts";
 import type { ChatTurn } from "./ai.ts";
 import { brandContext, brandProjects, type BrandContext } from "./brands.ts";
 
@@ -59,7 +60,7 @@ const params = (u: Viewer) => ({ uid: u.id, ag: u.agency === "ALL" ? null : u.ag
 
 function toChat(r: Row): Chat {
   const scope: Scope = r.project_id ? { kind: "proyek", projectId: r.project_id } : r.brand_id ? { kind: "brand", brandId: r.brand_id } : { kind: "umum" };
-  const label = r.project_id ? `${r.code} · ${r.project_title}` : r.brand_id ? `Brand ${r.brand_name}` : "Umum";
+  const label = r.project_id ? `${r.code} · ${r.project_title}` : r.brand_id ? `Brand ${r.brand_name}` : m("Umum", "General");
   const { project_id: _p, brand_id: _b, code: _c, project_title: _t, brand_name: _n, ...rest } = r;
   return { ...rest, scope, label };
 }
@@ -100,6 +101,8 @@ export function chatMessages(conn: DB, u: Viewer, chatId: number): ChatMessage[]
 }
 
 export type Turn = { chatId: number; messageId: number; createdChat: boolean; turns: ChatTurn[]; scope: Scope };
+/** code: "not_found" = konteks/percakapan tidak ada atau tanpa akses; "full" = percakapan mencapai batas pesan. */
+export type TurnError = { ok: false; code?: "not_found" | "full"; error: string };
 
 /**
  * Catat pesan pengguna dan kembalikan riwayat yang akan dikirim ke AI. chatId null = percakapan
@@ -109,16 +112,16 @@ export type Turn = { chatId: number; messageId: number; createdChat: boolean; tu
 export function startTurn(
   conn: DB,
   o: { user: Viewer; scope: Scope; chatId: number | null; text: string },
-): ({ ok: true } & Turn) | { ok: false; error: string } {
+): ({ ok: true } & Turn) | TurnError {
   const text = o.text.trim();
-  if (!text) return { ok: false, error: "Tulis pertanyaannya dulu." };
-  if (text.length > MAX_MESSAGE_CHARS) return { ok: false, error: `Pesannya kepanjangan (maks ${MAX_MESSAGE_CHARS.toLocaleString("id-ID")} karakter).` };
-  return conn.transaction((): ({ ok: true } & Turn) | { ok: false; error: string } => {
+  if (!text) return { ok: false, error: m("Tulis pertanyaan terlebih dahulu.", "Enter a question first.") };
+  if (text.length > MAX_MESSAGE_CHARS) return { ok: false, error: m(`Pesan terlalu panjang (maksimal ${MAX_MESSAGE_CHARS.toLocaleString("id-ID")} karakter).`, `The message is too long (maximum ${MAX_MESSAGE_CHARS.toLocaleString("en-GB")} characters).`) };
+  return conn.transaction((): ({ ok: true } & Turn) | TurnError => {
     let chatId = o.chatId;
     let scope = o.scope;
     const createdChat = chatId === null;
     if (chatId === null) {
-      if (!canUseScope(conn, o.user, scope)) return { ok: false, error: "Proyek atau brand-nya nggak ketemu." };
+      if (!canUseScope(conn, o.user, scope)) return { ok: false, code: "not_found", error: m("Proyek atau brand tidak ditemukan.", "Project or brand not found.") };
       const title = text.replace(/\s+/g, " ").slice(0, 80);
       chatId = Number(
         conn
@@ -127,11 +130,11 @@ export function startTurn(
       );
     } else {
       const chat = getChat(conn, o.user, chatId);
-      if (!chat) return { ok: false, error: "Chat nggak ketemu." };
+      if (!chat) return { ok: false, code: "not_found", error: m("Percakapan tidak ditemukan.", "Conversation not found.") };
       scope = chat.scope;
     }
     const prior = conn.prepare("SELECT role, body AS content FROM assistant_messages WHERE chat_id=? ORDER BY id").all(chatId) as ChatTurn[];
-    if (prior.length + 2 > MAX_CHAT_MESSAGES) return { ok: false, error: "Chat ini udah panjang. Mulai chat baru biar jawabannya tetap fokus." };
+    if (prior.length + 2 > MAX_CHAT_MESSAGES) return { ok: false, code: "full", error: m("Percakapan ini sudah terlalu panjang. Mulai percakapan baru agar jawaban tetap terarah.", "This conversation is too long. Start a new one to keep responses focused.") };
     const messageId = Number(conn.prepare("INSERT INTO assistant_messages (chat_id, role, user_id, body) VALUES (?, 'user', ?, ?)").run(chatId, o.user.id, text).lastInsertRowid);
     // Pesan berurutan dari peran yang sama hanya terjadi bila server berhenti di tengah jawaban
     // (pertanyaan tersimpan, jawaban tidak). Digabung supaya riwayat ke AI selalu berselang-seling.
@@ -203,7 +206,7 @@ export function projectContext(conn: DB, projectId: number): string | null {
   const models = modelContext(conn, projectId);
   if (models) lines.push(models);
   lines.push(tasks.length ? `Tugas terbuka:\n${tasks.map((t) => `- ${clip(t.title, 200)} [${TASK_STATUSES[t.status] ?? t.status}${t.due_date ? `, tenggat ${t.due_date}` : ""}]`).join("\n")}` : "Tugas terbuka: tidak ada.");
-  return lines.join("\n");
+  return pick(lines.join("\n"), "id");
 }
 
 /** Batas transkrip yang dikirim ke AI pengusul memori; bagian terbaru yang dipertahankan. */
@@ -248,7 +251,7 @@ export function chatContext(conn: DB, u: Viewer & { name: string; role: "admin" 
   const projects = brandProjects(conn, u, scope.brandId).slice(0, 20);
   const list = projects.length ? projects.map((p) => `- ${p.code}: ${clip(p.title, 120)} [${PROJECT_STATUSES[p.status as keyof typeof PROJECT_STATUSES] ?? p.status}]`).join("\n") : "(belum ada)";
   const context = `Chat tingkat brand ${b.name}, tidak terikat satu proyek. Divisi: ${AGENCIES[b.agency]}.\nProyek brand ini:\n${list}`;
-  return { context, brand: brandContext(conn, u, scope.brandId), kind: "brand" };
+  return { context: pick(context, "id"), brand: brandContext(conn, u, scope.brandId), kind: "brand" };
 }
 
 /**

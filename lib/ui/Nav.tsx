@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "./Icon";
+import { useT } from "./Lang";
+import { m } from "../i18n";
 
 export type NavItem = {
   href: string; label: string; short?: string; icon: IconName; color: string; badge?: number; badgeLabel?: string;
@@ -20,12 +22,13 @@ function isActive(path: string, it: NavItem) {
 
 // Tautan navigasi dengan penanda halaman aktif (aria-current). Dipakai sidebar dan tab bar mobile.
 export function NavLinks({ items, compact }: { items: NavItem[]; compact?: boolean }) {
+  const t = useT();
   const path = usePathname();
   return items.map((it) => (
-    <Link key={it.href} href={it.href} aria-current={isActive(path, it) ? "page" : undefined} title={it.label} style={{ "--c": it.color } as React.CSSProperties}>
+    <Link key={it.href} href={it.href} aria-current={isActive(path, it) ? "page" : undefined} title={t(it.label)} style={{ "--c": it.color } as React.CSSProperties}>
       <Icon name={it.icon} />
-      <span className="lbl">{compact ? (it.short ?? it.label) : it.label}</span>
-      {!!it.badge && <span className="badge" aria-label={`${it.badge} ${it.badgeLabel ?? "belum dibaca"}`}>{it.badge > 99 ? "99+" : it.badge}</span>}
+      <span className="lbl">{t(compact ? (it.short ?? it.label) : it.label)}</span>
+      {!!it.badge && <span className="badge" aria-label={`${it.badge} ${t(it.badgeLabel ?? m("belum dibaca", "unread"))}`}>{it.badge > 99 ? "99+" : it.badge}</span>}
     </Link>
   ));
 }

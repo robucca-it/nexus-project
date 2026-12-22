@@ -15,6 +15,7 @@ import type { DB } from "./db.ts";
 import { removeFile } from "./files.ts";
 import { ACTIVE, COUNTED } from "./media.ts";
 import type { ObjectStore } from "./storage.ts";
+import { m } from "./i18n.ts";
 
 /** Yang boleh menghapus: admin (divisi proyeknya diperiksa terpisah lewat canTouch/canAccess). */
 export function mayDeleteProject(u: { role: string }): boolean {
@@ -25,18 +26,18 @@ export function mayDeleteProject(u: { role: string }): boolean {
 export type DeleteSummary = { label: string; n: number }[];
 
 const COUNTS: [label: string, sql: string][] = [
-  ["tugas", "SELECT COUNT(*) FROM tasks WHERE project_id=@id"],
-  ["berkas", "SELECT COUNT(*) FROM files WHERE project_id=@id"],
-  ["butir konten", "SELECT COUNT(*) FROM content_items WHERE project_id=@id"],
-  ["laporan", "SELECT COUNT(*) FROM reports WHERE project_id=@id"],
-  ["butir RAB", "SELECT COUNT(*) FROM rab_items i JOIN rab_sections s ON s.id=i.section_id WHERE s.project_id=@id"],
-  ["pembelian", "SELECT COUNT(*) FROM purchases WHERE project_id=@id"],
-  ["catatan moodboard", "SELECT COUNT(*) FROM moodboard_notes WHERE project_id=@id"],
-  ["gambar kerja", "SELECT COUNT(*) FROM drawings WHERE project_id=@id"],
-  ["presentasi", "SELECT COUNT(*) FROM decks WHERE project_id=@id"],
-  ["percakapan asisten", "SELECT COUNT(*) FROM assistant_chats WHERE project_id=@id"],
-  ["riwayat generate", "SELECT COUNT(*) FROM media_jobs WHERE project_id=@id"],
-  ["link klien", `SELECT (SELECT COUNT(*) FROM review_links WHERE project_id=@id AND revoked=0 AND expires_at > datetime('now'))
+  [m("tugas", "task(s)"), "SELECT COUNT(*) FROM tasks WHERE project_id=@id"],
+  [m("berkas", "file(s)"), "SELECT COUNT(*) FROM files WHERE project_id=@id"],
+  [m("konten", "content item(s)"), "SELECT COUNT(*) FROM content_items WHERE project_id=@id"],
+  [m("laporan", "report(s)"), "SELECT COUNT(*) FROM reports WHERE project_id=@id"],
+  [m("baris RAB", "BOQ item(s)"), "SELECT COUNT(*) FROM rab_items i JOIN rab_sections s ON s.id=i.section_id WHERE s.project_id=@id"],
+  [m("pembelian", "purchase(s)"), "SELECT COUNT(*) FROM purchases WHERE project_id=@id"],
+  [m("catatan moodboard", "moodboard note(s)"), "SELECT COUNT(*) FROM moodboard_notes WHERE project_id=@id"],
+  [m("gambar kerja", "drawing(s)"), "SELECT COUNT(*) FROM drawings WHERE project_id=@id"],
+  [m("presentasi", "presentation(s)"), "SELECT COUNT(*) FROM decks WHERE project_id=@id"],
+  [m("percakapan Sora", "Sora conversation(s)"), "SELECT COUNT(*) FROM assistant_chats WHERE project_id=@id"],
+  [m("riwayat pembuatan media", "media job(s)"), "SELECT COUNT(*) FROM media_jobs WHERE project_id=@id"],
+  [m("tautan klien", "client link(s)"), `SELECT (SELECT COUNT(*) FROM review_links WHERE project_id=@id AND revoked=0 AND expires_at > datetime('now'))
                        + (SELECT COUNT(*) FROM drawings WHERE project_id=@id AND share_token IS NOT NULL AND share_expires_at > datetime('now'))
                        + (SELECT COUNT(*) FROM tour_shares WHERE project_id=@id AND expires_at > datetime('now'))`],
 ];
@@ -60,14 +61,14 @@ export type DeleteResult = { ok: true; code: string } | { ok: false; error: stri
  */
 export async function deleteProject(conn: DB, store: ObjectStore | null, projectId: number, typedCode: unknown): Promise<DeleteResult> {
   const p = conn.prepare("SELECT code FROM projects WHERE id=?").get(projectId) as { code: string } | undefined;
-  if (!p) return { ok: false, error: "Proyek nggak ketemu." };
-  if (!codeMatches(typedCode, p.code)) return { ok: false, error: `Kodenya nggak sama dengan ${p.code}. Proyek nggak dihapus.` };
+  if (!p) return { ok: false, error: m("Proyek tidak ditemukan.", "Project not found.") };
+  if (!codeMatches(typedCode, p.code)) return { ok: false, error: m(`Kode tidak cocok dengan ${p.code}. Proyek tidak dihapus.`, `The code does not match ${p.code}. The project was not deleted.`) };
   // Job yang masih berjalan akan menyimpan hasilnya ke proyek ini; tunggu atau batalkan dulu.
   const activeJobs = () => conn.prepare(`SELECT COUNT(*) FROM media_jobs WHERE project_id=? AND status IN ${ACTIVE}`).pluck().get(projectId) as number;
-  const busy = (n: number): DeleteResult => ({ ok: false, error: `Masih ada ${n} generate yang jalan. Tunggu atau batalin dulu, lalu hapus lagi.` });
+  const busy = (n: number): DeleteResult => ({ ok: false, error: m(`Masih ada ${n} pembuatan media yang berjalan. Tunggu atau batalkan terlebih dahulu, lalu hapus kembali.`, `Media generation is still running (${n}). Wait for it to finish or cancel it, then delete again.`) });
   if (activeJobs() > 0) return busy(activeJobs());
   const fileIds = () => conn.prepare("SELECT id FROM files WHERE project_id=? ORDER BY id").pluck().all(projectId) as number[];
-  if (!store && fileIds().length > 0) return { ok: false, error: "Storage lagi off, file-nya nggak bisa dibersihin. Proyek nggak dihapus." };
+  if (!store && fileIds().length > 0) return { ok: false, error: m("Penyimpanan belum aktif, sehingga file tidak dapat dibersihkan. Proyek tidak dihapus.", "Storage is not enabled, so the files cannot be removed. The project was not deleted.") };
 
   conn.transaction(() => {
     conn.prepare("UPDATE review_links SET revoked=1 WHERE project_id=?").run(projectId);
@@ -80,7 +81,7 @@ export async function deleteProject(conn: DB, store: ObjectStore | null, project
   return conn.transaction((): DeleteResult => {
     // Unggahan baru yang masuk selama berkas dibersihkan: jangan tinggalkan objeknya tanpa catatan.
     if ((conn.prepare("SELECT COUNT(*) FROM files WHERE project_id=?").pluck().get(projectId) as number) > 0)
-      return { ok: false, error: "Ada file baru masuk waktu proyek lagi dihapus. Tekan hapus sekali lagi." };
+      return { ok: false, error: m("Ada file baru yang masuk saat proyek sedang dihapus. Hapus sekali lagi.", "A new file was added while the project was being deleted. Delete it once more.") };
     if (activeJobs() > 0) return busy(activeJobs());
     conn
       .prepare(

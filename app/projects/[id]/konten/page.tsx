@@ -9,7 +9,7 @@ import { CONTENT_STATUSES, MAX_FILE_BYTES, isKey } from "@/lib/config";
 import { parseCaptionAlts, parsePillars, revisionCounts, revisionState } from "@/lib/content";
 import { attachmentsFor, previewKind, type Attachment } from "@/lib/files";
 import { objectStore } from "@/lib/storage";
-import { fmtBytes, todayWIB } from "@/lib/util";
+import { todayWIB } from "@/lib/util";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
 import { PageHeader } from "@/lib/ui/Page";
 import { BrandTag } from "@/lib/ui/BrandTag";
@@ -30,6 +30,8 @@ import {
   createReviewLink, deleteContent,
   revokeReviewLink, saveStrategy, submitForReview, updateContent,
 } from "../../../actions";
+import { getT } from "@/lib/i18nServer";
+import { m, plural } from "@/lib/i18n";
 
 type Project = { id: number; code: string; agency: string; title: string; revision_limit: number | null; client: string };
 type Strategy = { brief: string; audience: string | null; tone: string | null; pillars: string; guardrails: string | null; open_questions: string | null; ai_generated: number; updated_at: string };
@@ -44,17 +46,19 @@ type Feedback = { content_id: number; kind: string; author: string | null; body:
 const isVideo = (platform: string) => /reels|tiktok/i.test(platform);
 const RATIOS = ["4:5", "1:1", "9:16", "16:9", "3:4", "4:3"];
 const JOB_LABEL: Record<string, [tone: string, label: string]> = {
-  queued: ["orange", "Antre"], running: ["blue", "Diproses"], saving: ["blue", "Menyimpan"], failed: ["red", "Gagal"],
+  queued: ["orange", m("Dalam antrean", "Queued")], running: ["blue", m("Diproses", "Processing")], saving: ["blue", m("Menyimpan", "Saving")], failed: ["red", m("Gagal", "Failed")],
 };
 
 /** Kotak kecil di depan nama lampiran: gambar tampil langsung (dimuat hanya saat butirnya dibuka), lainnya berlabel. */
-function Thumb({ f }: { f: Attachment }) {
+async function Thumb({ f }: { f: Attachment }) {
+  const t = await getT();
   const kind = previewKind(f.mime);
-  if (kind !== "image") return <span className="att-thumb" aria-hidden="true">{kind === "video" ? "Video" : "Berkas"}</span>;
+  if (kind !== "image") return <span className="att-thumb" aria-hidden="true">{kind === "video" ? "Video" : t("Berkas", "Files")}</span>;
   return <ImagePreview id={f.id} alt={f.name} className="att-thumb" />;
 }
 
 export default async function KontenPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
+  const t = await getT();
   const user = await requireUser();
   const { id } = await params;
   const sp = await searchParams;
@@ -104,7 +108,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
 
   return (
     <>
-      <PageHeader wide back={{ href: `/projects/${p.id}`, label: p.title }} title="Alur konten" sub={<><span className="num">{p.code}</span><span>{p.client}</span><BrandTag user={user} projectId={p.id} /></>}>
+      <PageHeader wide back={{ href: `/projects/${p.id}`, label: p.title }} title={t("Perencanaan konten", "Content planning")} sub={<><span className="num">{p.code}</span><span>{p.client}</span><BrandTag user={user} projectId={p.id} /></>}>
         <FeatureSwitch agency={p.agency} slug="konten" projectId={p.id} />
       </PageHeader>
       <Flash searchParams={searchParams} />
@@ -113,56 +117,56 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
       <form className="panel" id="strategi" action={saveStrategy}>
         <input type="hidden" name="project_id" value={p.id} />
         <div className="row" style={{ justifyContent: "space-between" }}>
-          <h2 style={{ margin: 0 }}>1 · Strategi &amp; pilar konten</h2>
-          {st?.ai_generated ? <span className="tag ai">draf AI · cek dulu</span> : null}
+          <h2 style={{ margin: 0 }}>{t("1 · Strategi & pilar konten", "1 · Content strategy & pillars")}</h2>
+          {st?.ai_generated ? <span className="tag ai">{t("draf AI · perlu diperiksa", "AI draft · needs review")}</span> : null}
         </div>
-        <label htmlFor="brief">Brief klien</label>
+        <label htmlFor="brief">{t("Brief klien", "Client brief")}</label>
         <textarea id="brief" name="brief" rows={5} defaultValue={st?.brief ?? ""} required
-          placeholder="Tempel guideline, notulen, atau jawaban klien" />
+          placeholder={t("Tempel panduan, notulen, atau jawaban klien", "Paste guidelines, meeting notes, or client responses")} />
         {st && (
           <>
             <div className="grid2">
-              <div><label htmlFor="aud">Audiens</label><textarea id="aud" name="audience" rows={2} defaultValue={st.audience ?? ""} /></div>
+              <div><label htmlFor="aud">{t("Audiens", "Audience")}</label><textarea id="aud" name="audience" rows={2} defaultValue={st.audience ?? ""} /></div>
               <div><label htmlFor="tone">Tone of voice</label><textarea id="tone" name="tone" rows={2} defaultValue={st.tone ?? ""} /></div>
             </div>
-            <label>Pilar konten (porsi total {shareTotal}%{shareTotal !== 100 && pillars.length ? ", sebaiknya 100%" : ""})</label>
+            <label>{t("Pilar konten (porsi total ", "Content pillars (total share ")}{shareTotal}%{shareTotal !== 100 && pillars.length ? t(", sebaiknya 100%", ", should be 100%") : ""})</label>
             <table>
-              <thead><tr><th>Pilar</th><th>Tujuan</th><th style={{ width: 90 }}>Porsi %</th></tr></thead>
+              <thead><tr><th>{t("Pilar", "Pillar")}</th><th>{t("Tujuan", "Objective")}</th><th style={{ width: 90 }}>{t("Porsi %", "Share %")}</th></tr></thead>
               <tbody>
                 {[...pillars, { name: "", goal: "", share: 0 }].map((x, i) => (
                   <tr key={i}>
-                    <td><input name="pillar_name" defaultValue={x.name} placeholder={i === pillars.length ? "Pilar baru" : ""} aria-label="Nama pilar" /></td>
-                    <td><input name="pillar_goal" defaultValue={x.goal} aria-label="Tujuan pilar" /></td>
-                    <td><input name="pillar_share" type="number" min={0} max={100} defaultValue={x.name ? x.share : ""} aria-label="Porsi" /></td>
+                    <td><input name="pillar_name" defaultValue={x.name} placeholder={i === pillars.length ? t("Pilar baru", "New pillar") : ""} aria-label={t("Nama pilar", "Pillar name")} /></td>
+                    <td><input name="pillar_goal" defaultValue={x.goal} aria-label={t("Tujuan pilar", "Pillar objective")} /></td>
+                    <td><input name="pillar_share" type="number" min={0} max={100} defaultValue={x.name ? x.share : ""} aria-label={t("Porsi", "Share")} /></td>
                   </tr>
                 ))}
               </tbody>
             </table>
             <div className="grid2">
-              <div><label htmlFor="guard">Hindari</label><textarea id="guard" name="guardrails" rows={3} defaultValue={st.guardrails ?? ""} /></div>
-              <div><label htmlFor="oq">Perlu ditanya ke klien</label><textarea id="oq" name="open_questions" rows={3} defaultValue={st.open_questions ?? ""} /></div>
+              <div><label htmlFor="guard">{t("Hal yang dihindari", "Avoid")}</label><textarea id="guard" name="guardrails" rows={3} defaultValue={st.guardrails ?? ""} /></div>
+              <div><label htmlFor="oq">{t("Perlu dikonfirmasi ke klien", "To clarify with the client")}</label><textarea id="oq" name="open_questions" rows={3} defaultValue={st.open_questions ?? ""} /></div>
             </div>
           </>
         )}
         <div className="row" style={{ marginTop: 12 }}>
-          <button className="ghost">{st ? "Simpan strategi" : "Simpan brief"}</button>
-          {st && <AskAssistant projectId={p.id} className="ai" text="Susun strategi & pilar konten dari brief yang tersimpan.">{pillars.length ? "Susun ulang" : "Bikin strategi & pilar"}</AskAssistant>}
+          <button className="ghost">{st ? t("Simpan strategi", "Save strategy") : t("Simpan brief", "Save brief")}</button>
+          {st && <AskAssistant projectId={p.id} className="ai" text={t("Susun strategi & pilar konten dari brief yang tersimpan.", "Draft the content strategy & pillars from the saved brief.")}>{pillars.length ? t("Susun ulang", "Redraft") : t("Susun strategi & pilar", "Draft strategy & pillars")}</AskAssistant>}
         </div>
       </form>
 
       {/* 2. Kalender + paket konten */}
       <div className="panel" id="kalender">
         <div className="row" style={{ justifyContent: "space-between" }}>
-          <h2 style={{ margin: 0 }}>2 · Kalender &amp; paket konten</h2>
+          <h2 style={{ margin: 0 }}>{t("2 · Kalender & paket konten", "2 · Content calendar & packages")}</h2>
           <form className="row" method="get">
-            <input type="month" name="m" defaultValue={m} style={{ width: 180 }} aria-label="Bulan" />
-            <button className="small ghost">Buka</button>
+            <input type="month" name="m" defaultValue={m} style={{ width: 180 }} aria-label={t("Bulan", "Month")} />
+            <button className="small ghost">{t("Buka", "Open")}</button>
           </form>
         </div>
         <div className="row" style={{ marginTop: 14 }}>
-          <AskAssistant projectId={p.id} className="ai" text={`Bikin kalender konten ${m}${pillars.length ? " sesuai pilar" : ""}. Arahnya: `}>Bikin kalender</AskAssistant>
+          <AskAssistant projectId={p.id} className="ai" text={t(`Susun kalender konten ${m}${pillars.length ? " sesuai pilar" : ""}. Arahnya: `, `Create the ${m} content calendar${pillars.length ? " based on the pillars" : ""}. Direction: `)}>{t("Susun kalender", "Create calendar")}</AskAssistant>
         </div>
-        {!pillars.length && <p className="muted">Belum ada pilar. Bikin strategi dulu biar kalendernya nyambung.</p>}
+        {!pillars.length && <p className="muted">{t("Belum ada pilar. Susun strategi terlebih dahulu agar kalender selaras.", "No pillars yet. Draft the strategy first so the calendar aligns with it.")}</p>}
 
         {genOn && <div style={{ marginTop: 12 }}><MediaPoller projectId={p.id} active={activeAi} poll={pollMedia} /></div>}
         <div style={{ marginTop: 16 }}>
@@ -177,26 +181,26 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
               <details key={c.id} id={`c${c.id}`} className="item" open={openId === c.id}>
                 <summary>
                   <span className="d">{c.publish_date.slice(8)}</span>
-                  <span className="grow"><b>{c.idea}</b><span className="muted"> · {c.platform}{c.pillar ? ` · ${c.pillar}` : ""}{att.length > 0 ? ` · ${att.length} lampiran` : ""}</span></span>
+                  <span className="grow"><b>{c.idea}</b><span className="muted"> · {c.platform}{c.pillar ? ` · ${c.pillar}` : ""}{att.length > 0 ? t(` · ${att.length} lampiran`, ` · ${att.length} ${plural(att.length, "attachment")}`) : ""}</span></span>
                   {c.ai_generated || c.package_ai ? <span className="tag ai">AI</span> : null}
-                  {rs.count > 0 && <span className={`tag${rs.over ? " over" : ""}`}>{rs.label}</span>}
-                  <span className={`tag st-${c.status}`}>{isKey(CONTENT_STATUSES, c.status) ? CONTENT_STATUSES[c.status] : c.status}</span>
+                  {rs.count > 0 && <span className={`tag${rs.over ? " over" : ""}`}>{t(rs.label)}</span>}
+                  <span className={`tag st-${c.status}`}>{t(isKey(CONTENT_STATUSES, c.status) ? CONTENT_STATUSES[c.status] : c.status)}</span>
                 </summary>
                 <form action={updateContent} className="body" key={c.status}>
                   <input type="hidden" name="id" value={c.id} />
                   {c.revision_todo && (
-                    <div className="todo"><label htmlFor={`rt${c.id}`}>Revisi dari klien</label>
+                    <div className="todo"><label htmlFor={`rt${c.id}`}>{t("Revisi dari klien", "Client revisions")}</label>
                       <textarea id={`rt${c.id}`} name="revision_todo" rows={3} defaultValue={c.revision_todo} /></div>
                   )}
                   {fb.length > 0 && (
                     <ul className="fb">{fb.map((f, i) => (
-                      <li key={i}><b>{f.kind === "setuju" ? "Disetujui" : "Revisi"}</b> {f.author ? `oleh ${f.author}` : ""} <span className="muted">{f.created_at.slice(0, 16)}</span>{f.body ? <>: {f.body}</> : null}</li>
+                      <li key={i}><b>{f.kind === "setuju" ? t("Disetujui", "Approved") : t("Revisi", "Revision")}</b> {f.author ? t(`oleh ${f.author}`, `by ${f.author}`) : ""} <span className="muted">{f.created_at.slice(0, 16)}</span>{f.body ? <>: {f.body}</> : null}</li>
                     ))}</ul>
                   )}
                   <label htmlFor={`cap${c.id}`}>Caption</label>
                   <textarea id={`cap${c.id}`} name="caption" rows={5} defaultValue={c.caption ?? ""} />
                   {alts.length > 1 && (
-                    <details className="alts"><summary className="muted">{alts.length} variasi caption dari AI (salin yang cocok ke atas)</summary>
+                    <details className="alts"><summary className="muted">{alts.length}{t(" variasi caption dari AI (salin yang sesuai ke atas)", " AI caption variations (copy your choice above)")}</summary>
                       {alts.map((a, i) => <pre key={i} className="report">{a}</pre>)}
                     </details>
                   )}
@@ -206,69 +210,69 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
                   </div>
                   {isVideo(c.platform) ? (
                     <>
-                      <label htmlFor={`hk${c.id}`}>Hook (3 detik pertama)</label><input id={`hk${c.id}`} name="hook" defaultValue={c.hook ?? ""} />
-                      <label htmlFor={`sc${c.id}`}>Script video</label><textarea id={`sc${c.id}`} name="script" rows={5} defaultValue={c.script ?? ""} />
+                      <label htmlFor={`hk${c.id}`}>{t("Hook (3 detik pertama)", "Hook (first 3 seconds)")}</label><input id={`hk${c.id}`} name="hook" defaultValue={c.hook ?? ""} />
+                      <label htmlFor={`sc${c.id}`}>{t("Naskah video", "Video script")}</label><textarea id={`sc${c.id}`} name="script" rows={5} defaultValue={c.script ?? ""} />
                     </>
                   ) : (
                     <><input type="hidden" name="hook" value={c.hook ?? ""} /><input type="hidden" name="script" value={c.script ?? ""} /></>
                   )}
-                  <label htmlFor={`sl${c.id}`}>Shot list (satu per baris)</label>
+                  <label htmlFor={`sl${c.id}`}>{t("Daftar pengambilan gambar (satu per baris)", "Shot list (one per line)")}</label>
                   <textarea id={`sl${c.id}`} name="shot_list" rows={4} defaultValue={c.shot_list ?? ""} />
                   {!c.revision_todo && <input type="hidden" name="revision_todo" value="" />}
                   <div className="row" style={{ marginTop: 10 }}>
-                    <input type="date" name="publish_date" defaultValue={c.publish_date} style={{ width: 160 }} aria-label="Tanggal terbit" />
+                    <input type="date" name="publish_date" defaultValue={c.publish_date} style={{ width: 160 }} aria-label={t("Tanggal publikasi", "Publish date")} />
                     <input type="hidden" name="status_seen" value={c.status} />
                     <select name="status" defaultValue={c.status} style={{ width: 170 }} aria-label="Status">
-                      {Object.entries(CONTENT_STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                      {Object.entries(CONTENT_STATUSES).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}
                     </select>
-                    <button className="small">Simpan</button>
-                    <AskAssistant projectId={p.id} text={`Lengkapi paket konten id ${c.id} (${c.publish_date}, "${c.idea.slice(0, 80)}").`}>{c.package_ai ? "Bikin ulang paket" : "Lengkapi paket"}</AskAssistant>
-                    <Submit className="small danger" formAction={deleteContent} formNoValidate confirmText={`Hapus "${c.idea}"? Nggak bisa dibalikin.`}>Hapus</Submit>
+                    <button className="small">{t("Simpan", "Save")}</button>
+                    <AskAssistant projectId={p.id} text={t(`Lengkapi paket konten id ${c.id} (${c.publish_date}, "${c.idea.slice(0, 80)}").`, `Complete the content package for id ${c.id} (${c.publish_date}, "${c.idea.slice(0, 80)}").`)}>{c.package_ai ? t("Susun ulang paket", "Redraft package") : t("Lengkapi paket", "Complete package")}</AskAssistant>
+                    <Submit className="small danger" formAction={deleteContent} formNoValidate confirmText={t(`Hapus "${c.idea}"? Tindakan ini tidak dapat dibatalkan.`, `Delete "${c.idea}"? This cannot be undone.`)}>{t("Hapus", "Delete")}</Submit>
                   </div>
                 </form>
                 {(storageOn || att.length > 0) && (
                   <div className="body att" id={`att${c.id}`}>
-                    <h3>Lampiran visual</h3>
+                    <h3>{t("Lampiran visual", "Visual attachments")}</h3>
                     {att.length > 0 && (
                       <ul className="att-list">
                         {att.map((f) => (
                           <li key={f.id}>
                             <Thumb f={f} />
-                            <span className="att-n"><a href={`/files/${f.id}`}>{f.name}</a><span className="muted num">{fmtBytes(f.size_bytes)}</span></span>
+                            <span className="att-n"><a href={`/files/${f.id}`}>{f.name}</a><span className="muted num">{t.bytes(f.size_bytes)}</span></span>
                             <form action={deleteFile}>
                               <input type="hidden" name="id" value={f.id} /><input type="hidden" name="from" value="konten" />
-                              <Submit className="ib danger" aria-label={`Hapus lampiran: ${f.name}`} title="Hapus lampiran" confirmText={`Hapus "${f.name}"? Nggak bisa dibalikin.`}><Icon name="trash" /></Submit>
+                              <Submit className="ib danger" aria-label={t(`Hapus lampiran: ${f.name}`, `Delete attachment: ${f.name}`)} title={t("Hapus lampiran", "Delete attachment")} confirmText={t(`Hapus "${f.name}"? Tindakan ini tidak dapat dibatalkan.`, `Delete "${f.name}"? This cannot be undone.`)}><Icon name="trash" /></Submit>
                             </form>
                           </li>
                         ))}
                       </ul>
                     )}
-                    {storageOn && <FileUpload projectId={p.id} contentId={c.id} maxBytes={MAX_FILE_BYTES} latestId={att.at(-1)?.id ?? 0} label="Lampirin visual"
-                      hint="Gambar atau video." />}
+                    {storageOn && <FileUpload projectId={p.id} contentId={c.id} maxBytes={MAX_FILE_BYTES} latestId={att.at(-1)?.id ?? 0} label={t("Lampirkan visual", "Attach visual")}
+                      hint={t("Gambar atau video.", "Image or video.")} />}
                   </div>
                 )}
                 {genOn && (
                   <div className="body ai-vis" id={`ai${c.id}`}>
-                    <h3>Visual AI</h3>
+                    <h3>{t("Visual AI", "AI visuals")}</h3>
                     {jobs.length > 0 && (
                       <ul className="att-list">
                         {jobs.map((j) => (
                           <li key={j.id}>
                             {j.file_id !== null
                               ? (j.kind === "image"
-                                ? <ImagePreview id={j.file_id} alt={`Gambar AI #${j.id}`} className="att-thumb" />
+                                ? <ImagePreview id={j.file_id} alt={t(`Gambar AI #${j.id}`, `AI image #${j.id}`)} className="att-thumb" />
                                 : <a href={`/files/${j.file_id}`} className="att-thumb">Video</a>)
-                              : <span className="att-thumb" aria-hidden="true">{j.kind === "image" ? "Gambar" : "Video"}</span>}
+                              : <span className="att-thumb" aria-hidden="true">{j.kind === "image" ? t("Gambar", "Image") : "Video"}</span>}
                             <span className="att-n">
-                              {j.file_id !== null ? (j.kind === "image" ? <ImagePreview id={j.file_id} alt={`Gambar AI #${j.id}`} className="txt">Gambar AI #{j.id}</ImagePreview> : <a href={`/files/${j.file_id}`}>Video AI #{j.id}</a>) : <span>{j.kind === "image" ? "Gambar" : "Video"} AI #{j.id}</span>}
-                              {j.status === "failed" ? <span className="gen-err">{j.error ?? "Gagal"}</span> : j.status !== "done" ? <span className={`tag dot t-${JOB_LABEL[j.status]?.[0] ?? "gray"}`}>{JOB_LABEL[j.status]?.[1] ?? j.status}</span> : null}
+                              {j.file_id !== null ? (j.kind === "image" ? <ImagePreview id={j.file_id} alt={t(`Gambar AI #${j.id}`, `AI image #${j.id}`)} className="txt">{t("Gambar AI #", "AI image #")}{j.id}</ImagePreview> : <a href={`/files/${j.file_id}`}>{t("Video AI #", "AI video #")}{j.id}</a>) : <span>{j.kind === "image" ? t("Gambar", "Image") : "Video"} AI #{j.id}</span>}
+                              {j.status === "failed" ? <span className="gen-err">{j.error ? t(j.error) : t("Gagal", "Failed")}</span> : j.status !== "done" ? <span className={`tag dot t-${JOB_LABEL[j.status]?.[0] ?? "gray"}`}>{t(JOB_LABEL[j.status]?.[1] ?? j.status)}</span> : null}
                             </span>
                             {j.status === "done" && j.file_id !== null && (j.attached
-                              ? <span className="muted">Terlampir</span>
+                              ? <span className="muted">{t("Terlampir", "Attached")}</span>
                               : <form action={attachContentMedia}>
                                   <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="job_id" value={j.id} />
                                   <input type="hidden" name="content_id" value={c.id} /><input type="hidden" name="month" value={m} />
-                                  <Submit className="small ghost" pendingText="Melampirkan…">Lampirin</Submit>
+                                  <Submit className="small ghost" pendingText={t("Melampirkan…", "Attaching…")}>{t("Lampirkan", "Attach")}</Submit>
                                 </form>)}
                           </li>
                         ))}
@@ -277,20 +281,20 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
                     <form action={generateContentMedia} className="ai-vis-form">
                       <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="content_id" value={c.id} />
                       <div className="grid3">
-                        <div><label htmlFor={`vk${c.id}`}>Jenis</label>
+                        <div><label htmlFor={`vk${c.id}`}>{t("Jenis", "Type")}</label>
                           <select id={`vk${c.id}`} name="kind" defaultValue={vidOn && isVideo(c.platform) ? "video" : "image"}>
-                            <option value="image">Gambar (±{rp(0.05, kurs)})</option>{vidOn && <option value="video">Video 5 detik (±{rp(1.32, kurs)})</option>}
+                            <option value="image">{t("Gambar (±", "Image (±")}{rp(0.05, kurs)})</option>{vidOn && <option value="video">{t("Video 5 detik (±", "5-second video (±")}{rp(1.32, kurs)})</option>}
                           </select></div>
-                        <div><label htmlFor={`vr${c.id}`}>Rasio</label>
+                        <div><label htmlFor={`vr${c.id}`}>{t("Rasio", "Aspect ratio")}</label>
                           <select id={`vr${c.id}`} name="ratio" defaultValue={defaultRatio(c.platform)}>{RATIOS.map((r) => <option key={r}>{r}</option>)}</select></div>
-                        <div><label htmlFor={`vs${c.id}`}>Acuan (opsional)</label>
-                          <select id={`vs${c.id}`} name="source_file_id" defaultValue=""><option value="">Tanpa acuan</option>{attImages.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></div>
+                        <div><label htmlFor={`vs${c.id}`}>{t("Acuan (opsional)", "Reference (optional)")}</label>
+                          <select id={`vs${c.id}`} name="source_file_id" defaultValue=""><option value="">{t("Tanpa acuan", "No reference")}</option>{attImages.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></div>
                       </div>
-                      <label htmlFor={`vi${c.id}`}>Arahan tambahan (opsional)</label>
-                      <textarea id={`vi${c.id}`} name="instruction" rows={2} maxLength={1000} placeholder="Contoh: flat lay di meja kayu, cahaya pagi" />
+                      <label htmlFor={`vi${c.id}`}>{t("Arahan tambahan (opsional)", "Additional direction (optional)")}</label>
+                      <textarea id={`vi${c.id}`} name="instruction" rows={2} maxLength={1000} placeholder={t("Contoh: flat lay di meja kayu, cahaya pagi", "Example: flat lay on a wooden table, morning light")} />
                       <div className="row" style={{ marginTop: 10 }}>
-                        <Submit className="small" pendingText="Mengirim…" disabled={mediaOver}><Icon name="sparkle" />Buat visual</Submit>
-                        <span className="muted gen-note">{mediaOver ? "Pagu generate bulan ini udah habis." : "Dibuat dari ide, caption, dan strategi. Hasilnya nggak langsung jadi lampiran."}</span>
+                        <Submit className="small" pendingText={t("Mengirim…", "Sending…")} disabled={mediaOver}><Icon name="sparkle" />{t("Buat visual", "Generate visual")}</Submit>
+                        <span className="muted gen-note">{mediaOver ? t("Batas anggaran media bulan ini telah tercapai.", "This month's media budget limit has been reached.") : t("Dibuat dari ide, caption, dan strategi. Hasil tidak otomatis dilampirkan.", "Generated from the idea, caption, and strategy. Results are not attached automatically.")}</span>
                       </div>
                     </form>
                   </div>
@@ -298,43 +302,43 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
               </details>
             );
           })}
-          {items.length === 0 && <p className="muted">Belum ada konten bulan {m}.</p>}
+          {items.length === 0 && <p className="muted">{t("Belum ada konten bulan ", "No content for ")}{m}.</p>}
         </div>
       </div>
 
       {/* 3. Approval klien */}
       <div className="panel" id="approval">
-        <h2>3 · Approval klien</h2>
+        <h2>{t("3 · Persetujuan klien", "3 · Client approval")}</h2>
         <p className="row">
-          {Object.entries(CONTENT_STATUSES).map(([k, v]) => <span key={k} className={`tag st-${k}`}>{v} {count(k)}</span>)}
+          {Object.entries(CONTENT_STATUSES).map(([k, v]) => <span key={k} className={`tag st-${k}`}>{t(v)} {count(k)}</span>)}
         </p>
         <p className="muted">
-          Batas revisi: {p.revision_limit ?? "belum ada"} per konten.
-          {overLimit.length > 0 && <b className="overdue"> {overLimit.length} konten lewat batas.</b>}
+          {t("Batas revisi: ", "Revision limit: ")}{p.revision_limit ?? t("belum ditentukan", "not set")}{t(" per konten.", " per content item.")}
+          {overLimit.length > 0 && <b className="overdue"> {overLimit.length}{t(" konten melebihi batas.", overLimit.length === 1 ? " content item over the limit." : " content items over the limit.")}</b>}
         </p>
         <div className="row">
           <form action={submitForReview}>
             <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="month" value={m} />
-            <button className="small" disabled={!toSubmit}>Kirim {toSubmit} ke klien</button>
+            <button className="small" disabled={!toSubmit}>{t("Kirim ", "Send ")}{toSubmit}{t(" ke klien", " to client")}</button>
           </form>
           <form action={createReviewLink}>
             <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="month" value={m} />
-            <button className="small ghost">Bikin link preview</button>
+            <button className="small ghost">{t("Buat tautan pratinjau", "Create preview link")}</button>
           </form>
-          {count("revisi") > 0 && <AskAssistant projectId={p.id} text={`Ringkas revisi konten ${m}.`}>Ringkas {count("revisi")} revisi</AskAssistant>}
+          {count("revisi") > 0 && <AskAssistant projectId={p.id} text={t(`Ringkas revisi konten ${m}.`, `Summarize content revisions for ${m}.`)}>{t("Ringkas ", "Summarize ")}{count("revisi")}{t(" revisi", count("revisi") === 1 ? " revision" : " revisions")}</AskAssistant>}
         </div>
         {links.length > 0 && (
           <table className="rt" style={{ marginTop: 14 }}>
-            <thead><tr><th>Link klien</th><th>Aktif sampai</th><th></th></tr></thead>
+            <thead><tr><th>{t("Tautan klien", "Client link")}</th><th>{t("Berlaku hingga", "Valid until")}</th><th></th></tr></thead>
             <tbody>
               {links.map((l) => {
                 const active = !l.revoked && l.expires_at > now;
                 const url = `${proto}://${host}/review/${l.token}`;
                 return (
                   <tr key={l.id}>
-                    <td className="m-pri">{active ? <input readOnly value={url} aria-label="Link preview" /> : <span className="muted">{l.revoked ? "Dicabut" : "Expired"}</span>}</td>
-                    <td data-l="Aktif sampai">{l.expires_at.slice(0, 10)}</td>
-                    <td data-l="Cabut" className={active ? "nl" : "nil"}>{active && <form action={revokeReviewLink}><input type="hidden" name="id" value={l.id} /><Submit className="small danger" confirmText="Cabut link ini? Klien nggak bisa buka lagi.">Cabut</Submit></form>}</td>
+                    <td className="m-pri">{active ? <input readOnly value={url} aria-label={t("Tautan pratinjau", "Preview link")} /> : <span className="muted">{l.revoked ? t("Dicabut", "Revoked") : t("Kedaluwarsa", "Expired")}</span>}</td>
+                    <td data-l={t("Berlaku hingga", "Valid until")}>{l.expires_at.slice(0, 10)}</td>
+                    <td data-l={t("Cabut", "Revoke")} className={active ? "nl" : "nil"}>{active && <form action={revokeReviewLink}><input type="hidden" name="id" value={l.id} /><Submit className="small danger" confirmText={t("Cabut tautan ini? Klien tidak akan dapat membukanya lagi.", "Revoke this link? The client will no longer be able to open it.")}>{t("Cabut", "Revoke")}</Submit></form>}</td>
                   </tr>
                 );
               })}

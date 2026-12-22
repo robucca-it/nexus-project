@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import assert from "node:assert/strict";
+import assert from "./assertId.ts";
 import { openDb, createProject } from "../lib/db.ts";
 import { listRooms, markRead, MAX_TEAM_MESSAGE, openRoom, roomMessages, sendTeamMessage, unreadTotal } from "../lib/teamChat.ts";
 
@@ -30,8 +30,8 @@ test("chat tim: akses ruang per divisi dan per proyek", () => {
 test("chat tim: kirim, isi diperiksa, ambil pesan sesudah id tertentu", () => {
   const { db, wira, boss } = seed();
   const room = openRoom(db, wira, "WPB")!;
-  assert.deepEqual(sendTeamMessage(db, wira.id, room, "   \n "), { ok: false, error: "Tulis pesannya dulu." });
-  assert.match((sendTeamMessage(db, wira.id, room, "x".repeat(MAX_TEAM_MESSAGE + 1)) as { error: string }).error, /kepanjangan/);
+  assert.deepEqual(sendTeamMessage(db, wira.id, room, "   \n "), { ok: false, error: "Pesan wajib diisi." });
+  assert.match((sendTeamMessage(db, wira.id, room, "x".repeat(MAX_TEAM_MESSAGE + 1)) as { error: string }).error, /terlalu panjang/);
   const a = sendTeamMessage(db, wira.id, room, "  Survei besok jam 9\r\nsiapkan meteran  ");
   assert.ok(a.ok);
   assert.equal(a.message.body, "Survei besok jam 9\nsiapkan meteran");

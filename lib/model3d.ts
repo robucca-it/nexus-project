@@ -5,6 +5,7 @@
 // Tidak bergantung pada Next.js.
 import type { DB } from "./db.ts";
 import type { ObjectStore } from "./storage.ts";
+import { m } from "./i18n.ts";
 
 export const isGlbName = (name: string) => /\.glb$/i.test(name);
 /** Batas bagian JSON yang mau dibaca server. Model di atas ini tetap bisa dibuka, hanya tanpa ringkasan. */
@@ -31,10 +32,10 @@ const u32 = (b: Uint8Array, at: number) => (b[at] | (b[at + 1] << 8) | (b[at + 2
 
 /** Dari 20 byte pertama berkas: panjang bagian JSON (mulai di byte 20), atau alasan kenapa bukan GLB yang bisa dibaca. */
 export function glbJsonLength(head: Uint8Array): { ok: true; length: number } | { ok: false; error: string } {
-  if (head.length < 20 || u32(head, 0) !== 0x46546c67) return { ok: false, error: "Berkas ini bukan GLB (glTF biner)." };
-  if (u32(head, 4) !== 2) return { ok: false, error: "Hanya glTF versi 2 yang didukung." };
+  if (head.length < 20 || u32(head, 0) !== 0x46546c67) return { ok: false, error: m("File ini bukan GLB (glTF biner).", "This file is not a GLB (binary glTF).") };
+  if (u32(head, 4) !== 2) return { ok: false, error: m("Hanya glTF versi 2 yang didukung.", "Only glTF version 2 is supported.") };
   const length = u32(head, 12);
-  if (u32(head, 16) !== 0x4e4f534a || length === 0 || 20 + length > u32(head, 8)) return { ok: false, error: "Struktur GLB tidak valid." };
+  if (u32(head, 16) !== 0x4e4f534a || length === 0 || 20 + length > u32(head, 8)) return { ok: false, error: m("Struktur GLB tidak valid.", "Invalid GLB structure.") };
   return { ok: true, length };
 }
 
@@ -68,10 +69,10 @@ function localMatrix(n: Record<string, unknown>): Mat {
 
 /** Ringkasan dari bagian JSON sebuah glTF. Isinya berasal dari berkas pengguna: tidak dipercaya, hanya dihitung dan dipotong. */
 export function summarizeGltf(json: unknown): ModelInfo {
-  if (!json || typeof json !== "object" || Array.isArray(json)) return { ok: false, error: "Isi GLB tidak bisa dibaca." };
+  if (!json || typeof json !== "object" || Array.isArray(json)) return { ok: false, error: m("Isi GLB tidak dapat dibaca.", "The GLB content could not be read.") };
   const g = json as Record<string, unknown>;
   const nodes = list(g.nodes), meshes = list(g.meshes), accessors = list(g.accessors), scenes = list(g.scenes);
-  if (nodes.length > MAX_NODES) return { ok: false, error: "Model terlalu rumit untuk diringkas." };
+  if (nodes.length > MAX_NODES) return { ok: false, error: m("Model terlalu kompleks untuk diringkas.", "The model is too complex to summarize.") };
 
   const children = (n: Record<string, unknown>) => (Array.isArray(n.children) ? n.children.flatMap((c) => index(c, nodes.length) ?? []) : []);
   let roots: number[];
@@ -162,19 +163,19 @@ export async function ensureModelInfo(conn: DB, store: Pick<ObjectStore, "getRan
 }
 
 async function build(store: Pick<ObjectStore, "getRange">, f: FileRef): Promise<ModelInfo> {
-  if (!isGlbName(f.name)) return { ok: false, error: "Berkas ini bukan GLB (glTF biner)." };
+  if (!isGlbName(f.name)) return { ok: false, error: m("File ini bukan GLB (glTF biner).", "This file is not a GLB (binary glTF).") };
   const head = await store.getRange(f.object_key, 0, 20);
-  if (!head) return { ok: false, error: "Berkas tidak ada di penyimpanan." };
+  if (!head) return { ok: false, error: m("File tidak ditemukan di penyimpanan.", "The file was not found in storage.") };
   const h = glbJsonLength(head);
   if (!h.ok) return h;
-  if (h.length > MAX_GLB_JSON_BYTES) return { ok: false, error: "Model terlalu rumit untuk diringkas." };
+  if (h.length > MAX_GLB_JSON_BYTES) return { ok: false, error: m("Model terlalu kompleks untuk diringkas.", "The model is too complex to summarize.") };
   const body = await store.getRange(f.object_key, 20, h.length);
-  if (!body || body.length !== h.length) return { ok: false, error: "Struktur GLB tidak valid." };
+  if (!body || body.length !== h.length) return { ok: false, error: m("Struktur GLB tidak valid.", "Invalid GLB structure.") };
   let json: unknown;
   try {
     json = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body));
   } catch {
-    return { ok: false, error: "Isi GLB tidak bisa dibaca." };
+    return { ok: false, error: m("Isi GLB tidak dapat dibaca.", "The GLB content could not be read.") };
   }
   return summarizeGltf(json);
 }

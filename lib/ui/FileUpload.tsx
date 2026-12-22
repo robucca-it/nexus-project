@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 import { requestUpload } from "@/app/files/actions";
 import { confirmWithRetry, OFFLINE, putFile, UploadError } from "./uploadClient";
 import type { PutTarget } from "@/lib/storage";
-import { fmtBytes } from "@/lib/util";
 import { Icon } from "./Icon";
+import { useT } from "./Lang";
+import { m } from "../i18n";
 
 type State = "antre" | "unggah" | "periksa" | "selesai" | "gagal";
 type Item = { key: number; name: string; size: number; pct: number; state: State; error?: string };
 
-const LABEL: Record<State, string> = { antre: "Antre", unggah: "Lagi upload…", periksa: "Lagi dicek…", selesai: "Selesai", gagal: "Gagal" };
+const LABEL: Record<State, string> = { antre: m("Dalam antrean", "Queued"), unggah: m("Mengunggah…", "Uploading…"), periksa: m("Memeriksa…", "Checking…"), selesai: m("Selesai", "Completed"), gagal: m("Gagal", "Failed") };
 
 // Unggah berkas proyek langsung dari browser ke object storage: minta URL bertanda tangan ke
 // server, kirim berkas ke URL itu (dengan progres), lalu minta server memeriksa hasilnya.
@@ -23,6 +24,7 @@ const LABEL: Record<State, string> = { antre: "Antre", unggah: "Lagi upload…",
 export function FileUpload({ projectId, maxBytes, latestId, contentId, board, drawingId, model, pano, label, hint, accept, icon }: {
   projectId: number; maxBytes: number; latestId: number; contentId?: number; board?: boolean; drawingId?: number; model?: boolean; pano?: boolean; label?: string; hint?: string; accept?: string; icon?: boolean;
 }) {
+  const t = useT();
   const router = useRouter();
   const [items, setItems] = useState<Item[]>([]);
   const queue = useRef<{ key: number; file: File }[]>([]);
@@ -53,13 +55,13 @@ export function FileUpload({ projectId, maxBytes, latestId, contentId, board, dr
   // Unggahan yang gagal atau dibatalkan tidak perlu dilaporkan ke server: catatannya dibersihkan
   // server sendiri setelah URL unggahnya kedaluwarsa.
   async function uploadOne(key: number, file: File) {
-    if (file.size === 0) throw new UploadError("File-nya kosong.");
-    if (file.size > maxBytes) throw new UploadError(`File kebesaran (maks ${fmtBytes(maxBytes)}).`);
+    if (file.size === 0) throw new UploadError(t("File kosong.", "The file is empty."));
+    if (file.size > maxBytes) throw new UploadError(t(`Ukuran file melebihi batas (maksimal ${t.bytes(maxBytes)}).`, `The file is too large (maximum ${t.bytes(maxBytes)}).`));
     active.current = { key, xhr: null };
     patch(key, { state: "unggah" });
     const r = await requestUpload({ projectId, name: file.name, mime: file.type, size: file.size, contentId: contentId ?? null, board: board === true, drawingId: drawingId ?? null, model: model === true, pano: pano === true });
     if (!r.ok) throw new UploadError(r.error);
-    if (active.current?.key !== key) throw new UploadError("Dibatalkan.");
+    if (active.current?.key !== key) throw new UploadError(t("Dibatalkan.", "Cancelled."));
     await put(key, r.put, file);
     patch(key, { state: "periksa", pct: 100 });
     const c = await confirmWithRetry(r.id);
@@ -107,24 +109,24 @@ export function FileUpload({ projectId, maxBytes, latestId, contentId, board, dr
   return (
     <div className="upl">
       <div className="row">
-        <label className={icon ? "btn ic" : "btn"} title={icon ? label ?? "Upload file" : undefined}>
-          <input type="file" multiple accept={accept} onChange={pick} aria-label={icon ? label ?? "Upload file" : undefined} />
-          <Icon name="upload" />{!icon && (label ?? "Upload file")}
+        <label className={icon ? "btn ic" : "btn"} title={icon ? label ?? t("Unggah file", "Upload file") : undefined}>
+          <input type="file" multiple accept={accept} onChange={pick} aria-label={icon ? label ?? t("Unggah file", "Upload file") : undefined} />
+          <Icon name="upload" />{!icon && (label ?? t("Unggah file", "Upload file"))}
         </label>
-        {hint !== "" && <span className="muted">{hint ?? `Maks ${fmtBytes(maxBytes)} per file.`}</span>}
+        {hint !== "" && <span className="muted">{hint ?? t(`Maksimal ${t.bytes(maxBytes)} per file.`, `Up to ${t.bytes(maxBytes)} per file.`)}</span>}
       </div>
       {items.length > 0 && (
         <ul className="upl-list" aria-live="polite">
           {items.map((i) => (
             <li key={i.key} className={i.state === "gagal" ? "err" : undefined}>
               <span className="upl-n" title={i.name}>{i.name}</span>
-              <span className="muted num">{fmtBytes(i.size)}</span>
-              {i.state === "gagal" ? <span className="upl-s overdue" role="alert">{i.error}</span>
-                : i.state === "selesai" ? <span className="upl-s"><span className="tag dot t-green">Selesai</span></span>
-                : <span className="upl-s"><progress max={100} value={i.pct} aria-label={`${LABEL[i.state]}: ${i.name}`} /><span className="muted num">{i.state === "unggah" ? `${i.pct}%` : LABEL[i.state]}</span></span>}
+              <span className="muted num">{t.bytes(i.size)}</span>
+              {i.state === "gagal" ? <span className="upl-s overdue" role="alert">{t(i.error ?? "")}</span>
+                : i.state === "selesai" ? <span className="upl-s"><span className="tag dot t-green">{t("Selesai", "Completed")}</span></span>
+                : <span className="upl-s"><progress max={100} value={i.pct} aria-label={`${t(LABEL[i.state])}: ${i.name}`} /><span className="muted num">{i.state === "unggah" ? `${i.pct}%` : t(LABEL[i.state])}</span></span>}
               {i.state === "gagal" || i.state === "selesai"
-                ? <button type="button" className="ib" aria-label={`Tutup: ${i.name}`} title="Tutup" onClick={() => setItems((xs) => xs.filter((x) => x.key !== i.key))}><Icon name="close" /></button>
-                : <button type="button" className="ib" aria-label={`Batalin upload: ${i.name}`} title="Batalin" disabled={i.state === "periksa"} onClick={() => cancel(i)}><Icon name="close" /></button>}
+                ? <button type="button" className="ib" aria-label={t(`Tutup: ${i.name}`, `Dismiss: ${i.name}`)} title={t("Tutup", "Dismiss")} onClick={() => setItems((xs) => xs.filter((x) => x.key !== i.key))}><Icon name="close" /></button>
+                : <button type="button" className="ib" aria-label={t(`Batalkan unggahan: ${i.name}`, `Cancel upload: ${i.name}`)} title={t("Batalkan", "Cancel")} disabled={i.state === "periksa"} onClick={() => cancel(i)}><Icon name="close" /></button>}
             </li>
           ))}
         </ul>

@@ -9,6 +9,7 @@ import { cancelJob, createJob, mediaModel, syncJobs } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { objectStore, StoreError } from "@/lib/storage";
 import { intOrNull, str } from "@/lib/util";
+import { m } from "@/lib/i18n";
 
 // Generate dipakai kedua divisi; semua anggota divisi proyek (dan super admin) boleh memakainya.
 // Biayanya dibatasi pagu media bulanan, bukan per orang.
@@ -28,9 +29,9 @@ export async function generate(fd: FormData) {
   const g = await gate(intOrNull(fd, "project_id"));
   const store = objectStore();
   const provider = mediaProvider();
-  if (!store || !provider) back(g.path, "err", "Generate belum aktif.");
+  if (!store || !provider) back(g.path, "err", m("Fitur pembuatan media belum aktif.", "Media generation is not enabled."));
   // Model 3D dibuat dari halaman Model 3D, bukan dari Generate.
-  if (mediaModel(fd.get("model"))?.kind === "model") back(g.path, "err", "Pilih jenis yang tersedia.");
+  if (mediaModel(fd.get("model"))?.kind === "model") back(g.path, "err", m("Pilih jenis yang tersedia.", "Select an available type."));
   let r;
   try {
     r = await createJob(db(), store, provider, {
@@ -46,18 +47,18 @@ export async function generate(fd: FormData) {
   } catch (e) {
     if (!(e instanceof StoreError)) throw e;
     console.error("[media]", e);
-    back(g.path, "err", "Storage lagi bermasalah. Coba lagi nanti.");
+    back(g.path, "err", m("Penyimpanan sedang mengalami gangguan. Coba lagi nanti.", "Storage is temporarily unavailable. Try again later."));
   }
   if (!r.ok) back(g.path, "err", r.error);
-  back(g.path, "ok", `Terkirim (estimasi ${rp(r.estUsd, getKurs(db()))}).`);
+  back(g.path, "ok", m(`Permintaan terkirim (estimasi ${rp(r.estUsd, getKurs(db()))}).`, `Request submitted (estimated ${rp(r.estUsd, getKurs(db()))}).`));
 }
 
 export async function cancel(fd: FormData) {
   const g = await gate(intOrNull(fd, "project_id"));
   const provider = mediaProvider();
-  if (!provider) back(g.path, "err", "Generate belum aktif.");
+  if (!provider) back(g.path, "err", m("Fitur pembuatan media belum aktif.", "Media generation is not enabled."));
   const r = await cancelJob(db(), provider, g.projectId, intOrNull(fd, "id") ?? 0);
-  back(g.path, r.ok ? "ok" : "err", r.ok ? "Dibatalin, nggak ditagih." : r.error);
+  back(g.path, r.ok ? "ok" : "err", r.ok ? m("Dibatalkan. Tidak dikenai biaya.", "Cancelled. You were not charged.") : r.error);
 }
 
 /** Dipanggil berkala oleh halaman selama ada job aktif: majukan job proyek ini, kembalikan sisa yang aktif. */

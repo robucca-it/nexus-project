@@ -7,11 +7,12 @@
 // To-do pribadi (owner_only) disetujui pemiliknya sendiri, karena admin memang tidak bisa melihatnya.
 // Tidak ada jenis hapus dan tidak ada yang mengirim apa pun ke klien. Modul ini tanpa AI dan tanpa Next.js.
 import type { DB } from "./db.ts";
+import { m } from "./i18n.ts";
 import { AGENCIES, CONTENT_STATUSES, LEAD_STATUSES, PROJECT_STATUSES, PURCHASE_STATUSES, TASK_STATUSES, isKey, type Agency } from "./config.ts";
 import { isIsoDate, todayWIB } from "./util.ts";
 import { fmtQty, fmtRp, lineTotal, parsePrice, parseQty, savePurchase } from "./budget.ts";
 import { MAX_INVOICE_ITEMS, createInvoice, invoiceCode } from "./invoices.ts";
-import { PETTY_CATEGORIES, PETTY_KINDS, createPetty } from "./pettyCash.ts";
+import { PETTY_CATEGORIES, PETTY_CATEGORY_LABELS, PETTY_KINDS, createPetty } from "./pettyCash.ts";
 
 export type ChangeUser = { id: number; agency: Agency | "ALL"; role?: "admin" | "staff" };
 export type ChangeChat = { kind: "proyek" | "brand" | "umum"; chatId: number; messageId: number; projectId: number | null };
@@ -34,6 +35,27 @@ type Spec = {
   prepare: (conn: DB, u: ChangeUser, chat: ChangeChat, raw: Record<string, unknown>) => Prep;
   /** Dijalankan di dalam transaksi setelah akses dan konflik diperiksa. */
   apply: (conn: DB, c: ChangeRow, approverId: number) => Applied;
+};
+
+/** Label baris rincian di kartu usulan. */
+const L = {
+  title: m("Judul", "Title"),
+  due: m("Tenggat", "Due date"),
+  pic: m("PIC", "Assignee"),
+  scope: m("Lingkup pekerjaan", "Scope of work"),
+  client: m("Klien", "Client"),
+  division: m("Divisi", "Division"),
+  date: m("Tanggal", "Date"),
+  idea: m("Ide", "Idea"),
+  item: m("Barang", "Item"),
+  qty: m("Jumlah", "Quantity"),
+  price: m("Harga satuan", "Unit price"),
+  need: m("Dibutuhkan pada", "Needed by"),
+  billed: m("Ditagih ke", "Billed to"),
+  subject: m("Perihal", "Subject"),
+  purpose: m("Keperluan", "Description"),
+  category: m("Kategori", "Category"),
+  project: m("Proyek", "Project"),
 };
 
 export const MAX_CHANGES_PER_TURN = 5;
@@ -83,7 +105,7 @@ const projLabel = (st: string | null) => (st && isKey(PROJECT_STATUSES, st) ? PR
 
 export const CHANGES: Record<string, Spec> = {
   tambah_tugas: {
-    label: "Tambah tugas",
+    label: m("Tambah tugas", "Add task"),
     projectRequired: true,
     note: "Isi `judul`; opsional `deadline`, `pic` (nama), `status`.",
     prepare(conn, u, chat, raw) {
@@ -91,7 +113,7 @@ export const CHANGES: Record<string, Spec> = {
       if (!p) return { ok: false, error: "Proyek tidak ditemukan atau tidak bisa diakses pengguna ini. Isi kode_proyek." };
       const title = s(raw.judul, 300);
       if (!title) return { ok: false, error: "Isi judul tugasnya." };
-      const due = dateField(raw, "deadline", "Deadline");
+      const due = dateField(raw, "deadline", L.due);
       if (!due.ok) return due;
       const pic = picField(conn, raw, p.agency);
       if (!pic.ok) return pic;
@@ -102,22 +124,22 @@ export const CHANGES: Record<string, Spec> = {
         ok: true,
         p: {
           agency: p.agency, ownerOnly: false, targetId: null, projectId: p.id, payload, before: null,
-          summary: `Tambah tugas di ${p.code}: ${title}`,
-          detail: [`Judul: ${title}`, `Deadline: ${show(payload.due_date)}`, `PIC: ${pic.v ? pic.name : "-"}`, `Status: ${TASK_STATUSES[st]}`],
+          summary: m(`Tambah tugas di ${p.code}: ${title}`, `Add task to ${p.code}: ${title}`),
+          detail: [`${L.title}: ${title}`, `${L.due}: ${show(payload.due_date)}`, `${L.pic}: ${pic.v ? pic.name : "-"}`, `Status: ${TASK_STATUSES[st]}`],
         },
       };
     },
     apply(conn, c) {
       const v = c.payload;
       if (v.assignee_id !== null && !conn.prepare("SELECT 1 FROM users u JOIN projects p ON p.id=? WHERE u.id=? AND (u.agency='ALL' OR u.agency=p.agency)").get(v.project_id, v.assignee_id))
-        return { ok: false, error: "PIC-nya sudah bukan anggota divisi proyek ini." };
+        return { ok: false, error: m("PIC tersebut bukan lagi anggota divisi proyek ini.", "The assignee is no longer a member of this project's division.") };
       conn.prepare("INSERT INTO tasks (project_id, title, assignee_id, due_date, status) VALUES (?, ?, ?, ?, ?)").run(v.project_id, v.title, v.assignee_id, v.due_date, v.status);
-      return { ok: true, message: "Tugas ditambahkan.", href: `/projects/${v.project_id}` };
+      return { ok: true, message: m("Tugas ditambahkan.", "Task added."), href: `/projects/${v.project_id}` };
     },
   },
 
   ubah_tugas: {
-    label: "Ubah tugas",
+    label: m("Ubah tugas", "Edit task"),
     table: "tasks",
     projectRequired: true,
     note: "Isi `tugas_id` (dari daftar_tugas) dan yang berubah saja: `judul`, `status`, `deadline`, `pic`.",
@@ -130,34 +152,34 @@ export const CHANGES: Record<string, Spec> = {
       const payload: Vals = {};
       const detail: string[] = [];
       const title = s(raw.judul, 300);
-      if (title && title !== t.title) { payload.title = title; detail.push(`Judul: ${t.title} → ${title}`); }
+      if (title && title !== t.title) { payload.title = title; detail.push(`${L.title}: ${t.title} → ${title}`); }
       const st = s(raw.status, 20);
       if (st) {
         if (!isKey(TASK_STATUSES, st)) return { ok: false, error: `Status tugas: ${Object.keys(TASK_STATUSES).join(", ")}.` };
         if (st !== t.status) { payload.status = st; detail.push(`Status: ${taskLabel(t.status)} → ${TASK_STATUSES[st]}`); }
       }
-      const due = dateField(raw, "deadline", "Deadline");
+      const due = dateField(raw, "deadline", L.due);
       if (!due.ok) return due;
-      if (due.v !== undefined && due.v !== t.due_date) { payload.due_date = due.v; detail.push(`Deadline: ${show(t.due_date)} → ${show(due.v)}`); }
+      if (due.v !== undefined && due.v !== t.due_date) { payload.due_date = due.v; detail.push(`${L.due}: ${show(t.due_date)} → ${show(due.v)}`); }
       const pic = picField(conn, raw, t.agency);
       if (!pic.ok) return pic;
-      if (pic.v !== undefined && pic.v !== t.assignee_id) { payload.assignee_id = pic.v; detail.push(`PIC: ${userName(conn, t.assignee_id)} → ${pic.v === null ? "-" : pic.name}`); }
+      if (pic.v !== undefined && pic.v !== t.assignee_id) { payload.assignee_id = pic.v; detail.push(`${L.pic}: ${userName(conn, t.assignee_id)} → ${pic.v === null ? "-" : pic.name}`); }
       if (!detail.length) return { ok: false, error: "Tidak ada yang berubah dari data sekarang." };
       const before: Vals = {};
       for (const k of Object.keys(payload)) before[k] = t[k as keyof typeof t] as string | number | null;
-      return { ok: true, p: { agency: t.agency, ownerOnly: false, targetId: t.id, projectId: t.pid, payload, before, summary: `Ubah tugas ${t.code}: ${t.title}`, detail } };
+      return { ok: true, p: { agency: t.agency, ownerOnly: false, targetId: t.id, projectId: t.pid, payload, before, summary: m(`Ubah tugas ${t.code}: ${t.title}`, `Edit task in ${t.code}: ${t.title}`), detail } };
     },
     apply(conn, c) {
       const v = c.payload;
       if (v.assignee_id !== undefined && v.assignee_id !== null && !conn.prepare("SELECT 1 FROM users u JOIN tasks t ON t.id=? JOIN projects p ON p.id=t.project_id WHERE u.id=? AND (u.agency='ALL' OR u.agency=p.agency)").get(c.target_id, v.assignee_id))
-        return { ok: false, error: "PIC-nya sudah bukan anggota divisi proyek ini." };
+        return { ok: false, error: m("PIC tersebut bukan lagi anggota divisi proyek ini.", "The assignee is no longer a member of this project's division.") };
       setColumns(conn, "tasks", c.target_id!, v, ["title", "status", "due_date", "assignee_id"]);
-      return { ok: true, message: "Tugas diubah.", href: `/projects/${c.project_id}` };
+      return { ok: true, message: m("Tugas diperbarui.", "Task updated."), href: `/projects/${c.project_id}` };
     },
   },
 
   ubah_proyek: {
-    label: "Ubah proyek",
+    label: m("Ubah proyek", "Edit project"),
     table: "projects",
     projectRequired: true,
     note: "Isi yang berubah saja: `judul`, `status`, `mulai`, `deadline`, `scope`.",
@@ -167,50 +189,50 @@ export const CHANGES: Record<string, Spec> = {
       const payload: Vals = {};
       const detail: string[] = [];
       const title = s(raw.judul, 200);
-      if (title && title !== p.title) { payload.title = title; detail.push(`Judul: ${p.title} → ${title}`); }
+      if (title && title !== p.title) { payload.title = title; detail.push(`${L.title}: ${p.title} → ${title}`); }
       const st = s(raw.status, 20);
       if (st) {
         if (!isKey(PROJECT_STATUSES, st)) return { ok: false, error: `Status proyek: ${Object.keys(PROJECT_STATUSES).join(", ")}.` };
         if (st !== p.status) {
           payload.status = st;
           detail.push(`Status: ${projLabel(p.status)} → ${PROJECT_STATUSES[st]}`);
-          if (st === "berjalan" && !p.dp_received) detail.push("Perhatian: DP belum masuk. Menyetujui = lanjut tanpa DP.");
+          if (st === "berjalan" && !p.dp_received) detail.push(m("Perhatian: DP belum diterima. Menyetujui berarti proyek berjalan tanpa DP.", "Note: the down payment has not been received. Approving means the project proceeds without it."));
         }
       }
-      for (const [key, col, label] of [["mulai", "start_date", "Mulai"], ["deadline", "due_date", "Deadline"]] as const) {
+      for (const [key, col, label] of [["mulai", "start_date", m("Mulai", "Start date")], ["deadline", "due_date", L.due]] as const) {
         const d = dateField(raw, key, label);
         if (!d.ok) return d;
         if (d.v !== undefined && d.v !== p[col]) { payload[col] = d.v; detail.push(`${label}: ${show(p[col])} → ${show(d.v)}`); }
       }
       if (has(raw, "scope")) {
         const scope = typeof raw.scope === "string" ? raw.scope.replace(/\r\n?/g, "\n").trim().slice(0, 8000) : "";
-        if (scope && scope !== (p.scope ?? "")) { payload.scope = scope; detail.push(`Scope: ${show(p.scope && p.scope.length > 120 ? `${p.scope.slice(0, 120)}…` : p.scope)} → ${scope.length > 300 ? `${scope.slice(0, 300)}…` : scope}`); }
+        if (scope && scope !== (p.scope ?? "")) { payload.scope = scope; detail.push(`${L.scope}: ${show(p.scope && p.scope.length > 120 ? `${p.scope.slice(0, 120)}…` : p.scope)} → ${scope.length > 300 ? `${scope.slice(0, 300)}…` : scope}`); }
       }
       if (!detail.length) return { ok: false, error: "Tidak ada yang berubah dari data sekarang." };
       const before: Vals = {};
       for (const k of Object.keys(payload)) before[k] = p[k as keyof Proj] as string | number | null;
-      return { ok: true, p: { agency: p.agency, ownerOnly: false, targetId: p.id, projectId: p.id, payload, before, summary: `Ubah proyek ${p.code}: ${p.title}`, detail } };
+      return { ok: true, p: { agency: p.agency, ownerOnly: false, targetId: p.id, projectId: p.id, payload, before, summary: m(`Ubah proyek ${p.code}: ${p.title}`, `Edit project ${p.code}: ${p.title}`), detail } };
     },
     apply(conn, c) {
       setColumns(conn, "projects", c.target_id!, c.payload, ["title", "status", "start_date", "due_date", "scope"]);
-      return { ok: true, message: "Proyek diubah.", href: `/projects/${c.target_id}` };
+      return { ok: true, message: m("Proyek diperbarui.", "Project updated."), href: `/projects/${c.target_id}` };
     },
   },
 
   tambah_todo: {
-    label: "Tambah to-do pribadi",
+    label: m("Tambah tugas pribadi", "Add personal task"),
     note: "Hanya di chat umum. Isi `judul`, opsional `deadline`. Disetujui pemiliknya sendiri.",
     prepare(_conn, _u, chat, raw) {
       if (chat.kind !== "umum") return { ok: false, error: "To-do pribadi hanya dari chat umum." };
       const title = s(raw.judul, 200);
       if (!title) return { ok: false, error: "Isi judul to-do-nya." };
-      const due = dateField(raw, "deadline", "Deadline");
+      const due = dateField(raw, "deadline", L.due);
       if (!due.ok) return due;
-      return { ok: true, p: { agency: null, ownerOnly: true, targetId: null, projectId: null, payload: { title, due_date: due.v ?? null }, before: null, summary: `To-do: ${title}`, detail: [`Deadline: ${show(due.v)}`] } };
+      return { ok: true, p: { agency: null, ownerOnly: true, targetId: null, projectId: null, payload: { title, due_date: due.v ?? null }, before: null, summary: m(`Tugas pribadi: ${title}`, `Personal task: ${title}`), detail: [`${L.due}: ${show(due.v)}`] } };
     },
     apply(conn, c) {
       conn.prepare("INSERT INTO todos (user_id, title, due_date) VALUES (?, ?, ?)").run(c.created_by, c.payload.title, c.payload.due_date);
-      return { ok: true, message: "To-do ditambahkan.", href: "/tasks" };
+      return { ok: true, message: m("Tugas pribadi ditambahkan.", "Personal task added."), href: "/tasks" };
     },
   },
 };
@@ -337,7 +359,7 @@ export function myPending(conn: DB, u: ChangeUser, limit = 50): ChangeRow[] {
 
 // ---------------------------------------------------------------- keputusan
 
-const NOT_FOUND = "Usulan nggak ketemu.";
+const NOT_FOUND = m("Usulan tidak ditemukan.", "Suggestion not found.");
 
 /**
  * Setujui: periksa hak, ambil usulan secara atomik (klik ganda / dua admin), periksa ulang akses ke
@@ -347,22 +369,22 @@ const NOT_FOUND = "Usulan nggak ketemu.";
 export function approveChange(conn: DB, u: ChangeUser, id: number): Applied {
   const c = getChange(conn, id);
   if (!c || !maySee(u, c)) return { ok: false, error: NOT_FOUND };
-  if (!mayDecide(u, c)) return { ok: false, error: "Yang bisa setujui cuma admin divisi ini." };
-  if (c.status !== "menunggu") return { ok: false, error: "Usulan ini udah diputuskan." };
+  if (!mayDecide(u, c)) return { ok: false, error: m("Hanya admin divisi ini yang dapat menyetujui.", "Only admins of this division can approve.") };
+  if (c.status !== "menunggu") return { ok: false, error: m("Usulan ini sudah diputuskan.", "A decision has already been made on this suggestion.") };
   const spec = CHANGES[c.kind];
   const outcome = conn.transaction((): Applied => {
-    if (conn.prepare("UPDATE assistant_changes SET status='disetujui' WHERE id=? AND status='menunggu'").run(id).changes !== 1) return { ok: false, error: "Usulan ini udah diputuskan." };
-    if (!spec) return fail(conn, u, id, "Jenis usulan ini udah nggak didukung.");
+    if (conn.prepare("UPDATE assistant_changes SET status='disetujui' WHERE id=? AND status='menunggu'").run(id).changes !== 1) return { ok: false, error: m("Usulan ini sudah diputuskan.", "A decision has already been made on this suggestion.") };
+    if (!spec) return fail(conn, u, id, m("Jenis usulan ini tidak lagi didukung.", "This type of suggestion is no longer supported."));
     // Proyek yang dituju masih ada dan masih di divisi yang sama?
     if (c.project_id !== null || spec.projectRequired) {
       const pa = c.project_id === null ? null : (conn.prepare("SELECT agency FROM projects WHERE id=?").pluck().get(c.project_id) as string | undefined);
-      if (!pa || pa !== c.agency) return fail(conn, u, id, "Proyeknya udah nggak ada.");
+      if (!pa || pa !== c.agency) return fail(conn, u, id, m("Proyek ini sudah tidak ada.", "This project no longer exists."));
     }
     if (c.before) {
       const now = currentValues(conn, c);
-      if (!now) return fail(conn, u, id, "Datanya udah nggak ada.");
+      if (!now) return fail(conn, u, id, m("Data ini sudah tidak ada.", "This record no longer exists."));
       const changed = Object.keys(c.before).filter((k) => (now[k] ?? null) !== (c.before![k] ?? null));
-      if (changed.length) return fail(conn, u, id, "Datanya udah diubah orang lain sejak diusulkan. Minta Sora usulkan ulang.");
+      if (changed.length) return fail(conn, u, id, m("Data telah diubah sejak usulan dibuat. Minta Sora mengajukan usulan baru.", "The record has changed since this was suggested. Ask Sora to submit a new suggestion."));
     }
     const r = spec.apply(conn, c, u.id);
     if (!r.ok) return fail(conn, u, id, r.error);
@@ -380,11 +402,11 @@ function fail(conn: DB, u: ChangeUser, id: number, error: string): Applied {
 export function rejectChange(conn: DB, u: ChangeUser, id: number, note: string | null = null): Applied {
   const c = getChange(conn, id);
   if (!c || !maySee(u, c)) return { ok: false, error: NOT_FOUND };
-  if (!mayDecide(u, c)) return { ok: false, error: "Yang bisa tolak cuma admin divisi ini." };
+  if (!mayDecide(u, c)) return { ok: false, error: m("Hanya admin divisi ini yang dapat menolak.", "Only admins of this division can reject.") };
   const ok = conn
     .prepare("UPDATE assistant_changes SET status='ditolak', result=?, decided_by=?, decided_at=datetime('now') WHERE id=? AND status='menunggu'")
     .run(s(note, 300) || null, u.id, id).changes === 1;
-  return ok ? { ok: true, message: "Usulan ditolak.", href: "" } : { ok: false, error: "Usulan ini udah diputuskan." };
+  return ok ? { ok: true, message: m("Usulan ditolak.", "Suggestion rejected."), href: "" } : { ok: false, error: m("Usulan ini sudah diputuskan.", "A decision has already been made on this suggestion.") };
 }
 
 /** Pengusul membatalkan usulannya sendiri selama masih menunggu. */
@@ -392,7 +414,7 @@ export function cancelChange(conn: DB, u: ChangeUser, id: number): Applied {
   const ok = conn
     .prepare("UPDATE assistant_changes SET status='batal', decided_by=?, decided_at=datetime('now') WHERE id=? AND status='menunggu' AND created_by=?")
     .run(u.id, id, u.id).changes === 1;
-  return ok ? { ok: true, message: "Usulan dibatalin.", href: "" } : { ok: false, error: NOT_FOUND };
+  return ok ? { ok: true, message: m("Usulan dibatalkan.", "Suggestion cancelled."), href: "" } : { ok: false, error: NOT_FOUND };
 }
 
 // ---------------------------------------------------------------- jenis lain (lead, konten, pembelian, invoice, petty cash)
@@ -414,9 +436,9 @@ const statusList = (o: Record<string, string>) => Object.keys(o).join(", ");
 
 type Lead = { id: number; agency: Agency | null; client_name: string; contact_name: string | null; phone: string | null; city: string | null; summary: string | null; services: string | null; budget_text: string | null; deadline_text: string | null; missing_info: string | null; status: string };
 const LEAD_FIELDS: [key: string, col: keyof Lead, label: string, max: number][] = [
-  ["nama_klien", "client_name", "Klien", 200], ["kontak", "contact_name", "Kontak", 200], ["telepon", "phone", "Telepon", 50], ["kota", "city", "Kota", 100],
-  ["ringkasan", "summary", "Ringkasan", 4000], ["layanan", "services", "Layanan", 500], ["budget", "budget_text", "Budget (kata klien)", 200],
-  ["deadline_klien", "deadline_text", "Deadline (kata klien)", 200], ["info_kurang", "missing_info", "Info kurang", 2000],
+  ["nama_klien", "client_name", m("Klien", "Client"), 200], ["kontak", "contact_name", m("Kontak", "Contact"), 200], ["telepon", "phone", m("Telepon", "Phone"), 50], ["kota", "city", m("Kota", "City"), 100],
+  ["ringkasan", "summary", m("Ringkasan", "Summary"), 4000], ["layanan", "services", m("Layanan", "Services"), 500], ["budget", "budget_text", m("Anggaran menurut klien", "Budget per client"), 200],
+  ["deadline_klien", "deadline_text", m("Tenggat menurut klien", "Timeline per client"), 200], ["info_kurang", "missing_info", m("Informasi yang belum tersedia", "Missing information"), 2000],
 ];
 const cut = (t: string | null, n = 120) => (t && t.length > n ? `${t.slice(0, n)}…` : show(t));
 
@@ -430,12 +452,12 @@ function buyFor(conn: DB, id: number): Buy | null {
     .prepare("SELECT b.id, p.id AS pid, p.code, p.agency, b.item, b.spec, b.unit, b.qty_milli, b.unit_price, b.vendor, b.needed_by, b.status, b.pic_id FROM purchases b JOIN projects p ON p.id=b.project_id WHERE b.id=?")
     .get(id) as Buy | undefined) ?? null;
 }
-const milliText = (m: number | null) => (m === null ? "" : String(m / 1000));
+const milliText = (q: number | null) => (q === null ? "" : String(q / 1000));
 
 function MORE_CHANGES(): Record<string, Spec> {
   return {
     tambah_lead: {
-      label: "Tambah lead",
+      label: m("Tambah prospek", "Add lead"),
       note: "Isi `nama_klien`; opsional `kontak`, `telepon`, `kota`, `ringkasan`, `layanan`, `budget`, `deadline_klien` (keduanya teks kata klien), `info_kurang`, `divisi` (NRT/WPB; wajib untuk super admin).",
       prepare(_conn, u, _chat, raw) {
         const name = s(raw.nama_klien, 200);
@@ -443,23 +465,23 @@ function MORE_CHANGES(): Record<string, Spec> {
         const div = s(raw.divisi, 3).toUpperCase() || (u.agency === "ALL" ? "" : u.agency);
         if (!isKey(AGENCIES, div) || !canSee(u, div)) return { ok: false, error: "Isi divisi lead: NRT atau WPB (divisi pengguna)." };
         const payload: Vals = { agency: div, client_name: name };
-        const detail = [`Klien: ${name}`, `Divisi: ${AGENCIES[div]}`];
+        const detail = [`${L.client}: ${name}`, `${L.division}: ${AGENCIES[div]}`];
         for (const [key, col, label, max] of LEAD_FIELDS.slice(1)) {
           const v = s(raw[key], max);
           if (v) { payload[col] = v; detail.push(`${label}: ${cut(v)}`); }
         }
-        return { ok: true, p: { agency: div, ownerOnly: false, targetId: null, projectId: null, payload, before: null, summary: `Tambah lead: ${name}`, detail } };
+        return { ok: true, p: { agency: div, ownerOnly: false, targetId: null, projectId: null, payload, before: null, summary: m(`Tambah prospek: ${name}`, `Add lead: ${name}`), detail } };
       },
       apply(conn, c) {
         const v = c.payload;
         const cols = ["agency", ...LEAD_FIELDS.map((f) => f[1])].filter((k) => k in v);
         const id = conn.prepare(`INSERT INTO leads (${cols.join(", ")}, owner_id) VALUES (${cols.map(() => "?").join(", ")}, ?)`).run(...cols.map((k) => v[k]), c.created_by).lastInsertRowid;
-        return { ok: true, message: "Lead ditambahkan.", href: `/leads/${id}` };
+        return { ok: true, message: m("Prospek ditambahkan.", "Lead added."), href: `/leads/${id}` };
       },
     },
 
     ubah_lead: {
-      label: "Ubah lead",
+      label: m("Ubah prospek", "Edit lead"),
       table: "leads",
       note: `Isi \`lead_id\` (dari daftar_lead) dan yang berubah saja: \`status\` (${statusList(LEAD_STATUSES)}), \`nama_klien\`, \`kontak\`, \`telepon\`, \`kota\`, \`ringkasan\`, \`layanan\`, \`budget\`, \`deadline_klien\`, \`info_kurang\`, \`divisi\` (hanya untuk lead yang divisinya belum dipilah).`,
       prepare(conn, u, _chat, raw) {
@@ -488,16 +510,16 @@ function MORE_CHANGES(): Record<string, Spec> {
         if (!Object.keys(payload).some((k) => k !== "agency")) return { ok: false, error: "Tidak ada yang berubah dari data sekarang." };
         const before: Vals = {};
         for (const k of Object.keys(payload)) before[k] = l[k as keyof Lead] as string | number | null;
-        return { ok: true, p: { agency, ownerOnly: false, targetId: l.id, projectId: null, payload, before, summary: `Ubah lead ${l.id}: ${l.client_name}`, detail } };
+        return { ok: true, p: { agency, ownerOnly: false, targetId: l.id, projectId: null, payload, before, summary: m(`Ubah prospek ${l.id}: ${l.client_name}`, `Edit lead ${l.id}: ${l.client_name}`), detail } };
       },
       apply(conn, c) {
         setColumns(conn, "leads", c.target_id!, c.payload, ["agency", "status", ...LEAD_FIELDS.map((f) => f[1])]);
-        return { ok: true, message: "Lead diubah.", href: `/leads/${c.target_id}` };
+        return { ok: true, message: m("Prospek diperbarui.", "Lead updated."), href: `/leads/${c.target_id}` };
       },
     },
 
     ubah_konten: {
-      label: "Ubah konten",
+      label: m("Ubah konten", "Edit content"),
       table: "content_items",
       projectRequired: true,
       note: `Isi \`konten_id\` (dari daftar_konten) dan yang berubah saja: \`tanggal\`, \`ide\`, \`caption\`, \`status\` (${CONTENT_SETTABLE.join(", ")}; disetujui/revisi hanya dari klien).`,
@@ -512,10 +534,10 @@ function MORE_CHANGES(): Record<string, Spec> {
         if (has(raw, "tanggal")) {
           const d = s(raw.tanggal, 10);
           if (!isIsoDate(d)) return { ok: false, error: "Tanggal harus YYYY-MM-DD." };
-          if (d !== k.publish_date) { payload.publish_date = d; detail.push(`Tanggal: ${k.publish_date} → ${d}`); }
+          if (d !== k.publish_date) { payload.publish_date = d; detail.push(`${L.date}: ${k.publish_date} → ${d}`); }
         }
         const idea = typeof raw.ide === "string" ? raw.ide.trim().slice(0, 2000) : "";
-        if (idea && idea !== k.idea) { payload.idea = idea; detail.push(`Ide: ${cut(k.idea)} → ${cut(idea, 300)}`); }
+        if (idea && idea !== k.idea) { payload.idea = idea; detail.push(`${L.idea}: ${cut(k.idea)} → ${cut(idea, 300)}`); }
         const cap = typeof raw.caption === "string" ? raw.caption.replace(/\r\n?/g, "\n").trim().slice(0, 4000) : "";
         if (cap && cap !== k.caption) { payload.caption = cap; detail.push(`Caption: ${cut(k.caption)} → ${cut(cap, 400)}`); }
         const st = s(raw.status, 20);
@@ -526,17 +548,17 @@ function MORE_CHANGES(): Record<string, Spec> {
         if (!detail.length) return { ok: false, error: "Tidak ada yang berubah dari data sekarang." };
         const before: Vals = {};
         for (const key of Object.keys(payload)) before[key] = k[key as keyof Content] as string | number | null;
-        return { ok: true, p: { agency: k.agency, ownerOnly: false, targetId: k.id, projectId: k.pid, payload, before, summary: `Ubah konten ${k.code} ${k.publish_date}: ${cut(k.idea, 60)}`, detail } };
+        return { ok: true, p: { agency: k.agency, ownerOnly: false, targetId: k.id, projectId: k.pid, payload, before, summary: m(`Ubah konten ${k.code} ${k.publish_date}: ${cut(k.idea, 60)}`, `Edit content ${k.code} ${k.publish_date}: ${cut(k.idea, 60)}`), detail } };
       },
       apply(conn, c) {
         setColumns(conn, "content_items", c.target_id!, c.payload, ["publish_date", "idea", "caption", "status"]);
-        const m = String(c.payload.publish_date ?? c.before?.publish_date ?? "").slice(0, 7);
-        return { ok: true, message: "Konten diubah.", href: `/projects/${c.project_id}/konten${m ? `?m=${m}` : ""}` };
+        const month = String(c.payload.publish_date ?? c.before?.publish_date ?? "").slice(0, 7);
+        return { ok: true, message: m("Konten diperbarui.", "Content updated."), href: `/projects/${c.project_id}/konten${month ? `?m=${month}` : ""}` };
       },
     },
 
     tambah_pembelian: {
-      label: "Tambah pembelian",
+      label: m("Tambah pembelian", "Add purchase"),
       projectRequired: true,
       note: `Proyek WP Build. Isi \`barang\`; opsional \`spesifikasi\`, \`satuan\`, \`jumlah\`, \`harga\` (Rupiah bulat per satuan), \`vendor\`, \`butuh\` (YYYY-MM-DD), \`status\` (${statusList(PURCHASE_STATUSES)}), \`pic\`. ${MONEY_NOTE}`,
       prepare(conn, u, chat, raw) {
@@ -549,7 +571,7 @@ function MORE_CHANGES(): Record<string, Spec> {
     },
 
     ubah_pembelian: {
-      label: "Ubah pembelian",
+      label: m("Ubah pembelian", "Edit purchase"),
       table: "purchases",
       projectRequired: true,
       note: `Isi \`pembelian_id\` (dari anggaran_proyek) dan yang berubah saja: \`status\`, \`vendor\`, \`butuh\`, \`jumlah\`, \`harga\`, \`satuan\`, \`spesifikasi\`, \`pic\`. ${MONEY_NOTE}`,
@@ -563,7 +585,7 @@ function MORE_CHANGES(): Record<string, Spec> {
     },
 
     buat_invoice: {
-      label: "Buat draf invoice",
+      label: m("Buat draf invoice", "Create draft invoice"),
       note: `Draf invoice baru (status Draf, nomor otomatis, tidak dikirim). Isi \`ditagih_ke\`, \`baris\` (uraian, jumlah, satuan, harga), opsional \`kode_proyek\`, \`perihal\`, \`tanggal\` (bawaan hari ini), \`jatuh_tempo\`, \`divisi\` (bila tanpa proyek; wajib untuk super admin). ${MONEY_NOTE}`,
       prepare(conn, u, chat, raw) {
         const code = s(raw.kode_proyek, 40);
@@ -577,7 +599,7 @@ function MORE_CHANGES(): Record<string, Spec> {
         if (!rows.length) return { ok: false, error: "Isi minimal satu baris tagihan (uraian, jumlah, harga)." };
         if (rows.length > MAX_INVOICE_ITEMS) return { ok: false, error: `Maksimal ${MAX_INVOICE_ITEMS} baris.` };
         const items: { description: string; unit: string | null; qty: string; price: string }[] = [];
-        const detail = [`Divisi: ${AGENCIES[div]}`, `Ditagih ke: ${billed}`];
+        const detail = [`${L.division}: ${AGENCIES[div]}`, `${L.billed}: ${billed}`];
         for (const [n, r] of rows.entries()) {
           const o = (r && typeof r === "object" ? r : {}) as Record<string, unknown>;
           const description = s(o.uraian, 300);
@@ -592,9 +614,9 @@ function MORE_CHANGES(): Record<string, Spec> {
         const due = s(raw.jatuh_tempo, 10) || null;
         if (!isIsoDate(issue) || (due !== null && !isIsoDate(due))) return { ok: false, error: "Tanggal harus YYYY-MM-DD." };
         const subject = s(raw.perihal, 200);
-        detail.splice(2, 0, ...(subject ? [`Perihal: ${subject}`] : []), `Tanggal: ${issue}${due ? `, jatuh tempo ${due}` : ""}`);
+        detail.splice(2, 0, ...(subject ? [`${L.subject}: ${subject}`] : []), `${L.date}: ${issue}${due ? m(`, jatuh tempo ${due}`, `, due ${due}`) : ""}`);
         const payload: Vals = { agency: div, project_id: p?.id ?? null, billed_to: billed, subject, issue_date: issue, due_date: due, items: JSON.stringify(items) };
-        return { ok: true, p: { agency: div, ownerOnly: false, targetId: null, projectId: p?.id ?? null, payload, before: null, summary: `Draf invoice ${AGENCIES[div]}: ${billed}`, detail } };
+        return { ok: true, p: { agency: div, ownerOnly: false, targetId: null, projectId: p?.id ?? null, payload, before: null, summary: m(`Draf invoice ${AGENCIES[div]}: ${billed}`, `Draft invoice, ${AGENCIES[div]}: ${billed}`), detail } };
       },
       apply(conn, c, approverId) {
         const v = c.payload;
@@ -602,7 +624,7 @@ function MORE_CHANGES(): Record<string, Spec> {
         try {
           items = JSON.parse(String(v.items)) as typeof items;
         } catch {
-          return { ok: false, error: "Isi baris invoice rusak." };
+          return { ok: false, error: m("Data baris invoice tidak valid.", "The invoice line item data is invalid.") };
         }
         const r = createInvoice(conn, {
           agency: v.agency as Agency, seq: null, projectId: (v.project_id as number | null) ?? null, billedTo: String(v.billed_to), subject: String(v.subject ?? ""),
@@ -611,12 +633,12 @@ function MORE_CHANGES(): Record<string, Spec> {
         }, c.created_by ?? approverId);
         if (!r.ok) return r;
         const row = conn.prepare("SELECT agency, seq, year FROM invoices WHERE id=?").get(r.id) as { agency: string; seq: number; year: number };
-        return { ok: true, message: `Draf invoice ${invoiceCode(row.agency, row.seq, row.year)} dibuat. Cek lagi sebelum dikirim.`, href: `/invoice/${r.id}` };
+        return { ok: true, message: m(`Draf invoice ${invoiceCode(row.agency, row.seq, row.year)} telah dibuat. Periksa sebelum dikirim.`, `Draft invoice ${invoiceCode(row.agency, row.seq, row.year)} created. Review it before sending.`), href: `/invoice/${r.id}` };
       },
     },
 
     catat_petty_cash: {
-      label: "Catat petty cash",
+      label: m("Catat kas kecil", "Record petty cash"),
       note: `Isi \`jenis\` (keluar atau isi), \`nominal\` (Rupiah bulat), \`keperluan\`, \`kategori\` (untuk keluar: ${PETTY_CATEGORIES.join(", ")}), opsional \`tanggal\` (bawaan hari ini, tidak boleh setelah hari ini), \`kode_proyek\`, \`divisi\` (wajib untuk super admin bila tanpa proyek). ${MONEY_NOTE}`,
       prepare(conn, u, chat, raw) {
         const code = s(raw.kode_proyek, 40);
@@ -634,8 +656,8 @@ function MORE_CHANGES(): Record<string, Spec> {
         const err = dryRun(conn, () => createPetty(conn, div, input, u.id));
         if (err) return { ok: false, error: err };
         const payload: Vals = { agency: div, kind, date, amount, description, category: category || null, project_id: p?.id ?? null };
-        const detail = [`${PETTY_KINDS[kind as keyof typeof PETTY_KINDS]} ${fmtRp(Number(amount))}`, `Tanggal: ${date}`, `Keperluan: ${description}`, ...(category ? [`Kategori: ${category}`] : []), ...(p ? [`Proyek: ${p.code}`] : []), `Divisi: ${AGENCIES[div]}`];
-        return { ok: true, p: { agency: div, ownerOnly: false, targetId: null, projectId: p?.id ?? null, payload, before: null, summary: `Petty cash ${AGENCIES[div]}: ${description}`, detail } };
+        const detail = [`${PETTY_KINDS[kind as keyof typeof PETTY_KINDS]} ${fmtRp(Number(amount))}`, `${L.date}: ${date}`, `${L.purpose}: ${description}`, ...(category ? [`${L.category}: ${isKey(PETTY_CATEGORY_LABELS, category) ? PETTY_CATEGORY_LABELS[category] : category}`] : []), ...(p ? [`${L.project}: ${p.code}`] : []), `${L.division}: ${AGENCIES[div]}`];
+        return { ok: true, p: { agency: div, ownerOnly: false, targetId: null, projectId: p?.id ?? null, payload, before: null, summary: m(`Kas kecil ${AGENCIES[div]}: ${description}`, `Petty cash, ${AGENCIES[div]}: ${description}`), detail } };
       },
       apply(conn, c, approverId) {
         const v = c.payload;
@@ -644,7 +666,7 @@ function MORE_CHANGES(): Record<string, Spec> {
           category: (v.category as string | null) ?? null, projectId: (v.project_id as number | null) ?? null, note: null,
         }, c.created_by ?? approverId);
         if (!r.ok) return r;
-        return { ok: true, message: "Petty cash dicatat.", href: `/petty-cash?bulan=${String(v.date).slice(0, 7)}` };
+        return { ok: true, message: m("Transaksi kas kecil dicatat.", "Petty cash transaction recorded."), href: `/petty-cash?bulan=${String(v.date).slice(0, 7)}` };
       },
     },
   };
@@ -671,24 +693,24 @@ function purchasePrep(conn: DB, projectId: number, code: string, agency: Agency,
   const detail: string[] = [];
   const item = s(raw.barang, 200);
   if (!cur && !item) return { ok: false, error: "Isi nama barang/jasa (barang)." };
-  if (item && item !== cur?.item) { payload.item = item; detail.push(cur ? `Barang: ${cur.item} → ${item}` : `Barang: ${item}`); }
-  for (const [key, col, label, max] of [["spesifikasi", "spec", "Spesifikasi", 500], ["satuan", "unit", "Satuan", 20], ["vendor", "vendor", "Vendor", 120]] as const) {
+  if (item && item !== cur?.item) { payload.item = item; detail.push(cur ? `${L.item}: ${cur.item} → ${item}` : `${L.item}: ${item}`); }
+  for (const [key, col, label, max] of [["spesifikasi", "spec", m("Spesifikasi", "Specification"), 500], ["satuan", "unit", m("Satuan", "Unit"), 20], ["vendor", "vendor", "Vendor", 120]] as const) {
     const v = s(raw[key], max);
     if (v && v !== cur?.[col]) { payload[col] = v; detail.push(`${label}: ${cur ? `${show(cur[col])} → ` : ""}${v}`); }
   }
   if (has(raw, "jumlah")) {
     const q = parseQty(qtyText(raw.jumlah));
     if (!q.ok || q.value === null) return { ok: false, error: "Jumlah harus angka (maks 3 desimal)." };
-    if (q.value !== cur?.qty_milli) { payload.qty_milli = q.value; detail.push(`Jumlah: ${cur ? `${fmtQty(cur.qty_milli)} → ` : ""}${fmtQty(q.value)}`); }
+    if (q.value !== cur?.qty_milli) { payload.qty_milli = q.value; detail.push(`${L.qty}: ${cur ? `${fmtQty(cur.qty_milli)} → ` : ""}${fmtQty(q.value)}`); }
   }
   if (has(raw, "harga")) {
     const pr = rupiah(raw.harga);
     if (pr === null || !parsePrice(pr).ok) return { ok: false, error: "Harga harus Rupiah bulat dari pengguna, tanpa titik atau koma." };
-    if (Number(pr) !== cur?.unit_price) { payload.unit_price = Number(pr); detail.push(`Harga satuan: ${cur ? `${fmtRp(cur.unit_price)} → ` : ""}${fmtRp(Number(pr))}`); }
+    if (Number(pr) !== cur?.unit_price) { payload.unit_price = Number(pr); detail.push(`${L.price}: ${cur ? `${fmtRp(cur.unit_price)} → ` : ""}${fmtRp(Number(pr))}`); }
   }
   const need = dateFieldRaw(raw, "butuh");
   if (need === false) return { ok: false, error: "Tanggal butuh harus YYYY-MM-DD." };
-  if (need !== undefined && need !== (cur?.needed_by ?? null)) { payload.needed_by = need; detail.push(`Butuh: ${cur ? `${show(cur.needed_by)} → ` : ""}${show(need)}`); }
+  if (need !== undefined && need !== (cur?.needed_by ?? null)) { payload.needed_by = need; detail.push(`${L.need}: ${cur ? `${show(cur.needed_by)} → ` : ""}${show(need)}`); }
   const st = s(raw.status, 20);
   if (st) {
     if (!isKey(PURCHASE_STATUSES, st)) return { ok: false, error: `Status pembelian: ${statusList(PURCHASE_STATUSES)}.` };
@@ -696,7 +718,7 @@ function purchasePrep(conn: DB, projectId: number, code: string, agency: Agency,
   }
   const pic = picField(conn, raw, agency);
   if (!pic.ok) return pic;
-  if (pic.v !== undefined && pic.v !== (cur?.pic_id ?? null)) { payload.pic_id = pic.v; detail.push(`PIC: ${cur ? `${userName(conn, cur.pic_id)} → ` : ""}${pic.v === null ? "-" : pic.name}`); }
+  if (pic.v !== undefined && pic.v !== (cur?.pic_id ?? null)) { payload.pic_id = pic.v; detail.push(`${L.pic}: ${cur ? `${userName(conn, cur.pic_id)} → ` : ""}${pic.v === null ? "-" : pic.name}`); }
   if (!detail.length) return { ok: false, error: "Tidak ada yang berubah dari data sekarang." };
   let before: Vals | null = null;
   if (cur) {
@@ -705,13 +727,13 @@ function purchasePrep(conn: DB, projectId: number, code: string, agency: Agency,
   }
   return {
     ok: true,
-    p: { agency, ownerOnly: false, targetId: cur?.id ?? null, projectId, payload, before, summary: cur ? `Ubah pembelian ${code}: ${cur.item}` : `Tambah pembelian ${code}: ${item}`, detail },
+    p: { agency, ownerOnly: false, targetId: cur?.id ?? null, projectId, payload, before, summary: cur ? m(`Ubah pembelian ${code}: ${cur.item}`, `Edit purchase in ${code}: ${cur.item}`) : m(`Tambah pembelian ${code}: ${item}`, `Add purchase to ${code}: ${item}`), detail },
   };
 }
 
 function purchaseApply(conn: DB, c: ChangeRow): Applied {
   const cur = c.target_id !== null ? buyFor(conn, c.target_id) : null;
-  if (c.target_id !== null && !cur) return { ok: false, error: "Pembelian sudah dihapus." };
+  if (c.target_id !== null && !cur) return { ok: false, error: m("Pembelian ini sudah dihapus.", "This purchase has been deleted.") };
   const v = { ...(cur ?? {}), ...c.payload } as Record<string, string | number | null>;
   const r = savePurchase(conn, c.project_id!, c.target_id, {
     item: (v.item as string | null) ?? null, spec: (v.spec as string | null) ?? null, unit: (v.unit as string | null) ?? null,
@@ -719,7 +741,7 @@ function purchaseApply(conn: DB, c: ChangeRow): Applied {
     vendor: (v.vendor as string | null) ?? null, neededBy: (v.needed_by as string | null) ?? null, status: (v.status as string | null) ?? "rencana", picId: (v.pic_id as number | null) ?? null,
   });
   if (!r.ok) return r;
-  return { ok: true, message: cur ? "Pembelian diubah." : "Pembelian ditambahkan.", href: `/projects/${c.project_id}/anggaran` };
+  return { ok: true, message: cur ? m("Pembelian diperbarui.", "Purchase updated.") : m("Pembelian ditambahkan.", "Purchase added."), href: `/projects/${c.project_id}/anggaran` };
 }
 
 /** Seperti dateField tapi hasilnya ringkas: undefined = tidak diubah, null = dikosongkan, false = salah format. */

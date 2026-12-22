@@ -5,6 +5,7 @@
 import type { DB } from "./db.ts";
 import type { Viewer } from "./access.ts";
 import { avatarUrl } from "./avatars.ts";
+import { m } from "./i18n.ts";
 
 export const MAX_TEAM_MESSAGE = 4000;
 const PAGE = 100;
@@ -17,9 +18,9 @@ export type RoomSummary = Room & { unread: number; lastAt: string | null };
 type Who = Viewer & { id: number };
 
 const FIXED: Room[] = [
-  { key: "all", label: "Semua tim", sub: "Studio Narta dan WP Build", scope: "all", projectId: null },
-  { key: "WPB", label: "WP Build", sub: "Tim WP Build", scope: "WPB", projectId: null },
-  { key: "NRT", label: "Studio Narta", sub: "Tim Studio Narta", scope: "NRT", projectId: null },
+  { key: "all", label: m("Semua tim", "Everyone"), sub: m("Studio Narta dan WP Build", "Studio Narta and WP Build"), scope: "all", projectId: null },
+  { key: "WPB", label: "WP Build", sub: m("Tim WP Build", "WP Build team"), scope: "WPB", projectId: null },
+  { key: "NRT", label: "Studio Narta", sub: m("Tim Studio Narta", "Studio Narta team"), scope: "NRT", projectId: null },
 ];
 
 const keyOf = (scope: string, projectId: number | null): RoomKey => (scope === "project" ? `p${projectId}` : scope);
@@ -30,13 +31,13 @@ export function openRoom(conn: DB, u: Viewer, key: unknown): Room | null {
   if (typeof key !== "string") return null;
   const fixed = FIXED.find((r) => r.key === key);
   if (fixed) return fixed.scope === "all" || sees(u, fixed.scope) ? fixed : null;
-  const m = /^p([1-9]\d{0,9})$/.exec(key);
-  if (!m) return null;
+  const model = /^p([1-9]\d{0,9})$/.exec(key);
+  if (!model) return null;
   const p = conn
     .prepare("SELECT p.id, p.code, p.title, p.agency FROM projects p WHERE p.id=?")
-    .get(Number(m[1])) as { id: number; code: string; title: string; agency: string } | undefined;
+    .get(Number(model[1])) as { id: number; code: string; title: string; agency: string } | undefined;
   if (!p || !sees(u, p.agency)) return null;
-  return { key, label: p.title, sub: `Proyek ${p.code}`, scope: "project", projectId: p.id };
+  return { key, label: p.title, sub: m(`Proyek ${p.code}`, `Project ${p.code}`), scope: "project", projectId: p.id };
 }
 
 const MSG_SQL = `SELECT m.id, m.user_id, u.name AS author, u.avatar, m.body,
@@ -57,8 +58,8 @@ export function roomMessages(conn: DB, me: number, room: Room, after?: number): 
 
 export function sendTeamMessage(conn: DB, me: number, room: Room, raw: unknown): { ok: true; message: TeamMessage } | { ok: false; error: string } {
   const body = typeof raw === "string" ? raw.replace(/\r\n?/g, "\n").trim() : "";
-  if (!body) return { ok: false, error: "Tulis pesannya dulu." };
-  if (body.length > MAX_TEAM_MESSAGE) return { ok: false, error: `Pesannya kepanjangan (maks ${MAX_TEAM_MESSAGE.toLocaleString("id-ID")} karakter).` };
+  if (!body) return { ok: false, error: m("Pesan wajib diisi.", "Message is required.") };
+  if (body.length > MAX_TEAM_MESSAGE) return { ok: false, error: m(`Pesan terlalu panjang (maksimal ${MAX_TEAM_MESSAGE.toLocaleString("id-ID")} karakter).`, `The message is too long (maximum ${MAX_TEAM_MESSAGE.toLocaleString("en-US")} characters).`) };
   const id = Number(conn.prepare("INSERT INTO team_messages (scope, project_id, user_id, body) VALUES (?,?,?,?)").run(room.scope, room.projectId, me, body).lastInsertRowid);
   markRead(conn, me, room.key, id);
   const row = conn.prepare(`${MSG_SQL} AND m.id=?`).get(room.scope, room.projectId, id) as Row;
@@ -110,7 +111,7 @@ export function listRooms(conn: DB, u: Who, current: Room | null): RoomSummary[]
        ORDER BY last_id IS NULL, last_id DESC, p.id DESC LIMIT 100`,
     )
     .all(u.agency, u.agency) as { id: number; code: string; title: string }[];
-  const rooms: Room[] = [...fixed, ...projects.map((p) => ({ key: `p${p.id}`, label: p.title, sub: `Proyek ${p.code}`, scope: "project" as const, projectId: p.id }))];
+  const rooms: Room[] = [...fixed, ...projects.map((p) => ({ key: `p${p.id}`, label: p.title, sub: m(`Proyek ${p.code}`, `Project ${p.code}`), scope: "project" as const, projectId: p.id }))];
   if (current && !rooms.some((r) => r.key === current.key)) rooms.push(current);
   return rooms.map((r) => ({ ...r, unread: unread.get(r.key) ?? 0, lastAt: last.get(r.key) ?? null }));
 }

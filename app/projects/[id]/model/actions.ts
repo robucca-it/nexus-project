@@ -8,6 +8,7 @@ import { createJob, retrySave } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { objectStore, StoreError } from "@/lib/storage";
 import { intOrNull, str } from "@/lib/util";
+import { m } from "@/lib/i18n";
 
 /**
  * Model 3D dari teks, atau dari satu gambar proyek bila dipilih, lewat Tripo. Hanya proyek WP Build (sama dengan halaman Model 3D).
@@ -23,11 +24,11 @@ export async function generate3d(fd: FormData) {
 
   const store = objectStore();
   const provider = mediaProvider();
-  if (!store || !provider) err("Generate 3D belum aktif.");
+  if (!store || !provider) err(m("Pembuatan model 3D belum aktif.", "3D generation is not enabled."));
   const conn = db();
   const sourceFileId = intOrNull(fd, "source_file_id");
   const src = sourceFileId ? (conn.prepare("SELECT name FROM files WHERE id=? AND project_id=?").pluck().get(sourceFileId, p.id) as string | undefined) : undefined;
-  if (sourceFileId && !src) err("Gambarnya nggak ketemu.");
+  if (sourceFileId && !src) err(m("Gambar tidak ditemukan.", "Image not found."));
   let r;
   try {
     r = await createJob(conn, store!, provider!, {
@@ -36,13 +37,13 @@ export async function generate3d(fd: FormData) {
       model: sourceFileId ? "tripo-i23d" : "tripo-t23d",
       variant: str(fd, "variant", 20),
       // Dari gambar, Tripo tidak memakai prompt; kolom ini jadi catatan asal model di riwayat.
-      prompt: sourceFileId ? `Model 3D dari ${src}` : str(fd, "prompt", 4000),
+      prompt: sourceFileId ? m(`Model 3D dari ${src}`, `3D model from ${src}`) : str(fd, "prompt", 4000),
       sourceFileId: sourceFileId ?? null,
     });
   } catch (e) {
     if (!(e instanceof StoreError)) throw e;
     console.error("[media]", e);
-    err("Storage lagi bermasalah. Coba lagi nanti.");
+    err(m("Penyimpanan sedang mengalami gangguan. Coba lagi nanti.", "Storage is temporarily unavailable. Try again later."));
   }
   if (!r!.ok) err(r!.error);
   redirect(path);
