@@ -799,13 +799,9 @@ nav.side > a:not(.brand), nav.side .side-grp > a { border-radius: 12px; }
 nav.side > a:not(.brand):hover, nav.side .side-grp > a:hover { background: var(--fill); }
 nav.side > a[aria-current=page], nav.side .side-grp > a[aria-current=page] { background: var(--seg-on); box-shadow: var(--glass-hi), 0 4px 14px -6px rgba(0,0,0,.16); }
 nav.side .who { border-top-color: var(--line); }
-/* Gulir sidebar: batang berhenti sebelum sudut bulat, dan jalurnya selalu disediakan
-   supaya jarak kiri-kanan menu sama. */
-@supports selector(::-webkit-scrollbar) {
-  nav.side { overflow-y: scroll; padding-right: 2px; }
-  nav.side::-webkit-scrollbar-track { margin: 22px 0; }
-  @media (min-width: 861px) { :root[data-side=mini] nav.side { padding-right: 0; } }
-}
+/* Sidebar tetap bisa digulir, tanpa batang gulir (permintaan Hans 2026-12-22). */
+nav.side { scrollbar-width: none; }
+nav.side::-webkit-scrollbar { display: none; }
 .seg a > svg { width: 16px; height: 16px; flex: none; }
 .seg a[aria-current=page] { background: var(--seg-on); box-shadow: var(--glass-hi), 0 2px 8px -2px rgba(0,0,0,.14); }
 main { padding-top: 32px; }
