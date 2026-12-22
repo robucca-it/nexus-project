@@ -1,8 +1,13 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { test } from "node:test";
 import assert from "./assertId.ts";
 import { openDb, createProject } from "../lib/db.ts";
+import { m } from "../lib/i18n.ts";
 import {
-  createPetty, deletePetty, getPettyEntry, isMonth, listPetty, mayEditPetty, pettyCsv, summarize, updatePetty, type PettyInput,
+  addCategory, categoryByName, categoryNamer, createPetty, deleteCategory, deletePetty, getPettyEntry, isMonth, listCategories, listPetty,
+  mayEditCategories, mayEditPetty, pettyCsv, renameCategory, summarize, updatePetty, type PettyInput,
 } from "../lib/pettyCash.ts";
 
 const TODAY = "2026-12-21";
@@ -98,13 +103,91 @@ test("CSV aman untuk Excel", () => {
   const { db, u } = seed();
   createPetty(db, "WPB", out({ description: "=HYPERLINK(\"x\")", note: "a, b" }), u, TODAY);
   createPetty(db, "WPB", out({ kind: "isi", amount: "500000", description: "Top up", date: "2026-12-01" }), u, TODAY);
-  const csv = pettyCsv(listPetty(db, "WPB", "2026-12"));
+  const csv = pettyCsv(listPetty(db, "WPB", "2026-12"), categoryNamer(db));
   assert.ok(csv.startsWith("\uFEFFTanggal,"));
   const lines = csv.trim().split("\r\n");
   assert.equal(lines.length, 3);
   assert.match(lines[1], /^2026-12-01,WPB,Pengisian kas,,Top up,,500000,,,Dio$/); // urut tanggal naik
   assert.ok(lines[2].includes(`"'=HYPERLINK(""x"")"`));
   assert.ok(lines[2].includes(`"a, b"`));
+});
+
+const code = (r: { ok: true; code: string } | { ok: false; error: string }) => { assert.ok(r.ok, r.ok ? "" : r.error); return (r as { code: string }).code; };
+
+test("kategori: isi awal sekali saja, tambah, dan pakai", () => {
+  const { db, u } = seed();
+  assert.deepEqual(listCategories(db).map((c) => c.code), ["Transport", "Parkir & tol", "Konsumsi", "ATK", "Material", "Ongkir", "Lainnya"]);
+  assert.equal(categoryNamer(db)("ATK"), "Alat tulis kantor");
+  const k = code(addCategory(db, "  Bensin   mobil ", u));
+  assert.deepEqual(listCategories(db).slice(-2).map((c) => c.name), ["Bensin mobil", "Lainnya"], "kategori baru sebelum Lainnya");
+  assert.ok(createPetty(db, "NRT", out({ category: k }), u, TODAY).ok);
+  assert.equal(categoryByName(db, "bensin MOBIL"), k);
+  assert.equal(categoryByName(db, "office supplies"), "ATK");
+  // Nama kembar (bahasa mana pun), kosong, terlalu panjang, dan pemisah bahasa m().
+  for (const bad of ["BENSIN MOBIL", "Meals", "  ", "x".repeat(41)]) assert.equal(addCategory(db, bad, u).ok, false, bad);
+  const packed = code(addCategory(db, m("a", "b"), u));
+  assert.equal(categoryNamer(db)(packed), "a b", "teks berpemisah bahasa disimpan sebagai nama biasa");
+});
+
+test("kategori: ganti nama berlaku di transaksi lama, rekap, dan CSV", () => {
+  const { db, u } = seed();
+  createPetty(db, "WPB", out({ category: "ATK" }), u, TODAY);
+  code(renameCategory(db, "ATK", "Perlengkapan", u));
+  const name = categoryNamer(db);
+  assert.equal(name(listPetty(db, "WPB", "2026-12")[0].category!), "Perlengkapan");
+  assert.equal(name(summarize(db, "WPB", "2026-12").byCategory[0].category), "Perlengkapan");
+  assert.match(pettyCsv(listPetty(db, "WPB", "2026-12"), name), /,Perlengkapan,/);
+  // Nama lamanya boleh dipakai kategori lain tanpa tertukar.
+  assert.notEqual(code(addCategory(db, "ATK", u)), "ATK");
+  assert.equal(name(listPetty(db, "WPB", "2026-12")[0].category!), "Perlengkapan");
+  assert.equal(renameCategory(db, "Material", "perlengkapan", u).ok, false);
+  assert.ok(renameCategory(db, "ATK", "perlengkapan", u).ok, "ganti huruf besar/kecil namanya sendiri");
+  assert.equal(renameCategory(db, "tidak-ada", "X", u).ok, false);
+});
+
+test("kategori: hapus mengeluarkannya dari pilihan, transaksi lama utuh", () => {
+  const { db, u } = seed();
+  const id = (createPetty(db, "WPB", out({ category: "Material" }), u, TODAY) as { id: number }).id;
+  code(deleteCategory(db, "Material", u));
+  assert.ok(!listCategories(db).some((c) => c.code === "Material"));
+  assert.equal(categoryByName(db, "Material"), null);
+  assert.equal(createPetty(db, "WPB", out({ category: "Material" }), u, TODAY).ok, false);
+  assert.equal(getPettyEntry(db, id)?.category, "Material");
+  assert.equal(categoryNamer(db)("Material"), "Material");
+  assert.equal(summarize(db, "WPB", "2026-12").byCategory[0].category, "Material");
+  // Transaksi lama bisa diubah dengan kategori itu tetap terpasang, tetapi tidak bisa pindah ke kategori terhapus lain.
+  assert.ok(updatePetty(db, id, out({ category: "Material", amount: "1" }), TODAY).ok);
+  code(deleteCategory(db, "Ongkir", u));
+  assert.equal(updatePetty(db, id, out({ category: "Ongkir" }), TODAY).ok, false);
+  // Dibuat lagi dengan nama yang sama = kategori yang sama, rekapnya menyatu.
+  assert.equal(code(addCategory(db, "material", u)), "Material");
+  assert.equal(deleteCategory(db, "tidak-ada", u).ok, false);
+  for (const c of listCategories(db).slice(1)) code(deleteCategory(db, c.code, u));
+  assert.equal(deleteCategory(db, listCategories(db)[0].code, u).ok, false, "yang terakhir tidak bisa dihapus");
+});
+
+test("kategori: hanya admin, dan database lama terisi tanpa mengubah transaksi", () => {
+  assert.ok(mayEditCategories({ role: "admin" }));
+  assert.ok(!mayEditCategories({ role: "staff" }));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "petty-"));
+  try {
+    const file = path.join(dir, "t.db");
+    let db = openDb(file);
+    db.exec("DROP TABLE petty_categories"); // keadaan sebelum fitur ini
+    db.prepare("INSERT INTO petty_cash (agency, entry_date, kind, amount, description, category) VALUES ('WPB', '2026-12-01', 'keluar', 5, 'Pulpen', 'ATK')").run();
+    db.close();
+    db = openDb(file);
+    assert.equal(listCategories(db).length, 7);
+    assert.equal(categoryNamer(db)(listPetty(db, "WPB", "2026-12")[0].category!), "Alat tulis kantor");
+    const u = Number(db.prepare("INSERT INTO users (name, email, password_hash, agency, role) VALUES ('A', 'a@test.id', 'x', 'ALL', 'admin')").run().lastInsertRowid);
+    code(deleteCategory(db, "ATK", u));
+    db.close();
+    db = openDb(file);
+    assert.equal(listCategories(db).length, 6, "isi awal tidak kembali saat server menyala lagi");
+    db.close();
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("format bulan", () => {

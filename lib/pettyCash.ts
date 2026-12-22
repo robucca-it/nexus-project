@@ -2,6 +2,7 @@
 // beli material kecil) dan pengisian ulang kasnya. Tidak bergantung pada Next.js.
 // Angka hanya dari manusia (bukan AI). Saldo dihitung dari semua catatan setiap kali ditampilkan,
 // tidak pernah disimpan, jadi tidak bisa melenceng dari isinya.
+import { randomBytes } from "node:crypto";
 import type { DB } from "./db.ts";
 import type { Agency } from "./config.ts";
 import { MAX_UNIT_PRICE, parsePrice } from "./budget.ts";
@@ -12,16 +13,6 @@ export const PETTY_KINDS = { keluar: m("Pengeluaran", "Expense"), isi: m("Pengis
 export type PettyKind = keyof typeof PETTY_KINDS;
 export const isPettyKind = (s: unknown): s is PettyKind => s === "keluar" || s === "isi";
 
-// Kategori pengeluaran. Daftar tetap supaya rekap per kategori rapi; "Lainnya" untuk sisanya.
-export const PETTY_CATEGORIES = ["Transport", "Parkir & tol", "Konsumsi", "ATK", "Material", "Ongkir", "Lainnya"] as const;
-export type PettyCategory = (typeof PETTY_CATEGORIES)[number];
-// Nilai kategori tersimpan di database; yang tampil labelnya.
-export const PETTY_CATEGORY_LABELS: Record<PettyCategory, string> = {
-  Transport: m("Transportasi", "Transportation"), "Parkir & tol": m("Parkir & tol", "Parking & tolls"), Konsumsi: m("Konsumsi", "Meals"),
-  ATK: m("Alat tulis kantor", "Office supplies"), Material: "Material", Ongkir: m("Ongkos kirim", "Shipping"), Lainnya: m("Lainnya", "Other"),
-};
-const isCategory = (s: unknown): s is PettyCategory => typeof s === "string" && (PETTY_CATEGORIES as readonly string[]).includes(s);
-
 export const MAX_PETTY_ROWS = 1000;
 
 /** "2026-12" valid? */
@@ -29,7 +20,8 @@ export const isMonth = (s: unknown): s is string => typeof s === "string" && /^\
 
 export type PettyEntry = {
   id: number; agency: Agency; entry_date: string; kind: PettyKind; amount: number; description: string;
-  category: PettyCategory | null; project_id: number | null; project_code: string | null; project_title: string | null;
+  /** Kode kategori; namanya lewat categoryNamer(). */
+  category: string | null; project_id: number | null; project_code: string | null; project_title: string | null;
   note: string | null; created_by: number | null; creator: string | null;
 };
 
@@ -74,17 +66,104 @@ export function summarize(conn: DB, agency: Agency | null, month: string): Petty
   return { balance: bal.reduce((s, r) => s + r.balance, 0), byAgency: bal, ...m, byCategory };
 }
 
+// ---------- Kategori ----------
+// Satu daftar untuk semua divisi. Transaksi menyimpan `code` yang tetap; nama boleh berganti kapan saja.
+// Menghapus hanya mengeluarkan kategori dari pilihan: transaksi lama dan rekapnya tetap utuh.
+
+export type PettyCategory = { code: string; name: string };
+type CategoryRow = { code: string; name: string; name_en: string | null; deleted_at: string | null };
+export const MAX_CATEGORY_NAME = 40;
+export const MAX_CATEGORIES = 50;
+
+const label = (r: Pick<CategoryRow, "name" | "name_en">) => (r.name_en ? m(r.name, r.name_en) : r.name);
+const categoryRows = (conn: DB) => conn.prepare("SELECT code, name, name_en, deleted_at FROM petty_categories ORDER BY sort, id").all() as CategoryRow[];
+const activeCategory = (conn: DB, code: string) => conn.prepare("SELECT 1 FROM petty_categories WHERE code=? AND deleted_at IS NULL").get(code) !== undefined;
+
+/** Kategori yang bisa dipilih. */
+export function listCategories(conn: DB): PettyCategory[] {
+  return categoryRows(conn).filter((r) => !r.deleted_at).map((r) => ({ code: r.code, name: label(r) }));
+}
+
+/** Nama untuk kode kategori, termasuk yang sudah dihapus dari pilihan. */
+export function categoryNamer(conn: DB): (code: string) => string {
+  const names = new Map(categoryRows(conn).map((r) => [r.code, label(r)]));
+  return (code) => names.get(code) ?? code;
+}
+
+const sameName = (r: CategoryRow, name: string) => [r.name, r.name_en].some((n) => n?.toLowerCase() === name.toLowerCase());
+
+/** Kode kategori dari namanya (usulan Sora menyebut nama, bukan kode). */
+export function categoryByName(conn: DB, name: string): string | null {
+  return categoryRows(conn).find((r) => !r.deleted_at && sameName(r, name))?.code ?? null;
+}
+
+/** Daftarnya dipakai kedua divisi dan ganti nama ikut mengubah tampilan transaksi lama: hanya admin. */
+export const mayEditCategories = (u: { role: string }) => u.role === "admin";
+
+type CategoryResult = { ok: true; code: string } | { ok: false; error: string };
+// Karakter kontrol dibuang: sebagian dipakai m() sebagai pemisah bahasa.
+const categoryName = (v: string) => clean(v.replace(/\p{Cc}/gu, " "), 200);
+const NAME_LENGTH = m(`Nama kategori wajib diisi, maksimal ${MAX_CATEGORY_NAME} karakter.`, `A category name is required, up to ${MAX_CATEGORY_NAME} characters.`);
+const NAME_TAKEN = m("Kategori dengan nama ini sudah ada.", "A category with this name already exists.");
+const NOT_FOUND = m("Kategori tidak ditemukan.", "Category not found.");
+
+/** Tambah kategori. Nama yang pernah dihapus dihidupkan lagi, supaya rekapnya menyatu dengan yang lama. */
+export function addCategory(conn: DB, rawName: string, userId: number): CategoryResult {
+  const name = categoryName(rawName);
+  if (!name || name.length > MAX_CATEGORY_NAME) return { ok: false, error: NAME_LENGTH };
+  return conn.transaction((): CategoryResult => {
+    const rows = categoryRows(conn);
+    const active = rows.filter((r) => !r.deleted_at);
+    if (active.some((r) => sameName(r, name))) return { ok: false, error: NAME_TAKEN };
+    if (active.length >= MAX_CATEGORIES) return { ok: false, error: m(`Maksimal ${MAX_CATEGORIES} kategori.`, `Up to ${MAX_CATEGORIES} categories.`) };
+    const old = rows.find((r) => sameName(r, name));
+    if (old) {
+      conn.prepare("UPDATE petty_categories SET deleted_at=NULL, updated_by=?, updated_at=datetime('now') WHERE code=?").run(userId, old.code);
+      return { ok: true, code: old.code };
+    }
+    const code = `k-${randomBytes(6).toString("hex")}`;
+    conn.prepare("INSERT INTO petty_categories (code, name, updated_by) VALUES (?, ?, ?)").run(code, name, userId);
+    return { ok: true, code };
+  }).immediate();
+}
+
+/** Ganti nama; semua transaksi yang memakainya ikut menampilkan nama baru. */
+export function renameCategory(conn: DB, code: string, rawName: string, userId: number): CategoryResult {
+  const name = categoryName(rawName);
+  if (!name || name.length > MAX_CATEGORY_NAME) return { ok: false, error: NAME_LENGTH };
+  return conn.transaction((): CategoryResult => {
+    const active = categoryRows(conn).filter((r) => !r.deleted_at);
+    const row = active.find((r) => r.code === code);
+    if (!row) return { ok: false, error: NOT_FOUND };
+    if (row.name === name) return { ok: true, code };
+    if (active.some((r) => r !== row && sameName(r, name))) return { ok: false, error: NAME_TAKEN };
+    conn.prepare("UPDATE petty_categories SET name=?, name_en=NULL, updated_by=?, updated_at=datetime('now') WHERE code=?").run(name, userId, code);
+    return { ok: true, code };
+  }).immediate();
+}
+
+export function deleteCategory(conn: DB, code: string, userId: number): CategoryResult {
+  return conn.transaction((): CategoryResult => {
+    const active = categoryRows(conn).filter((r) => !r.deleted_at);
+    if (!active.some((r) => r.code === code)) return { ok: false, error: NOT_FOUND };
+    if (active.length === 1) return { ok: false, error: m("Minimal satu kategori harus tersisa.", "At least one category must remain.") };
+    conn.prepare("UPDATE petty_categories SET deleted_at=datetime('now'), updated_by=?, updated_at=datetime('now') WHERE code=?").run(userId, code);
+    return { ok: true, code };
+  }).immediate();
+}
+
 // ---------- Simpan ----------
 
 export type PettyInput = {
   kind: string | null; date: string | null; amount: string | null; description: string | null;
   category: string | null; projectId: number | null; note: string | null;
 };
-type Parsed = { kind: PettyKind; date: string; amount: number; description: string; category: PettyCategory | null; projectId: number | null; note: string | null };
+type Parsed = { kind: PettyKind; date: string; amount: number; description: string; category: string | null; projectId: number | null; note: string | null };
 
 const clean = (s: string | null | undefined, max: number) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
-function parse(conn: DB, agency: Agency, input: PettyInput, today: string): { ok: true; v: Parsed } | { ok: false; error: string } {
+/** `current` = kategori transaksi yang sedang diubah: tetap boleh dipakai walau sudah dihapus dari pilihan. */
+function parse(conn: DB, agency: Agency, input: PettyInput, today: string, current: string | null = null): { ok: true; v: Parsed } | { ok: false; error: string } {
   if (!isPettyKind(input.kind)) return { ok: false, error: m("Pilih jenis transaksi: pengeluaran atau pengisian kas.", "Select a transaction type: expense or top-up.") };
   const date = input.date?.trim() ?? "";
   if (!isIsoDate(date)) return { ok: false, error: m("Tanggal tidak valid.", "Invalid date.") };
@@ -93,9 +172,9 @@ function parse(conn: DB, agency: Agency, input: PettyInput, today: string): { ok
   if (!a.ok || a.value === null || a.value < 1 || a.value > MAX_UNIT_PRICE) return { ok: false, error: m("Nominal harus berupa Rupiah bulat lebih dari 0, tanpa titik atau koma.", "The amount must be a whole Rupiah value greater than 0, without separators.") };
   const description = clean(input.description, 200);
   if (!description) return { ok: false, error: input.kind === "isi" ? m("Keterangan wajib diisi, misalnya sumber dana.", "A description is required, for example the source of funds.") : m("Keperluan wajib diisi.", "Description is required.") };
-  let category: PettyCategory | null = null;
+  let category: string | null = null;
   if (input.kind === "keluar") {
-    if (!isCategory(input.category)) return { ok: false, error: m("Pilih kategori.", "Select a category.") };
+    if (!input.category || (input.category !== current && !activeCategory(conn, input.category))) return { ok: false, error: m("Pilih kategori.", "Select a category.") };
     category = input.category;
   }
   if (input.projectId !== null) {
@@ -119,9 +198,9 @@ export function createPetty(conn: DB, agency: Agency, input: PettyInput, userId:
 }
 
 export function updatePetty(conn: DB, id: number, input: PettyInput, today = todayWIB()): Result {
-  const agency = conn.prepare("SELECT agency FROM petty_cash WHERE id=?").pluck().get(id) as Agency | undefined;
-  if (!agency) return { ok: false, error: m("Transaksi tidak ditemukan.", "Transaction not found.") };
-  const p = parse(conn, agency, input, today);
+  const old = conn.prepare("SELECT agency, category FROM petty_cash WHERE id=?").get(id) as { agency: Agency; category: string | null } | undefined;
+  if (!old) return { ok: false, error: m("Transaksi tidak ditemukan.", "Transaction not found.") };
+  const p = parse(conn, old.agency, input, today, old.category);
   if (!p.ok) return p;
   const v = p.v;
   conn
@@ -152,10 +231,10 @@ function cell(v: string | number | null): string {
   return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-export function pettyCsv(rows: PettyEntry[]): string {
+export function pettyCsv(rows: PettyEntry[], categoryName: (code: string) => string): string {
   const head = ["Tanggal", "Divisi", "Jenis", "Kategori", "Keperluan", "Proyek", "Masuk", "Keluar", "Catatan", "Dicatat oleh"];
   const lines = [...rows].reverse().map((r) => [
-    r.entry_date, r.agency, pick(PETTY_KINDS[r.kind], "id"), r.category, r.description, r.project_code,
+    r.entry_date, r.agency, pick(PETTY_KINDS[r.kind], "id"), r.category && pick(categoryName(r.category), "id"), r.description, r.project_code,
     r.kind === "isi" ? r.amount : null, r.kind === "keluar" ? r.amount : null, r.note, r.creator,
   ].map(cell).join(","));
   return "\uFEFF" + [head.join(","), ...lines].join("\r\n") + "\r\n";

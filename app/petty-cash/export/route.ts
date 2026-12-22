@@ -3,7 +3,7 @@ import { currentUser } from "@/lib/auth";
 import { scopeOf } from "@/lib/access";
 import { AGENCIES, isKey } from "@/lib/config";
 import { db } from "@/lib/db";
-import { isMonth, listPetty, pettyCsv } from "@/lib/pettyCash";
+import { categoryNamer, isMonth, listPetty, pettyCsv } from "@/lib/pettyCash";
 import { todayWIB } from "@/lib/util";
 
 // Unduh catatan petty cash satu bulan sebagai CSV (dibuka di Excel / Google Sheets).
@@ -16,7 +16,7 @@ export async function GET(req: Request) {
   const agency = scope ?? (isKey(AGENCIES, agencyQ) ? agencyQ : null);
   const m = sp.get("bulan");
   const month = isMonth(m) ? m : todayWIB().slice(0, 7);
-  const csv = pettyCsv(listPetty(db(), agency, month));
+  const csv = pettyCsv(listPetty(db(), agency, month), categoryNamer(db()));
   return new NextResponse(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

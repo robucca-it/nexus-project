@@ -109,10 +109,10 @@ export function receiptsFor(conn: DB, entryIds: number[]): Map<number, Receipt[]
 }
 
 /** Bukti siap pakai + divisi catatannya (untuk cek akses sebelum unduh). */
-export function readyReceipt(conn: DB, id: number): { object_key: string; agency: string; mime: string } | undefined {
+export function readyReceipt(conn: DB, id: number): { object_key: string; agency: string; mime: string; name: string } | undefined {
   return conn
-    .prepare("SELECT r.object_key, e.agency, r.mime FROM petty_receipts r JOIN petty_cash e ON e.id=r.entry_id WHERE r.id=? AND r.status='ready'")
-    .get(id) as { object_key: string; agency: string; mime: string } | undefined;
+    .prepare("SELECT r.object_key, e.agency, r.mime, r.name FROM petty_receipts r JOIN petty_cash e ON e.id=r.entry_id WHERE r.id=? AND r.status='ready'")
+    .get(id) as { object_key: string; agency: string; mime: string; name: string } | undefined;
 }
 
 /** Catatan pemilik bukti ini (siap pakai atau belum), untuk cek hak ubah. */

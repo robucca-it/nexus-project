@@ -12,7 +12,7 @@ import { AGENCIES, CONTENT_STATUSES, LEAD_STATUSES, PROJECT_STATUSES, PURCHASE_S
 import { isIsoDate, todayWIB } from "./util.ts";
 import { fmtQty, fmtRp, lineTotal, parsePrice, parseQty, savePurchase } from "./budget.ts";
 import { MAX_INVOICE_ITEMS, createInvoice, invoiceCode } from "./invoices.ts";
-import { PETTY_CATEGORIES, PETTY_CATEGORY_LABELS, PETTY_KINDS, createPetty } from "./pettyCash.ts";
+import { PETTY_KINDS, categoryByName, categoryNamer, createPetty, listCategories } from "./pettyCash.ts";
 
 export type ChangeUser = { id: number; agency: Agency | "ALL"; role?: "admin" | "staff" };
 export type ChangeChat = { kind: "proyek" | "brand" | "umum"; chatId: number; messageId: number; projectId: number | null };
@@ -639,7 +639,7 @@ function MORE_CHANGES(): Record<string, Spec> {
 
     catat_petty_cash: {
       label: m("Catat kas kecil", "Record petty cash"),
-      note: `Isi \`jenis\` (keluar atau isi), \`nominal\` (Rupiah bulat), \`keperluan\`, \`kategori\` (untuk keluar: ${PETTY_CATEGORIES.join(", ")}), opsional \`tanggal\` (bawaan hari ini, tidak boleh setelah hari ini), \`kode_proyek\`, \`divisi\` (wajib untuk super admin bila tanpa proyek). ${MONEY_NOTE}`,
+      note: `Isi \`jenis\` (keluar atau isi), \`nominal\` (Rupiah bulat), \`keperluan\`, \`kategori\` (wajib untuk keluar, isi namanya; bila tidak ada, pilihannya disebutkan di pesan galat), opsional \`tanggal\` (bawaan hari ini, tidak boleh setelah hari ini), \`kode_proyek\`, \`divisi\` (wajib untuk super admin bila tanpa proyek). ${MONEY_NOTE}`,
       prepare(conn, u, chat, raw) {
         const code = s(raw.kode_proyek, 40);
         const p = code ? projectFor(conn, u, chat, code) : null;
@@ -649,14 +649,16 @@ function MORE_CHANGES(): Record<string, Spec> {
         const kind = s(raw.jenis, 10);
         const amount = rupiah(raw.nominal);
         const description = s(raw.keperluan, 200);
-        const category = kind === "keluar" ? s(raw.kategori, 30) : "";
+        const catName = kind === "keluar" ? s(raw.kategori, 60) : "";
+        const category = catName ? categoryByName(conn, catName) : null;
+        if (kind === "keluar" && !category) return { ok: false, error: `Isi kategori dengan salah satu nama ini: ${listCategories(conn).map((c) => c.name).join(", ")}.` };
         const date = s(raw.tanggal, 10) || todayWIB();
-        const input = { kind, date, amount, description, category: category || null, projectId: p?.id ?? null, note: null };
+        const input = { kind, date, amount, description, category, projectId: p?.id ?? null, note: null };
         // Validasi lengkap dari lib/pettyCash.ts tanpa menyimpan (transaksi dibatalkan).
         const err = dryRun(conn, () => createPetty(conn, div, input, u.id));
         if (err) return { ok: false, error: err };
-        const payload: Vals = { agency: div, kind, date, amount, description, category: category || null, project_id: p?.id ?? null };
-        const detail = [`${PETTY_KINDS[kind as keyof typeof PETTY_KINDS]} ${fmtRp(Number(amount))}`, `${L.date}: ${date}`, `${L.purpose}: ${description}`, ...(category ? [`${L.category}: ${isKey(PETTY_CATEGORY_LABELS, category) ? PETTY_CATEGORY_LABELS[category] : category}`] : []), ...(p ? [`${L.project}: ${p.code}`] : []), `${L.division}: ${AGENCIES[div]}`];
+        const payload: Vals = { agency: div, kind, date, amount, description, category, project_id: p?.id ?? null };
+        const detail = [`${PETTY_KINDS[kind as keyof typeof PETTY_KINDS]} ${fmtRp(Number(amount))}`, `${L.date}: ${date}`, `${L.purpose}: ${description}`, ...(category ? [`${L.category}: ${categoryNamer(conn)(category)}`] : []), ...(p ? [`${L.project}: ${p.code}`] : []), `${L.division}: ${AGENCIES[div]}`];
         return { ok: true, p: { agency: div, ownerOnly: false, targetId: null, projectId: p?.id ?? null, payload, before: null, summary: m(`Kas kecil ${AGENCIES[div]}: ${description}`, `Petty cash, ${AGENCIES[div]}: ${description}`), detail } };
       },
       apply(conn, c, approverId) {
