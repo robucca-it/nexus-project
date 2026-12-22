@@ -5,6 +5,7 @@ import { openDb, createProject } from "../lib/db.ts";
 import { MAX_PDF_PER_TURN, attachInvoicePdf, chatPdfs, checkPdf, createPdf, getPdf, pdfHref, pdfText, readPdf, type PdfChat } from "../lib/pdfDocs.ts";
 import { invoicePdf, specPdf } from "../lib/pdfRender.ts";
 import { createInvoice, getInvoice, getProfile } from "../lib/invoices.ts";
+import { turnPdfs } from "../lib/waAnswer.ts";
 import { startTurn, undoTurn, type Scope } from "../lib/assistant.ts";
 
 const TODAY = "2026-12-22";
@@ -122,6 +123,17 @@ test("pdf_invoice: hanya invoice divisi sendiri; tautannya ke rute invoice", () 
   const c = chat(wawan).chat;
   assert.ok(attachInvoicePdf(db, wawan, c, "inv-0025-2026").ok);
   assert.equal(pdfHref(chatPdfs(db, c.chatId)[0]), `/invoice/${inv.id}/pdf`);
+});
+
+test("WhatsApp: file PDF giliran itu saja, dengan hak akses pengguna", async () => {
+  const { db, ana, budi, chat } = seed();
+  const { chat: c, turn } = chat(ana);
+  assert.ok(createPdf(db, ana, c, { judul: "Penawaran", kepada: "A/B: Kafe", isi }, TODAY).ok);
+  const files = await turnPdfs(db, ana, turn);
+  assert.deepEqual(files.map((f) => f.name), ["NRT Penawaran - A B Kafe 2026-12-22.pdf"]);
+  assert.equal(files[0].body.subarray(0, 5).toString(), "%PDF-");
+  assert.equal((await turnPdfs(db, budi, turn)).length, 0);
+  assert.equal((await turnPdfs(db, ana, { ...turn, messageId: turn.messageId + 1 })).length, 0);
 });
 
 test("PDF invoice memuat nomor, klien, dan total hitungan aplikasi", async () => {

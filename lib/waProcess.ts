@@ -4,14 +4,14 @@
 //
 // Proses anak berbicara lewat IPC (tanpa port, tanpa token):
 //   anak -> app: {t:"qr", qr} | {t:"open", me} | {t:"close"} | {t:"logout"} | {t:"msg", id, jid, alt, text}
-//   app -> anak: {t:"ack", id} | {t:"reply", id, text} | {t:"logout"}
+//   app -> anak: {t:"ack", id} | {t:"reply", id, text, files: [{name, b64}]} | {t:"logout"}
 // Isi pesan tidak dicatat ke log.
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, rmSync } from "node:fs";
 import path from "node:path";
 import { db, setSetting, type DB } from "./db.ts";
 import { WA_KEYS, waEnabled } from "./whatsapp.ts";
-import { answerWhatsApp } from "./waAnswer.ts";
+import { answerWhatsApp, type WaReply } from "./waAnswer.ts";
 import { m } from "./i18n.ts";
 
 export type WaState = "mati" | "menyambung" | "qr" | "tersambung" | "galat";
@@ -122,15 +122,15 @@ async function onMessage(child: ChildProcess, model: Msg) {
     setSetting(db(), WA_KEYS.number, "");
     Object.assign(p, { state: "menyambung", qr: null, me: null });
   } else if (model.t === "msg") {
-    let text: string | null;
+    let reply: WaReply | null;
     try {
-      text = await answerWhatsApp(db(), { jid: model.jid, alt: model.alt, text: model.text }, () => {
+      reply = await answerWhatsApp(db(), { jid: model.jid, alt: model.alt, text: model.text }, () => {
         if (child.connected) child.send({ t: "ack", id: model.id });
       });
     } catch (e) {
       console.error("[wa]", e);
-      text = m("Sora gagal menjawab. Silakan coba lagi.", "Sora could not respond. Please try again.");
+      reply = { text: "Sora gagal menjawab. Silakan coba lagi.", files: [] };
     }
-    if (child.connected) child.send({ t: "reply", id: model.id, text });
+    if (child.connected) child.send({ t: "reply", id: model.id, text: reply?.text ?? null, files: (reply?.files ?? []).map((f) => ({ name: f.name, b64: f.body.toString("base64") })) });
   }
 }

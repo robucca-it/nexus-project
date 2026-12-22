@@ -81,8 +81,8 @@ test("nomor asing didiamkan; kode dan perintah 'baru' dilayani", async () => {
   assert.equal(await ask("halo"), null);
   assert.equal(await ask(null), null);
   assert.equal(accepted, 0);
-  assert.match((await ask(newLinkCode(db, ana)))!, /terhubung ke akun Ana/);
-  assert.match((await ask("baru"))!, /Percakapan baru/);
-  assert.match((await ask(null))!, /pesan teks/);
+  assert.match((await ask(newLinkCode(db, ana)))!.text, /terhubung ke akun Ana/);
+  assert.match((await ask("baru"))!.text, /Percakapan baru/);
+  assert.match((await ask(null))!.text, /pesan teks/);
   assert.equal(accepted, 3);
 });

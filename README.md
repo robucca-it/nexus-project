@@ -168,7 +168,7 @@ Tidak ada langkah di server. Super admin membuka halaman **Akun** > **Nomor What
 
 Jembatan di `wa-bridge/` (paket terpisah, Baileys = WhatsApp Web, jalur tidak resmi) dijalankan app sebagai proses anak (`lib/waProcess.ts`) dan dinyalakan lagi otomatis saat app restart. Dependensinya terpasang lewat `postinstall`. Sesi WhatsApp disimpan di folder `wa-auth/` di samping database. Log: `journalctl -u narta`. QR yang tidak di-scan beberapa putaran membuat jembatan mati sendiri.
 
-Tiap orang menautkan nomornya sendiri di halaman Akun (kode `SORA-XXXXXX` dikirim dari WA-nya, berlaku 15 menit). Nomor yang belum terhubung tidak dibalas sama sekali. Ketik `baru` untuk chat baru. Kartu Jalankan/Setujui tetap di web; balasan WA memberi tautannya. Baru pesan teks.
+Tiap orang menautkan nomornya sendiri di halaman Akun (kode `SORA-XXXXXX` dikirim dari WA-nya, berlaku 15 menit). Nomor yang belum terhubung tidak dibalas sama sekali. Ketik `baru` untuk chat baru. Kartu Jalankan/Setujui tetap di web; balasan WA memberi tautannya. Pesan masuk baru berupa teks; PDF buatan Sora dikirim balik sebagai file.
 
 ## Anggaran: RAB dan pembelian (WP Build)
 

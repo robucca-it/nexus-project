@@ -1,0 +1,30 @@
+// Berkas PDF jadi (isi dan nama), dipakai rute unduh dan balasan WhatsApp. Aksesnya diperiksa di sini.
+import type { DB } from "./db.ts";
+import { canAccess } from "./access.ts";
+import type { Agency } from "./config.ts";
+import { getInvoice, getProfile } from "./invoices.ts";
+import { getPdf, type PdfRow } from "./pdfDocs.ts";
+import { invoicePdf, specPdf } from "./pdfRender.ts";
+import { objectStore } from "./storage.ts";
+
+type PdfUser = { id: number; agency: Agency | "ALL" };
+export type PdfFile = { name: string; body: Buffer };
+
+const fileName = (s: string) => `${s.replace(/[/\\:*?"<>|\s]+/g, " ").trim().slice(0, 120)}.pdf`;
+
+/** null = tidak ada atau bukan divisinya (tidak dibedakan). */
+export async function invoiceFile(conn: DB, u: PdfUser, id: number): Promise<PdfFile | null> {
+  const inv = getInvoice(conn, id);
+  if (!inv || !canAccess(u, inv.agency)) return null;
+  // Dimuat saat dipakai: lib/pdfPhotos.ts khusus server ("server-only").
+  const photos = inv.photos.length ? await (await import("./pdfPhotos.ts")).loadPhotos(conn, objectStore(), inv.photos) : [];
+  return { name: fileName(inv.code), body: await invoicePdf(inv, getProfile(conn, inv.agency), photos) };
+}
+
+/** Dokumen buatan Sora; aksesnya mengikuti percakapannya. */
+export async function docFile(conn: DB, u: PdfUser, id: number): Promise<PdfFile | null> {
+  const d = getPdf(conn, u, id);
+  return d && { name: fileName(`${d.agency} ${d.title} ${d.spec.date}`), body: await specPdf(d.agency, d.spec, getProfile(conn, d.agency)) };
+}
+
+export const pdfFile = (conn: DB, u: PdfUser, r: PdfRow) => (r.invoice_id ? invoiceFile(conn, u, r.invoice_id) : docFile(conn, u, r.id));

@@ -27,9 +27,9 @@ export type ToolUser = { id: number; name: string; agency: Agency | "ALL"; role?
 /**
  * Percakapan tempat alat dipanggil. messageId = pesan pengguna giliran ini (tempat kartu menempel).
  * brandId = brand percakapan (chat brand, atau brand proyek di chat proyek). brandRead diisi alat
- * baca_brand: objek ini dipakai ulang selama satu jawaban, jadi satu jawaban hanya memakai satu brand.
+ * baca_brand (whatsapp = jawaban dikirim ke WhatsApp, PDF ikut sebagai file): objek ini dipakai ulang selama satu jawaban, jadi satu jawaban hanya memakai satu brand.
  */
-export type ToolChat = { kind: "proyek" | "brand" | "umum"; chatId: number; messageId: number; projectId: number | null; brandId?: number | null; brandRead?: number | null };
+export type ToolChat = { kind: "proyek" | "brand" | "umum"; chatId: number; messageId: number; projectId: number | null; brandId?: number | null; brandRead?: number | null; whatsapp?: boolean };
 export type ToolDef = { name: string; description: string; input_schema: { type: "object"; properties: Record<string, unknown>; required?: string[] } };
 
 /** Paling banyak putaran alat dalam satu jawaban (pengaman biaya dan loop). */
@@ -326,6 +326,7 @@ function execTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, input: un
     if (!chat.projectId) return null;
     return (conn.prepare("SELECT id, code FROM projects WHERE id=? AND (? IS NULL OR agency=?)").get(chat.projectId, ag, ag) as { id: number; code: string } | undefined) ?? null;
   };
+  const where = chat.whatsapp ? "dikirim sebagai file di chat WhatsApp ini, tepat setelah jawabanmu" : "tampil sebagai kartu di bawah jawabanmu";
   let text: string;
   switch (name) {
     case "cari_proyek": {
@@ -427,13 +428,13 @@ function execTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, input: un
     case "buat_pdf": {
       const r = createPdf(conn, u, chat, i, today);
       if (!r.ok) return fail(r.error);
-      text = `PDF "${r.title}" (id ${r.id}) sudah jadi dan tampil sebagai kartu di bawah jawabanmu.`;
+      text = `PDF "${r.title}" (id ${r.id}) sudah jadi dan ${where}.`;
       break;
     }
     case "pdf_invoice": {
       const r = attachInvoicePdf(conn, u, chat, i.nomor);
       if (!r.ok) return fail(r.error);
-      text = `PDF ${r.title} sudah tampil sebagai kartu di bawah jawabanmu.`;
+      text = `PDF ${r.title} ${where}.`;
       break;
     }
     case "baca_pdf": {
