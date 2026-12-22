@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Setup server Narta Dev di Ubuntu 24.04 (Droplet DigitalOcean). Jalankan sebagai root, sekali:
+# Setup server Back Office di Ubuntu 24.04 (Droplet DigitalOcean). Jalankan sebagai root, sekali:
 #   ADMIN_NAME="Nama" ADMIN_EMAIL="email@domain" bash setup-droplet.sh
 # Aman dijalankan ulang (update kode, build ulang, restart). Tidak menimpa SESSION_SECRET dan database yang sudah ada.
 set -euo pipefail
@@ -64,7 +64,7 @@ runuser -u narta -- bash -c "cd $APP_DIR && set -a && . $ENV_FILE && set +a && S
 
 cat > /etc/systemd/system/narta.service <<UNIT
 [Unit]
-Description=Narta Dev
+Description=Back Office
 After=network.target
 
 [Service]
