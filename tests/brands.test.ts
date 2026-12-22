@@ -8,6 +8,8 @@ import {
   brandContext,
   brandOptionsFor,
   brandProjects,
+  brandQueue,
+  brandQueueCount,
   clientOptions,
   completeness,
   createBrand,
@@ -17,6 +19,7 @@ import {
   listBrands,
   listEntries,
   pendingRevisions,
+  projectBrand,
   proposalTargets,
   saveAiProposals,
   proposeRevision,
@@ -360,4 +363,43 @@ test("saveAiProposals: kartu baru dan perubahan menunggu, tidak pernah resmi; ka
   // Versi resmi Tone tetap "Hangat." sampai disetujui.
   assert.match(brandContext(db, nrtStaff, brandId)!.text, /Hangat\.\n/);
   assert.equal(saveAiProposals(db, wpbAdmin, brandId, [{ entryId: null, category: "lesson", title: "x", body: "x", reason: "x" }], "s").created, 0, "divisi lain tidak bisa menulis");
+});
+
+test("brandQueue: admin melihat usulan semua brand divisinya, staf hanya miliknya, arsip dan yang sudah diputuskan tidak ikut", () => {
+  const s = seed();
+  const src = { sourceKind: "manual" };
+  const a = createEntry(s.db, s.nrtStaff, s.brandId, "overview", { title: "Dari staf", body: "x", ...src });
+  const b = createEntry(s.db, s.nrtAdmin, s.brandId, "usp", { title: "Dari admin", body: "y", ...src });
+  const c = createEntry(s.db, s.wpbAdmin, s.otherId, "overview", { title: "Divisi lain", body: "z", ...src });
+  assert.ok(a.ok && b.ok && c.ok);
+  const titles = (u: Actor) => brandQueue(s.db, u).map((x) => x.title);
+  assert.deepEqual(titles(s.nrtAdmin), ["Dari staf", "Dari admin"]);
+  assert.deepEqual(titles(s.nrtStaff), ["Dari staf"]);
+  assert.deepEqual(titles(s.wpbAdmin), ["Divisi lain"]);
+  assert.deepEqual(titles(s.superAdmin), ["Dari staf", "Dari admin", "Divisi lain"]);
+  assert.deepEqual([s.nrtAdmin, s.nrtStaff, s.wpbAdmin, s.superAdmin].map((u) => brandQueueCount(s.db, u)), [2, 0, 1, 3]);
+  // Perubahan atas kartu resmi membawa versi resminya sebagai pembanding.
+  assert.ok(approveRevision(s.db, s.nrtAdmin, a.revisionId).ok);
+  assert.ok(proposeRevision(s.db, s.nrtStaff, a.id, a.revisionId, { title: "Dari staf", body: "x2", ...src }).ok);
+  const q = brandQueue(s.db, s.nrtStaff);
+  assert.equal(q[0].body, "x2");
+  assert.equal(q[0].current?.body, "x");
+  assert.equal(q[0].brand, "Brand A");
+  // Kartu arsip dan brand arsip keluar dari antrean.
+  assert.ok(setEntryArchived(s.db, s.nrtAdmin, b.id, true).ok);
+  assert.equal(brandQueueCount(s.db, s.nrtAdmin), 1);
+  assert.ok(setBrandArchived(s.db, s.nrtAdmin, s.brandId, true).ok);
+  assert.deepEqual(titles(s.nrtAdmin), []);
+  assert.equal(brandQueueCount(s.db, s.nrtAdmin), 0);
+});
+
+test("projectBrand: nama brand proyek, tanda arsip, dan tidak bocor ke divisi lain", () => {
+  const s = seed();
+  const p = createProject(s.db, { agency: "NRT", clientId: s.client, title: "P", kind: "proyek", year: 2026 });
+  assert.equal(projectBrand(s.db, s.nrtStaff, p.id), null);
+  assert.ok(setProjectBrand(s.db, s.nrtStaff, p.id, s.brandId).ok);
+  assert.deepEqual(projectBrand(s.db, s.nrtStaff, p.id), { id: s.brandId, name: "Brand A", archived: false });
+  assert.equal(projectBrand(s.db, s.wpbAdmin, p.id), null);
+  assert.ok(setBrandArchived(s.db, s.nrtAdmin, s.brandId, true).ok);
+  assert.equal(projectBrand(s.db, s.nrtStaff, p.id)?.archived, true);
 });

@@ -12,6 +12,7 @@ import { FileUpload } from "@/lib/ui/FileUpload";
 import { Icon } from "@/lib/ui/Icon";
 import { MediaPoller } from "@/lib/ui/MediaForm";
 import { PageHeader } from "@/lib/ui/Page";
+import { BrandTag } from "@/lib/ui/BrandTag";
 import { ScrollEnd } from "@/lib/ui/ScrollEnd";
 import { Submit } from "@/lib/ui/Submit";
 import { AskAssistant } from "@/lib/ui/AskAssistant";
@@ -113,6 +114,7 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
 
       <section className="panel mbc room" aria-label="Moodboard">
         <div className="room-top">
+          <BrandTag user={user} projectId={p.id} pill />
           <AskAssistant projectId={p.id} text="Kasih ide konsep desain dari scope dan moodboard proyek ini." icon>Minta ide konsep</AskAssistant>
         </div>
         <div className="chat-log mbc-log">
