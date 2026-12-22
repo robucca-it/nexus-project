@@ -74,7 +74,9 @@ export async function answerWhatsApp(conn: DB, msg: { jid: string; alt: string |
       .prepare("SELECT (SELECT COUNT(*) FROM assistant_actions WHERE message_id=?) + (SELECT COUNT(*) FROM assistant_changes WHERE message_id=?) AS n")
       .get(turn.messageId, turn.messageId) as { n: number };
     const base = waBaseUrl(conn);
-    const link = cards.n > 0 ? `\n\nKartu persetujuan tersedia di web: ${base ?? ""}/asisten?c=${turn.chatId}` : "";
+    const pdfs = conn.prepare("SELECT COUNT(*) FROM assistant_docs WHERE message_id=?").pluck().get(turn.messageId) as number;
+    const chatUrl = `${base ?? ""}/asisten?c=${turn.chatId}`;
+    const link = `${pdfs > 0 ? `\n\nPDF tersedia di web: ${chatUrl}` : ""}${cards.n > 0 ? `\n\nKartu persetujuan tersedia di web: ${chatUrl}` : ""}`;
     return toWhatsApp(`${note}${r.text}${link}`, base);
   } catch (e) {
     undoTurn(conn, turn);

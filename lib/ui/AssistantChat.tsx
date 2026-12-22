@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Icon } from "./Icon";
 import { ActionCards, type Card } from "./ActionCards";
 import { ChangeCards, type ChangeCard } from "./ChangeCards";
+import { PdfCards, type PdfCard } from "./PdfCards";
 import { PickedFiles } from "./PickedFiles";
 import { addFiles, type FileLimits } from "./pickFiles";
 import { useT } from "./Lang";
@@ -28,6 +29,8 @@ type Props = {
   cards?: Record<number, Card[]>;
   run?: (fd: FormData) => Promise<void>;
   cancel?: (fd: FormData) => Promise<void>;
+  /** PDF buatan Sora, dikelompokkan seperti `cards`. */
+  pdfs?: Record<number, PdfCard[]>;
   /** Kartu usulan perubahan (menunggu persetujuan), dikelompokkan seperti `cards`. */
   changes?: Record<number, ChangeCard[]>;
   approve?: (fd: FormData) => Promise<void>;
@@ -63,7 +66,7 @@ async function readEvents(res: Response, onEvent: (ev: { t: string; v?: string; 
 
 // Percakapan dengan Asisten. Pesan yang sudah tersimpan datang dari server (props);
 // komponen ini hanya memegang giliran yang sedang berjalan, lalu meminta server memuat ulang.
-export function AssistantChat({ chatId, projectId, brandId, messages, full, maxChars, me, placeholder, initialText, cards, run, cancel, changes, approve, reject, cancelChange, lead }: Props) {
+export function AssistantChat({ chatId, projectId, brandId, messages, full, maxChars, me, placeholder, initialText, cards, run, cancel, pdfs, changes, approve, reject, cancelChange, lead }: Props) {
   const t = useT();
   const router = useRouter();
   const [text, setText] = useState(initialText ?? "");
@@ -168,6 +171,7 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
           <div key={m.id} className={`msg ${m.role}`}>
             <span className="who">{m.role === "assistant" ? "Sora" : m.author ?? t("Akun dihapus", "Deleted account")}<span className="num"> · {m.at.slice(11)}</span></span>
             <div className="body">{m.role === "assistant" ? withLinks(m.body) : m.body}</div>
+            {pdfs?.[m.id] && <PdfCards cards={pdfs[m.id]} />}
             {cards?.[m.id] && run && cancel && <ActionCards cards={cards[m.id]} run={run} cancel={cancel} />}
             {changes?.[m.id] && approve && reject && cancelChange && <ChangeCards cards={changes[m.id]} approve={approve} reject={reject} cancel={cancelChange} back="chat" />}
           </div>

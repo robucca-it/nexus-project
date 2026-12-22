@@ -1,6 +1,7 @@
 // Alat untuk Asisten (tool use Claude). AI memilih alat dan isiannya; servernya yang
 // menjalankan, selalu dengan akun yang sedang login, jadi AI tidak bisa memperluas akses.
-// Semua alat hanya MEMBACA, kecuali siapkan_draf yang membuat KARTU konfirmasi: draf baru
+// buat_pdf menyimpan dokumen di percakapan itu sendiri (lib/pdfDocs.ts), tanpa menyentuh data lain.
+// Selebihnya hanya MEMBACA, kecuali siapkan_draf yang membuat KARTU konfirmasi: draf baru
 // dibuat setelah orang menekan "Jalankan" (lib/assistantActions.ts). Tidak bergantung pada Next.js.
 //
 // Batas privasi: to-do pribadi hanya dibaca di chat umum (privat). Chat proyek/brand terlihat
@@ -20,6 +21,7 @@ import { INVOICE_STATUSES } from "./invoices.ts";
 import { CHANGES, CHANGE_KINDS, createChange } from "./assistantChanges.ts";
 import { LEAD_STATUSES } from "./config.ts";
 import { BRAND_CATEGORIES } from "./brands.ts";
+import { attachInvoicePdf, createPdf, readPdf } from "./pdfDocs.ts";
 
 export type ToolUser = { id: number; name: string; agency: Agency | "ALL"; role?: "admin" | "staff" };
 /**
@@ -149,6 +151,65 @@ export const TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "buat_pdf",
+    description:
+      "Buat dokumen PDF A4 berkop surat divisi dengan gaya yang sama seperti invoice: penawaran, surat, notulen, berita acara, brief, proposal singkat, laporan, dan sejenisnya. PDF langsung jadi dan tampil sebagai kartu Unduh di bawah jawabanmu; tidak ada data yang berubah dan tidak ada yang dikirim. Bukan untuk invoice atau bukti pembayaran (lihat pdf_invoice). Tulis isinya lengkap dan siap pakai, tanpa Markdown; jangan mengarang fakta, nama, nomor, atau syarat. Total dihitung aplikasi, jadi jangan menulis total di teks.",
+    input_schema: {
+      type: "object",
+      properties: {
+        judul: { type: "string", description: "Jenis dokumen, tercetak besar di kanan atas. Singkat, mis. Penawaran, Notulen, Berita Acara." },
+        kode_proyek: { type: "string", description: "Boleh kosong di chat proyek." },
+        divisi: { type: "string", enum: ["NRT", "WPB"], description: "Kop surat, bila tanpa proyek. Wajib untuk super admin di chat umum." },
+        bahasa: { type: "string", enum: ["id", "en"], description: "Bahasa label dokumen, samakan dengan isinya. Bawaan id." },
+        nomor: { type: "string", description: "Nomor dokumen, hanya bila diberikan pengguna." },
+        tanggal: { type: "string", description: "YYYY-MM-DD. Bawaan hari ini." },
+        kepada: { type: "string" },
+        perihal: { type: "string" },
+        isi: {
+          type: "array",
+          description: "Isi dokumen berurutan.",
+          items: {
+            type: "object",
+            properties: {
+              tipe: { type: "string", enum: ["judul", "paragraf", "daftar", "tabel"] },
+              teks: { type: "string", description: "Untuk judul dan paragraf." },
+              butir: { type: "array", items: { type: "string" }, description: "Untuk daftar." },
+              bernomor: { type: "boolean", description: "Untuk daftar: true = 1, 2, 3." },
+              kolom: { type: "array", items: { type: "string" }, description: "Untuk tabel, maksimal 6." },
+              baris: { type: "array", items: { type: "array", items: { type: "string" } }, description: "Untuk tabel: sel per baris, sejumlah kolom." },
+            },
+            required: ["tipe"],
+          },
+        },
+        biaya: {
+          type: "array",
+          description: "Rincian biaya bergaya invoice. Jumlah dan harga hanya dari pengguna atau dikutip persis dari hasil alat baca.",
+          items: { type: "object", properties: { uraian: { type: "string" }, jumlah: { type: "number" }, satuan: { type: "string" }, harga: { type: "integer", description: "Harga satuan, Rupiah bulat." } }, required: ["uraian", "jumlah", "harga"] },
+        },
+        diskon: { type: "integer", description: "Rupiah bulat, hanya dari pengguna." },
+        pajak_persen: { type: "number", description: "Hanya dari pengguna." },
+        catatan: { type: "string" },
+        rekening: { type: "boolean", description: "true = cantumkan rekening divisi." },
+        tanda_tangan: {
+          type: "array",
+          description: "Maksimal 3. Kosongkan untuk satu tanda tangan bawaan divisi; [] = tanpa tanda tangan (mis. notulen, brief).",
+          items: { type: "object", properties: { sebagai: { type: "string", description: "Teks di atas tanda tangan, mis. Pihak Pertama." }, nama: { type: "string" } }, required: ["sebagai", "nama"] },
+        },
+      },
+      required: ["judul"],
+    },
+  },
+  {
+    name: "pdf_invoice",
+    description: "Tampilkan kartu Unduh PDF untuk invoice yang sudah ada di menu Invoice. Invoice baru: usulkan_perubahan jenis buat_invoice dulu; PDF-nya bisa diambil setelah disetujui.",
+    input_schema: { type: "object", properties: { nomor: { type: "string", description: "Mis. WPB-INV-0025-2026, dari daftar_invoice." } }, required: ["nomor"] },
+  },
+  {
+    name: "baca_pdf",
+    description: "Daftar PDF di percakapan ini (tanpa id), atau isian lengkap satu PDF (dengan id). Pakai sebelum merevisi: ubah isiannya lalu panggil buat_pdf lagi; versi lama tetap ada.",
+    input_schema: { type: "object", properties: { id: { type: "integer" } } },
+  },
+  {
     name: "cari_pengetahuan",
     description:
       "Cari kata kunci di semua pengetahuan yang boleh dilihat pengguna: judul dan scope proyek, strategi konten (brief, audiens, tone, batasan, pilar), catatan moodboard, lead, dan judul kartu Brand Memory resmi (isi kartu lewat baca_brand). Pakai untuk pertanyaan seperti \"pernah ada proyek kafe?\" atau \"tone brand mana yang playful?\".",
@@ -219,6 +280,9 @@ export const TOOL_LABELS: Record<string, string> = {
   siapkan_draf: m("Menyiapkan kartu draf", "Preparing a draft card"),
   usulkan_perubahan: m("Menyiapkan usulan perubahan", "Preparing a suggested change"),
   usulkan_memori: m("Menyiapkan usulan pengetahuan brand", "Preparing a brand knowledge suggestion"),
+  buat_pdf: m("Membuat PDF", "Creating the PDF"),
+  pdf_invoice: m("Menyiapkan PDF invoice", "Preparing the invoice PDF"),
+  baca_pdf: m("Membaca PDF", "Reading the PDF"),
   cari_pengetahuan: m("Mencari di basis pengetahuan", "Searching the knowledge base"),
   baca_brand: m("Membaca Brand Memory", "Reading Brand Memory"),
   daftar_lead: m("Memeriksa prospek", "Checking leads"),
@@ -357,6 +421,24 @@ function execTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, input: un
     case "usulkan_memori": {
       const r = proposeBrandCard(conn, u, chat, i);
       if (r.error) return r;
+      text = r.text;
+      break;
+    }
+    case "buat_pdf": {
+      const r = createPdf(conn, u, chat, i, today);
+      if (!r.ok) return fail(r.error);
+      text = `PDF "${r.title}" (id ${r.id}) sudah jadi dan tampil sebagai kartu di bawah jawabanmu.`;
+      break;
+    }
+    case "pdf_invoice": {
+      const r = attachInvoicePdf(conn, u, chat, i.nomor);
+      if (!r.ok) return fail(r.error);
+      text = `PDF ${r.title} sudah tampil sebagai kartu di bawah jawabanmu.`;
+      break;
+    }
+    case "baca_pdf": {
+      const r = readPdf(conn, chat, i.id);
+      if (!r.ok) return fail(r.error);
       text = r.text;
       break;
     }

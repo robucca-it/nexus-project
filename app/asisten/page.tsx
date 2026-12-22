@@ -17,6 +17,8 @@ import { changeCard } from "@/lib/ui/changeCard";
 import type { ChangeCard } from "@/lib/ui/ChangeCards";
 import { chatActions } from "@/lib/assistantActions";
 import type { Card } from "@/lib/ui/ActionCards";
+import { chatPdfs, pdfHref } from "@/lib/pdfDocs";
+import type { PdfCard } from "@/lib/ui/PdfCards";
 import { getT, pageTitle } from "@/lib/i18nServer";
 
 export const generateMetadata = pageTitle("Sora");
@@ -49,6 +51,13 @@ export default async function AssistantPage({ searchParams }: { searchParams: Se
       if (c.message_id === null) continue;
       const at = messages.find((m) => m.role === "assistant" && m.id > c.message_id!)?.id ?? c.message_id;
       (changes[at] ??= []).push(changeCard(user, c));
+    }
+  }
+  const pdfs: Record<number, PdfCard[]> = {};
+  if (chat) {
+    for (const d of chatPdfs(conn, chat.id)) {
+      const at = messages.find((m) => m.role === "assistant" && m.id > d.message_id)?.id ?? d.message_id;
+      (pdfs[at] ??= []).push({ id: d.id, title: d.title, href: pdfHref(d) });
     }
   }
   const ask = one(sp.tanya)?.slice(0, 500);
@@ -127,7 +136,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Se
           <AssistantChat key={`${chat?.id ?? scopeKey}:${messages.length}`} chatId={chat?.id ?? null}
             projectId={chat ? null : scope.kind === "proyek" ? scope.projectId : null} brandId={chat ? null : scope.kind === "brand" ? scope.brandId : null}
             messages={messages} full={messages.length + 2 > MAX_CHAT_MESSAGES} maxChars={MAX_MESSAGE_CHARS} me={user.name}
-            initialText={chat ? undefined : ask} cards={cards} run={runActionAction} cancel={cancelActionAction}
+            initialText={chat ? undefined : ask} cards={cards} run={runActionAction} cancel={cancelActionAction} pdfs={pdfs}
             changes={changes} approve={approveChangeAction} reject={rejectChangeAction} cancelChange={cancelChangeAction}
             lead={scope.kind === "umum" ? BRIEF_LIMITS : undefined}
             placeholder={scope.kind === "proyek" ? t("Tanyakan tentang proyek ini", "Ask about this project") : scope.kind === "brand" ? t("Tanyakan tentang brand ini", "Ask about this brand") : t("Tanyakan apa saja", "Ask anything")} />
