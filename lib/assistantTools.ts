@@ -1,6 +1,7 @@
 // Alat untuk Asisten (tool use Claude). AI memilih alat dan isiannya; servernya yang
 // menjalankan, selalu dengan akun yang sedang login, jadi AI tidak bisa memperluas akses.
 // buat_pdf menyimpan dokumen di percakapan itu sendiri (lib/pdfDocs.ts), tanpa menyentuh data lain.
+// Invoice yang diminta admin divisinya langsung dibuat (invoiceNow); perubahan lain menunggu persetujuan.
 // Selebihnya hanya MEMBACA, kecuali siapkan_draf yang membuat KARTU konfirmasi: draf baru
 // dibuat setelah orang menekan "Jalankan" (lib/assistantActions.ts). Tidak bergantung pada Next.js.
 //
@@ -17,8 +18,8 @@ import { upcomingTasks } from "./dashboard.ts";
 import { addDays } from "./util.ts";
 import { ACTIONS, ACTION_KINDS, createAction } from "./assistantActions.ts";
 import { proposeBrandCard, readBrand, readBudget, readFiles, readInvoices, readLeads, readPetty, searchKnowledge } from "./assistantKnowledge.ts";
-import { INVOICE_STATUSES } from "./invoices.ts";
-import { CHANGES, CHANGE_KINDS, createChange } from "./assistantChanges.ts";
+import { INVOICE_STATUSES, getInvoice, getProfile, profileReady } from "./invoices.ts";
+import { CHANGES, CHANGE_KINDS, approveChange, createChange, getChange, mayDecide } from "./assistantChanges.ts";
 import { LEAD_STATUSES } from "./config.ts";
 import { BRAND_CATEGORIES } from "./brands.ts";
 import { attachInvoicePdf, createPdf, readPdf } from "./pdfDocs.ts";
@@ -101,7 +102,7 @@ export const TOOLS: ToolDef[] = [
   {
     name: "usulkan_perubahan",
     description:
-      "Usulkan perubahan data (tambah atau ubah). Data BELUM berubah: usulan tampil sebagai kartu dan baru dijalankan setelah admin divisi (atau super admin) menekan Setujui; to-do pribadi disetujui pemiliknya. Setelah memanggil alat ini, beri tahu pengguna bahwa usulannya menunggu persetujuan; jangan bilang datanya sudah berubah. Tidak ada jenis hapus. Untuk mengosongkan tanggal atau PIC, isi \"kosong\". Jenis:\n" +
+      "Usulkan perubahan data (tambah atau ubah). Data BELUM berubah: usulan tampil sebagai kartu dan baru dijalankan setelah admin divisi (atau super admin) menekan Setujui (kecuali buat_invoice oleh admin, lihat di bawah); to-do pribadi disetujui pemiliknya. Ikuti hasil alat: bila tertulis menunggu, beri tahu pengguna bahwa usulannya menunggu persetujuan dan jangan bilang datanya sudah berubah. Tidak ada jenis hapus. Untuk mengosongkan tanggal atau PIC, isi \"kosong\". Jenis:\n" +
       CHANGE_KINDS.map((k) => `- ${k}: ${CHANGES[k].label}. ${CHANGES[k].note}`).join("\n"),
     input_schema: {
       type: "object",
@@ -123,6 +124,8 @@ export const TOOLS: ToolDef[] = [
         barang: { type: "string" }, spesifikasi: { type: "string" }, satuan: { type: "string" }, jumlah: { type: "number" },
         harga: { type: "integer", description: "Rupiah bulat, hanya dari pengguna." }, vendor: { type: "string" }, butuh: { type: "string", description: "YYYY-MM-DD." },
         ditagih_ke: { type: "string" }, perihal: { type: "string" }, jatuh_tempo: { type: "string", description: "YYYY-MM-DD." },
+        diskon: { type: "integer", description: "Rupiah bulat, hanya dari pengguna." }, pajak_persen: { type: "number", description: "Hanya dari pengguna." },
+        sudah_dibayar: { type: "integer", description: "Rupiah bulat, hanya dari pengguna." }, catatan: { type: "string", description: "Tercetak di invoice." },
         baris: {
           type: "array",
           items: { type: "object", properties: { uraian: { type: "string" }, jumlah: { type: "number" }, satuan: { type: "string" }, harga: { type: "integer" } }, required: ["uraian", "jumlah", "harga"] },
@@ -201,7 +204,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "pdf_invoice",
-    description: "Tampilkan kartu Unduh PDF untuk invoice yang sudah ada di menu Invoice. Invoice baru: usulkan_perubahan jenis buat_invoice dulu; PDF-nya bisa diambil setelah disetujui.",
+    description: "Tampilkan kartu Unduh PDF untuk invoice yang sudah ada di menu Invoice. Invoice baru: usulkan_perubahan jenis buat_invoice; bila langsung dibuat, PDF-nya sudah ikut dan alat ini tidak perlu dipanggil lagi.",
     input_schema: { type: "object", properties: { nomor: { type: "string", description: "Mis. WPB-INV-0025-2026, dari daftar_invoice." } }, required: ["nomor"] },
   },
   {
@@ -315,6 +318,36 @@ export function runTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, inp
   return { ...r, text: !r.error && text.length > MAX_RESULT_CHARS ? `${text.slice(0, MAX_RESULT_CHARS)}\n(dipotong)` : text };
 }
 
+/**
+ * Invoice yang diminta admin divisinya (atau super admin): dibuat dan PDF-nya langsung dilampirkan, tanpa kartu
+ * persetujuan. Semua atau tidak sama sekali: bila satu langkah gagal, tidak ada invoice atau usulan yang tersisa.
+ * done = null: pengguna bukan admin divisi itu, jadi pemanggil membuat usulan biasa.
+ */
+function invoiceNow(conn: DB, u: ToolUser, chat: ToolChat, raw: Record<string, unknown>): { ok: true; done: string | null } | { ok: false; error: string } {
+  if (u.role !== "admin") return { ok: true, done: null };
+  const UNDO = new Error("batal");
+  let error = "";
+  try {
+    return conn.transaction(() => {
+      const stop = (e: string): never => { error = e; throw UNDO; };
+      const c = createChange(conn, u, chat, "buat_invoice", raw);
+      if (!c.ok) return stop(c.error);
+      const row = getChange(conn, c.id)!;
+      if (!mayDecide(u, row)) return stop("Pengguna tidak berwenang membuat invoice divisi ini.");
+      const r = approveChange(conn, u, c.id);
+      if (!r.ok) return stop(r.error);
+      const inv = getInvoice(conn, Number(r.href.split("/").pop()))!;
+      const pdf = attachInvoicePdf(conn, u, chat, inv.code);
+      if (!pdf.ok) return stop(pdf.error);
+      const bank = profileReady(getProfile(conn, row.agency!)) ? "" : " Rekening divisi ini belum diisi, jadi PDF belum memuat info pembayaran: beri tahu pengguna untuk mengisinya di /invoice/pengaturan.";
+      return { ok: true as const, done: `Invoice ${pdf.title} sudah dibuat (status Draf di menu Invoice, belum dikirim ke klien).${bank}` };
+    }).immediate();
+  } catch (e) {
+    if (e !== UNDO) throw e;
+    return { ok: false, error };
+  }
+}
+
 function execTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, input: unknown, today: string): ToolResult {
   const i = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const ag = scopeOf(u);
@@ -413,6 +446,14 @@ function execTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, input: un
       break;
     }
     case "usulkan_perubahan": {
+      if (i.jenis === "buat_invoice") {
+        const now = invoiceNow(conn, u, chat, i);
+        if (!now.ok) return fail(now.error);
+        if (now.done) {
+          text = `${now.done} PDF-nya ${where}. Jangan buat ulang untuk permintaan yang sama. Koreksi isinya di menu Invoice; PDF di web ikut berubah.`;
+          break;
+        }
+      }
       // jenis_kas dipisah dari jenis (jenis = jenis usulan); petty cash memakai `jenis` keluar/isi.
       const r = createChange(conn, u, chat, i.jenis, i.jenis === "catat_petty_cash" ? { ...i, jenis: i.jenis_kas } : i);
       if (!r.ok) return fail(r.error);

@@ -5,13 +5,15 @@
 //      Server memeriksa ulang akses dan membandingkan data sekarang dengan `before`: bila sudah diubah
 //      orang lain, usulan gagal dan tidak menimpa apa pun. Baru setelah itu perubahan ditulis.
 // To-do pribadi (owner_only) disetujui pemiliknya sendiri, karena admin memang tidak bisa melihatnya.
+// Pengecualian: buat_invoice yang diminta admin divisinya langsung diterapkan (lib/assistantTools.ts invoiceNow),
+// tetap lewat approveChange supaya pemeriksaan dan jejaknya sama.
 // Tidak ada jenis hapus dan tidak ada yang mengirim apa pun ke klien. Modul ini tanpa AI dan tanpa Next.js.
 import type { DB } from "./db.ts";
 import { m } from "./i18n.ts";
 import { AGENCIES, CONTENT_STATUSES, LEAD_STATUSES, PROJECT_STATUSES, PURCHASE_STATUSES, TASK_STATUSES, isKey, type Agency } from "./config.ts";
 import { isIsoDate, todayWIB } from "./util.ts";
 import { fmtQty, fmtRp, lineTotal, parsePrice, parseQty, savePurchase } from "./budget.ts";
-import { MAX_INVOICE_ITEMS, createInvoice, invoiceCode } from "./invoices.ts";
+import { MAX_INVOICE_ITEMS, createInvoice, invoiceCode, type InvoiceInput, type ItemInput } from "./invoices.ts";
 import { PETTY_KINDS, categoryByName, categoryNamer, createPetty, listCategories } from "./pettyCash.ts";
 
 export type ChangeUser = { id: number; agency: Agency | "ALL"; role?: "admin" | "staff" };
@@ -53,6 +55,10 @@ const L = {
   need: m("Dibutuhkan pada", "Needed by"),
   billed: m("Ditagih ke", "Billed to"),
   subject: m("Perihal", "Subject"),
+  discount: m("Diskon", "Discount"),
+  tax: m("Pajak", "Tax"),
+  paid: m("Sudah dibayar", "Already paid"),
+  note: m("Catatan", "Notes"),
   purpose: m("Keperluan", "Description"),
   category: m("Kategori", "Category"),
   project: m("Proyek", "Project"),
@@ -586,7 +592,7 @@ function MORE_CHANGES(): Record<string, Spec> {
 
     buat_invoice: {
       label: m("Buat draf invoice", "Create draft invoice"),
-      note: `Draf invoice baru (status Draf, nomor otomatis, tidak dikirim). Isi \`ditagih_ke\`, \`baris\` (uraian, jumlah, satuan, harga), opsional \`kode_proyek\`, \`perihal\`, \`tanggal\` (bawaan hari ini), \`jatuh_tempo\`, \`divisi\` (bila tanpa proyek; wajib untuk super admin). ${MONEY_NOTE}`,
+      note: `Invoice baru (status Draf, nomor otomatis, tidak dikirim ke klien). Bila pengguna admin divisi itu, invoice dan PDF-nya langsung dibuat tanpa kartu persetujuan; selain itu menunggu admin. Isi \`ditagih_ke\`, \`baris\` (uraian, jumlah, satuan, harga), opsional \`kode_proyek\`, \`perihal\`, \`tanggal\` (bawaan hari ini), \`jatuh_tempo\`, \`diskon\` (Rupiah), \`pajak_persen\`, \`sudah_dibayar\` (Rupiah, mis. uang muka yang sudah diterima), \`catatan\`, \`divisi\` (bila tanpa proyek; wajib untuk super admin). ${MONEY_NOTE}`,
       prepare(conn, u, chat, raw) {
         const code = s(raw.kode_proyek, 40);
         const p = code || (chat.projectId && !has(raw, "divisi")) ? projectFor(conn, u, chat, code) : null;
@@ -598,7 +604,7 @@ function MORE_CHANGES(): Record<string, Spec> {
         const rows = Array.isArray(raw.baris) ? raw.baris.slice(0, MAX_INVOICE_ITEMS + 1) : [];
         if (!rows.length) return { ok: false, error: "Isi minimal satu baris tagihan (uraian, jumlah, harga)." };
         if (rows.length > MAX_INVOICE_ITEMS) return { ok: false, error: `Maksimal ${MAX_INVOICE_ITEMS} baris.` };
-        const items: { description: string; unit: string | null; qty: string; price: string }[] = [];
+        const items: ItemInput[] = [];
         const detail = [`${L.division}: ${AGENCIES[div]}`, `${L.billed}: ${billed}`];
         for (const [n, r] of rows.entries()) {
           const o = (r && typeof r === "object" ? r : {}) as Record<string, unknown>;
@@ -616,21 +622,33 @@ function MORE_CHANGES(): Record<string, Spec> {
         const subject = s(raw.perihal, 200);
         detail.splice(2, 0, ...(subject ? [`${L.subject}: ${subject}`] : []), `${L.date}: ${issue}${due ? m(`, jatuh tempo ${due}`, `, due ${due}`) : ""}`);
         const payload: Vals = { agency: div, project_id: p?.id ?? null, billed_to: billed, subject, issue_date: issue, due_date: due, items: JSON.stringify(items) };
+        for (const [key, label] of [["diskon", L.discount], ["sudah_dibayar", L.paid]] as const) {
+          if (!has(raw, key)) continue;
+          const v = rupiah(raw[key]);
+          if (v === null) return { ok: false, error: `${key} harus Rupiah bulat dari pengguna.` };
+          payload[key] = v;
+          detail.push(`${label}: ${fmtRp(Number(v))}`);
+        }
+        if (has(raw, "pajak_persen")) {
+          payload.pajak_persen = String(raw.pajak_persen);
+          detail.push(`${L.tax}: ${payload.pajak_persen}%`);
+        }
+        const note = typeof raw.catatan === "string" ? raw.catatan.trim().slice(0, 1000) : "";
+        if (note) { payload.note = note; detail.push(`${L.note}: ${note}`); }
+        // Aturan lengkap (tanggal, pajak, diskon, total) dari lib/invoices.ts, tanpa menyimpan.
+        const err = dryRun(conn, () => createInvoice(conn, invoiceInput(payload, items), u.id));
+        if (err) return { ok: false, error: err };
         return { ok: true, p: { agency: div, ownerOnly: false, targetId: null, projectId: p?.id ?? null, payload, before: null, summary: m(`Draf invoice ${AGENCIES[div]}: ${billed}`, `Draft invoice, ${AGENCIES[div]}: ${billed}`), detail } };
       },
       apply(conn, c, approverId) {
         const v = c.payload;
-        let items: { description: string; unit: string | null; qty: string; price: string }[] = [];
+        let items: ItemInput[] = [];
         try {
           items = JSON.parse(String(v.items)) as typeof items;
         } catch {
           return { ok: false, error: m("Data baris invoice tidak valid.", "The invoice line item data is invalid.") };
         }
-        const r = createInvoice(conn, {
-          agency: v.agency as Agency, seq: null, projectId: (v.project_id as number | null) ?? null, billedTo: String(v.billed_to), subject: String(v.subject ?? ""),
-          issueDate: String(v.issue_date), dueDate: (v.due_date as string | null) ?? null, note: null, discount: null, taxPct: null, paid: null,
-          items: items.map((i) => ({ description: i.description, unit: i.unit, qty: i.qty, price: i.price })),
-        }, c.created_by ?? approverId);
+        const r = createInvoice(conn, invoiceInput(v, items), c.created_by ?? approverId);
         if (!r.ok) return r;
         const row = conn.prepare("SELECT agency, seq, year FROM invoices WHERE id=?").get(r.id) as { agency: string; seq: number; year: number };
         return { ok: true, message: m(`Draf invoice ${invoiceCode(row.agency, row.seq, row.year)} telah dibuat. Periksa sebelum dikirim.`, `Draft invoice ${invoiceCode(row.agency, row.seq, row.year)} created. Review it before sending.`), href: `/invoice/${r.id}` };
@@ -671,6 +689,15 @@ function MORE_CHANGES(): Record<string, Spec> {
         return { ok: true, message: m("Transaksi kas kecil dicatat.", "Petty cash transaction recorded."), href: `/petty-cash?bulan=${String(v.date).slice(0, 7)}` };
       },
     },
+  };
+}
+
+/** Isi usulan buat_invoice -> isian createInvoice. */
+function invoiceInput(v: Vals, items: ItemInput[]): InvoiceInput {
+  const text = (k: string) => (v[k] === null || v[k] === undefined ? null : String(v[k]));
+  return {
+    agency: v.agency as Agency, seq: null, projectId: (v.project_id as number | null) ?? null, billedTo: text("billed_to"), subject: text("subject"),
+    issueDate: text("issue_date"), dueDate: text("due_date"), note: text("note"), discount: text("diskon"), taxPct: text("pajak_persen"), paid: text("sudah_dibayar"), items,
   };
 }
 
