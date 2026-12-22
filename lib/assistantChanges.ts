@@ -420,13 +420,13 @@ export function cancelChange(conn: DB, u: ChangeUser, id: number): Applied {
 // ---------------------------------------------------------------- jenis lain (lead, konten, pembelian, invoice, petty cash)
 
 /** Angka uang dari isian AI: bilangan bulat Rupiah, atau teks angka tanpa pemisah. */
-function rupiah(v: unknown): string | null {
+export function rupiah(v: unknown): string | null {
   if (typeof v === "number" && Number.isSafeInteger(v) && v >= 0) return String(v);
   if (typeof v === "string" && /^\d{1,11}$/.test(v.trim())) return v.trim();
   return null;
 }
 /** Volume dari isian AI: angka (maks 3 desimal) jadi teks baku untuk parseQty. */
-function qtyText(v: unknown): string | null {
+export function qtyText(v: unknown): string | null {
   if (typeof v === "number" && Number.isFinite(v) && v >= 0) return String(Math.round(v * 1000) / 1000);
   if (typeof v === "string" && v.trim()) return v.trim().replace(",", ".");
   return null;

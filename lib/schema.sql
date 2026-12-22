@@ -632,3 +632,21 @@ CREATE TABLE IF NOT EXISTS petty_receipts (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS petty_receipts_entry_idx ON petty_receipts(entry_id, status);
+
+-- PDF buatan Sora (lib/pdfDocs.ts). Yang disimpan isinya (spec, JSON), bukan berkas: PDF digambar ulang
+-- setiap kali dibuka (lib/pdfRender.ts). invoice_id terisi = kartu ke PDF invoice yang sudah ada, tanpa spec.
+CREATE TABLE IF NOT EXISTS assistant_docs (
+  id INTEGER PRIMARY KEY,
+  chat_id INTEGER NOT NULL REFERENCES assistant_chats(id) ON DELETE CASCADE,
+  message_id INTEGER NOT NULL REFERENCES assistant_messages(id) ON DELETE CASCADE,
+  agency TEXT NOT NULL CHECK (agency IN ('NRT','WPB')),
+  title TEXT NOT NULL,
+  spec TEXT,
+  invoice_id INTEGER REFERENCES invoices(id) ON DELETE CASCADE,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  CHECK ((spec IS NULL) <> (invoice_id IS NULL))
+);
+CREATE INDEX IF NOT EXISTS assistant_docs_chat_idx ON assistant_docs(chat_id);
+CREATE INDEX IF NOT EXISTS assistant_docs_message_idx ON assistant_docs(message_id);
+CREATE INDEX IF NOT EXISTS assistant_docs_invoice_idx ON assistant_docs(invoice_id);

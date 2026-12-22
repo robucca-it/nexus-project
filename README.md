@@ -151,13 +151,24 @@ Kartu **Asisten AI** di panel "Fitur proyek" halaman proyek membuka ruang diskus
 - Satu percakapan dibatasi 30 pesan dan satu pesan 4.000 karakter, supaya biaya per jawaban tetap kecil (seluruh riwayat dikirim ulang tiap giliran). Setelah itu mulai percakapan baru.
 - Jawaban dialirkan lewat Server-Sent Events dari `/projects/[id]/asisten/kirim`. Bila browser ditutup di tengah jawaban, jawaban tetap diselesaikan dan disimpan. Bila gagal, pertanyaan tidak disimpan dan dikembalikan ke kolom tulis.
 
+## PDF dari Sora
+
+Sora membuat PDF A4 berkop surat divisi dengan gaya yang sama seperti invoice (penawaran, surat, notulen, berita acara, brief, laporan), dan menampilkan PDF invoice yang sudah ada. Hasilnya kartu **Unduh / Buka** di bawah jawaban. Halaman invoice juga punya tombol **Unduh PDF**.
+
+- PDF digambar di server dengan `pdfkit` (`lib/pdfRender.ts`), tanpa browser. Yang disimpan hanya isinya (tabel `assistant_docs`); berkasnya dibuat ulang setiap kali dibuka, jadi kop dan rekening selalu mengikuti profil di `/invoice/pengaturan`.
+- Tidak perlu persetujuan karena tidak ada data yang berubah dan tidak ada yang dikirim. Invoice dan kwitansi ditolak di jalur ini: invoice baru tetap lewat menu Invoice atau usulan yang disetujui admin, supaya nomornya resmi.
+- Baris biaya, subtotal, pajak, dan total dihitung kode. Harga dan jumlah diminta hanya dari pengguna atau data aplikasi, tetapi kode tidak bisa membuktikan asalnya: periksa sebelum dikirim.
+- Akses mengikuti percakapannya: chat umum privat, chat proyek/brand untuk divisinya. Menghapus percakapan ikut menghapus PDF-nya.
+- Tampilan invoice ada di dua tempat: `lib/ui/InvoiceSheet.tsx` (layar dan cetak) dan `lib/pdfRender.ts` (PDF). Ubah keduanya bersamaan.
+- Hanya huruf Latin (huruf bawaan PDF); emoji dibuang.
+
 ## Sora di WhatsApp
 
 Tidak ada langkah di server. Super admin membuka halaman **Akun** > **Nomor WhatsApp Sora** > **Tampilkan QR**, lalu scan dari HP nomor khusus Sora (WhatsApp > Perangkat tertaut > Tautkan perangkat).
 
 Jembatan di `wa-bridge/` (paket terpisah, Baileys = WhatsApp Web, jalur tidak resmi) dijalankan app sebagai proses anak (`lib/waProcess.ts`) dan dinyalakan lagi otomatis saat app restart. Dependensinya terpasang lewat `postinstall`. Sesi WhatsApp disimpan di folder `wa-auth/` di samping database. Log: `journalctl -u narta`. QR yang tidak di-scan beberapa putaran membuat jembatan mati sendiri.
 
-Tiap orang menautkan nomornya sendiri di halaman Akun (kode `SORA-XXXXXX` dikirim dari WA-nya, berlaku 15 menit). Nomor yang belum terhubung tidak dibalas sama sekali. Ketik `baru` untuk chat baru. Kartu Jalankan/Setujui tetap di web; balasan WA memberi tautannya. Baru pesan teks.
+Tiap orang menautkan nomornya sendiri di halaman Akun (kode `SORA-XXXXXX` dikirim dari WA-nya, berlaku 15 menit). Nomor yang belum terhubung tidak dibalas sama sekali. Ketik `baru` untuk chat baru. Kartu Jalankan/Setujui tetap di web; balasan WA memberi tautannya. Pesan masuk baru berupa teks; PDF buatan Sora dikirim balik sebagai file.
 
 ## Anggaran: RAB dan pembelian (WP Build)
 

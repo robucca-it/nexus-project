@@ -32,7 +32,8 @@ type ToApp =
   | { t: "close" }
   | { t: "logout" }
   | { t: "msg"; id: string; jid: string; alt: string | null; text: string | null };
-type FromApp = { t: "ack"; id: string } | { t: "reply"; id: string; text: string | null } | { t: "logout" };
+type Reply = { text: string | null; files: { name: string; b64: string }[] };
+type FromApp = { t: "ack"; id: string } | ({ t: "reply"; id: string } & Reply) | { t: "logout" };
 
 if (!process.send || !AUTH_DIR) {
   console.error("Jembatan WA hanya dijalankan oleh app (lib/waProcess.ts).");
@@ -108,25 +109,25 @@ function textOf(m: WAMessage): string | null {
 }
 
 // Pesan yang sedang ditunggu dari app, per id.
-const pending = new Map<string, { accept: () => void; done: (text: string | null) => void }>();
+const pending = new Map<string, { accept: () => void; done: (r: Reply) => void }>();
 process.on("message", (raw) => {
   const m = raw as FromApp;
   if (m.t === "ack") {
     pending.get(m.id)?.accept();
   } else if (m.t === "reply") {
-    pending.get(m.id)?.done(m.text);
+    pending.get(m.id)?.done({ text: m.text, files: m.files });
     pending.delete(m.id);
   } else if (m.t === "logout") {
     void sock.logout().catch(() => {}).finally(() => forgetSession("Nomor Sora dilepas dari halaman Akun."));
   }
 });
 
-function ask(jid: string, alt: string | null, text: string | null, accept: () => void): Promise<string | null> {
+function ask(jid: string, alt: string | null, text: string | null, accept: () => void): Promise<Reply> {
   const id = randomUUID();
   return new Promise((resolve) => {
     const timer = setTimeout(() => {
       pending.delete(id);
-      resolve("Sora kelamaan jawab. Coba tanya lagi.");
+      resolve({ text: "Sora terlalu lama menjawab. Silakan coba lagi.", files: [] });
     }, REPLY_TIMEOUT_MS);
     pending.set(id, {
       accept,
@@ -153,7 +154,15 @@ async function handle(m: WAMessage) {
     void sock.sendPresenceUpdate("composing", jid).catch(() => {});
   });
   if (accepted) await sock.sendPresenceUpdate("paused", jid).catch(() => {});
-  if (reply) await sock.sendMessage(jid, { text: reply });
+  if (reply.text) await sock.sendMessage(jid, { text: reply.text });
+  for (const f of reply.files) {
+    try {
+      await sock.sendMessage(jid, { document: Buffer.from(f.b64, "base64"), mimetype: "application/pdf", fileName: f.name });
+    } catch (e) {
+      console.error("[wa] gagal mengirim PDF:", e instanceof Error ? e.message : e);
+      await sock.sendMessage(jid, { text: "PDF gagal dikirim ke WhatsApp. Silakan unduh melalui tautan web di atas." });
+    }
+  }
 }
 
 // Pesan dari satu nomor dijawab berurutan.

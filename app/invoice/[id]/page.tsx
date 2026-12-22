@@ -49,7 +49,8 @@ export default async function InvoicePage({ params, searchParams }: Props) {
           sub={<><AgencyTag agency={inv.agency} /><StatusTag status={inv.status} label={t(INVOICE_STATUSES[inv.status])} />
             {inv.project_id && <Link href={`/projects/${inv.project_id}`}>{inv.project_code} · {inv.project_title}</Link>}</>}>
           <Link href={`/invoice/${inv.id}/edit`} className="btn ghost small">{t("Ubah", "Edit")}</Link>
-          <PrintButton>{t("Cetak / PDF", "Print / PDF")}</PrintButton>
+          <PrintButton ghost>{t("Cetak", "Print")}</PrintButton>
+          <a className="btn small" href={`/invoice/${inv.id}/pdf?unduh=1`} download><Icon name="download" />{t("Unduh PDF", "Download PDF")}</a>
         </PageHeader>
         <Flash searchParams={searchParams} />
         {!profileReady(profile) && <div className="alert err">{t("Rekening ", "Bank details for ")}{AGENCIES[inv.agency]}{t(" belum diisi, sehingga informasi pembayaran kosong. ", " are not set, so the payment information is blank. ")}<Link href="/invoice/pengaturan">{t("Lengkapi rekening", "Add bank details")}</Link></div>}
