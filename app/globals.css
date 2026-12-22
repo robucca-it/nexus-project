@@ -1240,6 +1240,10 @@ dialog.pcat-d::backdrop { background: rgba(0, 0, 0, .4); }
 .pcat-in form input { flex: 1; min-width: 0; } .pcat-in form button { flex: none; }
 .pcat-add { margin-top: 16px; }
 
+/* Rekening & kontak invoice: satu kolom per divisi, satu kartu lipat per rekening. */
+.ip > section { min-width: 0; } .ip > section > h2 { margin: 4px 0 10px; }
+.ip .ip-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ip summary .tag { margin-left: auto; flex: none; }
+
 /* ==========================================================================
    TAMPILAN HP (<= 860px)
    Judul menempel di atas, tab bar di bawah (.dock) dengan tombol Sora melayang di atasnya, menu lengkap di

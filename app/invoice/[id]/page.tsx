@@ -32,7 +32,7 @@ export default async function InvoicePage({ params, searchParams }: Props) {
   const conn = db();
   const inv = getInvoice(conn, Number((await params).id));
   if (!inv || !canAccess(user, inv.agency)) notFound();
-  const profile = getProfile(conn, inv.agency);
+  const profile = getProfile(conn, inv.agency, inv.profile_id);
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");

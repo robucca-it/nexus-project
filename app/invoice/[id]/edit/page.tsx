@@ -7,7 +7,7 @@ import { Flash, type SearchParams } from "@/lib/ui/Flash";
 import { PageHeader } from "@/lib/ui/Page";
 import { InvoiceForm } from "@/lib/ui/InvoiceForm";
 import { updateInvoiceAction } from "../../actions";
-import { projectOptions, valuesOf } from "../../shared";
+import { profileOptions, projectOptions, valuesOf } from "../../shared";
 import { getT, pageTitle } from "@/lib/i18nServer";
 import { m } from "@/lib/i18n";
 
@@ -23,7 +23,7 @@ export default async function EditInvoicePage({ params, searchParams }: { params
     <>
       <PageHeader back={{ href: `/invoice/${inv.id}`, label: inv.no }} title={t(`Ubah ${inv.no}`, `Edit ${inv.no}`)} />
       <Flash searchParams={searchParams} />
-      <InvoiceForm action={updateInvoiceAction} hidden={{ id: String(inv.id) }} projects={projectOptions(conn, inv.agency)} submitText={t("Simpan", "Save")} values={valuesOf(inv)} />
+      <InvoiceForm action={updateInvoiceAction} hidden={{ id: String(inv.id) }} projects={projectOptions(conn, inv.agency)} profiles={profileOptions(conn, inv.agency)} submitText={t("Simpan", "Save")} values={valuesOf(inv)} />
     </>
   );
 }

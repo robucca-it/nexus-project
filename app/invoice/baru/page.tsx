@@ -10,7 +10,7 @@ import { PageHeader } from "@/lib/ui/Page";
 import { InvoiceForm } from "@/lib/ui/InvoiceForm";
 import { todayWIB } from "@/lib/util";
 import { createInvoiceAction } from "../actions";
-import { projectOptions } from "../shared";
+import { profileOptions, projectOptions } from "../shared";
 import { getT, pageTitle } from "@/lib/i18nServer";
 import { m } from "@/lib/i18n";
 
@@ -25,6 +25,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: S
   if (!agency) redirect("/invoice");
   const conn = db();
   const projects = projectOptions(conn, agency);
+  const profiles = profileOptions(conn, agency);
   const pre = typeof sp.proyek === "string" ? projects.find((p) => String(p.id) === sp.proyek) : undefined;
   const today = todayWIB();
   const seq = nextInvoiceSeq(conn, agency, Number(today.slice(0, 4)));
@@ -39,8 +40,9 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: S
         action={createInvoiceAction}
         hidden={{ agency }}
         projects={projects}
+        profiles={profiles}
         submitText={t("Buat invoice", "Create invoice")}
-        values={{ seq: String(seq), project_id: pre ? String(pre.id) : "", billed_to: pre?.client ?? "", subject: "", issue_date: today, due_date: "", note: "", discount: "", tax: "", paid: "", rows: [] }}
+        values={{ seq: String(seq), project_id: pre ? String(pre.id) : "", profile_id: profiles[0] ? String(profiles[0].id) : "", billed_to: pre?.client ?? "", subject: "", issue_date: today, due_date: "", note: "", discount: "", tax: "", paid: "", rows: [] }}
       />
     </>
   );

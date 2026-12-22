@@ -515,6 +515,26 @@ CREATE TABLE IF NOT EXISTS brand_revisions (
 CREATE INDEX IF NOT EXISTS brand_revisions_entry_idx ON brand_revisions(entry_id, id);
 CREATE INDEX IF NOT EXISTS brand_revisions_pending_idx ON brand_revisions(brand_id, decision);
 
+-- Rekening & kontak yang tercetak di invoice (lib/invoices.ts). Satu divisi boleh punya banyak; tepat satu
+-- yang utama (is_main) selama divisinya punya profil: bawaan invoice baru dan kop dokumen PDF Sora.
+CREATE TABLE IF NOT EXISTS invoice_profiles (
+  id INTEGER PRIMARY KEY,
+  agency TEXT NOT NULL CHECK (agency IN ('NRT','WPB')),
+  is_main INTEGER NOT NULL DEFAULT 0 CHECK (is_main IN (0,1)),
+  bank TEXT NOT NULL DEFAULT '',
+  account_no TEXT NOT NULL DEFAULT '',
+  account_name TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  email TEXT NOT NULL DEFAULT '',
+  address TEXT NOT NULL DEFAULT '',
+  signer TEXT NOT NULL DEFAULT '',
+  updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS invoice_profiles_agency_idx ON invoice_profiles(agency);
+CREATE UNIQUE INDEX IF NOT EXISTS invoice_profiles_main_idx ON invoice_profiles(agency) WHERE is_main=1;
+
 -- Invoice untuk klien (lib/invoices.ts), per divisi. Nomor INV-NNNN-YYYY urut per divisi per tahun;
 -- UNIQUE jadi pengaman terakhir. Angka (harga, diskon, DP) hanya dari manusia; subtotal dan total
 -- dihitung setiap kali ditampilkan, tidak disimpan. Invoice tetap ada bila proyeknya dihapus.

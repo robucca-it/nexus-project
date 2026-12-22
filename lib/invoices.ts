@@ -1,15 +1,14 @@
 // Invoice untuk klien, per divisi (WP Build, Studio Narta). Tidak bergantung pada Next.js.
 // Aturan dasar sama dengan anggaran: angka hanya dari manusia; jumlah per baris, subtotal, pajak,
 // dan sisa tagihan dihitung di sini setiap kali ditampilkan dan tidak pernah disimpan.
-// Profil per divisi (rekening, kontak, penanda tangan) disimpan di tabel settings, bukan di kode:
-// repo ini publik dan isinya data pribadi.
+// Profil (rekening, kontak, penanda tangan) disimpan di tabel invoice_profiles, bukan di kode: repo ini publik
+// dan isinya data pribadi. Satu divisi boleh punya banyak; tiap invoice menyimpan profil yang dipakainya.
 import type { DB } from "./db.ts";
-import { getSetting, setSetting } from "./db.ts";
 import type { Agency } from "./config.ts";
 import { lineTotal, parsePrice, parseQty, MAX_LINE_TOTAL } from "./budget.ts";
 import { isTokenShape, newReviewToken } from "./content.ts";
 import { isIsoDate } from "./util.ts";
-import { m } from "./i18n.ts";
+import { m, plural } from "./i18n.ts";
 
 export const INVOICE_STATUSES = { draf: m("Draf", "Draft"), terkirim: m("Terkirim", "Sent"), lunas: m("Lunas", "Paid"), batal: m("Batal", "Void") } as const;
 export type InvoiceStatus = keyof typeof INVOICE_STATUSES;
@@ -40,23 +39,83 @@ export type InvoiceProfile = {
 };
 const PROFILE_FIELDS: (keyof InvoiceProfile)[] = ["bank", "account_no", "account_name", "phone", "email", "address", "signer"];
 const EMPTY_PROFILE: InvoiceProfile = { bank: "", account_no: "", account_name: "", phone: "", email: "", address: "", signer: "" };
-const profileKey = (a: Agency) => `invoice_profile_${a}`;
+export const MAX_INVOICE_PROFILES = 20;
 
-export function getProfile(conn: DB, agency: Agency): InvoiceProfile {
-  try {
-    const raw = JSON.parse(getSetting(conn, profileKey(agency)) ?? "{}") as Record<string, unknown>;
-    const out = { ...EMPTY_PROFILE };
-    for (const f of PROFILE_FIELDS) if (typeof raw[f] === "string") out[f] = raw[f] as string;
-    return out;
-  } catch {
-    return { ...EMPTY_PROFILE };
-  }
+/** Satu rekening & kontak. `used` = jumlah invoice yang memakainya. */
+export type SavedProfile = InvoiceProfile & { id: number; agency: Agency; is_main: 0 | 1; used: number };
+
+/** "BCA · 123 · Dio": nama profil di daftar dan pilihan form. */
+export const profileLabel = (p: InvoiceProfile) => [p.bank, p.account_no, p.account_name].filter(Boolean).join(" · ") || p.email || p.phone || p.signer;
+
+/** Semua profil satu divisi, yang utama di atas. */
+export function listProfiles(conn: DB, agency: Agency): SavedProfile[] {
+  return conn.prepare(`SELECT p.id, p.agency, p.is_main, ${PROFILE_FIELDS.map((f) => `p.${f}`).join(", ")},
+    (SELECT COUNT(*) FROM invoices i WHERE i.profile_id=p.id) AS used
+    FROM invoice_profiles p WHERE p.agency=? ORDER BY p.is_main DESC, p.id`).all(agency) as SavedProfile[];
 }
 
-export function saveProfile(conn: DB, agency: Agency, input: Partial<Record<keyof InvoiceProfile, string | null>>, userId: number) {
-  const out = { ...EMPTY_PROFILE };
-  for (const f of PROFILE_FIELDS) out[f] = (input[f] ?? "").trim().slice(0, f === "address" ? 300 : 120);
-  setSetting(conn, profileKey(agency), JSON.stringify(out), userId);
+/** Profil yang dicetak: `id` milik divisi itu, selain itu profil utama, atau kosong bila divisinya belum punya. */
+export function getProfile(conn: DB, agency: Agency, id: number | null = null): InvoiceProfile {
+  const row = conn.prepare(`SELECT ${PROFILE_FIELDS.join(", ")} FROM invoice_profiles WHERE agency=? AND (id=? OR is_main=1) ORDER BY id=? DESC LIMIT 1`)
+    .get(agency, id, id) as InvoiceProfile | undefined;
+  return row ?? { ...EMPTY_PROFILE };
+}
+
+const profileMissing = () => m("Rekening tidak ditemukan.", "Bank details not found.");
+
+/** Tambah (`id` null) atau ubah satu profil. Profil pertama sebuah divisi otomatis menjadi yang utama. */
+export function saveProfile(conn: DB, agency: Agency, id: number | null, input: Partial<Record<keyof InvoiceProfile, string | null>>, userId: number): Result {
+  const v = { ...EMPTY_PROFILE };
+  for (const f of PROFILE_FIELDS) v[f] = (input[f] ?? "").trim().slice(0, f === "address" ? 300 : 120);
+  if (!profileReady(v)) return { ok: false, error: m("Bank, nomor rekening, dan nama pemilik rekening wajib diisi.", "Bank, account number, and account holder are required.") };
+  const values = PROFILE_FIELDS.map((f) => v[f]);
+  return conn.transaction((): Result => {
+    if (id !== null) {
+      const n = conn.prepare(`UPDATE invoice_profiles SET ${PROFILE_FIELDS.map((f) => `${f}=?`).join(", ")}, updated_by=?, updated_at=datetime('now') WHERE id=? AND agency=?`)
+        .run(...values, userId, id, agency).changes;
+      return n === 1 ? { ok: true, id } : { ok: false, error: profileMissing() };
+    }
+    const count = conn.prepare("SELECT COUNT(*) FROM invoice_profiles WHERE agency=?").pluck().get(agency) as number;
+    if (count >= MAX_INVOICE_PROFILES) return { ok: false, error: m(`Maksimal ${MAX_INVOICE_PROFILES} rekening per divisi.`, `Up to ${MAX_INVOICE_PROFILES} bank accounts per division.`) };
+    const added = Number(conn.prepare(`INSERT INTO invoice_profiles (agency, is_main, ${PROFILE_FIELDS.join(", ")}, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(agency, count === 0 ? 1 : 0, ...values, userId).lastInsertRowid);
+    // Invoice yang dibuat sebelum divisinya punya rekening ikut profil pertama ini.
+    if (count === 0) conn.prepare("UPDATE invoices SET profile_id=? WHERE agency=? AND profile_id IS NULL").run(added, agency);
+    return { ok: true, id: added };
+  }).immediate();
+}
+
+/** Jadikan profil utama. Invoice yang sudah ada tetap memakai rekeningnya masing-masing. */
+export function setMainProfile(conn: DB, agency: Agency, id: number): boolean {
+  return conn.transaction(() => {
+    if (!profileIn(conn, agency, id)) return false;
+    conn.prepare("UPDATE invoice_profiles SET is_main=0 WHERE agency=? AND is_main=1").run(agency);
+    conn.prepare("UPDATE invoice_profiles SET is_main=1 WHERE id=?").run(id);
+    return true;
+  }).immediate();
+}
+
+/** Yang dipakai invoice tidak bisa dihapus (rekening di invoice itu akan berubah diam-diam); yang utama harus digantikan dulu. */
+export function deleteProfile(conn: DB, agency: Agency, id: number): { ok: true } | { ok: false; error: string } {
+  return conn.transaction((): { ok: true } | { ok: false; error: string } => {
+    const all = listProfiles(conn, agency);
+    const p = all.find((x) => x.id === id);
+    if (!p) return { ok: false, error: profileMissing() };
+    if (p.used) return { ok: false, error: m(`Rekening ini digunakan di ${p.used} invoice sehingga tidak dapat dihapus.`, `These bank details are used on ${plural(p.used, "invoice")} and cannot be deleted.`) };
+    if (p.is_main && all.length > 1) return { ok: false, error: m("Jadikan rekening lain sebagai utama terlebih dahulu.", "Set another account as the default first.") };
+    conn.prepare("DELETE FROM invoice_profiles WHERE id=?").run(id);
+    return { ok: true };
+  }).immediate();
+}
+
+function profileIn(conn: DB, agency: Agency, id: number): boolean {
+  return conn.prepare("SELECT 1 FROM invoice_profiles WHERE id=? AND agency=?").get(id, agency) !== undefined;
+}
+
+/** Profil untuk disimpan di invoice: pilihan pengguna, atau `fallback`, atau yang utama. undefined = bukan milik divisi ini. */
+function resolveProfile(conn: DB, agency: Agency, wanted: number | null | undefined, fallback: number | null): number | null | undefined {
+  if (wanted) return profileIn(conn, agency, wanted) ? wanted : undefined;
+  return fallback ?? (conn.prepare("SELECT id FROM invoice_profiles WHERE agency=? AND is_main=1").pluck().get(agency) as number | undefined) ?? null;
 }
 
 /** Info pembayaran cukup untuk dicetak? (bank, nomor rekening, nama pemilik). */
@@ -96,7 +155,7 @@ export const taxPctInput = (bp: number) => (bp === 0 ? "" : String(bp / 100));
 
 export type Invoice = {
   id: number; agency: Agency; year: number; seq: number; no: string; code: string;
-  project_id: number | null; project_title: string | null; project_code: string | null;
+  project_id: number | null; project_title: string | null; project_code: string | null; profile_id: number | null;
   billed_to: string; subject: string; issue_date: string; due_date: string | null; note: string | null;
   discount: number; tax_bp: number; paid: number; status: InvoiceStatus;
   share_token: string | null; share_expires_at: string | null;
@@ -104,7 +163,7 @@ export type Invoice = {
 };
 
 type Row = Omit<Invoice, "no" | "code" | "items" | "totals" | "photos">;
-const ROW_SQL = `SELECT i.id, i.agency, i.year, i.seq, i.project_id, p.title AS project_title, p.code AS project_code,
+const ROW_SQL = `SELECT i.id, i.agency, i.year, i.seq, i.project_id, i.profile_id, p.title AS project_title, p.code AS project_code,
   i.billed_to, i.subject, i.issue_date, i.due_date, i.note, i.discount, i.tax_bp, i.paid, i.status, i.share_token, i.share_expires_at
   FROM invoices i LEFT JOIN projects p ON p.id=i.project_id`;
 
@@ -148,6 +207,8 @@ export type InvoiceInput = {
   agency: Agency; seq: string | null; projectId: number | null; billedTo: string | null; subject: string | null;
   issueDate: string | null; dueDate: string | null; note: string | null;
   discount: string | null; taxPct: string | null; paid: string | null; items: ItemInput[];
+  /** Rekening & kontak yang dicetak. Kosong = tetap (ubah) atau profil utama divisi (baru). */
+  profileId?: number | null;
 };
 type Result = { ok: true; id: number } | { ok: false; error: string };
 
@@ -218,10 +279,12 @@ export function createInvoice(conn: DB, input: InvoiceInput, userId: number): Re
       const r = parseInput(conn, input);
       if (!r.ok) return r;
       const v = r.v;
+      const profile = resolveProfile(conn, input.agency, input.profileId, null);
+      if (profile === undefined) return { ok: false, error: profileMissing() };
       const id = Number(conn.prepare(
-        `INSERT INTO invoices (agency, year, seq, project_id, billed_to, subject, issue_date, due_date, note, discount, tax_bp, paid, created_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      ).run(input.agency, v.year, v.seq, input.projectId, v.billedTo, v.subject, v.issue, v.due, v.note, v.discount, v.taxBp, v.paid, userId).lastInsertRowid);
+        `INSERT INTO invoices (agency, year, seq, project_id, billed_to, subject, issue_date, due_date, note, discount, tax_bp, paid, profile_id, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(input.agency, v.year, v.seq, input.projectId, v.billedTo, v.subject, v.issue, v.due, v.note, v.discount, v.taxBp, v.paid, profile, userId).lastInsertRowid);
       writeItems(conn, id, v.items);
       return { ok: true, id };
     }).immediate();
@@ -232,7 +295,7 @@ export function createInvoice(conn: DB, input: InvoiceInput, userId: number): Re
 }
 
 export function updateInvoice(conn: DB, id: number, input: Omit<InvoiceInput, "agency">): Result {
-  const cur = conn.prepare("SELECT agency, project_id FROM invoices WHERE id=?").get(id) as { agency: Agency; project_id: number | null } | undefined;
+  const cur = conn.prepare("SELECT agency, project_id, profile_id FROM invoices WHERE id=?").get(id) as { agency: Agency; project_id: number | null; profile_id: number | null } | undefined;
   if (!cur) return { ok: false, error: m("Invoice tidak ditemukan.", "Invoice not found.") };
   if (!projectOk(conn, input.projectId, cur.agency)) return { ok: false, error: m("Proyek tidak ditemukan di divisi ini.", "Project not found in this division.") };
   try {
@@ -240,9 +303,11 @@ export function updateInvoice(conn: DB, id: number, input: Omit<InvoiceInput, "a
       const r = parseInput(conn, { ...input, agency: cur.agency });
       if (!r.ok) return r;
       const v = r.v;
+      const profile = resolveProfile(conn, cur.agency, input.profileId, cur.profile_id);
+      if (profile === undefined) return { ok: false, error: profileMissing() };
       conn.prepare(
-        `UPDATE invoices SET year=?, seq=?, project_id=?, billed_to=?, subject=?, issue_date=?, due_date=?, note=?, discount=?, tax_bp=?, paid=?, updated_at=datetime('now') WHERE id=?`,
-      ).run(v.year, v.seq, input.projectId, v.billedTo, v.subject, v.issue, v.due, v.note, v.discount, v.taxBp, v.paid, id);
+        `UPDATE invoices SET year=?, seq=?, project_id=?, billed_to=?, subject=?, issue_date=?, due_date=?, note=?, discount=?, tax_bp=?, paid=?, profile_id=?, updated_at=datetime('now') WHERE id=?`,
+      ).run(v.year, v.seq, input.projectId, v.billedTo, v.subject, v.issue, v.due, v.note, v.discount, v.taxBp, v.paid, profile, id);
       writeItems(conn, id, v.items);
       // Ganti proyek = foto dokumentasi proyek lama tidak berlaku lagi.
       if (cur.project_id !== input.projectId) conn.prepare("DELETE FROM invoice_photos WHERE invoice_id=?").run(id);

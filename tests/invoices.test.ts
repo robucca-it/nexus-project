@@ -1,9 +1,12 @@
 import { test } from "node:test";
 import assert from "./assertId.ts";
-import { openDb, createProject } from "../lib/db.ts";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { openDb, createProject, getSetting, setSetting } from "../lib/db.ts";
 import {
   computeTotals, createInvoice, createInvoiceLink, deleteInvoice, findSharedInvoice, getInvoice, getProfile, invoiceCode, invoiceNo,
-  listInvoices, nextInvoiceSeq, parseTaxPct, profileReady, revokeInvoiceLink, saveProfile, setInvoicePhotos, setInvoiceStatus,
+  deleteProfile, listInvoices, listProfiles, nextInvoiceSeq, parseTaxPct, profileReady, revokeInvoiceLink, saveProfile, setInvoicePhotos, setInvoiceStatus, setMainProfile,
   sharedPhotoKey, updateInvoice, type InvoiceInput,
 } from "../lib/invoices.ts";
 
@@ -136,8 +139,85 @@ test("hanya draf yang bisa dihapus; invoice tetap ada saat proyek dihapus", () =
 test("profil divisi tersimpan terpisah per divisi", () => {
   const { db, u } = seed();
   assert.equal(profileReady(getProfile(db, "WPB")), false);
-  saveProfile(db, "WPB", { bank: "BCA", account_no: "123", account_name: "Dio", email: null }, u);
+  assert.ok(saveProfile(db, "WPB", null, { bank: "BCA", account_no: "123", account_name: "Dio", email: null }, u).ok);
   assert.equal(profileReady(getProfile(db, "WPB")), true);
   assert.equal(getProfile(db, "WPB").email, "");
   assert.equal(profileReady(getProfile(db, "NRT")), false);
+});
+
+const acc = (bank: string) => ({ bank, account_no: "123", account_name: "Dio" });
+
+test("banyak rekening per divisi: invoice memakai pilihannya, ganti utama tidak mengubah invoice lama", () => {
+  const { db, u } = seed();
+  const early = createInvoice(db, sample({ seq: "1" }), u);
+  assert.ok(early.ok);
+  assert.equal(getInvoice(db, early.id)!.profile_id, null);
+  const [a, b, c] = ["BCA", "Mandiri", "BRI"].map((x) => { const r = saveProfile(db, "WPB", null, acc(x), u); assert.ok(r.ok); return r.id; });
+  const nrt = saveProfile(db, "NRT", null, acc("BNI"), u);
+  assert.ok(nrt.ok);
+  assert.deepEqual(listProfiles(db, "WPB").map((p) => [p.id, p.is_main, p.used]), [[a, 1, 1], [b, 0, 0], [c, 0, 0]], "invoice lama ikut profil pertama");
+
+  const def = createInvoice(db, sample({ seq: "2" }), u), pick = createInvoice(db, sample({ seq: "3", profileId: c }), u);
+  assert.ok(def.ok && pick.ok);
+  const bank = (id: number) => getProfile(db, "WPB", getInvoice(db, id)!.profile_id).bank;
+  assert.equal(bank(def.id), "BCA");
+  assert.equal(bank(pick.id), "BRI");
+  assert.ok(setMainProfile(db, "WPB", b));
+  assert.equal(getProfile(db, "WPB").bank, "Mandiri");
+  assert.equal(bank(early.id), "BCA");
+  assert.equal(bank(def.id), "BCA");
+  assert.ok(updateInvoice(db, pick.id, sample({ seq: "3" })).ok);
+  assert.equal(bank(pick.id), "BRI", "ubah tanpa pilihan = rekening tetap");
+  assert.ok(updateInvoice(db, pick.id, sample({ seq: "3", profileId: a })).ok);
+  assert.equal(bank(pick.id), "BCA");
+
+  // Rekening divisi lain tidak bisa dipakai, diubah, dijadikan utama, atau dihapus.
+  assert.equal(createInvoice(db, sample({ seq: "4", profileId: nrt.id }), u).ok, false);
+  assert.equal(updateInvoice(db, pick.id, sample({ seq: "3", profileId: nrt.id })).ok, false);
+  assert.equal(getProfile(db, "WPB", nrt.id).bank, "Mandiri");
+  assert.equal(saveProfile(db, "WPB", nrt.id, acc("X"), u).ok, false);
+  assert.equal(setMainProfile(db, "WPB", nrt.id), false);
+  assert.equal(deleteProfile(db, "WPB", nrt.id).ok, false);
+  assert.equal(getProfile(db, "NRT").bank, "BNI");
+});
+
+test("hapus rekening: yang dipakai invoice dan yang utama ditolak; isian wajib diperiksa", () => {
+  const { db, u } = seed();
+  const add = (x: string) => { const r = saveProfile(db, "WPB", null, acc(x), u); assert.ok(r.ok); return r.id; };
+  const a = add("BCA"), b = add("Mandiri"), c = add("BRI");
+  assert.ok(createInvoice(db, sample({ profileId: b }), u).ok);
+  const err = (id: number) => { const r = deleteProfile(db, "WPB", id); assert.equal(r.ok, false); return r.ok ? "" : r.error; };
+  assert.match(err(b), /digunakan di 1 invoice/);
+  assert.match(err(a), /utama/);
+  assert.ok(deleteProfile(db, "WPB", c).ok);
+  assert.equal(listProfiles(db, "WPB").length, 2);
+  assert.equal(saveProfile(db, "WPB", null, { bank: "BCA", account_no: " ", account_name: "Dio" }, u).ok, false);
+});
+
+test("migrasi: rekening lama di settings menjadi profil utama dan invoice lama terikat ke sana", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "inv-"));
+  const file = path.join(dir, "t.db");
+  try {
+    let db = openDb(file);
+    const u = Number(db.prepare("INSERT INTO users (name, email, password_hash, agency, role) VALUES ('Dio', 'dio@test.id', 'x', 'ALL', 'admin')").run().lastInsertRowid);
+    const inv = createInvoice(db, sample(), u);
+    assert.ok(inv.ok);
+    // Kembalikan ke bentuk database lama: tanpa kolom profile_id dan tanpa tabel profil.
+    db.exec("DROP INDEX invoices_profile_idx; ALTER TABLE invoices DROP COLUMN profile_id; DROP TABLE invoice_profiles");
+    setSetting(db, "invoice_profile_WPB", JSON.stringify({ ...acc("BCA"), signer: "Dio" }), u);
+    setSetting(db, "invoice_profile_NRT", "rusak", u);
+    db.close();
+    for (let n = 0; n < 2; n++) {
+      db = openDb(file);
+      const all = listProfiles(db, "WPB");
+      assert.equal(all.length, 1, "dibuka berulang tidak menggandakan");
+      assert.deepEqual([all[0].bank, all[0].signer, all[0].is_main, all[0].used], ["BCA", "Dio", 1, 1]);
+      assert.equal(getInvoice(db, inv.id)!.profile_id, all[0].id);
+      assert.equal(listProfiles(db, "NRT").length, 0);
+      assert.equal(getSetting(db, "invoice_profile_WPB"), undefined);
+      db.close();
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
