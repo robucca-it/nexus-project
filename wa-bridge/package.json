@@ -4,7 +4,6 @@
   "type": "module",
   "description": "Jembatan WhatsApp untuk Sora. Paket terpisah supaya Baileys tidak masuk ke app Next.js.",
   "scripts": {
-    "start": "node --experimental-strip-types bridge.ts",
     "typecheck": "tsc --noEmit"
   },
   "engines": { "node": ">=22.6" },

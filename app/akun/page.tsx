@@ -10,8 +10,11 @@ import { BACKUP_KEEP_DAYS, backupStatus } from "@/lib/backup";
 import { db } from "@/lib/db";
 import { objectStore } from "@/lib/storage";
 import { addDays, fmtBytes, todayWIB } from "@/lib/util";
-import { changeOwnPassword, deleteAvatar, makeWaCode, unlinkWa, uploadAvatar } from "./actions";
-import { getLink, linkedNumber, soraNumber } from "@/lib/whatsapp";
+import { changeOwnPassword, deleteAvatar, logoutWaNumber, makeWaCode, startWaBridge, stopWaBridge, unlinkWa, uploadAvatar } from "./actions";
+import { getLink, linkedNumber, soraNumber, waEnabled } from "@/lib/whatsapp";
+import { waStatus } from "@/lib/waProcess";
+import { AutoRefresh } from "@/lib/ui/AutoRefresh";
+import QRCode from "qrcode";
 import { logout } from "../actions";
 
 export const metadata = { title: "Akun · Narta Dev" };
@@ -44,8 +47,8 @@ function BackupPanel() {
 
 /** Sora lewat WhatsApp: tautkan nomor dengan mengirim kode dari WA sendiri (lib/whatsapp.ts). */
 function WaPanel({ userId }: { userId: number }) {
-  const sora = soraNumber();
-  if (!sora) return null;
+  const sora = soraNumber(db());
+  if (!sora || !waEnabled(db())) return null;
   const l = getLink(db(), userId);
   const code = l?.code && l.code_expires && new Date(`${l.code_expires.replace(" ", "T")}Z`) > new Date() ? `SORA-${l.code}` : null;
   const chat = `https://wa.me/${sora}`;
@@ -67,6 +70,47 @@ function WaPanel({ userId }: { userId: number }) {
           <form action={makeWaCode}><Submit className={l?.jid ? "ghost small" : undefined} pendingText="Membuat…">{l?.jid ? "Ganti nomor" : "Hubungkan WhatsApp"}</Submit></form>
           {l?.jid && <form action={unlinkWa}><Submit className="ghost small" pendingText="Memutus…">Putuskan</Submit></form>}
         </div>
+      )}
+    </section>
+  );
+}
+
+/** Super admin: nyalakan jembatan WhatsApp dan tautkan nomor Sora dengan scan QR (lib/waProcess.ts). */
+async function WaSetupPanel() {
+  const on = waEnabled(db());
+  const s = waStatus();
+  const qr = on && s.state === "qr" && s.qr ? await QRCode.toDataURL(s.qr, { margin: 2, width: 560 }) : null;
+  return (
+    <section className="panel wa-setup" aria-label="Pengaturan WhatsApp Sora">
+      <h2>Nomor WhatsApp Sora</h2>
+      {on && s.state !== "tersambung" && <AutoRefresh ms={3000} />}
+      {!on ? (
+        <>
+          {s.error && <div className="alert err">{s.error}</div>}
+          <div className="actions"><form action={startWaBridge}><Submit pendingText="Menyalakan…">Tampilkan QR</Submit></form></div>
+        </>
+      ) : (
+        <>
+          {qr ? (
+            <>
+              <p>Di HP nomor khusus Sora: WhatsApp &gt; Perangkat tertaut &gt; Tautkan perangkat, lalu scan.</p>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className="wa-qr" src={qr} width={280} height={280} alt="Kode QR untuk menautkan WhatsApp Sora" />
+            </>
+          ) : s.state === "tersambung" ? (
+            <p>Tersambung{s.me ? ` di ${s.me}` : ""}.</p>
+          ) : s.state === "galat" ? (
+            <div className="alert err">{s.error}</div>
+          ) : (
+            <p className="muted">Menyambung ke WhatsApp…</p>
+          )}
+          <div className="actions">
+            {s.state === "tersambung" && (
+              <form action={logoutWaNumber}><Submit className="ghost small" pendingText="Melepas…" confirmText="Lepas nomor ini dari Sora?">Ganti nomor</Submit></form>
+            )}
+            <form action={stopWaBridge}><Submit className="ghost small" pendingText="Mematikan…">Matikan</Submit></form>
+          </div>
+        </>
       )}
     </section>
   );
@@ -106,6 +150,7 @@ export default async function AkunPage({ searchParams }: { searchParams: SearchP
         </form>
       </div>
       <WaPanel userId={u.id} />
+      {isSuperAdmin(u) && <WaSetupPanel />}
       {isSuperAdmin(u) && <BackupPanel />}
     </>
   );

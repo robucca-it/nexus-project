@@ -144,17 +144,11 @@ Kartu **Asisten AI** di panel "Fitur proyek" halaman proyek membuka ruang diskus
 
 ## Sora di WhatsApp
 
-Jembatan di `wa-bridge/` (paket terpisah, Baileys = WhatsApp Web, jalur tidak resmi) menyambung ke nomor khusus Sora sebagai perangkat tertaut dan meneruskan pesan teks pribadi ke `POST /api/wa` (hanya dari 127.0.0.1, wajib `WA_TOKEN`).
+Tidak ada langkah di server. Super admin membuka halaman **Akun** > **Nomor WhatsApp Sora** > **Tampilkan QR**, lalu scan dari HP nomor khusus Sora (WhatsApp > Perangkat tertaut > Tautkan perangkat).
 
-Pasang sekali di server (nomor sudah aktif di aplikasi WhatsApp di HP):
+Jembatan di `wa-bridge/` (paket terpisah, Baileys = WhatsApp Web, jalur tidak resmi) dijalankan app sebagai proses anak (`lib/waProcess.ts`) dan dinyalakan lagi otomatis saat app restart. Dependensinya terpasang lewat `postinstall`. Sesi WhatsApp disimpan di folder `wa-auth/` di samping database. Log: `journalctl -u narta`. QR yang tidak di-scan beberapa putaran membuat jembatan mati sendiri.
 
-```
-bash /opt/narta/app/deploy/setup-whatsapp.sh 6281234567890
-```
-
-Skrip mengisi `WA_NUMBER`, `WA_TOKEN`, `APP_URL` di `/etc/narta.env`, memasang layanan `narta-wa`, lalu mencetak kode pairing. Di HP Sora: WhatsApp > Perangkat tertaut > Tautkan perangkat > Tautkan dengan nomor telepon. Log: `journalctl -u narta-wa -f`. Sesi tersimpan di `/var/lib/narta-wa`.
-
-Tiap orang menautkan nomornya sendiri di halaman Akun (kode `SORA-XXXXXX` dikirim dari WA-nya, berlaku 15 menit). Nomor yang belum terhubung tidak dilayani. Ketik `baru` untuk chat baru. Kartu Jalankan/Setujui tetap di web; balasan WA memberi tautannya. Baru pesan teks.
+Tiap orang menautkan nomornya sendiri di halaman Akun (kode `SORA-XXXXXX` dikirim dari WA-nya, berlaku 15 menit). Nomor yang belum terhubung tidak dibalas sama sekali. Ketik `baru` untuk chat baru. Kartu Jalankan/Setujui tetap di web; balasan WA memberi tautannya. Baru pesan teks.
 
 ## Anggaran: RAB dan pembelian (WP Build)
 
