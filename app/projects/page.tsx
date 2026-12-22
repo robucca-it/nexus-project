@@ -9,6 +9,8 @@ import { Submit } from "@/lib/ui/Submit";
 import { fmtDate, todayWIB } from "@/lib/util";
 import { createProjectAction } from "../actions";
 import { scopeOf } from "@/lib/access";
+import { listBrands } from "@/lib/brands";
+import { AgencyBrandFields } from "@/lib/ui/AgencyBrandFields";
 
 export default async function ProjectsPage({ searchParams }: { searchParams: SearchParams }) {
   const user = await requireUser();
@@ -27,6 +29,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
       id: number; code: string; agency: string; title: string; kind: keyof typeof PROJECT_KINDS;
       status: keyof typeof PROJECT_STATUSES; dp_received: number; due_date: string | null; client: string; open_tasks: number;
     }[];
+  const brands = listBrands(db(), user).map(({ id, name, agency }) => ({ id, name, agency }));
   const today = todayWIB();
   return (
     <>
@@ -45,7 +48,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
         <summary><Icon name="plus" />Proyek baru</summary>
         <form className="disc-b" action={createProjectAction}>
           <div className="grid3">
-            <div><label htmlFor="pa">Agency</label><select id="pa" name="agency" required>{agencyOptions.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+            <AgencyBrandFields agencies={agencyOptions} brands={brands} />
             <div><label htmlFor="pk">Jenis</label><select id="pk" name="kind">{Object.entries(PROJECT_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
             <div><label htmlFor="pc">Klien</label><input id="pc" name="client_name" required /></div>
             <div><label htmlFor="pt">Judul</label><input id="pt" name="title" required /></div>

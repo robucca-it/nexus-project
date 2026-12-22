@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser, type SessionUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -85,7 +86,7 @@ export async function proposeRevisionAction(fd: FormData) {
   back(entryPath(brandId, entryId), r.ok ? "ok" : "err", r.ok ? "Tersimpan, nunggu approval." : r.error);
 }
 
-/** Setujui atau tolak; dipakai dari antrean Usulan memori dan dari halaman kartu. */
+/** Setujui atau tolak; dipakai dari halaman Persetujuan, antrean di halaman brand, dan halaman kartu. */
 export async function decideRevisionAction(fd: FormData) {
   const u = await requireUser();
   const brandId = intOrNull(fd, "brand_id");
@@ -93,7 +94,9 @@ export async function decideRevisionAction(fd: FormData) {
   const id = intOrNull(fd, "revision_id") ?? 0;
   const approve = fd.get("decision") === "setujui";
   const r = approve ? approveRevision(db(), actor(u), id) : rejectRevision(db(), actor(u), id);
-  const path = fd.get("from") === "kartu" ? entryPath(brandId, entryId) : brandPath(brandId, "usulan");
+  const from = fd.get("from");
+  const path = from === "kartu" ? entryPath(brandId, entryId) : from === "persetujuan" ? "/persetujuan" : brandPath(brandId, "usulan");
+  revalidatePath("/", "layout"); // tanda jumlah di sidebar
   back(path, r.ok ? "ok" : "err", r.ok ? (approve ? "Disetujui, sekarang resmi." : "Ditolak.") : r.error);
 }
 

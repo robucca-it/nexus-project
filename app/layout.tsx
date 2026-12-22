@@ -1,4 +1,5 @@
 import { pendingCount } from "@/lib/assistantChanges";
+import { brandQueueCount } from "@/lib/brands";
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import "./globals.css";
@@ -32,7 +33,7 @@ const NAV: NavItem[] = [
   { href: "/chat", label: "Chat", icon: "chats", color: "#34c759" },
   { href: "/asisten", label: "Sora", icon: "sparkle", color: "#5856d6" },
 ];
-// Antrean persetujuan usulan Sora: hanya di sidebar admin (staf melihat usulannya di kartu chat).
+// Antrean persetujuan usulan Sora dan kartu brand: hanya di sidebar admin (staf melihat usulannya di kartu chat).
 const APPROVALS: NavItem = { href: "/persetujuan", label: "Persetujuan", icon: "check", color: "#34c759" };
 const ADMIN: NavItem[] = [
   { href: "/karyawan", label: "Karyawan", icon: "people", color: "#af52de" },
@@ -57,7 +58,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const nav = user
     ? [
         ...NAV.map((it) => (it.href === "/chat" ? { ...it, badge: unreadTotal(db(), user) } : it)),
-        ...(user.role === "admin" ? [{ ...APPROVALS, badge: pendingCount(db(), user), badgeLabel: "usulan menunggu" }] : []),
+        ...(user.role === "admin" ? [{ ...APPROVALS, badge: pendingCount(db(), user) + brandQueueCount(db(), user), badgeLabel: "usulan menunggu" }] : []),
       ]
     : NAV;
   const allowed = user ? AGENCY_CODES.filter((a) => canAccess(user, a)) : [];

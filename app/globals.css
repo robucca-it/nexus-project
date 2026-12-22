@@ -799,6 +799,13 @@ nav.side > a:not(.brand), nav.side .side-grp > a { border-radius: 12px; }
 nav.side > a:not(.brand):hover, nav.side .side-grp > a:hover { background: var(--fill); }
 nav.side > a[aria-current=page], nav.side .side-grp > a[aria-current=page] { background: var(--seg-on); box-shadow: var(--glass-hi), 0 4px 14px -6px rgba(0,0,0,.16); }
 nav.side .who { border-top-color: var(--line); }
+/* Gulir sidebar: batang berhenti sebelum sudut bulat, dan jalurnya selalu disediakan
+   supaya jarak kiri-kanan menu sama. */
+@supports selector(::-webkit-scrollbar) {
+  nav.side { overflow-y: scroll; padding-right: 2px; }
+  nav.side::-webkit-scrollbar-track { margin: 22px 0; }
+  @media (min-width: 861px) { :root[data-side=mini] nav.side { padding-right: 0; } }
+}
 .seg a > svg { width: 16px; height: 16px; flex: none; }
 .seg a[aria-current=page] { background: var(--seg-on); box-shadow: var(--glass-hi), 0 2px 8px -2px rgba(0,0,0,.14); }
 main { padding-top: 32px; }
@@ -936,6 +943,8 @@ main:has(> .room) .ph-row { justify-content: flex-end; }
 .room { position: relative; }
 .room-top { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }
 .room-top > * { pointer-events: auto; }
+/* Label brand di pojok kiri kartu ruang */
+.room-top .room-brand { display: block; flex: 0 1 auto; min-width: 0; margin-right: auto; padding: 8px 14px; overflow: hidden; text-overflow: ellipsis; background: var(--panel); box-shadow: var(--shadow); color: var(--ink); }
 .room-top .psel select { background-color: var(--panel); box-shadow: var(--shadow); }
 /* Pemilih proyek sebagai satu tombol ikon: select asli transparan menutupi ikon */
 .psel.psel-ic, .icsel { position: relative; display: grid; place-items: center; width: 36px; height: 36px; flex: none; margin: 0; padding: 0; border-radius: 50%; background: var(--panel); box-shadow: var(--shadow); color: var(--ink); cursor: pointer; }
@@ -953,7 +962,7 @@ a.btn.icx:hover .icx-t, a.btn.icx:focus-visible .icx-t { max-width: 220px; opaci
 @media (max-width: 860px) { a.btn.icx { min-width: 44px; height: 44px; min-height: 44px; padding: 0 12px; } }
 @media (max-width: 860px) {
   .room-top { position: static; flex: none; margin-bottom: 8px; }
-  .room-top > :first-child:not(.psel-ic):not(.icx) { flex: 1 1 0; min-width: 0; }
+  .room-top > :first-child:not(.psel-ic):not(.icx):not(.room-brand) { flex: 1 1 0; min-width: 0; }
   .room-top { justify-content: space-between; }
   .psel.psel-ic, .icsel { width: 44px; height: 44px; }
   .mbc-bar.ic { display: flex; flex-wrap: wrap; }
@@ -1276,6 +1285,7 @@ dialog.mside { display: none; }
   main:has(> .room) > .alert { order: 1; margin: var(--gap) 0 0; }
   .team .chat-list, .as-list { margin-left: 52px; }
   .room > .mbc-log:first-child { padding-top: 56px; }
+  .room-top { padding-left: 52px; } .room-top > .icx:last-child { margin-left: auto; }
   .ph h1 > svg { display: none; }
 
   dialog.mside[open] { display: block; }

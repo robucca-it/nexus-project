@@ -411,6 +411,36 @@ export function pendingRevisions(conn: DB, u: Actor, brandId: number): PendingRe
     .map((e) => ({ ...e.head, entry_id: e.id, category: e.category, current: e.verified }));
 }
 
+export type QueuedRevision = PendingRevision & { brand_id: number; brand: string; agency: Agency; author_id: number | null };
+
+const QUEUE = `FROM brand_entries e JOIN brands b ON b.id=e.brand_id JOIN brand_revisions r ON r.id=e.head_revision_id
+  WHERE r.decision IS NULL AND e.archived_at IS NULL AND b.archived_at IS NULL AND (? IS NULL OR b.agency=?)`;
+
+/**
+ * Antrean usulan semua brand yang masih aktif untuk halaman Persetujuan, terlama dulu. Admin: semua
+ * usulan di divisinya (super admin: semua divisi). Staf: usulannya sendiri, untuk dilihat saja.
+ */
+export function brandQueue(conn: DB, u: Actor, limit = 100): QueuedRevision[] {
+  const scope = scopeOf(u);
+  const mine = u.role === "admin" ? null : u.id;
+  const rows = conn
+    .prepare(`SELECT e.id AS entry_id, e.category, e.verified_revision_id, b.id AS brand_id, b.name AS brand, b.agency, r.created_by AS author_id, r.id AS rid ${QUEUE} AND (? IS NULL OR r.created_by=?) ORDER BY r.id LIMIT ?`)
+    .all(scope, scope, mine, mine, limit) as { entry_id: number; category: string; verified_revision_id: number | null; brand_id: number; brand: string; agency: Agency; author_id: number | null; rid: number }[];
+  const rev = conn.prepare(`SELECT ${REVISION_COLS} FROM brand_revisions r ${REVISION_JOINS} WHERE r.id=?`);
+  return rows.map(({ rid, verified_revision_id, ...e }) => ({
+    ...(rev.get(rid) as Revision),
+    ...e,
+    current: verified_revision_id !== null ? ((rev.get(verified_revision_id) as Revision | undefined) ?? null) : null,
+  }));
+}
+
+/** Jumlah usulan brand yang bisa diputuskan user ini, untuk tanda di sidebar. Staf selalu 0. */
+export function brandQueueCount(conn: DB, u: Actor): number {
+  if (u.role !== "admin") return 0;
+  const scope = scopeOf(u);
+  return conn.prepare(`SELECT COUNT(*) ${QUEUE}`).pluck().get(scope, scope) as number;
+}
+
 export type VerifiedFact = { category: string; title: string; body: string; source_kind: SourceKind; source_ref: string | null; approved_on: string };
 
 /**
@@ -533,6 +563,15 @@ export function linkableProjects(conn: DB, u: Actor, brandId: number): BrandProj
   return conn
     .prepare("SELECT id, code, title, status FROM projects WHERE agency=? AND brand_id IS NULL ORDER BY id DESC LIMIT 300")
     .all(b.agency) as BrandProject[];
+}
+
+/** Brand sebuah proyek untuk label di halaman fitur; null = belum terhubung (atau di luar divisi user). */
+export function projectBrand(conn: DB, u: Actor, projectId: number): { id: number; name: string; archived: boolean } | null {
+  const scope = scopeOf(u);
+  const b = conn
+    .prepare("SELECT b.id, b.name, b.archived_at FROM projects p JOIN brands b ON b.id=p.brand_id WHERE p.id=? AND (? IS NULL OR b.agency=?)")
+    .get(projectId, scope, scope) as { id: number; name: string; archived_at: string | null } | undefined;
+  return b ? { id: b.id, name: b.name, archived: b.archived_at !== null } : null;
 }
 
 /** Brand aktif yang bisa dipilih untuk satu proyek: divisi yang sama dengan proyeknya. */

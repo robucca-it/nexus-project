@@ -9,6 +9,7 @@ import { objectStore } from "@/lib/storage";
 import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { MediaForm, MediaPoller } from "@/lib/ui/MediaForm";
 import { Empty, PageHeader } from "@/lib/ui/Page";
+import { BrandTag } from "@/lib/ui/BrandTag";
 import { Icon } from "@/lib/ui/Icon";
 import { ScrollEnd } from "@/lib/ui/ScrollEnd";
 import { Submit } from "@/lib/ui/Submit";
@@ -54,6 +55,7 @@ export default async function GeneratePage({ params, searchParams }: { params: P
         </div>
       ) : (
         <section className="panel mbc room" aria-label="Generate">
+          <div className="room-top"><BrandTag user={user} projectId={p.id} pill /></div>
           <div className="chat-log mbc-log">
             {jobs.length === 0 && (
               <div className="empty mbc-empty">
