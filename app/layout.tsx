@@ -52,7 +52,7 @@ const FEATURE_PATH = `^/projects/\\d+/(${SIDEBAR_SLUGS.join("|")})(/|$)`;
 // Tab bar HP (pilihan Hans 2026-12-22): empat menu harian. Menu lengkap ada di sidebar HP, Sora di tombol bulat.
 const TABS = ["/", "/tasks", "/chat", "/kalender"];
 
-export const metadata: Metadata = { title: "Narta Dev", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Back Office", robots: { index: false, follow: false } };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

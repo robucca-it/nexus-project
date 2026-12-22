@@ -13,4 +13,4 @@ export async function getT(): Promise<T> {
 }
 
 /** generateMetadata untuk judul tab dua bahasa: `export const generateMetadata = pageTitle(m("Akun", "Account"))`. */
-export const pageTitle = (title: string) => async () => ({ title: `${(await getT())(title)} · Narta Dev` });
+export const pageTitle = (title: string) => async () => ({ title: `${(await getT())(title)} · Back Office` });
