@@ -16,11 +16,13 @@ import {
   type Actor,
   type Entry,
 } from "@/lib/brands";
+import { BRIEF_LIMITS } from "@/lib/briefFiles";
 import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { Icon } from "@/lib/ui/Icon";
 import { Empty, PageHeader, StatusTag } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
 import { CardForm, FillRow } from "../CardForm";
+import { DocCards } from "../DocCards";
 import { EntryTag, FORM_SOURCES } from "../ui";
 import { archiveBrandAction, setProjectBrandAction, updateBrandAction } from "../actions";
 
@@ -106,6 +108,12 @@ function Knowledge({ brandId, entries, active, manage }: { brandId: number; entr
   const pair = (k: string): [string, string] => [k, categoryLabel(k)];
   return (
     <>
+      {active && (
+        <details className="disc bm-dok" key={`dok${entries.length}`}>
+          <summary><Icon name="upload" />Isi dari dokumen</summary>
+          <div className="disc-b"><DocCards brandId={brandId} done={manage ? "/persetujuan" : `/brands/${brandId}`} limits={BRIEF_LIMITS} /></div>
+        </details>
+      )}
       <div className="panel">
         <div className="bm-list">
           {CORE_CATEGORIES.map((k) => {

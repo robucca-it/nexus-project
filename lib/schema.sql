@@ -592,3 +592,17 @@ CREATE TABLE IF NOT EXISTS wa_links (
   chat_id INTEGER REFERENCES assistant_chats(id) ON DELETE SET NULL,
   linked_at TEXT
 );
+-- Bukti (foto nota/struk, PDF) per catatan petty cash (lib/pettyReceipts.ts). Isi di object storage;
+-- objek dihapus lewat kode sebelum barisnya (CASCADE hanya pengaman bila catatannya terhapus langsung).
+CREATE TABLE IF NOT EXISTS petty_receipts (
+  id INTEGER PRIMARY KEY,
+  entry_id INTEGER NOT NULL REFERENCES petty_cash(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  object_key TEXT NOT NULL UNIQUE,
+  mime TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL CHECK (size_bytes > 0),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','ready')),
+  uploaded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS petty_receipts_entry_idx ON petty_receipts(entry_id, status);

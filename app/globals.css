@@ -717,6 +717,8 @@ main:has(> .team) { display: flex; flex-direction: column; height: 100vh; height
 .bm-fill[open] > summary > span { visibility: hidden; }
 .bm-fill .bm-form { margin-top: 10px; }
 .bm-form > textarea { margin: 0; }
+details.disc.bm-dok[open] > summary > svg { transform: none; }
+.bm-doc { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 14px; }
 .bm-more { margin-top: 12px; }
 .bm-more > summary { display: inline-block; cursor: pointer; color: var(--link); font-size: 14px; font-weight: 500; }
 .bm-link { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; }
@@ -1209,6 +1211,17 @@ main.bare:has(> .inv-shared) { max-width: none; padding: 0; }
 .act-st.ditolak, .act-st.batal { color: var(--muted); }
 .act-st.menunggu { color: light-dark(#b25000, #ff9f0a); }
 
+/* Petty cash: tautan bukti di daftar dan galeri bukti di halaman edit. */
+.pc-bukti { display: inline-flex; align-items: center; gap: 4px; }
+.pc-bukti svg { width: 14px; height: 14px; flex: none; }
+.pc-rcpts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.pc-rcpt { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pc-rcpt > a { display: grid; place-items: center; aspect-ratio: 1; border-radius: var(--r2); background: var(--fill); overflow: hidden; color: var(--muted); }
+.pc-rcpt > a img { width: 100%; height: 100%; object-fit: cover; }
+.pc-rcpt > a svg { width: 32px; height: 32px; }
+.pc-rcpt .row { justify-content: space-between; flex-wrap: nowrap; font-size: 13px; }
+.pc-rcpt .row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
 /* ==========================================================================
    TAMPILAN HP (<= 860px)
    Judul menempel di atas, tab bar di bawah (.dock) dengan tombol Sora melayang di atasnya, menu lengkap di
@@ -1264,7 +1277,7 @@ dialog.mside { display: none; }
   .seg a, a.cs, .pipe a { position: relative; }
   .seg a::after, a.cs::after, .pipe a::after { content: ""; position: absolute; inset: -4px 0; }
   .pipe a::after { inset: -14px 0; }
-  table.rt td[data-l] a { padding-block: 6px; }
+  table.rt :is(td[data-l] a, .pc-bukti) { padding-block: 6px; }
 
   /* Tab bar, tombol Sora melayang di kanan atasnya */
   .dock { position: fixed; left: 0; right: 0; bottom: var(--dock-b); z-index: 10; display: flex; align-items: stretch; height: var(--dock); max-width: 560px; margin: 0 auto; padding: 0 var(--pr) 0 var(--pl); }

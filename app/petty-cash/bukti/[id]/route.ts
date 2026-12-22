@@ -1,0 +1,24 @@
+import { currentUser } from "@/lib/auth";
+import { canAccess } from "@/lib/access";
+import { db } from "@/lib/db";
+import { readyReceipt } from "@/lib/pettyReceipts";
+import { objectStore, StoreError } from "@/lib/storage";
+
+// Lihat/unduh bukti petty cash: cek login dan divisi, lalu alihkan ke URL bertanda tangan beberapa menit.
+export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const user = await currentUser();
+  if (!user) return new Response(null, { status: 302, headers: { Location: "/login" } });
+  const id = Number((await ctx.params).id);
+  const r = Number.isSafeInteger(id) && id > 0 ? readyReceipt(db(), id) : undefined;
+  // Bukti divisi lain dijawab sama dengan bukti yang tidak ada.
+  if (!r || !canAccess(user, r.agency)) return new Response("Bukti nggak ketemu.", { status: 404 });
+  const store = objectStore();
+  if (!store) return new Response("Storage belum aktif.", { status: 503 });
+  try {
+    return new Response(null, { status: 302, headers: { Location: await store.presignGet(r.object_key), "Cache-Control": "no-store" } });
+  } catch (e) {
+    if (!(e instanceof StoreError)) throw e;
+    console.error("[petty]", e);
+    return new Response("Storage lagi bermasalah.", { status: 502 });
+  }
+}

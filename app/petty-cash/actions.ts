@@ -5,7 +5,11 @@ import { requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { AGENCIES, isKey, type Agency } from "@/lib/config";
 import { db } from "@/lib/db";
-import { createPetty, deletePetty, getPettyEntry, mayEditPetty, updatePetty, type PettyInput } from "@/lib/pettyCash";
+import { after } from "next/server";
+import { z } from "zod";
+import { createPetty, getPettyEntry, mayEditPetty, updatePetty, type PettyInput } from "@/lib/pettyCash";
+import { beginReceipt, deleteEntryWithReceipts, finishReceipt, receiptEntry, removeReceipt, sweepStaleReceipts } from "@/lib/pettyReceipts";
+import { objectStore, StoreError, type PutTarget } from "@/lib/storage";
 import { intOrNull, str } from "@/lib/util";
 
 // Petty cash: semua anggota divisi (dan super admin) boleh mencatat. Mengubah atau menghapus hanya
@@ -24,15 +28,19 @@ function inputFrom(fd: FormData): PettyInput {
 
 const monthOf = (date: string | null) => (date && /^\d{4}-\d{2}/.test(date) ? date.slice(0, 7) : "");
 
-export async function createPettyAction(fd: FormData) {
+/**
+ * Catat baru. Dipanggil dari form di browser (lib/ui/PettyCreateForm.tsx), bukan sebagai action form biasa,
+ * karena bukti diunggah setelah catatannya ada. Mengembalikan id + alamat tujuan; browser yang berpindah halaman.
+ */
+export async function createPettyEntry(fd: FormData): Promise<{ ok: true; id: number; url: string } | { ok: false; error: string }> {
   const user = await requireUser();
   const agency = str(fd, "agency", 5);
-  if (!isKey(AGENCIES, agency) || !canAccess(user, agency)) redirect("/petty-cash");
+  if (!isKey(AGENCIES, agency) || !canAccess(user, agency)) return { ok: false, error: "Divisi nggak valid." };
   const input = inputFrom(fd);
   const r = createPetty(db(), agency as Agency, input, user.id);
-  const base = `/petty-cash?bulan=${monthOf(input.date)}`;
-  if (!r.ok) back(base, "err", r.error);
-  back(base, "ok", input.kind === "isi" ? "Isi kas dicatat." : "Pengeluaran dicatat.");
+  if (!r.ok) return r;
+  const msg = input.kind === "isi" ? "Isi kas dicatat." : "Pengeluaran dicatat.";
+  return { ok: true, id: r.id, url: `/petty-cash?bulan=${monthOf(input.date)}&ok=${encodeURIComponent(msg)}` };
 }
 
 async function gate(fd: FormData) {
@@ -54,6 +62,79 @@ export async function updatePettyAction(fd: FormData) {
 
 export async function deletePettyAction(fd: FormData) {
   const e = await gate(fd);
-  deletePetty(db(), e.id);
+  let r: { ok: true } | { ok: false; error: string };
+  try {
+    r = await deleteEntryWithReceipts(db(), objectStore(), e.id);
+  } catch (err) {
+    r = storeFailure(err);
+  }
+  if (!r.ok) back(`/petty-cash/${e.id}`, "err", r.error);
   back(`/petty-cash?bulan=${e.entry_date.slice(0, 7)}`, "ok", "Catatan dihapus.");
+}
+
+// ---------- Bukti ----------
+// Isi berkas tidak lewat action: browser mengirimnya langsung ke object storage (lihat lib/pettyReceipts.ts).
+// Argumen datang dari browser, jadi diperlakukan sebagai input tak tepercaya.
+
+type Fail = { ok: false; error: string; retry?: true };
+const OFF = "Storage belum aktif.";
+
+function storeFailure(e: unknown): Fail {
+  if (!(e instanceof StoreError)) throw e;
+  console.error("[petty]", e);
+  return { ok: false, error: "Storage lagi nggak bisa dihubungi. Coba lagi nanti.", retry: true };
+}
+
+const ReceiptInput = z.object({ entryId: z.number().int().positive(), name: z.string().max(1000), mime: z.string().max(200), size: z.number() });
+
+/** Boleh mengubah catatan ini? (sama dengan hak ubah catatannya). */
+async function editable(entryId: number | undefined) {
+  const user = await requireUser();
+  const e = entryId ? getPettyEntry(db(), entryId) : null;
+  return e && canAccess(user, e.agency) && mayEditPetty(user, e) ? { user, e } : null;
+}
+
+export async function requestReceipt(input: unknown): Promise<{ ok: true; id: number; put: PutTarget } | Fail> {
+  const p = ReceiptInput.safeParse(input);
+  const g = await editable(p.success ? p.data.entryId : undefined);
+  if (!p.success || !g) return { ok: false, error: "Catatan nggak ketemu." };
+  const store = objectStore();
+  if (!store) return { ok: false, error: OFF };
+  after(() => sweepStaleReceipts(db(), store).catch((e) => console.error("[petty] sapuan gagal:", e)));
+  try {
+    return await beginReceipt(db(), store, { ...p.data, userId: g.user.id });
+  } catch (e) {
+    return storeFailure(e);
+  }
+}
+
+export async function confirmReceipt(receiptId: unknown): Promise<{ ok: true } | Fail> {
+  const id = typeof receiptId === "number" && Number.isSafeInteger(receiptId) && receiptId > 0 ? receiptId : null;
+  const g = await editable(id ? receiptEntry(db(), id) : undefined);
+  if (!id || !g) return { ok: false, error: "Bukti nggak ketemu." };
+  const store = objectStore();
+  if (!store) return { ok: false, error: OFF };
+  try {
+    return await finishReceipt(db(), store, id);
+  } catch (e) {
+    return storeFailure(e);
+  }
+}
+
+export async function deleteReceiptAction(fd: FormData) {
+  const id = intOrNull(fd, "receipt");
+  const entryId = id ? receiptEntry(db(), id) : undefined;
+  const g = await editable(entryId);
+  if (!id || !g) redirect("/petty-cash");
+  const store = objectStore();
+  let r: { ok: true } | Fail = store ? { ok: true } : { ok: false, error: OFF };
+  if (store) {
+    try {
+      await removeReceipt(db(), store, id);
+    } catch (e) {
+      r = storeFailure(e);
+    }
+  }
+  if (!r.ok) back(`/petty-cash/${g.e.id}`, "err", r.error);
+  back(`/petty-cash/${g.e.id}`, "ok", "Bukti dihapus.");
 }

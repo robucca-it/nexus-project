@@ -522,6 +522,8 @@ export function brandContext(conn: DB, u: Actor, brandId: number): BrandContext 
 
 /** Paling banyak usulan yang disimpan dari satu permintaan, supaya antrean tetap bisa ditinjau. */
 export const MAX_AI_PROPOSALS = 5;
+/** Untuk usulan dari dokumen: paling banyak satu kartu per kategori pengetahuan (tanpa pembelajaran). */
+export const DOC_CATEGORIES = Object.keys(BRAND_CATEGORIES).filter((k) => !BRAND_CATEGORIES[k].learning);
 
 export type ProposalTarget = { id: number; category: string; title: string; body: string };
 
@@ -540,14 +542,15 @@ export function proposalTargets(conn: DB, u: Actor, brandId: number): ProposalTa
     .all(brandId) as ProposalTarget[];
 }
 
-export type MemoryProposal = { entryId: number | null; category: string; title: string; body: string; reason: string };
+export type MemoryProposal = { entryId: number | null; category: string; title: string; body: string; reason: string | null };
+type SavedProposals = { created: number; revised: number; skipped: string[] };
 
 /**
  * Simpan usulan AI sebagai draf atau perubahan yang menunggu persetujuan (tidak pernah langsung
  * resmi). Usulan untuk kartu yang tidak ada di proposalTargets dilewati, bukan dialihkan.
  */
-export function saveAiProposals(conn: DB, u: Actor, brandId: number, proposals: MemoryProposal[], source: string): { created: number; revised: number; skipped: string[] } {
-  const out = { created: 0, revised: 0, skipped: [] as string[] };
+export function saveAiProposals(conn: DB, u: Actor, brandId: number, proposals: MemoryProposal[], source: string): SavedProposals {
+  const out: SavedProposals = { created: 0, revised: 0, skipped: [] };
   const targets = new Map(proposalTargets(conn, u, brandId).map((t) => [t.id, t]));
   for (const p of proposals.slice(0, MAX_AI_PROPOSALS)) {
     const input: RevisionInput = { title: p.title, body: p.body, sourceKind: "asisten_ai", sourceRef: source, note: p.reason, aiGenerated: true };
@@ -568,6 +571,37 @@ export function saveAiProposals(conn: DB, u: Actor, brandId: number, proposals: 
     }
   }
   return out;
+}
+
+/**
+ * Simpan kartu yang disusun AI dari dokumen (company profile, brand guideline). Selalu menunggu
+ * persetujuan, siapa pun yang mengunggah. Satu kartu per kategori: kategori kosong mendapat kartu
+ * baru, kategori yang punya satu kartu resmi mendapat usulan perubahan. Kategori yang kartunya sedang
+ * menunggu atau punya beberapa kartu dilewati, jadi dokumen yang sama aman diunggah dua kali.
+ */
+export function saveDocumentCards(conn: DB, u: Actor, brandId: number, cards: { category: string; body: string; source: string }[]): SavedProposals {
+  const out: SavedProposals = { created: 0, revised: 0, skipped: [] };
+  return conn.transaction((): SavedProposals => {
+    const seen = new Set<string>();
+    for (const c of cards) {
+      if (!DOC_CATEGORIES.includes(c.category) || seen.has(c.category)) continue;
+      seen.add(c.category);
+      const { label } = BRAND_CATEGORIES[c.category];
+      const live = listEntries(conn, u, brandId).filter((e) => e.category === c.category && e.status !== "arsip" && e.status !== "ditolak");
+      const input: RevisionInput = { title: null, body: c.body, sourceKind: "dokumen", sourceRef: c.source, aiGenerated: true };
+      const [e] = live;
+      if (live.length > 1 || (e && e.status !== "resmi")) {
+        out.skipped.push(`${label} (${live.length > 1 ? "punya beberapa kartu" : "masih ada yang menunggu"})`);
+        continue;
+      }
+      if (e && e.head.body.trim() === c.body.trim()) continue;
+      const r = e ? proposeRevision(conn, u, e.id, e.head.id, input) : createEntry(conn, u, brandId, c.category, input);
+      if (!r.ok) out.skipped.push(`${label} (${r.error})`);
+      else if (e) out.revised++;
+      else out.created++;
+    }
+    return out;
+  }).immediate();
 }
 
 /** Proyek divisi brand ini yang belum punya brand, untuk dipilih di tab Proyek. */

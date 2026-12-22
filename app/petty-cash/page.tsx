@@ -8,9 +8,10 @@ import { PETTY_KINDS, isMonth, listPetty, mayEditPetty, summarize } from "@/lib/
 import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { Empty, PageHeader } from "@/lib/ui/Page";
 import { Icon } from "@/lib/ui/Icon";
-import { Submit } from "@/lib/ui/Submit";
+import { PettyCreateForm } from "@/lib/ui/PettyReceipts";
+import { MAX_RECEIPTS, MAX_RECEIPT_BYTES, RECEIPT_ACCEPT, receiptsFor } from "@/lib/pettyReceipts";
+import { objectStore } from "@/lib/storage";
 import { fmtDate, todayWIB } from "@/lib/util";
-import { createPettyAction } from "./actions";
 import { PettyFields, projectOptions } from "./fields";
 
 export const metadata = { title: "Petty cash · Narta Dev" };
@@ -34,6 +35,7 @@ export default async function PettyCashPage({ searchParams }: { searchParams: Se
   const conn = db();
   const rows = listPetty(conn, agency, month);
   const sum = summarize(conn, agency, month);
+  const receipts = receiptsFor(conn, rows.map((r) => r.id));
   const mine = AGENCY_CODES.filter((a) => canAccess(user, a));
   const projects = projectOptions(conn, agency ?? scope);
   const q = (over: Record<string, string | null>) => {
@@ -89,14 +91,13 @@ export default async function PettyCashPage({ searchParams }: { searchParams: Se
       {mine.length > 0 && (
         <details className="disc" open={rows.length === 0 && month === thisMonth}>
           <summary><Icon name="plus" />Catat pengeluaran</summary>
-          <form className="disc-b" action={createPettyAction}>
+          <PettyCreateForm accept={RECEIPT_ACCEPT} maxBytes={MAX_RECEIPT_BYTES} maxFiles={MAX_RECEIPTS} storage={objectStore() !== null}>
             {mine.length > 1 ? (
               <div className="grid3"><div><label htmlFor="pag">Divisi</label>
                 <select id="pag" name="agency" defaultValue={agency ?? mine[0]}>{mine.map((a) => <option key={a} value={a}>{AGENCIES[a]}</option>)}</select></div></div>
             ) : <input type="hidden" name="agency" value={mine[0]} />}
             <PettyFields e={null} today={today} projects={projects} n="baru" />
-            <div className="actions"><Submit pendingText="Menyimpan…">Simpan</Submit></div>
-          </form>
+          </PettyCreateForm>
         </details>
       )}
 
@@ -114,6 +115,11 @@ export default async function PettyCashPage({ searchParams }: { searchParams: Se
                       {agency === null && <AgencyTag agency={r.agency} />}
                       {r.kind === "isi" && <span>{PETTY_KINDS.isi}</span>}
                       {r.note && <span>{r.note}</span>}
+                      {(receipts.get(r.id) ?? []).map((b, n, all) => (
+                        <a key={b.id} href={`/petty-cash/bukti/${b.id}`} target="_blank" rel="noopener" className="pc-bukti" title={b.name}>
+                          <Icon name="receipt" />{all.length > 1 ? `Bukti ${n + 1}` : "Bukti"}
+                        </a>
+                      ))}
                     </div>
                   </td>
                   <td data-l="Kategori" className={r.category ? "nl" : "nil"}>{r.category ?? "-"}</td>

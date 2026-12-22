@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_BRIEF_FILES, MAX_BRIEF_FILE_BYTES, MAX_BRIEF_PDF_PAGES, MAX_BRIEF_TOTAL_BYTES, checkBriefFiles, pdfPagesHint, sniffBrief } from "../lib/briefFiles.ts";
+import { BRIEF_LIMITS, MAX_BRIEF_FILES, MAX_BRIEF_FILE_BYTES, MAX_BRIEF_PDF_PAGES, MAX_BRIEF_TOTAL_BYTES, checkBriefFiles, pdfPagesHint, sniffBrief } from "../lib/briefFiles.ts";
+import { addFiles } from "../lib/ui/pickFiles.ts";
 
 const pdf = (pages: number, pad = 0) => Buffer.from(`%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count ${pages} >>\nendobj\n${" ".repeat(pad)}%%EOF\n`, "latin1");
 const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
@@ -48,4 +49,15 @@ test("pemeriksaan berkas brief: jumlah, ukuran, jenis, halaman", () => {
   assert.ok(!long.ok && /berisi 51 halaman/.test(long.error));
   // Jumlah halaman tidak terbaca: tidak ditolak (pagar kerasnya ukuran dan pagu biaya).
   assert.ok(checkBriefFiles([{ name: "x.pdf", data: Buffer.from("%PDF-1.7\n%\xe2\xe3\xcf\xd3\n", "latin1") }]).ok);
+});
+
+test("pemilih file: batas jumlah, ukuran, jenis, dan total sebelum dikirim", () => {
+  const f = (name: string, size: number, type = "application/pdf") => ({ name, size, type }) as File;
+  const mb = 1024 * 1024;
+  assert.deepEqual(addFiles([], [f("a.pdf", mb), f("b.png", mb, "image/png")], BRIEF_LIMITS).files.map((x) => x.name), ["a.pdf", "b.png"]);
+  const doc = addFiles([], [f("a.docx", mb, "application/msword"), f("b.pdf", mb)], BRIEF_LIMITS);
+  assert.deepEqual([doc.files.length, doc.problem], [1, '"a.docx" bukan PDF, JPG, PNG, atau WebP.']);
+  assert.match(addFiles([], [f("a.pdf", 8 * mb)], BRIEF_LIMITS).problem!, /terlalu besar/);
+  assert.match(addFiles([f("a.pdf", 6 * mb)], [f("b.pdf", 6 * mb)], BRIEF_LIMITS).problem!, /Total file/);
+  assert.match(addFiles(Array.from({ length: 5 }, (_, i) => f(`${i}.pdf`, 1)), [f("x.pdf", 1)], BRIEF_LIMITS).problem!, /Maks 5 file/);
 });
