@@ -37,9 +37,9 @@ export default async function KaryawanPage({ searchParams }: { searchParams: Sea
             <div><label htmlFor="n">{t("Nama", "Name")}</label><input id="n" name="name" required maxLength={100} /></div>
             <div><label htmlFor="e">Email</label><input id="e" name="email" type="email" required maxLength={200} autoComplete="off" /></div>
             <div><label htmlFor="p">{t("Kata sandi awal (minimal 10 karakter)", "Initial password (at least 10 characters)")}</label><input id="p" name="password" type="password" required minLength={10} maxLength={200} autoComplete="new-password" /></div>
-            <div><label htmlFor="a">{t("Divisi", "Division")}</label>
+            <div className="w6"><label htmlFor="a">{t("Divisi", "Division")}</label>
               <select id="a" name="agency" defaultValue="NRT">{Object.entries(USER_AGENCIES).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></div>
-            <div><label htmlFor="r">{t("Peran", "Role")}</label>
+            <div className="w6"><label htmlFor="r">{t("Peran", "Role")}</label>
               <select id="r" name="role" defaultValue="staff">{Object.entries(USER_ROLES).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></div>
           </div>
           <div className="actions"><Submit pendingText={t("Menambah…", "Adding…")}>{t("Tambah karyawan", "Add employee")}</Submit></div>

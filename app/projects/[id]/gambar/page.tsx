@@ -53,7 +53,7 @@ export default async function DrawingsPage({ params, searchParams }: { params: P
 
       <div className="panel">
         <div className="ph2"><h2>{t("Gambar kerja", "Drawings")}</h2>{drawings.length > 0 && <span className="muted num">{drawings.length}{t(" gambar", drawings.length === 1 ? " drawing" : " drawings")}</span>}</div>
-        <form action={createDrawing} className="row dw-new">
+        <form action={createDrawing} className="row dw-new fr">
           <input type="hidden" name="project_id" value={p.id} />
           <input name="title" required maxLength={160} placeholder={t("Contoh: Denah lantai 1", "Example: Ground floor plan")} aria-label={t("Nama gambar baru", "New drawing name")} style={{ flex: "1 1 260px", width: "auto" }} />
           <Submit className="small" pendingText={t("Membuat…", "Creating…")}><Icon name="plus" />{t("Tambah gambar", "Add drawing")}</Submit>

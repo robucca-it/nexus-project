@@ -29,7 +29,7 @@ export function CategoryField({ id, value, categories, removed, editable, maxLen
   }
   useEffect(pickAdded, [categories]);
   return (
-    <div className="pcat">
+    <div className="pcat w6">
       <label htmlFor={id}>{t("Kategori", "Category")}</label>
       {editable && <button type="button" className="pcat-b" aria-haspopup="dialog" aria-label={t("Kelola kategori", "Manage categories")} onClick={() => setOpen(true)}>{t("Kelola", "Manage")}</button>}
       <select ref={select} id={id} name="category" defaultValue={value}>
