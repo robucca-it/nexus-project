@@ -1333,6 +1333,8 @@ dialog.mside { display: none; }
     main:not(:has(> .room)) .ph:not(.wide) > .ph-row::before, main:not(:has(> .room)) .ph.wide .ph-t::before, .hello::before { opacity: 0; animation: bar-in linear both; animation-timeline: scroll(root); animation-range: 0 28px; }
   }
   .ph:has(+ .hello) { display: none !important; }
+  .push-c { display: flex; align-items: flex-start; gap: 12px; margin-bottom: var(--gap); } .push-c > div { flex: 1; min-width: 0; }
+  .push-c p { margin: 2px 0 0; } .push-c div > button { margin-top: 10px; } .push-c > .ib { flex: none; margin: -8px -8px 0 0; }
   .hello { margin-bottom: 12px; }
   .hello > a { flex: none; border-radius: 50%; }
   .hello p { flex: 1; min-width: 0; margin: 0; line-height: 1.25; }

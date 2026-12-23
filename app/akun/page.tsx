@@ -3,6 +3,7 @@ import { USER_AGENCIES, USER_ROLES } from "@/lib/users";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
 import Link from "next/link";
 import { PageHeader } from "@/lib/ui/Page";
+import { PushPanel } from "@/lib/ui/Push";
 import { Submit } from "@/lib/ui/Submit";
 import { AvatarUpload } from "@/lib/ui/AvatarUpload";
 import { avatarUrl } from "@/lib/avatars";
@@ -155,6 +156,7 @@ export default async function AkunPage({ searchParams }: { searchParams: SearchP
           <div className="actions"><Submit pendingText={t("Menyimpan…", "Saving…")}>{t("Ubah kata sandi", "Change password")}</Submit></div>
         </form>
       </div>
+      <PushPanel />
       <WaPanel userId={u.id} />
       {isSuperAdmin(u) && <WaSetupPanel />}
       {isSuperAdmin(u) && <BackupPanel />}

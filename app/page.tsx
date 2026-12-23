@@ -11,6 +11,7 @@ import { pendingCount } from "@/lib/assistantChanges";
 import { brandQueueCount } from "@/lib/brands";
 import { mayDeleteProject } from "@/lib/projectDelete";
 import { NotifSheet } from "@/lib/ui/NotifSheet";
+import { PushCard } from "@/lib/ui/Push";
 import { NavSelect } from "@/lib/ui/NavSelect";
 import { ProjectCards, ProjectTabs } from "@/lib/ui/ProjectCards";
 import { Spark } from "@/lib/ui/Spark";
@@ -103,6 +104,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
         <p><span>{t("Selamat datang", "Welcome")}</span><b>{user.name}</b></p>
         <NotifSheet late={mineLate} approvals={approvals} />
       </header>
+      <PushCard />
       <section className="m-only" aria-labelledby="ov-h">
         <div className="sec-h">
           <h2 id="ov-h">{t("Ringkasan", "Overview")}</h2>

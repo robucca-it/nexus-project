@@ -11,6 +11,8 @@ import { CHAT_IMAGE_TYPES, useChatImages } from "./useChatImages";
 
 const FAST = 3000; // tab terlihat
 const SLOW = 20000; // tab di latar belakang
+const IDLE = 2 * 60_000;
+const ACTIVITY = ["pointerdown", "pointermove", "keydown", "wheel", "touchmove"] as const;
 
 // Gambar di dalam bubble. Tempatnya dipesan dari ukuran aslinya supaya log tidak melompat saat gambar selesai dimuat.
 function Pictures({ images }: { images: TeamImage[] }) {
@@ -80,10 +82,13 @@ export function TeamChat({ room, roomLabel, initial, maxChars, canAttach }: { ro
   useEffect(() => {
     let stop = false;
     let timer: ReturnType<typeof setTimeout>;
+    // "Sedang di sini" = jendela aktif dan baru disentuh; tab yang ditinggal terbuka tidak menahan notifikasi di HP.
+    let active = Date.now();
+    const touch = () => { active = Date.now(); };
     const tick = async () => {
       try {
         // Hanya ditandai sudah dibaca bila tab ini memang sedang dilihat.
-        const seen = document.visibilityState === "visible" ? "&seen=1" : "";
+        const seen = document.visibilityState === "visible" ? (document.hasFocus() && Date.now() - active < IDLE ? "&seen=1&here=1" : "&seen=1") : "";
         const r = await fetch(`/chat/pesan?r=${encodeURIComponent(room)}&after=${lastId.current}${seen}`, { cache: "no-store" });
         if (r.ok && !stop) {
           const j = (await r.json()) as { messages: TeamMessage[]; unread: Unread };
@@ -95,10 +100,16 @@ export function TeamChat({ room, roomLabel, initial, maxChars, canAttach }: { ro
       }
       if (!stop) timer = setTimeout(tick, document.visibilityState === "visible" ? FAST : SLOW);
     };
-    const wake = () => { if (document.visibilityState === "visible") { clearTimeout(timer); void tick(); } };
+    const wake = () => { if (document.visibilityState === "visible") { touch(); clearTimeout(timer); void tick(); } };
     void tick(); // langsung: pesan yang baru dibuka segera hilang dari angka belum dibaca
     document.addEventListener("visibilitychange", wake);
-    return () => { stop = true; clearTimeout(timer); document.removeEventListener("visibilitychange", wake); };
+    for (const e of ACTIVITY) addEventListener(e, touch, { passive: true });
+    return () => {
+      stop = true;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", wake);
+      for (const e of ACTIVITY) removeEventListener(e, touch);
+    };
   }, [room, merge, setRooms]);
 
   // Gambar yang gagal harus dilepas dulu, supaya tidak hilang diam-diam dari pesan.
