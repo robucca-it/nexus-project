@@ -5,8 +5,8 @@ import { Icon } from "./Icon";
 import { useT } from "./Lang";
 import { unreadSum, useUnread } from "./ChatUnread";
 
-// Pemilih ruang chat: judul ruang adalah tombol yang membuka daftar ruang tepat di bawahnya.
-export function RoomPicker({ label, room, children }: { label: string; room: string; children: React.ReactNode }) {
+// Pemilih ruang chat: tombol judul ruang (desktop) atau ikon saja (`compact`, HP) yang membuka daftar ruang tepat di bawahnya.
+export function RoomPicker({ label, room, compact, children }: { label: string; room: string; compact?: boolean; children: React.ReactNode }) {
   const t = useT();
   const unread = unreadSum(useUnread().rooms, room);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -14,17 +14,17 @@ export function RoomPicker({ label, room, children }: { label: string; room: str
     const d = dialog.current;
     if (!d) return;
     const at = button.getBoundingClientRect();
-    d.style.setProperty("--x", `${at.left}px`);
-    d.style.setProperty("--y", `${at.bottom + 8}px`);
+    d.style.setProperty("--y", `${at.bottom - (window.visualViewport?.offsetTop ?? 0) + 8}px`);
     d.showModal();
+    d.style.setProperty("--x", `${compact ? at.right - d.offsetWidth : at.left}px`); // ikon ada di kanan: rata kanan dengannya
   };
   return (
     <>
-      <button type="button" className="rooms-b" aria-haspopup="dialog" onClick={(e) => open(e.currentTarget)}
+      <button type="button" className={compact ? "rooms-b ic" : "rooms-b"} aria-haspopup="dialog" onClick={(e) => open(e.currentTarget)}
         aria-label={`${label}, ${t("ganti ruang", "switch room")}${unread ? `, ${t(`${unread} pesan baru di ruang lain`, `${unread} new in other rooms`)}` : ""}`}>
-        <b>{label}</b>
+        {compact ? <Icon name="chats" /> : <b>{label}</b>}
         {unread > 0 && <span className="badge">{unread > 99 ? "99+" : unread}</span>}
-        <Icon name="chevron" />
+        {!compact && <Icon name="chevron" />}
       </button>
       {/* Tutup saat latar disentuh (target = dialog itu sendiri) atau saat sebuah ruang dipilih. */}
       <dialog ref={dialog} className="rooms" aria-label={t("Ruang chat", "Chat rooms")}
