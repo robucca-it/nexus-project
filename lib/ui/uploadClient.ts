@@ -26,7 +26,7 @@ export async function confirmWithRetry(id: number) {
 }
 
 /** Kirim berkas ke URL bertanda tangan. `onXhr` menerima XHR-nya supaya pemanggil bisa membatalkan. */
-export function putFile(target: PutTarget, file: File, onProgress: (pct: number) => void, onXhr: (xhr: XMLHttpRequest) => void): Promise<void> {
+export function putFile(target: PutTarget, file: Blob, onProgress: (pct: number) => void, onXhr: (xhr: XMLHttpRequest) => void): Promise<void> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     onXhr(xhr);

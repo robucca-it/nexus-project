@@ -448,11 +448,33 @@ CREATE TABLE IF NOT EXISTS team_messages (
   scope TEXT NOT NULL CHECK (scope IN ('all','NRT','WPB','project')),
   project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE,
   user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  body TEXT NOT NULL CHECK (length(body) BETWEEN 1 AND 4000),
+  body TEXT NOT NULL CHECK (length(body) <= 4000),
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   CHECK ((scope = 'project') = (project_id IS NOT NULL))
 );
 CREATE INDEX IF NOT EXISTS team_messages_room ON team_messages(scope, project_id, id);
+
+-- Gambar di chat tim (lib/teamImages.ts). Isi di object storage. message_id NULL = sudah diminta/diunggah
+-- tetapi belum terkirim; disapu setelah sehari. Pesan boleh tanpa teks hanya bila ada gambarnya (dijaga kode).
+-- thumb_key = versi kecil untuk bubble chat; NULL bila gambarnya memang sudah kecil.
+CREATE TABLE IF NOT EXISTS team_images (
+  id INTEGER PRIMARY KEY,
+  scope TEXT NOT NULL CHECK (scope IN ('all','NRT','WPB','project')),
+  project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE,
+  message_id INTEGER REFERENCES team_messages(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  object_key TEXT NOT NULL UNIQUE,
+  thumb_key TEXT UNIQUE,
+  mime TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL CHECK (size_bytes > 0),
+  width INTEGER,
+  height INTEGER,
+  uploaded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  CHECK ((scope = 'project') = (project_id IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS team_images_message_idx ON team_images(message_id);
+CREATE INDEX IF NOT EXISTS team_images_project_idx ON team_images(project_id);
 
 -- Pesan terakhir yang sudah dibaca per orang per ruang (kunci ruang: 'all', 'NRT', 'WPB', 'p<id>').
 CREATE TABLE IF NOT EXISTS team_reads (

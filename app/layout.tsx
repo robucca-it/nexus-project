@@ -17,7 +17,8 @@ import { AGENCY_CODES, type Agency } from "@/lib/config";
 import { canAccess } from "@/lib/access";
 import { sidebarFeatures } from "@/lib/features";
 import { db } from "@/lib/db";
-import { unreadTotal } from "@/lib/teamChat";
+import { unreadByRoom } from "@/lib/teamChat";
+import { UnreadProvider } from "@/lib/ui/ChatUnread";
 import { AssistantFab } from "@/lib/ui/AssistantFab";
 import { LangProvider, LangToggle } from "@/lib/ui/Lang";
 import { getT } from "@/lib/i18nServer";
@@ -58,10 +59,9 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const t = await getT();
   const user = await currentUser();
-  // Tanda pesan chat belum dibaca; diperbarui setiap pindah halaman.
   const nav = user
     ? [
-        ...NAV.map((it) => (it.href === "/chat" ? { ...it, badge: unreadTotal(db(), user) } : it)),
+        ...NAV,
         ...(user.role === "admin" ? [{ ...APPROVALS, badge: pendingCount(db(), user) + brandQueueCount(db(), user), badgeLabel: m("usulan menunggu persetujuan", "suggestions pending approval") }] : []),
       ]
     : NAV;
@@ -105,6 +105,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <LangProvider lang={t.lang}>
         {user && <div className="ambient" aria-hidden="true"><i /><i /><i /></div>}
         {user ? (
+          <UnreadProvider initial={unreadByRoom(db(), user)}>
           <div className="shell">
             <a className="skip" href="#main">{t("Langsung ke konten utama", "Skip to main content")}</a>
             <nav className="side" aria-label={t("Navigasi utama", "Main navigation")}>
@@ -131,6 +132,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </div>
             <AssistantFab />
           </div>
+          </UnreadProvider>
         ) : (
           <main className="bare" id="main">{children}</main>
         )}

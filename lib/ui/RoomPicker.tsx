@@ -3,10 +3,12 @@
 import { useRef } from "react";
 import { Icon } from "./Icon";
 import { useT } from "./Lang";
+import { unreadSum, useUnread } from "./ChatUnread";
 
 // Pemilih ruang chat untuk HP: satu tombol di judul yang membuka daftar ruang (isi sama dengan daftar di desktop).
-export function RoomPicker({ label, unread, children }: { label: string; unread: number; children: React.ReactNode }) {
+export function RoomPicker({ label, room, children }: { label: string; room: string; children: React.ReactNode }) {
   const t = useT();
+  const unread = unreadSum(useUnread().rooms, room);
   const dialog = useRef<HTMLDialogElement>(null);
   return (
     <>

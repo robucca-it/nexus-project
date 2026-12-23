@@ -2,13 +2,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { MAX_TEAM_MESSAGE, listRooms, markRead, openRoom, roomMessages } from "@/lib/teamChat";
+import { MAX_TEAM_MESSAGE, listRooms, openRoom, roomMessages } from "@/lib/teamChat";
 import type { SearchParams } from "@/lib/ui/Flash";
 import { Icon } from "@/lib/ui/Icon";
 import { RoomPicker } from "@/lib/ui/RoomPicker";
 import { TeamChat } from "@/lib/ui/TeamChat";
 import { getT, pageTitle } from "@/lib/i18nServer";
-import { m, plural } from "@/lib/i18n";
+import { m } from "@/lib/i18n";
+import { objectStore } from "@/lib/storage";
+import { RoomBadge } from "@/lib/ui/ChatUnread";
 
 export const generateMetadata = pageTitle(m("Chat Tim", "Team Chat"));
 
@@ -19,7 +21,7 @@ export default async function ChatPage({ searchParams }: { searchParams: SearchP
   const room = openRoom(conn, user, (await searchParams).r ?? "all");
   if (!room) notFound();
   const messages = roomMessages(conn, user.id, room);
-  if (messages.length) markRead(conn, user.id, room.key, messages[messages.length - 1].id);
+  // Ditandai sudah dibaca oleh TeamChat begitu tampil di layar, bukan saat halaman dirender.
   const rooms = listRooms(conn, user, room);
   const list = ([[t("Tim", "Team"), rooms.filter((r) => r.scope !== "project")], [t("Proyek", "Projects"), rooms.filter((r) => r.scope === "project")]] as const).map(([title, group]) => (
     <div key={title}>
@@ -31,7 +33,7 @@ export default async function ChatPage({ searchParams }: { searchParams: SearchP
           {group.map((r) => (
             <li key={r.key}>
               <Link href={`/chat?r=${r.key}`} aria-current={r.key === room.key ? "page" : undefined}>
-                <b>{t(r.label)}{r.key !== room.key && r.unread > 0 && <span className="badge" aria-label={t(`${r.unread} pesan baru`, `${r.unread} ${plural(r.unread, "new message")}`)}>{r.unread > 99 ? "99+" : r.unread}</span>}</b>
+                <b>{t(r.label)}{r.key !== room.key && <RoomBadge room={r.key} />}</b>
                 <span className="muted">{t(r.sub)}{r.lastAt ? ` · ${r.lastAt.slice(11)}` : ""}</span>
               </Link>
             </li>
@@ -46,7 +48,7 @@ export default async function ChatPage({ searchParams }: { searchParams: SearchP
       <header className="ph m-only">
         <div className="ph-row">
           <div className="ph-t">
-            <RoomPicker label={t(room.label)} unread={rooms.reduce((n, r) => n + (r.key === room.key ? 0 : r.unread), 0)}>{list}</RoomPicker>
+            <RoomPicker label={t(room.label)} room={room.key}>{list}</RoomPicker>
           </div>
           {room.projectId && (
             <div className="ph-act">
@@ -64,7 +66,7 @@ export default async function ChatPage({ searchParams }: { searchParams: SearchP
             <h2>{t(room.label)}</h2>
             {room.projectId && <Link className="btn ghost small" href={`/projects/${room.projectId}`}>{t("Buka proyek", "Open project")}</Link>}
           </div>
-          <TeamChat key={room.key} room={room.key} roomLabel={t(room.label)} initial={messages} maxChars={MAX_TEAM_MESSAGE} />
+          <TeamChat key={room.key} room={room.key} roomLabel={t(room.label)} initial={messages} maxChars={MAX_TEAM_MESSAGE} canAttach={objectStore() !== null} />
         </section>
       </div>
     </>

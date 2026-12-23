@@ -666,7 +666,7 @@ main:has(> .team) { display: flex; flex-direction: column; height: 100vh; height
 @media (max-width: 860px) {
   .team { grid-template-rows: minmax(0, 1fr); }
   .team > .chat-list { display: none; } /* di HP daftar ruang ada di tombol judul (RoomPicker) */
-  .team .chat-form { grid-template-columns: minmax(0, 1fr) auto; }
+  .team .chat-form { grid-template-columns: minmax(0, 1fr) auto; } .team .chat-form.att { grid-template-columns: auto minmax(0, 1fr) auto; }
   .team .chat-form textarea { min-height: 44px; }
   .team .chat-note { display: none; }
 }
@@ -689,6 +689,30 @@ main:has(> .team) { display: flex; flex-direction: column; height: 100vh; height
 .msg.tmsg .tm { position: absolute; right: 8px; bottom: 5px; font-size: 11px; line-height: 1; opacity: .65; white-space: nowrap; }
 .msg.tmsg.user .tm { opacity: .8; }
 @media (max-width: 860px) { .msg.tmsg { max-width: 88%; } .msg.tmsg .av, .msg.tmsg .av-gap { --s: 28px; width: 28px; } }
+.chat-form.att { grid-template-columns: auto minmax(0, 1fr) auto; }
+.chat-form.att .icsel { align-self: center; box-shadow: none; background: var(--fill); }
+.chat.drop .chat-log { outline: 2px dashed var(--accent); outline-offset: -6px; }
+/* Gambar di chat tim: di dalam bubble, dan yang akan dikirim di atas kotak tulis */
+.msg.tmsg.pic .body { padding: 4px; }
+.msg.tmsg.pic .who { padding: 2px 5px 3px; }
+.msg.tmsg.pic .txt { display: inline-block; padding: 5px 5px 4px; }
+.pics { display: block; }
+.pics button.imgp, .pics button.imgp:hover { display: block; max-width: 100%; border-radius: 6px; overflow: hidden; background: var(--fill); }
+.pics img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pics.many { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; width: 320px; max-width: 100%; }
+.pics.many button.imgp { width: 100%; aspect-ratio: 1; }
+.pics.many button.imgp:last-of-type:nth-of-type(odd) { grid-column: 1 / -1; aspect-ratio: 2; }
+.msg.tmsg.pic.only .tm, .msg.tmsg.user.pic.only .tm { right: 9px; bottom: 9px; padding: 3px 6px; border-radius: 9px; color: #fff; background: rgb(0 0 0 / .5); opacity: 1; pointer-events: none; }
+.tc-pics { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.tc-pics li { position: relative; display: grid; place-items: center; width: 72px; height: 72px; border-radius: 12px; background: var(--fill); overflow: hidden; }
+.tc-pics li > * { grid-area: 1 / 1; }
+.tc-pics img { width: 100%; height: 100%; object-fit: cover; }
+.tc-pct { padding: 2px 7px; border-radius: 9px; color: #fff; background: rgb(0 0 0 / .55); font-size: 12px; font-weight: 600; }
+.tc-pics li.err { width: 240px; box-shadow: inset 0 0 0 1px var(--warn); } .tc-pics li.err img { opacity: .15; }
+.tc-err { padding: 4px 30px 4px 10px; font-size: 12px; line-height: 1.3; }
+.tc-pics button, .tc-pics button:hover { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 24px; height: 24px; min-height: 0; padding: 0; border-radius: 50%; color: #fff; background: rgb(0 0 0 / .6); }
+.tc-pics button::after { content: ""; position: absolute; inset: -8px; }
+.tc-pics button svg { width: 14px; height: 14px; }
 
 /* Brand Memory (app/brands) */
 .bm-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }

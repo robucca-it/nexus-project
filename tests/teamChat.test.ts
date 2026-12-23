@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "./assertId.ts";
-import { openDb, createProject } from "../lib/db.ts";
-import { listRooms, markRead, MAX_TEAM_MESSAGE, openRoom, roomMessages, sendTeamMessage, unreadTotal } from "../lib/teamChat.ts";
+import { openDb, createProject, type DB } from "../lib/db.ts";
+import { listRooms, markRead, MAX_TEAM_MESSAGE, openRoom, roomMessages, sendTeamMessage, unreadByRoom } from "../lib/teamChat.ts";
+
+const unreadTotal = (db: DB, u: { id: number; agency: "NRT" | "WPB" | "ALL" }) => Object.values(unreadByRoom(db, u)).reduce((a, n) => a + n, 0);
 
 function seed() {
   const db = openDb(":memory:");
@@ -62,7 +64,8 @@ test("chat tim: belum dibaca tidak menghitung pesan sendiri, ruang tertutup, ata
   markRead(db, wira.id, "WPB", 1);
   assert.equal(unreadTotal(db, wira), 2, "tanda baca tidak pernah mundur");
   const rooms = listRooms(db, wira, null);
-  assert.deepEqual(rooms.map((r) => [r.key, r.unread]), [["all", 1], ["WPB", 0], [`p${wpbProject}`, 1]]);
+  assert.deepEqual(rooms.map((r) => r.key), ["all", "WPB", `p${wpbProject}`]);
+  assert.deepEqual(unreadByRoom(db, wira), { all: 1, [`p${wpbProject}`]: 1 }, "angka per ruang; ruang yang sudah dibaca tidak ikut");
   const newbie = user("Baru", "WPB", "2999-01-01 00:00:00");
   assert.equal(unreadTotal(db, newbie), 0, "akun baru tidak mewarisi riwayat sebagai belum dibaca");
   assert.equal(listRooms(db, nadia, openRoom(db, nadia, `p${nrtProject}`)).some((r) => r.key === `p${nrtProject}`), true);

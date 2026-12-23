@@ -3,19 +3,43 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Avatar, colorOf } from "./Avatar";
 import { Icon } from "./Icon";
-import type { TeamMessage } from "../teamChat";
+import type { TeamImage, TeamMessage, Unread } from "../teamChat";
+import { useUnread } from "./ChatUnread";
+import { ImagePreview } from "./ImagePreview";
 import { useT } from "./Lang";
+import { CHAT_IMAGE_TYPES, useChatImages } from "./useChatImages";
 
 const FAST = 3000; // tab terlihat
 const SLOW = 20000; // tab di latar belakang
 
+// Gambar di dalam bubble. Tempatnya dipesan dari ukuran aslinya supaya log tidak melompat saat gambar selesai dimuat.
+function Pictures({ images }: { images: TeamImage[] }) {
+  const t = useT();
+  const one = images.length === 1;
+  return (
+    <span className={one ? "pics" : "pics many"}>
+      {images.map((g) => {
+        const w = g.width ?? 240, h = g.height ?? 240;
+        const width = Math.max(120, Math.round(w * Math.min(1, 320 / w, 340 / h)));
+        return (
+          <ImagePreview key={g.id} src={`/chat/gambar/${g.id}`} thumb={g.thumb ? `/chat/gambar/${g.id}?kecil=1` : undefined} alt={g.name || t("Gambar", "Image")}
+            style={one ? { width, aspectRatio: Math.min(3, Math.max(0.4, w / h)) } : undefined} />
+        );
+      })}
+    </span>
+  );
+}
+
 // Ruang chat tim: pesan baru diambil dengan polling singkat; kirim lewat POST /chat/pesan.
-export function TeamChat({ room, roomLabel, initial, maxChars }: { room: string; roomLabel: string; initial: TeamMessage[]; maxChars: number }) {
+export function TeamChat({ room, roomLabel, initial, maxChars, canAttach }: { room: string; roomLabel: string; initial: TeamMessage[]; maxChars: number; canAttach: boolean }) {
   const t = useT();
   const [messages, setMessages] = useState(initial);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const pics = useChatImages(room);
+  const { setRooms } = useUnread();
   const log = useRef<HTMLDivElement>(null);
   const lastId = useRef(initial.length ? initial[initial.length - 1].id : 0);
   const stick = useRef(true); // ikut turun hanya bila pembaca memang di dasar log
@@ -33,38 +57,49 @@ export function TeamChat({ room, roomLabel, initial, maxChars }: { room: string;
   useLayoutEffect(() => {
     const el = log.current;
     if (el && stick.current) el.scrollTop = el.scrollHeight;
-  }, [messages]);
+  }, [messages, pics.items.length]); // baris gambar pilihan mengecilkan log: tetap di dasar
 
   useEffect(() => {
     let stop = false;
     let timer: ReturnType<typeof setTimeout>;
     const tick = async () => {
       try {
-        const r = await fetch(`/chat/pesan?r=${encodeURIComponent(room)}&after=${lastId.current}`, { cache: "no-store" });
-        if (r.ok) merge(((await r.json()) as { messages: TeamMessage[] }).messages);
+        // Hanya ditandai sudah dibaca bila tab ini memang sedang dilihat.
+        const seen = document.visibilityState === "visible" ? "&seen=1" : "";
+        const r = await fetch(`/chat/pesan?r=${encodeURIComponent(room)}&after=${lastId.current}${seen}`, { cache: "no-store" });
+        if (r.ok && !stop) {
+          const j = (await r.json()) as { messages: TeamMessage[]; unread: Unread };
+          merge(j.messages);
+          setRooms(j.unread);
+        }
       } catch {
         // Jaringan putus sesaat: coba lagi di putaran berikutnya.
       }
       if (!stop) timer = setTimeout(tick, document.visibilityState === "visible" ? FAST : SLOW);
     };
     const wake = () => { if (document.visibilityState === "visible") { clearTimeout(timer); void tick(); } };
-    timer = setTimeout(tick, FAST);
+    void tick(); // langsung: pesan yang baru dibuka segera hilang dari angka belum dibaca
     document.addEventListener("visibilitychange", wake);
     return () => { stop = true; clearTimeout(timer); document.removeEventListener("visibilitychange", wake); };
-  }, [room, merge]);
+  }, [room, merge, setRooms]);
+
+  // Gambar yang gagal harus dilepas dulu, supaya tidak hilang diam-diam dari pesan.
+  const ready = !sending && !pics.busy && !pics.items.some((i) => i.state === "gagal") && (text.trim() !== "" || pics.items.length > 0);
 
   const send = async () => {
     const body = text.trim();
-    if (!body || sending) return;
+    const images = pics.items.flatMap((i) => (i.state === "siap" && i.id ? [i.id] : []));
+    if (!ready) return;
     setSending(true);
     setError(null);
     try {
-      const r = await fetch("/chat/pesan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ r: room, text: body }) });
+      const r = await fetch("/chat/pesan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ r: room, text: body, images }) });
       const j = (await r.json().catch(() => null)) as { message?: TeamMessage; error?: string } | null;
       if (!r.ok || !j?.message) throw new Error(j?.error ?? t("Pesan gagal terkirim. Silakan coba lagi.", "The message could not be sent. Please try again."));
       stick.current = true;
       merge([j.message]);
       setText("");
+      pics.sent(images);
     } catch (e) {
       setError(e instanceof Error && e.message !== "Failed to fetch" ? e.message : t("Tidak dapat terhubung ke server. Coba lagi beberapa saat lagi.", "Could not connect to the server. Try again shortly."));
     } finally {
@@ -74,7 +109,10 @@ export function TeamChat({ room, roomLabel, initial, maxChars }: { room: string;
 
   let prev: TeamMessage | null = null;
   return (
-    <div className="chat">
+    <div className={dragging ? "chat drop" : "chat"}
+      onDragOver={(e) => { if (canAttach && e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragging(true); } }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}
+      onDrop={(e) => { if (!canAttach || !e.dataTransfer.types.includes("Files")) return; e.preventDefault(); setDragging(false); pics.add(Array.from(e.dataTransfer.files)); }}>
       <div className="chat-log" ref={log} role="log" aria-live="polite" aria-label={t(`Pesan di ${roomLabel}`, `Messages in ${roomLabel}`)}
         onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}>
         {messages.length === 0 ? <div className="empty muted">{t("Belum ada pesan.", "No messages yet.")}</div> : messages.map((m) => {
@@ -85,25 +123,52 @@ export function TeamChat({ room, roomLabel, initial, maxChars }: { room: string;
           const name = m.author ?? t("Akun dihapus", "Deleted account");
           return [
             newDay ? <div className="chat-day" key={`d${m.day}`}><span>{t.day(m.day)}</span></div> : null,
-            <div key={m.id} className={`msg tmsg ${m.mine ? "user" : "assistant"}${first ? " first" : ""}`}>
+            <div key={m.id} className={`msg tmsg ${m.mine ? "user" : "assistant"}${first ? " first" : ""}${m.images.length ? (m.body ? " pic" : " pic only") : ""}`}>
               {!m.mine && (first ? <Avatar name={name} photo={m.photo} /> : <span className="av-gap" aria-hidden="true" />)}
               <div className="body">
                 {!m.mine && first && <span className="who" style={{ "--c": colorOf(name) } as React.CSSProperties}>{name}</span>}
-                <span className="txt">{m.body}</span>
-                <span className="tm-gap" aria-hidden="true" />
+                {m.images.length > 0 && <Pictures images={m.images} />}
+                {m.body && <><span className="txt">{m.body}</span><span className="tm-gap" aria-hidden="true" /></>}
                 <time className="tm num" dateTime={`${m.day}T${m.time}`}>{m.time}</time>
               </div>
             </div>,
           ];
         })}
       </div>
-      {error && <div className="alert err" role="alert">{t(error)}</div>}
-      <form className="chat-form" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+      {(error ?? pics.problem) && <div className="alert err" role="alert">{t(error ?? pics.problem ?? "")}</div>}
+      {pics.items.length > 0 && (
+        <ul className="tc-pics" aria-label={t("Gambar yang akan dikirim", "Images to send")}>
+          {pics.items.map((i) => (
+            <li key={i.key} className={i.state === "gagal" ? "err" : undefined} title={i.state === "gagal" ? undefined : i.name}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- pratinjau lokal (object URL) */}
+              {i.preview && <img src={i.preview} alt={i.name} />}
+              {i.state === "unggah" && <span className="tc-pct num" role="progressbar" aria-valuenow={i.pct} aria-valuemin={0} aria-valuemax={100} aria-label={t(`Mengunggah ${i.name}`, `Uploading ${i.name}`)}>{i.pct}%</span>}
+              {i.state === "gagal" && <span className="tc-err" role="alert">{t(i.error ?? "")}</span>}
+              <button type="button" onClick={() => pics.remove(i.key)} aria-label={t(`Lepas gambar: ${i.name}`, `Remove image: ${i.name}`)} title={t("Lepas", "Remove")}><Icon name="close" /></button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className={canAttach ? "chat-form att" : "chat-form"} onSubmit={(e) => { e.preventDefault(); void send(); }}>
+        {canAttach && (
+          <label className="icsel batt-btn" title={t("Kirim gambar", "Send images")}>
+            <Icon name="photo" />
+            <input type="file" multiple accept={CHAT_IMAGE_TYPES} aria-label={t("Kirim gambar", "Send images")}
+              onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ""; pics.add(files); }} />
+          </label>
+        )}
         <label className="sr" htmlFor="team-text">{t("Pesan untuk ", "Message ")}{roomLabel}</label>
         <textarea id="team-text" value={text} maxLength={maxChars} placeholder={t("Tulis pesan…", "Write a message…")}
           onChange={(e) => setText(e.target.value)}
+          onPaste={(e) => {
+            // Tangkapan layar yang ditempel. Salinan dari Word/Excel juga membawa gambar, tetapi yang dimaksud teksnya.
+            const files = Array.from(e.clipboardData.files);
+            if (!canAttach || files.length === 0 || e.clipboardData.types.includes("text/plain")) return;
+            e.preventDefault();
+            pics.add(files);
+          }}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} />
-        <button disabled={sending || !text.trim()} aria-busy={sending || undefined}>
+        <button disabled={!ready} aria-busy={sending || undefined}>
           {sending ? <span className="spin" aria-hidden="true" /> : <Icon name="arrowRight" />}<span className="sl">{t("Kirim", "Send")}</span>
         </button>
       </form>
