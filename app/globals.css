@@ -16,14 +16,9 @@ body { margin: 0; font: 15px/1.47 var(--font); letter-spacing: -.01em; color: va
 a { color: var(--link); text-decoration: none; }
 a:hover { text-decoration: underline; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* Scroll bar tipis: tanpa jalur, batang bulat transparan yang menebal saat disentuh kursor.
-   Chrome/Safari pakai ::-webkit-scrollbar; Firefox (tanpa pseudo itu) pakai scrollbar-width. */
-:root { --sb: light-dark(rgba(0,0,0,.18), rgba(255,255,255,.2)); --sb-h: light-dark(rgba(0,0,0,.36), rgba(255,255,255,.4)); }
-::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
-::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--sb); border-radius: 99px; border: 3px solid transparent; background-clip: content-box; }
-::-webkit-scrollbar-thumb:hover { background-color: var(--sb-h); border-width: 2px; }
-@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: var(--sb) transparent; } }
+/* Tanpa scrollbar di seluruh aplikasi (permintaan Hans 2026-12-23); area tetap bisa digulir. ::-webkit-scrollbar untuk Safari sebelum 18.2. */
+* { scrollbar-width: none; }
+::-webkit-scrollbar { display: none; }
 
 .skip { position: absolute; left: 12px; top: -60px; z-index: 30; padding: 10px 16px; border-radius: 99px; background: var(--accent); color: #fff; font-weight: 500; }
 .skip:focus { top: 12px; }
@@ -125,7 +120,7 @@ pre.report { white-space: pre-wrap; font: inherit; }
 .stat.overdue { font-weight: 600; }
 .shell > * { min-width: 0; }
 .panel { overflow-x: auto; }
-.seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px; background: var(--fill); margin-bottom: var(--gap); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px; background: var(--fill); margin-bottom: var(--gap); max-width: 100%; overflow-x: auto; }
 .seg a { flex: none; white-space: nowrap; }
 .seg a { display: flex; align-items: center; min-height: 34px; padding: 0 16px; border-radius: 8px; color: var(--ink); font-size: 14px; font-weight: 500; text-decoration: none; }
 .seg a > svg { width: 16px; height: 16px; flex: none; }
@@ -842,8 +837,6 @@ nav.side > a:not(.brand):hover, nav.side .side-grp > a:hover { background: var(-
 nav.side > a[aria-current=page], nav.side .side-grp > a[aria-current=page] { background: var(--seg-on); box-shadow: var(--glass-hi), 0 4px 14px -6px rgba(0,0,0,.16); }
 nav.side .who { border-top-color: var(--line); }
 /* Sidebar tetap bisa digulir, tanpa batang gulir (permintaan Hans 2026-12-22). */
-nav.side { scrollbar-width: none; }
-nav.side::-webkit-scrollbar { display: none; }
 .seg a > svg { width: 16px; height: 16px; flex: none; }
 .seg a[aria-current=page] { background: var(--seg-on); box-shadow: var(--glass-hi), 0 2px 8px -2px rgba(0,0,0,.14); }
 main { padding-top: 32px; }
@@ -1032,7 +1025,7 @@ a.btn.icx:hover .icx-t, a.btn.icx:focus-visible .icx-t { max-width: 220px; opaci
 .as-main .chat-form > button { min-height: 36px; }
 @media (max-width: 860px) {
   .as-card { display: flex; flex-direction: column; padding: 10px; }
-  .as-list { flex: none; display: flex; overflow: auto hidden; padding: 0 0 8px; border: 0; scrollbar-width: none; }
+  .as-list { flex: none; display: flex; overflow: auto hidden; padding: 0 0 8px; border: 0; }
   .as-list h2, .as-list a span.muted, .as-list > p { display: none; }
   .as-head { margin: 0 6px 0 0; }
   .as-list .as-head .btn { min-height: 34px; padding: 0 12px; border-radius: 17px; background: var(--well); }
@@ -1055,7 +1048,7 @@ a.btn.icx:hover .icx-t, a.btn.icx:focus-visible .icx-t { max-width: 220px; opaci
 .vc-stage .m3d-bar, .vc-stage .pano-rooms, .vc-stage .pano-note { flex: none; }
 .vc-box { display: grid; gap: 8px; padding: 10px; }
 .vc-box .mbc-bar { margin-top: 0; }
-.vc-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.vc-tabs { display: flex; gap: 6px; overflow-x: auto; }
 .vc-tabs a { flex: none; max-width: 260px; padding: 6px 14px; border-radius: 17px; background: var(--fill); color: var(--ink); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vc-tabs a:hover { background: var(--fill-h); text-decoration: none; }
 .vc-tabs a[aria-current=page] { background: var(--accent); color: #fff; }
@@ -1346,7 +1339,7 @@ dialog.mside { display: none; }
   .ph-act { flex: none; flex-wrap: nowrap; }
   .ph-act a.btn.small, .ph-act button.small { min-height: 44px; white-space: nowrap; }
   .ph-act:not(:has(> :not(.d-only))) { display: none; }
-  .ph.wide .ph-act { margin: 4px calc(-1 * var(--pr)) var(--gap) calc(-1 * var(--pl)); padding: 0 var(--pr) 0 var(--pl); overflow-x: auto; scrollbar-width: none; }
+  .ph.wide .ph-act { margin: 4px calc(-1 * var(--pr)) var(--gap) calc(-1 * var(--pl)); padding: 0 var(--pr) 0 var(--pl); overflow-x: auto; }
   .ph.wide .ph-act > .psel, .ph.wide .ph-act > form { flex: 1 1 auto; width: auto; min-width: 0; }
 
   /* Area sentuh minimal 44px. Yang harus tetap ramping diperluas lewat ::after. */
