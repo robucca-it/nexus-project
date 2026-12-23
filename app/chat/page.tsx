@@ -45,12 +45,9 @@ export default async function ChatPage({ searchParams }: { searchParams: SearchP
         </div>
       </header>
       <div className="chat-wrap team">
-        <aside className="panel chat-list" aria-label={t("Ruang chat", "Chat rooms")}>
-          {list}
-        </aside>
         <section className="panel chat-main" aria-label={`Chat: ${t(room.label)}`}>
           <div className="ph2">
-            <h2>{t(room.label)}</h2>
+            <RoomPicker label={t(room.label)} room={room.key}>{list}</RoomPicker>
           </div>
           <TeamChat key={room.key} room={room.key} roomLabel={t(room.label)} initial={messages} maxChars={MAX_TEAM_MESSAGE} canAttach={objectStore() !== null} />
         </section>
