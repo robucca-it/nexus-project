@@ -15,7 +15,7 @@
   display: grid;
   grid-template-rows: auto 1fr;
   padding: 20px 22px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-3xl);
   background-color: var(--glass);
   background-image: var(--glass-sheen);
   -webkit-backdrop-filter: var(--glass-blur);
@@ -31,8 +31,8 @@
 }
 
 .tools { display: flex; gap: 4px; }
-.header :global(.logo) { width: 34px; height: 34px; border-radius: 10px; font-size: 16px; }
-.header button:global(.ib) { width: 40px; min-height: 40px; border-radius: 50%; }
+.header :global(.logo) { width: 34px; height: 34px; border-radius: var(--radius-md); font-size: 16px; }
+.header button:global(.ib) { width: 40px; min-height: 40px; border-radius: var(--radius-md); }
 
 .content {
   place-self: center;
@@ -77,6 +77,7 @@
   right: 3px;
   width: 44px;
   padding: 0;
+  border-radius: max(0px, var(--radius-md) - 3px);
   color: inherit;
   background: transparent;
 }
