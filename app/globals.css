@@ -1635,7 +1635,7 @@ dialog.mside { display: none; }
   .chat-back svg, .rooms-b.ic svg { width: 22px; height: 22px; color: inherit; transform: none; }
   .rooms-b.ic .badge { position: absolute; top: -4px; right: -4px; }
   .rooms-b.ic + dialog.rooms { transform-origin: 100% 0; }
-  .team > .chat-main { padding: 0; overflow: hidden; border-color: transparent; background: none; box-shadow: none; } /* tanpa kartu dan tanpa blur: latar halaman langsung terlihat, gulir tetap ringan */
+  .team > .chat-main { padding: 0; overflow: hidden; border-color: transparent; border-radius: var(--radius-none); background: none; box-shadow: none; } /* tanpa kartu dan tanpa blur: latar halaman langsung terlihat, gulir tetap ringan */
   .team .chat-main > .ph2 { display: none; }
   .team .chat-log { border-radius: var(--radius-lg); }
   .msg.tmsg .tm, .msg.tmsg.user .tm { opacity: 1; } .msg.tmsg:not(.user) .tm { color: var(--muted); }
