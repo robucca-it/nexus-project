@@ -24,7 +24,7 @@ function shift(month: string, d: number): string {
   const t = new Date(Date.UTC(y, m - 1 + d, 1));
   return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, "0")}`;
 }
-const C = (c: string) => ({ "--c": c }) as React.CSSProperties;
+const C = (c: string, icon = c) => ({ "--c": c, "--i": icon }) as React.CSSProperties;
 
 export default async function PettyCashPage({ searchParams }: { searchParams: SearchParams }) {
   const t = await getT();
@@ -70,22 +70,22 @@ export default async function PettyCashPage({ searchParams }: { searchParams: Se
       </div>
 
       <section className="kpis" aria-label={t("Ringkasan", "Summary")}>
-        <div className={`kpi${sum.balance < 0 ? " warn" : ""}`} style={C(sum.balance < 0 ? "var(--warn)" : "#34c759")}>
+        <div className={`kpi${sum.balance < 0 ? " warn" : ""}`} style={C(sum.balance < 0 ? "var(--warn)" : "var(--t-green)")}>
           <span className="kpi-l"><Icon name="wallet" />{t("Saldo kas", "Cash balance")}</span>
           <b className="kpi-v money">{fmtRp(sum.balance)}</b>
           <span className="kpi-s">{agency === null && sum.byAgency.length > 1 ? sum.byAgency.map((b) => `${b.agency} ${fmtRp(b.balance)}`).join(" · ") : month === thisMonth ? t("Sampai hari ini", "As of today") : t(`Akhir ${t.month(month)}`, `End of ${t.month(month)}`)}</span>
         </div>
-        <div className="kpi" style={C("#ff3b30")}>
+        <div className="kpi" style={C("var(--t-red)")}>
           <span className="kpi-l"><Icon name="receipt" />{t("Pengeluaran", "Expenses")}</span>
           <b className="kpi-v money">{fmtRp(sum.out)}</b>
           <span className="kpi-s">{t.month(month)}</span>
         </div>
-        <div className="kpi" style={C("#0071e3")}>
+        <div className="kpi" style={C("var(--t-blue)", "#0071e3")}>
           <span className="kpi-l"><Icon name="plus" />{t("Pengisian kas", "Top-ups")}</span>
           <b className="kpi-v money">{fmtRp(sum.topup)}</b>
           <span className="kpi-s">{t.month(month)}</span>
         </div>
-        <div className="kpi" style={C("#8e8e93")}>
+        <div className="kpi" style={C("var(--t-gray)", "#af52de")}>
           <span className="kpi-l"><Icon name="tasks" />{t("Transaksi", "Transactions")}</span>
           <b className="kpi-v">{sum.count}</b>
           <span className="kpi-s">{sum.byCategory[0] ? `${t("Terbesar", "Largest")}: ${t(categoryLabel(sum.byCategory[0].category))}` : t("Belum ada pengeluaran", "No expenses yet")}</span>
