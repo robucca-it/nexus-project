@@ -671,12 +671,14 @@ main:has(> .team) { display: flex; flex-direction: column; height: 100vh; height
   .team .chat-form { grid-template-columns: minmax(0, 1fr) auto; } .team .chat-form.att { grid-template-columns: auto minmax(0, 1fr) auto; }
 }
 /* Bubble chat tim bergaya aplikasi pesan: berekor, pesan berurutan digabung, nama + jam di dalam bubble */
-.team .chat-log { gap: 2px; padding: 8px 4px; background: var(--well); border-radius: 12px; }
-.team .chat-day { margin: 10px 0 6px; } .team .chat-day span { background: var(--panel); box-shadow: 0 1px .5px rgb(0 0 0 / .1); }
+.team .chat-log { gap: 2px; padding: 8px 4px; border-radius: 12px; }
+/* Ruang chat = satu lembar kaca bening tanpa alas putih: warna latar ambient tembus sampai ke belakang pesan */
+.team > .chat-main { --glass: light-dark(rgba(255,255,255,.24), rgba(255,255,255,.04)); --glass-sheen: linear-gradient(145deg, light-dark(rgba(255,255,255,.3), rgba(255,255,255,.06)) 0%, transparent 45%); }
+.team .chat-day { margin: 10px 0 6px; } .team .chat-day span { background: light-dark(#fff, #2b2b31); box-shadow: 0 1px .5px rgb(0 0 0 / .1); }
 .msg.tmsg { display: flex; align-items: flex-start; gap: 8px; max-width: min(65ch, 75%); }
 .msg.tmsg.first { margin-top: 8px; }
 .msg.tmsg .av, .msg.tmsg .av-gap { --s: 32px; flex: none; width: 32px; }
-.msg.tmsg .body { position: relative; min-width: 0; padding: 6px 9px 8px; border-radius: 8px; background: var(--panel); color: var(--ink); box-shadow: 0 1px .5px rgb(0 0 0 / .13); line-height: 1.4; }
+.msg.tmsg .body { position: relative; min-width: 0; padding: 6px 9px 8px; border-radius: 8px; background: light-dark(#fff, #2b2b31); color: var(--ink); box-shadow: 0 1px .5px rgb(0 0 0 / .13); line-height: 1.4; }
 .msg.tmsg.user .body { background: var(--accent); color: #fff; }
 .msg.tmsg.assistant.first .body { border-top-left-radius: 0; }
 .msg.tmsg.user.first .body { border-top-right-radius: 0; }
@@ -1550,7 +1552,7 @@ dialog.mside { display: none; }
 
   /* Chat dan ruang setinggi layar */
   main:has(> .mbc), main:has(> .team) { height: 100vh; height: 100dvh; }
-  .team > .chat-main { padding: 8px; }
+  .team > .chat-main { padding: 8px; border-color: transparent; background: none; box-shadow: none; } /* tanpa kartu dan tanpa blur: latar halaman langsung terlihat, gulir tetap ringan */
   .team .chat-main > .ph2 { display: none; }
   .rooms-b { min-width: 0; min-height: 44px; margin-left: 2px; padding: 0 10px 0 16px; gap: 6px; border-radius: 22px; background: var(--panel); color: var(--ink); box-shadow: var(--shadow); font-size: 17px; }
   .rooms-b:hover { background: var(--panel); } .rooms-b:active { background: var(--fill-h); transform: none; }
