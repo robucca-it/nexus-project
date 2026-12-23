@@ -94,12 +94,14 @@ export function deleteUser(conn: DB, actorId: number, id: number): Result {
   return tx.immediate();
 }
 
-/** Ganti password dan putus semua sesi lama user itu. */
+/** Ganti password, putus semua sesi lama user itu, dan hentikan notifikasi ke perangkatnya. */
 export function setPassword(conn: DB, id: number, password: string | null, now = Date.now()): Result {
   const pe = passwordError(password);
   if (pe) return { ok: false, error: pe };
   const r = conn
     .prepare("UPDATE users SET password_hash=?, sessions_valid_after=? WHERE id=?")
     .run(hashPassword(password!), Math.floor(now / 1000), id);
+  // Perangkat lama ikut putus dari notifikasi chat; perangkat yang masuk lagi mendaftar ulang sendiri (lib/ui/Push.tsx).
+  conn.prepare("DELETE FROM push_subs WHERE user_id=?").run(id);
   return r.changes ? { ok: true, id } : { ok: false, error: m("Karyawan tidak ditemukan.", "Employee not found.") };
 }

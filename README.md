@@ -173,6 +173,17 @@ Tiap orang menautkan nomornya sendiri di halaman Akun (kode `SORA-XXXXXX` dikiri
 
 **Di grup WhatsApp**: tambahkan nomor Sora ke grup, lalu tag Sora di pesan yang berisi pertanyaannya. Berlaku di semua grup, tetapi hanya untuk penanya yang nomornya terhubung; tag dari orang lain didiamkan. Sora hanya membaca pesan yang men-tag dirinya. Jawabannya memakai hak akses penanya dan **terbaca seluruh anggota grup**, jadi hati-hati di grup yang berisi klien. Percakapan grup terpisah dari chat pribadi (tabel `wa_group_chats`), dan to-do pribadi tidak dibaca di sana.
 
+## Notifikasi chat di HP
+
+Pesan baru di chat tim muncul sebagai notifikasi perangkat (Web Push: `lib/push.ts`, `app/notifikasi`, `public/sw.js`,
+`lib/ui/Push.tsx`) walau aplikasinya tertutup. Setiap orang mengaktifkannya per perangkat di Dashboard HP atau halaman Akun.
+
+- iPhone/iPad (iOS 16.4+): hanya bekerja bila Back Office ditambahkan ke Layar Utama dan dibuka dari ikonnya. Android dan desktop: langsung dari browser.
+- Kunci server (VAPID) dibuat otomatis saat pertama dipakai dan disimpan di tabel `settings` (`push_vapid`). Jangan dihapus: semua perangkat harus mengaktifkan ulang.
+- Server perlu bisa menghubungi `web.push.apple.com`, `fcm.googleapis.com`, `*.push.services.mozilla.com`, dan `*.notify.windows.com` (port 443).
+- Tidak dikirim ke pengirim, ke orang di luar ruang itu, dan ke orang yang sedang aktif membaca ruang yang sama.
+- Keluar akun atau mengganti kata sandi memutus perangkatnya. Kegagalan kirim tercatat di log dengan awalan `[push]`.
+
 ## Anggaran: RAB dan pembelian (WP Build)
 
 Kartu **Anggaran** di panel "Fitur proyek" halaman proyek WP Build membuka dua tab: RAB dan Pembelian. Proyek Studio Narta tidak punya halaman ini.

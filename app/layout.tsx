@@ -10,6 +10,8 @@ import { Avatar } from "@/lib/ui/Avatar";
 import { avatarUrl } from "@/lib/avatars";
 import { NavLinks, type NavItem } from "@/lib/ui/Nav";
 import { MobileSidebar } from "@/lib/ui/MobileSidebar";
+import { PushProvider } from "@/lib/ui/Push";
+import { pushPublicKey } from "@/lib/push";
 import { ScreenFit } from "@/lib/ui/ScreenFit";
 import { CreateSheet } from "@/lib/ui/CreateSheet";
 import { ThemeToggle } from "@/lib/ui/ThemeToggle";
@@ -119,6 +121,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {user && <div className="ambient" aria-hidden="true"><i /><i /><i /></div>}
         {user ? (
           <UnreadProvider initial={unreadByRoom(db(), user)}>
+          <PushProvider publicKey={pushPublicKey(db())}>
           <div className="shell">
             <a className="skip" href="#main">{t("Langsung ke konten utama", "Skip to main content")}</a>
             <nav className="side" aria-label={t("Navigasi utama", "Main navigation")}>
@@ -148,6 +151,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <AssistantFab />
             <ScreenFit />
           </div>
+          </PushProvider>
           </UnreadProvider>
         ) : (
           <main className="bare" id="main">{children}</main>

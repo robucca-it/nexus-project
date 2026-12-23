@@ -484,6 +484,19 @@ CREATE TABLE IF NOT EXISTS team_reads (
   PRIMARY KEY (user_id, room)
 );
 
+-- Perangkat yang menerima notifikasi chat (Web Push, lib/push.ts). id = sha256 dari endpoint: satu perangkat satu baris,
+-- milik akun yang terakhir masuk di perangkat itu.
+CREATE TABLE IF NOT EXISTS push_subs (
+  id TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  endpoint TEXT NOT NULL,
+  p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  lang TEXT NOT NULL DEFAULT 'id',
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS push_subs_user_idx ON push_subs(user_id);
+
 -- Brand Memory (lib/brands.ts): pengetahuan brand lintas proyek. Brand tidak pernah dihapus permanen,
 -- hanya diarsipkan, supaya pengetahuannya tetap ada setelah proyeknya selesai atau dihapus.
 -- agency = divisi pemilik = siapa yang boleh melihat (pemeriksaan di server, lib/access.ts).

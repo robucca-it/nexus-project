@@ -2,10 +2,11 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { db, createProject } from "@/lib/db";
-import { requireUser, startSession, endSession, type SessionUser } from "@/lib/auth";
+import { currentUser, requireUser, startSession, endSession, type SessionUser } from "@/lib/auth";
 import { DUMMY_HASH, verifyPassword } from "@/lib/password";
+import { dropPush, PUSH_COOKIE } from "@/lib/push";
 import { FailLimiter } from "@/lib/ratelimit";
 import { canAccess, canTouch } from "@/lib/access";
 import { brandOptionsFor, setProjectBrand } from "@/lib/brands";
@@ -96,6 +97,11 @@ export async function login(fd: FormData) {
 }
 
 export async function logout() {
+  // Perangkat yang sudah keluar tidak boleh terus menampilkan isi chat.
+  const [user, jar] = [await currentUser(), await cookies()];
+  const device = jar.get(PUSH_COOKIE)?.value;
+  if (user && device) dropPush(db(), user.id, device);
+  jar.delete(PUSH_COOKIE);
   await endSession();
   redirect("/login");
 }
