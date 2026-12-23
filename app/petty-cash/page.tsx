@@ -4,10 +4,11 @@ import { canAccess, scopeOf } from "@/lib/access";
 import { AGENCIES, AGENCY_CODES, isKey } from "@/lib/config";
 import { db } from "@/lib/db";
 import { fmtRp } from "@/lib/budget";
-import { PETTY_KINDS, categoryNamer, isMonth, listPetty, mayEditCategories, mayEditPetty, summarize } from "@/lib/pettyCash";
+import { PETTY_KINDS, categoryNamer, isMonth, listPetty, mayEditCategories, mayEditPetty, pettyMonths, summarize } from "@/lib/pettyCash";
 import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { Empty, PageHeader } from "@/lib/ui/Page";
 import { Icon } from "@/lib/ui/Icon";
+import { NavSelect } from "@/lib/ui/NavSelect";
 import { PettyCreateForm } from "@/lib/ui/PettyReceipts";
 import { ReceiptPreview } from "@/lib/ui/ReceiptPreview";
 import { MAX_RECEIPTS, MAX_RECEIPT_BYTES, RECEIPT_ACCEPT, receiptsFor } from "@/lib/pettyReceipts";
@@ -19,11 +20,6 @@ import { m } from "@/lib/i18n";
 
 export const generateMetadata = pageTitle(m("Kas kecil", "Petty cash"));
 
-function shift(month: string, d: number): string {
-  const [y, m] = month.split("-").map(Number);
-  const t = new Date(Date.UTC(y, m - 1 + d, 1));
-  return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, "0")}`;
-}
 const C = (c: string, icon = c) => ({ "--c": c, "--i": icon }) as React.CSSProperties;
 
 export default async function PettyCashPage({ searchParams }: { searchParams: SearchParams }) {
@@ -49,26 +45,20 @@ export default async function PettyCashPage({ searchParams }: { searchParams: Se
     const s = p.toString();
     return s ? `?${s}` : "";
   };
+  const months = pettyMonths(conn, scope, thisMonth);
+  if (!months.includes(month)) months.push(month);
+  const at = (over: Record<string, string | null>) => `/petty-cash${q(over)}`;
 
   return (
     <>
-      <PageHeader title={t("Kas kecil", "Petty cash")} icon="wallet" color="#00c7be" sub={t.month(month)}>
-        <a href={`/petty-cash/export${q({ bulan: month })}`} className="btn ghost small" download><Icon name="download" />CSV</a>
+      <PageHeader title={t("Kas kecil", "Petty cash")} icon="wallet" color="#00c7be" sub={[!scope && agency, t.month(month)].filter(Boolean).join(" · ")}>
+        {!scope && <NavSelect icon="filter" active={agency !== null} label={t("Filter divisi", "Filter by division")} value={at({})}
+          options={[{ href: at({ agency: null }), label: t("Semua divisi", "All divisions") }, ...AGENCY_CODES.map((a) => ({ href: at({ agency: a }), label: AGENCIES[a] }))]} />}
+        <NavSelect icon="calendar" active={month !== thisMonth} label={t("Pilih bulan", "Select month")} value={at({})}
+          options={months.map((b) => ({ href: at({ bulan: b === thisMonth ? null : b }), label: t.month(b) }))} />
+        <a href={`/petty-cash/export${q({ bulan: month })}`} className="icsel" download aria-label={t("Unduh CSV", "Download CSV")} title={t("Unduh CSV", "Download CSV")}><Icon name="download" /></a>
       </PageHeader>
       <Flash searchParams={searchParams} />
-      <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
-        {!scope ? <nav className="seg" aria-label={t("Filter divisi", "Filter by division")}>
-          <Link href={`/petty-cash${q({ agency: null })}`} aria-current={agency === null ? "page" : undefined}>{t("Semua", "All")}</Link>
-          <Link href={`/petty-cash${q({ agency: "WPB" })}`} aria-current={agency === "WPB" ? "page" : undefined}>WP Build</Link>
-          <Link href={`/petty-cash${q({ agency: "NRT" })}`} aria-current={agency === "NRT" ? "page" : undefined}>Studio Narta</Link>
-        </nav> : <span />}
-        <nav className="seg" aria-label={t("Pilih bulan", "Select month")}>
-          <Link href={`/petty-cash${q({ bulan: shift(month, -1) })}`} aria-label={t("Bulan sebelumnya", "Previous month")} style={{ paddingInline: 12 }}><Icon name="back" /></Link>
-          <Link href={`/petty-cash${q({ bulan: null })}`} aria-current={month === thisMonth ? "page" : undefined}>{t("Bulan ini", "This month")}</Link>
-          {month < thisMonth && <Link href={`/petty-cash${q({ bulan: shift(month, 1) })}`} aria-label={t("Bulan berikutnya", "Next month")} style={{ paddingInline: 12 }}><Icon name="chevron" /></Link>}
-        </nav>
-      </div>
-
       <section className="kpis" aria-label={t("Ringkasan", "Summary")}>
         <div className={`kpi${sum.balance < 0 ? " warn" : ""}`} style={C(sum.balance < 0 ? "var(--warn)" : "var(--t-green)")}>
           <span className="kpi-l"><Icon name="wallet" />{t("Saldo kas", "Cash balance")}</span>

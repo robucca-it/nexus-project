@@ -40,6 +40,17 @@ export function listPetty(conn: DB, agency: Agency | null, month: string): Petty
     .all(agency, agency, `${month}-01`, `${month}-31`, MAX_PETTY_ROWS) as PettyEntry[];
 }
 
+/** Bulan yang bisa dipilih, terbaru dulu: dari bulan ini mundur sampai catatan pertama (paling banyak 60 bulan). */
+export function pettyMonths(conn: DB, agency: Agency | null, thisMonth: string): string[] {
+  const { first } = conn.prepare("SELECT substr(MIN(entry_date), 1, 7) AS first FROM petty_cash WHERE (? IS NULL OR agency=?)").get(agency, agency) as { first: string | null };
+  const months = [thisMonth];
+  while (first && months.length < 60 && months[months.length - 1] > first) {
+    const [y, mo] = months[months.length - 1].split("-").map(Number);
+    months.push(mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, "0")}`);
+  }
+  return months;
+}
+
 export type PettySummary = {
   /** Saldo kas sampai akhir bulan ini (isi - keluar, semua catatan sampai bulan itu). */
   balance: number;

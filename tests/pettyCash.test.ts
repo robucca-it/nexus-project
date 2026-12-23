@@ -7,7 +7,7 @@ import { openDb, createProject } from "../lib/db.ts";
 import { m } from "../lib/i18n.ts";
 import {
   addCategory, categoryByName, categoryNamer, createPetty, deleteCategory, deletePetty, getPettyEntry, isMonth, listCategories, listPetty,
-  mayEditCategories, mayEditPetty, pettyCsv, renameCategory, summarize, updatePetty, type PettyInput,
+  mayEditCategories, mayEditPetty, pettyCsv, pettyMonths, renameCategory, summarize, updatePetty, type PettyInput,
 } from "../lib/pettyCash.ts";
 
 const TODAY = "2026-12-21";
@@ -195,4 +195,16 @@ test("format bulan", () => {
   assert.ok(!isMonth("2026-13"));
   assert.ok(!isMonth("2026-1"));
   assert.ok(!isMonth(undefined));
+});
+
+test("pilihan bulan: dari bulan ini mundur sampai catatan pertama divisi itu", () => {
+  const { db, u } = seed();
+  assert.deepEqual(pettyMonths(db, null, "2026-12"), ["2026-12"]);
+  assert.ok(createPetty(db, "WPB", out({ date: "2025-11-30" }), u, TODAY).ok);
+  assert.ok(createPetty(db, "NRT", out({ date: "2026-11-02" }), u, TODAY).ok);
+  assert.deepEqual(pettyMonths(db, "NRT", "2026-12"), ["2026-12", "2026-11"]);
+  const all = pettyMonths(db, null, "2026-12");
+  assert.equal(all.length, 14);
+  assert.deepEqual([all[11], all[12], all[13]], ["2026-01", "2025-12", "2025-11"]);
+  assert.equal(pettyMonths(db, null, "2050-01").length, 60);
 });
