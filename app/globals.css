@@ -452,8 +452,6 @@ label.cal-more { cursor: pointer; font-size: 12px; font-weight: 500; color: var(
 .chat .alert { margin: 10px 0 0; }
 .chat-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; margin-top: 12px; }
 .chat-form textarea { min-height: 52px; max-height: 40vh; margin: 0; }
-.chat-lead { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.chat-lead .upl-list { flex: 1 0 100%; margin: 4px 0 0; }
 .chat-full { margin: 12px 0 0; }
 .chat-note { margin: 12px 0 0; font-size: 13px; }
 @media (max-width: 860px) {
@@ -655,9 +653,8 @@ main.bare:has(> .review.wide) { max-width: 1100px; }
 .mods a > svg { display: none; } /* ikon hanya dipakai di HP */
 @media print { .mods { display: none; } }
 
-/* Generate gambar dan video (form ada di kartu chat .mbc di bawah) */
+/* Generate gambar dan video */
 .gen-note { font-size: 13px; margin: 8px 0 0; }
-.gen-check input { width: 20px; height: 20px; min-height: 0; padding: 0; margin: 0; }
 .gen-live { display: flex; align-items: center; gap: 10px; font-size: 14px; margin: 0 0 12px; }
 
 /* Chat tim */
@@ -769,15 +766,8 @@ details.disc.bm-dok[open] > summary > svg { transform: none; }
 .bm-link select { flex: 1; min-width: 0; }
 @media (max-width: 860px) { .bm-cmp { grid-template-columns: 1fr; } .bm-link { flex-wrap: wrap; } .bm-fill > summary > span { min-height: 44px; } }
 .bm-ctx { margin: 0 0 12px; font-size: 13px; }
-.bm-propose { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 0 0; margin-top: 12px; border-top: 1px solid var(--line); }
-.bm-propose p { margin: 2px 0 0; font-size: 13px; }
-@media (max-width: 700px) { .bm-propose { flex-direction: column; align-items: stretch; } }
 
-/* Asisten tunggal: konteks chat dan tombol melayang. */
-.chat-ctx { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 12px; font-size: 13px; color: var(--muted); }
-.chat-ctx svg { width: 16px; height: 16px; flex: none; }
-.chat-pick select { width: auto; max-width: min(100%, 360px); min-height: 36px; margin: 0; font-size: 14px; }
-.chat-pick button { min-height: 36px; }
+/* Asisten tunggal: tombol melayang. */
 .chat-list a .ctx-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fab { position: fixed; right: 24px; bottom: 24px; z-index: 9; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px 0 14px;
   border-radius: var(--radius-full); background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 15px; box-shadow: 0 6px 20px rgba(0,0,0,.18); }
@@ -896,113 +886,63 @@ details.item .body.ai-vis { padding-top: 0; }
 .ai-vis h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
 @media (max-width: 860px) { .ai-vis .att-list li button { width: auto; } }
 
-/* Kartu chat setinggi layar (Moodboard, Generate, Asisten, Model 3D, Tur 360): isi digulir, kotak tulis tetap di bawah */
-main:has(> .mbc) { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
-main:has(> .mbc) > .alert { flex: none; }
-.mbc { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-bottom: 0; border-radius: var(--radius-3xl); }
-.mbc-log { flex: 1; min-height: 0; max-height: none; padding: 4px 4px 12px; }
-.mbc-log .gen-live { margin: 0; justify-content: center; }
-.mbc-empty { display: grid; justify-items: center; gap: 6px; text-align: center; color: var(--ink); }
-.mbc-empty svg { width: 32px; height: 32px; color: var(--muted); }
-.mbc .msg .body { position: relative; }
-.mbc-note { display: grid; gap: 4px; padding-right: 40px !important; }
-.mbc-note a { color: inherit; text-decoration: underline; overflow-wrap: anywhere; font-size: 14px; }
-.mbc .msg.user .mbc-note a { color: #fff; }
-.mbc-media { padding: 4px !important; background: var(--well) !important; }
-.mbc-img { display: block; }
-.mbc-img img { display: block; max-width: 420px; max-height: 420px; width: auto; height: auto; border-radius: max(0px, var(--radius-xl) - 4px); }
-.mbc-src { opacity: .8; font-size: 13px; }
-.mbc-err { color: var(--warn); }
-.mbc-del { position: absolute; top: 6px; right: 6px; opacity: 0; transition: opacity .15s var(--ease); }
-.mbc .msg:hover .mbc-del, .mbc-del:focus-within { opacity: 1; }
-.mbc-del button.ib { background: light-dark(rgba(255,255,255,.9), rgba(17,17,17,.85)); color: var(--ink); }
-.mbc-box { flex: none; margin-top: 8px; }
-.mbc-form { border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--well); padding: 10px 10px 8px 14px; }
-.mbc-form:focus-within { border-color: var(--accent); }
-.mbc-form textarea { border: 0; background: none; box-shadow: none; padding: 4px 0; min-height: 48px; max-height: 30vh; margin: 0; }
-.mbc-form textarea:focus { outline: none; box-shadow: none; }
-.mbc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
-.mbc-bar select { width: auto; min-height: 34px; padding: 4px 30px 4px 12px; font-size: 14px; border-radius: max(0px, var(--radius-xl) - 8px); max-width: 220px; }
-.mbc-bar .grow { flex: 1; }
-.mbc-bar .upl, .mbc-bar .upl > .row { display: contents; }
-.mbc-bar .upl .btn { min-height: 34px; padding: 4px 14px; font-size: 14px; border-radius: max(0px, var(--radius-xl) - 8px); }
+/* Isi ruang chat selain chat tim (kerangkanya lib/ui/ChatRoom.tsx, bubble-nya lib/ui/Bubble.tsx) */
+.team .ph2 { flex-wrap: nowrap; }
+.team .ph2 .rooms-b { flex: 0 1 auto; }
+.team .chat-note { flex: 1 1 0; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-note a, .chat-name a { color: inherit; }
+.chat-acts { display: flex; align-items: center; gap: 8px; flex: none; }
+.chat-acts form { display: contents; }
+.chat-acts :is(.act, a.btn.icx, .psel-ic) { min-width: 44px; width: auto; height: 44px; min-height: 44px; border: 0; border-radius: var(--radius-md); background: var(--panel); color: var(--ink); box-shadow: var(--shadow); }
+.chat-acts .act { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; font-size: 14px; font-weight: 500; }
+.chat-acts :is(.act, a.btn.icx, .psel-ic):hover { background: var(--fill-h); text-decoration: none; }
+.chat-acts .act.danger { color: var(--warn); }
+.chat-acts :is(.act, a.btn.icx) svg { width: 20px; height: 20px; }
+.chat-acts .psel select { width: 260px; min-height: 44px; }
+.room-empty { display: grid; justify-items: center; gap: 6px; text-align: center; color: var(--ink); }
+.room-empty svg { width: 32px; height: 32px; color: var(--muted); }
+.team .gen-live { margin: 8px 0 0; justify-content: center; }
+.team .chat > .alert { flex: none; }
+/* Avatar AI, tombol di samping bubble, dan media di dalamnya */
+.av.ai { background: light-dark(#eeeefb, #1f1f1f); color: light-dark(#5856d6, color-mix(in srgb, #5856d6 80%, #fff)); } .av.ai svg { width: 58%; height: 58%; }
+.msg-act { align-self: center; opacity: 0; transition: opacity .15s var(--ease); } .msg.tmsg.user .msg-act { order: -1; }
+.msg:hover .msg-act, .msg-act:focus-within { opacity: 1; }
+@media (hover: none) { .msg-act { opacity: 1; } }
+.msg.tmsg .txt a { color: inherit; text-decoration: underline; text-underline-offset: from-font; }
+.msg-sub { font-size: 13px; } .msg.assistant .msg-sub { color: var(--muted); } .msg-err { color: var(--warn); }
+.msg-img img { display: block; width: auto; height: auto; max-width: min(100%, 420px); max-height: 420px; border-radius: max(0px, var(--radius-md) - 4px); } .msg-img.src img { max-width: 200px; max-height: 200px; }
+button.imgp.msg-img { min-width: 120px; min-height: 80px; } /* selama gambar dimuat */
+.msg-vid { display: block; width: 420px; max-width: 100%; max-height: 420px; border-radius: max(0px, var(--radius-md) - 4px); background: #000; }
+.msg.tmsg .gload { border-radius: max(0px, var(--radius-md) - 4px); }
+.msg.tmsg.under { width: min(65ch, 75%); margin: 2px 0 6px; } .under-c { flex: 1; min-width: 0; } .under-c .act-cards { margin-top: 4px; } .under-c .act-h { flex-wrap: wrap; } .under-c .act-h b { flex: 1 1 150px; }
+@media (max-width: 860px) { .msg.tmsg.under { width: 88%; } }
+/* Kotak tulis dengan beberapa pilihan: tombol ikon di kiri; kolom teks dan tombol kirim turun bersama bila barisnya tidak cukup */
+.team .chat-form.bar { display: flex; flex-wrap: wrap; align-items: flex-end; flex: none; }
+.chat-say { display: flex; flex: 1 1 206px; min-width: 0; align-items: flex-end; gap: 10px; }
+.chat-say textarea { flex: 1 1 0; width: 0; min-width: 0; } .chat-say textarea::placeholder { white-space: nowrap; }
+.chat-say button { flex: none; }
+.chat-form button[aria-busy=true] svg { display: none; }
+.chat-form.bar :is(.icsel, .upl .btn.ic) { width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; border-radius: var(--radius-md); background: var(--fill); color: var(--ink); }
+.chat-form.bar :is(.icsel, .upl .btn.ic):hover { background: var(--fill-h); } .chat-form.bar .upl .btn.ic svg { width: 18px; height: 18px; }
+.chat-form.bar .icsel.on { background: var(--accent); color: var(--on-accent); } .chat-form.bar .icsel.empty { color: var(--muted); }
+.icsel[aria-disabled=true] { opacity: .45; }
+.chat-form.bar .upl, .chat-form.bar .upl > .row { display: contents; }
+.chat-form.bar .upl-list { order: -1; flex: 1 0 100%; margin: 0; }
+/* Pilihan sebagai satu tombol ikon: select atau input asli transparan menutupi ikon */
+.psel.psel-ic, .icsel { position: relative; display: grid; place-items: center; width: 44px; height: 44px; flex: none; margin: 0; padding: 0; border-radius: var(--radius-md); background: var(--panel); box-shadow: var(--shadow); color: var(--ink); cursor: pointer; }
+.psel.psel-ic:hover, .icsel:hover { background: var(--fill-h); }
+.chat-form .icsel { box-shadow: none; }
+.psel.psel-ic:focus-within, .icsel:focus-within { box-shadow: 0 0 0 3px rgba(0,113,227,.35); }
+.psel.psel-ic svg, .icsel svg { width: 18px; height: 18px; pointer-events: none; }
+.psel.psel-ic select, .icsel select, .icsel input { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; max-width: none; min-height: 0; padding: 0; opacity: 0; cursor: pointer; box-shadow: none; }
 /* Lampiran gambar di kotak tulis Moodboard (BoardAttach): tombol ikon + kartu kecil sebelum dikirim */
 .batt { display: contents; }
 .batt-btn input[type=file] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.batt-chip { order: -1; flex-basis: 100%; display: flex; align-items: center; gap: 10px; max-width: 360px; padding: 6px 6px 6px 6px; border-radius: var(--radius-lg); background: var(--fill); }
+.batt-chip { order: -1; flex: 0 0 min(100%, 360px); margin-right: max(0px, 100% - 360px); display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: var(--radius-lg); background: var(--fill); }
 .batt-chip img { width: 48px; height: 48px; object-fit: cover; border-radius: max(0px, var(--radius-lg) - 6px); flex: none; }
 .batt-t { display: flex; flex-direction: column; min-width: 0; flex: 1; font-size: 13px; }
 .batt-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .batt-chip.err { box-shadow: inset 0 0 0 1px var(--warn); }
-.mbc-att { margin-bottom: 4px; }
-.mbc-att .mbc-img img { max-width: 200px; max-height: 200px; }
-/* Tombol ikon di kotak tulis Moodboard (proyek, rasio, unggah) */
-.mbc-bar .psel.psel-ic { box-shadow: none; border: 1px solid var(--line); }
-.room-top:not(:has(.psel)) { justify-content: flex-end; }
-.mbc-bar .icsel { box-shadow: none; border: 1px solid var(--line); }
-.mbc-bar .upl .btn.ic { width: 36px; height: 36px; min-height: 36px; padding: 0; justify-content: center; border-radius: max(0px, var(--radius-xl) - 8px); background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
-.mbc-bar .upl .btn.ic:hover { background: var(--fill-h); }
-.mbc-bar .upl .btn.ic svg { width: 18px; height: 18px; }
-/* Aksi ikon di kotak bawah (Unduh, Hapus, link klien): bulat seperti tombol ikon lain. */
-.mbc-bar .ic-act { display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; min-height: 36px; margin: 0; padding: 0; border-radius: max(0px, var(--radius-xl) - 8px); background: var(--panel); color: var(--ink); border: 1px solid var(--line); box-shadow: none; }
-.mbc-bar .ic-act:hover { background: var(--fill-h); }
-.mbc-bar .ic-act.danger { color: var(--warn); }
-.mbc-bar .ic-act svg { width: 18px; height: 18px; }
-.mbc-bar form:has(> .ic-act) { display: contents; }
-.mbc-bar .upl-list { flex-basis: 100%; order: 10; margin: 4px 0 0; grid-column: 1 / -1; }
-.mbc-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
-.mbc-foot .upl { margin: 0; flex: 1 1 auto; }
-.mbc-foot:empty { display: none; }
-.mbc-cost { font-size: 13px; }
-.mbc-vid { display: block; width: 420px; max-width: 100%; max-height: 420px; border-radius: max(0px, var(--radius-xl) - 4px); background: #000; }
-.mbc-act { display: flex; gap: 8px; padding: 6px 2px 2px; }
-.mbc-box > .alert { margin: 0 0 8px; }
-.mbc-bar .gen-check { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; color: var(--ink); }
-.mbc-bar .gen-check input { width: 18px; height: 18px; }
-@media (max-width: 860px) {
-  .mbc-del { opacity: 1; }
-  .mbc-img img { max-width: 100%; }
-  .mbc-bar select { flex: 1 1 0; min-width: 0; max-width: none; }
-  .mbc-bar .grow { display: none; }
-  .mbc-form { padding: 8px 8px 8px 12px; }
-  .mbc-form textarea { min-height: 40px; }
-  .mbc-foot { margin-top: 8px; }
-  .mbc-cost { font-size: 12px; }
-  /* Kepala halaman diringkas supaya kotak chat dapat ruang */
-  main:has(> .mbc) .ph { margin-bottom: 10px; }
-  main:has(> .mbc) .ph h1 { font-size: 24px; }
-  main:has(> .mbc) .ph-sub { display: none; }
-  main:has(> .mbc) .ph-act { flex-wrap: nowrap; }
-  main:has(> .mbc) .ph-act > * { width: auto; }
-  main:has(> .mbc) .ph-act > :first-child { flex: 1 1 0; min-width: 0; }
-  main:has(> .mbc) .ph-act > a.btn { flex: none; }
-  .mbc { padding: 10px; }
-  .mbc-bar { display: grid; grid-template-columns: 1fr 1fr; }
-  .mbc-bar > select, .mbc-bar > button, .mbc-bar .upl .btn { width: 100%; justify-content: center; }
-  .mbc-bar > button:only-of-type { grid-column: 1 / -1; }
-}
-/* Ruang chat (Moodboard, Generate, Asisten): tanpa teks kepala halaman, kartu memenuhi layar.
-   Judul tetap ada untuk pembaca layar. */
-main:has(> .room) { padding-top: var(--gap); }
-main:has(> .room) .ph { margin-bottom: 8px; }
-main:has(> .room) .crumb, main:has(> .room) .ph-sub { display: none; }
-main:has(> .room) .ph-t, main:has(> .room) .ph:not(:has(.ph-act)) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-main:has(> .room) .ph-row { justify-content: flex-end; }
-/* Pemilih proyek di pojok kiri atas kartu, tombol lain (minta ide) di kanan atas.
-   Baris membentang selebar kartu tetapi hanya tombolnya yang menangkap klik. */
-.room { position: relative; }
-.room-top { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }
-.room-top > * { pointer-events: auto; }
-/* Label brand di pojok kiri kartu ruang */
-.room-top .room-brand { display: block; flex: 0 1 auto; min-width: 0; margin-right: auto; padding: 8px 14px; overflow: hidden; text-overflow: ellipsis; background: var(--panel); box-shadow: var(--shadow); color: var(--ink); }
-.room-top .psel select { background-color: var(--panel); box-shadow: var(--shadow); }
-/* Pemilih proyek sebagai satu tombol ikon: select asli transparan menutupi ikon */
-.psel.psel-ic, .icsel { position: relative; display: grid; place-items: center; width: 36px; height: 36px; flex: none; margin: 0; padding: 0; border-radius: var(--radius-md); background: var(--panel); box-shadow: var(--shadow); color: var(--ink); cursor: pointer; }
-.psel.psel-ic:hover, .icsel:hover { background: var(--fill-h); }
-.psel.psel-ic:focus-within, .icsel:focus-within { box-shadow: 0 0 0 3px rgba(0,113,227,.35); }
-.psel.psel-ic svg, .icsel svg { width: 18px; height: 18px; pointer-events: none; }
-.psel.psel-ic select, .room-top .psel.psel-ic select, .mbc-bar .icsel select, .mbc-bar .icsel input { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; max-width: none; min-height: 0; padding: 0; opacity: 0; cursor: pointer; box-shadow: none; }
-.room > .mbc-log { padding-top: 56px; }
 /* Tombol ikon yang melebar menampilkan teksnya saat kursor diarahkan (AskAssistant icon) */
 a.btn.icx { gap: 0; min-width: 36px; height: 36px; min-height: 36px; padding: 0 9px; justify-content: center; }
 a.btn.icx svg { width: 18px; height: 18px; }
@@ -1010,63 +950,16 @@ a.btn.icx .icx-t { max-width: 0; overflow: hidden; white-space: nowrap; opacity:
 a.btn.icx:hover .icx-t, a.btn.icx:focus-visible .icx-t { max-width: 220px; opacity: 1; margin: 0 4px 0 7px; }
 @media (prefers-reduced-motion: reduce) { a.btn.icx .icx-t { transition: none; } }
 @media (max-width: 860px) { a.btn.icx { min-width: 44px; height: 44px; min-height: 44px; padding: 0 12px; } }
-@media (max-width: 860px) {
-  .room-top { position: static; flex: none; margin-bottom: 8px; }
-  .room-top > :first-child:not(.psel-ic):not(.icx):not(.room-brand) { flex: 1 1 0; min-width: 0; }
-  .room-top { justify-content: space-between; }
-  .psel.psel-ic, .icsel { width: 44px; height: 44px; }
-  .mbc-bar.ic { display: flex; flex-wrap: wrap; }
-  .batt-chip { max-width: none; }
-  .mbc-bar.ic .upl .btn.ic { width: 44px; height: 44px; }
-  .mbc-bar.ic .ic-act { width: 44px; height: 44px; }
-  .mbc-bar.ic .grow { display: block; }
-  .mbc-bar.ic > button { width: auto; }
-  .room-top .psel select { min-width: 0; }
-  .room-top > a.btn { flex: none; }
-  .room > .mbc-log { padding-top: 4px; }
-}
-/* Asisten: daftar chat jadi kolom kiri di dalam kartu, percakapan di kanan */
-.as-card { display: grid; grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); padding: 0; overflow: hidden; }
-.as-list { min-height: 0; overflow-y: auto; padding: 18px 12px 18px 16px; border-right: 1px solid var(--line); }
-.as-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px 4px; }
-.as-head h2 { margin: 0; }
-.as-head a.btn { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: var(--radius-sm); color: var(--accent); font-size: 14px; }
-.as-list ul { max-height: none; margin: 0; }
-.as-main { display: flex; flex-direction: column; min-height: 0; padding: 18px 22px 16px; }
-.as-main > .ph2, .as-main > .chat-ctx { flex: none; }
-.as-main .chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.as-main .chat-log { flex: 1; min-height: 0; max-height: none; padding-inline: max(4px, calc((100% - 900px) / 2)); }
-.as-main .chat-form, .as-main .chat-full, .as-main > .bm-propose, .as-main .chat > .alert { width: 100%; max-width: 900px; margin-inline: auto; }
-.as-main .chat-form { border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--well); padding: 8px 8px 8px 14px; align-items: end; gap: 8px; }
-.as-main .chat-form:focus-within { border-color: var(--accent); }
-.as-main .chat-form textarea { border: 0; background: none; box-shadow: none; padding: 6px 0; min-height: 44px; }
-.as-main .chat-form textarea:focus { outline: none; box-shadow: none; }
-.as-main .chat-form > button { min-height: 36px; }
-@media (max-width: 860px) {
-  .as-card { display: flex; flex-direction: column; padding: 10px; }
-  .as-list { flex: none; display: flex; overflow: auto hidden; padding: 0 0 8px; border: 0; }
-  .as-list h2, .as-list a span.muted, .as-list > p { display: none; }
-  .as-head { margin: 0 6px 0 0; }
-  .as-list .as-head .btn { min-height: 34px; padding: 0 12px; border-radius: var(--radius-md); background: var(--well); }
-  .as-list ul { display: flex; gap: 6px; margin: 0; }
-  .as-list a { display: flex; align-items: center; min-height: 34px; padding: 0 14px; border-radius: var(--radius-md); background: var(--well); white-space: nowrap; max-width: 220px; }
-  .as-list a[aria-current=page] { background: var(--accent); }
-  .as-list a[aria-current=page] b { color: var(--on-accent); }
-  .as-main { padding: 0; }
-  .as-main .chat-form { grid-template-columns: minmax(0, 1fr) auto; padding: 6px 6px 6px 12px; }
-  .as-main .chat-form textarea { min-height: 40px; }
-}
 /* Model 3D dan Tur 360: penampil mengisi kartu, kotak kontrol di bawah */
 .vc-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.vc-stage > .mbc-empty { margin: auto; }
+.vc-stage > .room-empty { margin: auto; }
 .vc-stage .m3d, .vc-stage .pano { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .vc-stage .m3d-stage, .vc-stage .pano-stage { flex: 1; min-height: 200px; aspect-ratio: auto; max-height: none; }
 .vc-stage .pano-stage:fullscreen { min-height: 0; }
 /* Kanvas dilepas dari alur supaya ukurannya mengikuti kotak, bukan sebaliknya (ResizeObserver tidak berputar) */
 .vc-stage .m3d-stage canvas, .vc-stage .pano-stage canvas { position: absolute; inset: 0; }
 .vc-stage .m3d-bar, .vc-stage .pano-rooms, .vc-stage .pano-note { flex: none; }
-.vc-box { display: grid; gap: 8px; padding: 10px; }
-.vc-box .mbc-bar { margin-top: 0; }
+.vc-box { flex: none; display: grid; gap: 8px; margin-top: 8px; } .vc-box:empty { display: none; }
 .vc-tabs { display: flex; gap: 6px; overflow-x: auto; }
 .vc-tabs a { flex: none; max-width: 260px; padding: 6px 14px; border-radius: var(--radius-sm); background: var(--fill); color: var(--ink); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vc-tabs a:hover { background: var(--fill-h); text-decoration: none; }
@@ -1081,18 +974,12 @@ a.btn.icx:hover .icx-t, a.btn.icx:focus-visible .icx-t { max-width: 220px; opaci
 .vc-box .m3d-fail .m3d-note { margin: 0; }
 .vc-box .m3d-fail form { margin: 0; }
 .vc-box .gen-live { margin: 0; padding: 0 4px; font-size: 13px; }
-.m3d-form { display: grid; gap: 8px; }
 .vc-wait { padding: 16px; }
 .vc-link { margin: 0; padding: 0 4px; }
 @media (max-width: 860px) {
-  .vc .mbc-bar { display: flex; }
-  .vc .mbc-bar > button, .vc .mbc-bar .upl .btn { width: auto; }
+  .vc-stage { margin-top: 8px; }
   .vc-stage .m3d-stage, .vc-stage .pano-stage { min-height: 160px; }
 }
-/* Kolom tengah seperti aplikasi chat: isi dan kotak tulis selebar maks 900px */
-.mbc-log { padding-inline: max(4px, calc((100% - 900px) / 2)); }
-.mbc-box { width: 100%; max-width: 900px; margin-inline: auto; }
-.mbc-media { width: fit-content; }
 
 /* Pratinjau gambar (lib/ui/ImagePreview.tsx): klik gambar membuka pratinjau, unduh lewat tombol */
 button.imgp, button.imgp:hover { min-height: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: zoom-in; }
@@ -1123,13 +1010,10 @@ dialog.lb .lb-note { max-width: min(420px, 88vw); margin: 0; padding: 20px 24px;
   mask-size: 7px 7px, 200% 200%; mask-composite: intersect;
   animation: gload-sweep 3.2s ease-in-out infinite alternate, gload-hue 6s linear infinite; }
 .gload-t { position: absolute; left: 14px; bottom: 12px; font-size: 13px; color: var(--muted); background: light-dark(rgba(255,255,255,.7), rgba(0,0,0,.45)); padding: 3px 10px; border-radius: var(--radius-sm); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-.gload-act { position: absolute; right: 10px; bottom: 8px; }
+.gload-act { position: absolute; right: 8px; top: 8px; }
 @keyframes gload-sweep { 0% { -webkit-mask-position: 0 0, 0% 0%; mask-position: 0 0, 0% 0%; } 50% { -webkit-mask-position: 0 0, 100% 15%; mask-position: 0 0, 100% 15%; } 100% { -webkit-mask-position: 0 0, 30% 100%; mask-position: 0 0, 30% 100%; } }
 @keyframes gload-hue { to { background-position: 300% 300%; } }
 @media (prefers-reduced-motion: reduce) { .gload-dots { animation: none; -webkit-mask-position: 0 0, 0% 0%; mask-position: 0 0, 0% 0%; } }
-.mbc-media:has(> .gload) { padding: 0 !important; background: none !important; }
-.mbc-bar .icsel.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.mbc-bar .icsel.empty { color: var(--muted); }
 
 /* ---------- Invoice (lib/ui/InvoiceSheet.tsx) ----------
    Lembar A4 berwarna kertas di mode apa pun. Warna aksen per divisi:
@@ -1331,14 +1215,14 @@ dialog.mside { display: none; }
   .panel h2, .sec-h h2 { font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
 
   /* Judul halaman: satu baris yang menempel. .ph dan .ph-row dilepas supaya sticky berlaku sepanjang halaman. */
-  main:not(:has(> .room)) .ph, .ph.wide > .ph-row { display: contents; }
-  main:not(:has(> .room)) .ph:not(.wide) > .ph-row, main:not(:has(> .room)) .ph.wide .ph-t, .hello {
+  main .ph, .ph.wide > .ph-row { display: contents; }
+  main .ph:not(.wide) > .ph-row, main .ph.wide .ph-t, .hello {
     position: sticky; top: 0; z-index: 8; display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 10px;
     min-height: 60px; margin: calc(-1 * (var(--gap) + var(--top))) calc(-1 * var(--pr)) 8px calc(-1 * var(--pl)); padding: calc(8px + var(--top)) calc(var(--pr) + 54px) 8px calc(var(--pl) + 4px); }
   /* Bahan judul di lapisan sendiri: bening saat di puncak halaman, muncul begitu isi lewat di bawahnya. */
-  main:not(:has(> .room)) .ph:not(.wide) > .ph-row::before, main:not(:has(> .room)) .ph.wide .ph-t::before, .hello::before { content: ""; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--bg) 78%, transparent); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border-bottom: 1px solid var(--line); }
+  main .ph:not(.wide) > .ph-row::before, main .ph.wide .ph-t::before, .hello::before { content: ""; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--bg) 78%, transparent); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border-bottom: 1px solid var(--line); }
   @supports (animation-timeline: scroll()) {
-    main:not(:has(> .room)) .ph:not(.wide) > .ph-row::before, main:not(:has(> .room)) .ph.wide .ph-t::before, .hello::before { opacity: 0; animation: bar-in linear both; animation-timeline: scroll(root); animation-range: 0 28px; }
+    main .ph:not(.wide) > .ph-row::before, main .ph.wide .ph-t::before, .hello::before { opacity: 0; animation: bar-in linear both; animation-timeline: scroll(root); animation-range: 0 28px; }
   }
   .ph:has(+ .hello) { display: none !important; }
   .push-c { display: flex; align-items: flex-start; gap: 12px; margin-bottom: var(--gap); } .push-c > div { flex: 1; min-width: 0; }
@@ -1347,7 +1231,7 @@ dialog.mside { display: none; }
   .hello > a { flex: none; border-radius: var(--radius-full); }
   .hello p { flex: 1; min-width: 0; margin: 0; line-height: 1.25; }
   .hello p span { display: block; font-size: 14px; color: var(--muted); } .hello p b { display: block; font-size: 18px; font-weight: 700; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  main:not(:has(> .room)) .ph.wide .ph-t { justify-content: flex-start; }
+  main .ph.wide .ph-t { justify-content: flex-start; }
   .ph-t { display: flex; align-items: center; gap: 4px; flex: 1; }
   .ph-tt { min-width: 0; }
   .ph h1 { font-size: 23px; font-weight: 700; line-height: 1.2; }
@@ -1367,10 +1251,8 @@ dialog.mside { display: none; }
 
   /* Area sentuh minimal 44px. Yang harus tetap ramping diperluas lewat ::after. */
   button.ib { width: 44px; min-height: 44px; border-radius: var(--radius-md); }
-  .psel:not(.psel-ic) select, .chat-pick select, .chat-pick button, .chat-form button.ai, .as-list a, .as-list .as-head .btn { min-height: 44px; }
-  .as-list .as-head .btn { color: var(--link); }
-  .psel select, .chat-pick select { font-size: 16px; } /* di bawah 16px iPhone nge-zoom saat disentuh */
-  .as-list a, .as-list .as-head .btn { border-radius: var(--radius-md); }
+  .psel:not(.psel-ic) select { min-height: 44px; }
+  .psel select { font-size: 16px; } /* di bawah 16px iPhone nge-zoom saat disentuh */
   .seg a, a.cs, .pipe a { position: relative; }
   .seg a::after, a.cs::after, .pipe a::after { content: ""; position: absolute; inset: -4px 0; }
   .pipe a::after { inset: -14px 0; }
@@ -1439,13 +1321,12 @@ dialog.mside { display: none; }
   nav.tabs { flex: 1; min-width: 0; display: flex; align-items: stretch; padding: 4px 6px; border-radius: var(--radius-2xl); }
   nav.tabs > button.tab-add { flex: none; align-self: center; width: 50px; height: 50px; min-height: 0; margin: 0 4px; padding: 0; border-radius: max(0px, var(--radius-2xl) - 8px); background: var(--ink); color: var(--bg); transition: transform .12s var(--ease); }
   nav.tabs > button.tab-add:active { transform: scale(.92); } nav.tabs > button.tab-add svg { width: 25px; height: 25px; }
-  nav.tabs > a { position: relative; flex: 1 1 0; display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; min-height: 0; padding: 0 2px; border-radius: max(0px, var(--radius-2xl) - 5px); background: none; color: var(--muted); font: 500 11px/1.2 var(--font); letter-spacing: 0; }
-  nav.tabs > a:hover { text-decoration: none; }
-  nav.tabs > a svg { width: 25px; height: 25px; color: light-dark(currentColor, color-mix(in srgb, var(--c) 80%, #fff)); }
-  nav.tabs > a:is([aria-current=page], :has(.pend)) { color: var(--link); font-weight: 600; }
-  nav.tabs:has(.pend) > a:not(:has(.pend)) { color: var(--muted); font-weight: 500; }
-  nav.tabs > a:is([aria-current=page], :has(.pend)) svg { fill: color-mix(in srgb, currentColor 22%, transparent); } nav.tabs:has(.pend) > a:not(:has(.pend)) svg { fill: none; }
-  nav.tabs .badge { position: absolute; top: 3px; left: calc(50% + 5px); min-width: 17px; height: 17px; font-size: 10px; }
+  nav.tabs > a { position: relative; flex: 1 1 0; display: grid; place-items: center; min-width: 0; min-height: 0; padding: 0; border-radius: max(0px, var(--radius-2xl) - 5px); background: none; color: light-dark(color-mix(in srgb, var(--c) 84%, #000), color-mix(in srgb, var(--c) 80%, #fff)); }
+  /* Ikon: garis dengan isi tipis; halaman aktif penuh, rinciannya berwarna latar (lib/ui/TabIcon.tsx) */
+  .ti { width: 28px; height: 28px; } .ti .b { fill: color-mix(in srgb, currentColor 16%, transparent); transition: fill .15s var(--ease); } .ti .dot { stroke-width: 2.2; }
+  nav.tabs > a:is([aria-current=page], :has(.pend)) .ti .b { fill: currentColor; } nav.tabs > a:is([aria-current=page], :has(.pend)) .ti .d { stroke: light-dark(#fff, #141414); }
+  nav.tabs:has(.pend) > a:not(:has(.pend)) .ti .b { fill: color-mix(in srgb, currentColor 16%, transparent); } nav.tabs:has(.pend) > a:not(:has(.pend)) .ti .d { stroke: currentColor; }
+  nav.tabs .badge { position: absolute; top: calc(50% - 21px); left: calc(50% + 5px); min-width: 17px; height: 17px; font-size: 10px; }
   .fab { right: var(--pr); bottom: calc(var(--dock) + var(--dock-b) + var(--gap)); display: grid; place-items: center; width: 56px; height: 56px; min-height: 0; padding: 0; border-radius: var(--radius-full); color: var(--ai); }
   .fab span { display: none; }
   .fab svg { width: 26px; height: 26px; color: light-dark(currentColor, #9a99e6); }
@@ -1460,11 +1341,6 @@ dialog.mside { display: none; }
   :is(.burger, .bell):hover { background: var(--panel); } :is(.burger, .bell):active { background: var(--fill-h); transform: none; }
   :is(.burger, .bell) svg { width: 23px; height: 23px; }
   .burger-n { position: absolute; top: -3px; right: -3px; width: 11px; height: 11px; border-radius: var(--radius-full); background: var(--warn); }
-  .shell:has(> main > .room) > .burger { top: calc(var(--gap) + 17px + var(--top)); right: calc(var(--pr) + 13px); }
-  main:has(> .room) > .alert { order: 1; margin: var(--gap) 0 0; }
-  .as-list { margin-right: 54px; } .as-list:not(:has(ul)) + .as-main > .ph2 { margin-right: 54px; }
-  .room > .mbc-log:first-child { padding-top: 56px; }
-  .room-top { min-height: 44px; padding-right: 54px; } .room-top > .icx:last-child { margin-left: auto; }
   .ph h1 > svg { display: none; }
 
   dialog.mside[open] { display: block; }
@@ -1514,7 +1390,7 @@ dialog.mside { display: none; }
   input, select, textarea { padding-left: 12px; padding-right: 12px; }
   select { padding-right: 30px; text-overflow: ellipsis; background-position: right 12px center; }
   /* Tinggi kotak tulis mengikuti isinya. */
-  textarea { min-height: 88px; } textarea:where([rows="2"], [rows="3"]) { min-height: 66px; } :where(form:not(.chat-form, .mbc-form)) textarea { field-sizing: content; }
+  textarea { min-height: 88px; } textarea:where([rows="2"], [rows="3"]) { min-height: 66px; } :where(form:not(.chat-form)) textarea { field-sizing: content; }
   /* Tanggal: gaya bawaan iPhone tidak patuh pada lebar kolom dan menaruh isinya di tengah. */
   input:is([type=date], [type=month]) { position: relative; height: 44px; -webkit-appearance: none; appearance: none; min-width: 0; text-align: left; padding-right: 32px;
     background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2386868b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='3.5'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3C/svg%3E") no-repeat right 10px center / 18px; }
@@ -1622,17 +1498,18 @@ dialog.mside { display: none; }
 
   /* Chat dan ruang setinggi layar: terkunci di tempat, hanya daftar pesan (dan bagian lain yang memang panjang) yang bisa digulir.
      touch-action di main tidak menular ke dalam bagian yang punya guliran sendiri. --vt/--vh dari ScreenFit.tsx (papan ketik). */
-  html:has(main > :is(.team, .mbc)) { overflow: hidden; }
-  .shell > main:has(> :is(.team, .mbc)) { position: fixed; inset: 0; width: auto; height: auto; overscroll-behavior: none; }
-  .shell > main:has(> :is(.team, .mbc)):not(:has(dialog.lb[open])) { touch-action: pinch-zoom; }
-  [data-kb] .shell > main:has(> :is(.team, .mbc)) { inset: var(--vt) 0 auto; height: var(--vh); padding-bottom: 8px; }
+  html:has(main > .team) { overflow: hidden; }
+  .shell > main:has(> .team) { position: fixed; inset: 0; width: auto; height: auto; overscroll-behavior: none; }
+  .shell > main:has(> .team):not(:has(dialog.lb[open])) { touch-action: pinch-zoom; }
+  [data-kb] .shell > main:has(> .team) { inset: var(--vt) 0 auto; height: var(--vh); padding-bottom: 8px; }
   [data-kb] .dock { display: none; }
-  main > .mbc, main > .mbc .chat-log, .team .chat-log { overscroll-behavior: contain; }
-  /* Chat tim: hanya pesan dan kotak tulis; tombol menu dan tab bar tidak tampil. */
+  .team .chat-log { overscroll-behavior: contain; }
+  /* Hanya pesan dan kotak tulis; tombol menu dan tab bar tidak tampil. */
   .shell:has(> main > .team) > :is(.burger, .dock) { display: none; }
   .shell > main:has(> .team) { padding-top: calc(8px + var(--top)); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
-  .chat-bar { flex: none; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 8px; }
-  .chat-bar > b { text-align: center; font-size: 17px; font-weight: 600; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chat-bar { flex: none; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+  .chat-name { min-width: 0; text-align: center; } .chat-name > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chat-name > b { font-size: 17px; font-weight: 600; letter-spacing: -.02em; } .chat-name > span { font-size: 12px; line-height: 1.3; }
   .chat-back, .rooms-b.ic { position: relative; display: grid; place-items: center; width: 44px; height: 44px; margin: 0; padding: 0; border-radius: var(--radius-md); background: var(--panel); color: var(--ink); box-shadow: var(--shadow); }
   .chat-back svg, .rooms-b.ic svg { width: 22px; height: 22px; color: inherit; transform: none; }
   .rooms-b.ic .badge { position: absolute; top: -4px; right: -4px; }
@@ -1641,10 +1518,8 @@ dialog.mside { display: none; }
   .team .chat-main > .ph2 { display: none; }
   .team .chat-log { border-radius: var(--radius-lg); }
   .msg.tmsg .tm, .msg.tmsg.user .tm { opacity: 1; } .msg.tmsg:not(.user) .tm { color: var(--muted); }
-  .team .chat-form { margin-top: 8px; gap: 8px; }
-  .team .chat-form > button { width: 44px; height: 44px; padding: 0; border-radius: var(--radius-md); } .team .chat-form > button svg { width: 20px; height: 20px; }
-  .as-card .as-main { flex: 1; }
-  .as-main .chat-pick { flex-wrap: nowrap; } .as-main .chat-pick select { flex: 1; min-width: 0; max-width: none; } .as-main .chat-pick > span { display: none; }
+  .team .chat-form { margin-top: 8px; gap: 8px; } .chat-say { gap: 8px; }
+  .team .chat-form > button, .chat-say button { width: 44px; height: 44px; padding: 0; border-radius: var(--radius-md); } :is(.team .chat-form > button, .chat-say button) svg { width: 20px; height: 20px; }
 }
 @media (max-width: 359px) { :is(.grid2, .grid3) > :is(.w5, .w6, .w7) { grid-column: 1 / -1; } .trow input[type=date] { padding-right: 6px; background-image: none; } }
 @media (min-width: 600px) and (max-width: 860px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

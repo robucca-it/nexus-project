@@ -1,6 +1,7 @@
 // Moodboard proyek: gambar referensi (berkas proyek bertanda board), catatan, dan tautan.
 // Tidak bergantung pada Next.js.
 import type { DB } from "./db.ts";
+import { avatarUrl } from "./avatars.ts";
 import { m } from "./i18n.ts";
 
 export const MAX_BOARD_NOTES = 300;
@@ -119,10 +120,15 @@ export function boardJobs(conn: DB, projectId: number): BoardJob[] {
 
 export const FEED_LIMIT = 150;
 
-export type FeedEntry =
-  | { t: "note"; id: number; title: string; body: string | null; url: string | null; ai: number; author: string | null; at: string }
-  | { t: "image"; id: number; name: string; author: string | null; at: string }
-  | { t: "gen"; id: number; request: string | null; status: string; error: string | null; fileId: number | null; source: string | null; sourceId: number | null; ratio: string | null; author: string | null; at: string };
+/** `at` = waktu UTC untuk urutan; `day` dan `time` dalam WIB untuk ditampilkan. */
+type FeedBase = { id: number; authorId: number | null; author: string | null; photo: string | null; at: string; day: string; time: string };
+export type FeedEntry = FeedBase & (
+  | { t: "note"; title: string; body: string | null; url: string | null; ai: number }
+  | { t: "image"; name: string }
+  | { t: "gen"; request: string | null; status: string; error: string | null; fileId: number | null; source: string | null; sourceId: number | null; ratio: string | null; finishedTime: string | null }
+);
+
+const authorAt = (at: string) => `u.id AS authorId, u.name AS author, u.avatar, ${at} AS at, strftime('%Y-%m-%d', ${at}, '+7 hours') AS day, strftime('%H:%M', ${at}, '+7 hours') AS time`;
 
 /**
  * Isi moodboard sebagai percakapan, terlama dulu (yang terbaru di bawah, dekat kotak tulis).
@@ -130,20 +136,22 @@ export type FeedEntry =
  * dibatalkan, atau yang selesai tetapi gambarnya sudah dihapus, tidak tampil.
  */
 export function boardFeed(conn: DB, projectId: number, limit = FEED_LIMIT): FeedEntry[] {
+  type Row = Omit<FeedBase, "photo"> & { avatar: string | null };
   const notes = conn
-    .prepare(`SELECT 'note' AS t, n.id, n.title, n.body, n.url, n.ai_generated AS ai, u.name AS author, n.created_at AS at
+    .prepare(`SELECT 'note' AS t, n.id, n.title, n.body, n.url, n.ai_generated AS ai, ${authorAt("n.created_at")}
       FROM moodboard_notes n LEFT JOIN users u ON u.id=n.created_by WHERE n.project_id=? ORDER BY n.id DESC LIMIT ?`)
-    .all(projectId, limit) as FeedEntry[];
+    .all(projectId, limit) as Row[];
   const images = conn
-    .prepare(`SELECT 'image' AS t, f.id, f.name, u.name AS author, f.created_at AS at FROM files f LEFT JOIN users u ON u.id=f.uploaded_by
+    .prepare(`SELECT 'image' AS t, f.id, f.name, ${authorAt("f.created_at")} FROM files f LEFT JOIN users u ON u.id=f.uploaded_by
       WHERE f.project_id=? AND f.board=1 AND f.status='ready' AND NOT EXISTS (SELECT 1 FROM media_jobs j WHERE j.file_id=f.id OR (j.board=1 AND j.source_file_id=f.id)) ORDER BY f.id DESC LIMIT ?`)
-    .all(projectId, limit) as FeedEntry[];
+    .all(projectId, limit) as Row[];
   const gens = conn
-    .prepare(`SELECT 'gen' AS t, j.id, j.request, j.status, j.error, f.id AS fileId, s.name AS source, CASE WHEN s.status='ready' THEN s.id END AS sourceId, json_extract(j.params,'$.ratio') AS ratio, u.name AS author, j.created_at AS at
+    .prepare(`SELECT 'gen' AS t, j.id, j.request, j.status, j.error, f.id AS fileId, s.name AS source, CASE WHEN s.status='ready' THEN s.id END AS sourceId, json_extract(j.params,'$.ratio') AS ratio, strftime('%H:%M', j.finished_at, '+7 hours') AS finishedTime, ${authorAt("j.created_at")}
       FROM media_jobs j LEFT JOIN users u ON u.id=j.user_id LEFT JOIN files f ON f.id=j.file_id AND f.status='ready' LEFT JOIN files s ON s.id=j.source_file_id
       WHERE j.project_id=? AND j.board=1 AND j.status <> 'cancelled' AND NOT (j.status='done' AND f.id IS NULL) ORDER BY j.id DESC LIMIT ?`)
-    .all(projectId, limit) as FeedEntry[];
-  return [...notes, ...images, ...gens].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).slice(-limit);
+    .all(projectId, limit) as Row[];
+  return [...notes, ...images, ...gens].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).slice(-limit)
+    .map(({ avatar, ...e }) => ({ ...e, photo: avatarUrl(e.authorId, avatar) }) as FeedEntry);
 }
 
 /**

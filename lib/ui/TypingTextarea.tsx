@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type TextareaHTMLAttributes } from "react";
+import { autoGrow } from "./autoGrow";
 import { useT } from "./Lang";
 
 const TYPE_MS = 45;
@@ -11,7 +12,7 @@ const HOLD_MS = 1800;
  * Textarea yang placeholder-nya "mengetik" contoh prompt satu per satu, lalu menghapusnya dan lanjut
  * ke contoh berikutnya. Berhenti selama kotak berisi teks; tanpa animasi bila pengguna memilih
  * kurangi gerakan (placeholder diam berisi contoh pertama). Placeholder diubah langsung lewat ref
- * supaya tidak me-render ulang tiap huruf.
+ * supaya tidak me-render ulang tiap huruf. Tingginya mengikuti isi (autoGrow).
  */
 export function TypingTextarea({ examples, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & { examples: string[] }) {
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -47,5 +48,12 @@ export function TypingTextarea({ examples, ...props }: TextareaHTMLAttributes<HT
     timer = window.setTimeout(step, 600);
     return () => window.clearTimeout(timer);
   }, [key, still]);
-  return <textarea ref={ref} {...props} />;
+  // Setelah terkirim, React mengosongkan form lewat reset: kotaknya kembali satu baris.
+  useEffect(() => {
+    const form = ref.current?.form;
+    const reset = () => requestAnimationFrame(() => autoGrow(ref.current));
+    form?.addEventListener("reset", reset);
+    return () => form?.removeEventListener("reset", reset);
+  }, []);
+  return <textarea ref={ref} {...props} onInput={(e) => autoGrow(e.currentTarget)} />;
 }

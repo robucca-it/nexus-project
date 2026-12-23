@@ -2,6 +2,7 @@
 // Pemanggilan AI-nya sendiri ada di lib/ai.ts (streamChat). Tidak bergantung pada Next.js.
 import { modelContext } from "./model3d.ts";
 import type { DB } from "./db.ts";
+import { avatarUrl } from "./avatars.ts";
 import { AGENCIES, PROJECT_KINDS, PROJECT_STATUSES, TASK_STATUSES, type Agency } from "./config.ts";
 import { m, pick } from "./i18n.ts";
 import type { ChatTurn } from "./ai.ts";
@@ -40,7 +41,7 @@ export type Chat = {
   /** Nama konteks untuk tampilan: kode + judul proyek, nama brand, atau "Umum". */
   label: string;
 };
-export type ChatMessage = { id: number; role: "user" | "assistant"; author: string | null; body: string; at: string };
+export type ChatMessage = { id: number; role: "user" | "assistant"; authorId: number | null; author: string | null; photo: string | null; body: string; at: string };
 
 // Satu-satunya aturan siapa boleh melihat percakapan. Dipakai semua fungsi di bawah.
 const VISIBLE = `
@@ -92,12 +93,13 @@ export function canUseScope(conn: DB, u: Viewer, s: Scope): boolean {
 /** Pesan satu percakapan, waktu dalam WIB. Kosong bila percakapan tidak boleh dilihat. */
 export function chatMessages(conn: DB, u: Viewer, chatId: number): ChatMessage[] {
   if (!getChat(conn, u, chatId)) return [];
-  return conn
+  const rows = conn
     .prepare(
-      `SELECT m.id, m.role, u.name AS author, m.body, strftime('%Y-%m-%d %H:%M', m.created_at, '+7 hours') AS at
+      `SELECT m.id, m.role, u.id AS authorId, u.name AS author, u.avatar, m.body, strftime('%Y-%m-%d %H:%M', m.created_at, '+7 hours') AS at
        FROM assistant_messages m LEFT JOIN users u ON u.id=m.user_id WHERE m.chat_id=? ORDER BY m.id`,
     )
-    .all(chatId) as ChatMessage[];
+    .all(chatId) as (Omit<ChatMessage, "photo"> & { avatar: string | null })[];
+  return rows.map(({ avatar, ...r }) => ({ ...r, photo: avatarUrl(r.authorId, avatar) }));
 }
 
 export type Turn = { chatId: number; messageId: number; createdChat: boolean; turns: ChatTurn[]; scope: Scope };

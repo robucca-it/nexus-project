@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Avatar, colorOf } from "./Avatar";
+import { autoGrow } from "./autoGrow";
+import { Bubble, ChatDay } from "./Bubble";
 import { Icon } from "./Icon";
 import type { TeamImage, TeamMessage, Unread } from "../teamChat";
 import { useUnread } from "./ChatUnread";
@@ -57,13 +58,7 @@ export function TeamChat({ room, roomLabel, initial, maxChars, canAttach }: { ro
     lastId.current = Math.max(lastId.current, ...incoming.map((m) => m.id));
   }, []);
 
-  // Kotak tulis satu baris; bertambah tinggi hanya bila isinya lebih dari satu baris (batasnya di CSS).
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    el.style.height = "";
-    if (el.scrollHeight > el.clientHeight) el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
-  }, [text]);
+  useLayoutEffect(() => autoGrow(box.current), [text]);
 
   useLayoutEffect(() => {
     const el = log.current;
@@ -149,18 +144,10 @@ export function TeamChat({ room, roomLabel, initial, maxChars, canAttach }: { ro
           // Seperti aplikasi pesan: pesan berurutan dari orang yang sama digabung; nama, foto, dan ekor hanya di pesan pertama.
           const first = newDay || m.authorId !== prev?.authorId || m.authorId === null;
           prev = m;
-          const name = m.author ?? t("Akun dihapus", "Deleted account");
           return [
-            newDay ? <div className="chat-day" key={`d${m.day}`}><span>{t.day(m.day)}</span></div> : null,
-            <div key={m.id} className={`msg tmsg ${m.mine ? "user" : "assistant"}${first ? " first" : ""}${m.images.length ? (m.body ? " pic" : " pic only") : ""}`}>
-              {!m.mine && (first ? <Avatar name={name} photo={m.photo} /> : <span className="av-gap" aria-hidden="true" />)}
-              <div className="body">
-                {!m.mine && first && <span className="who" style={{ "--c": colorOf(name) } as React.CSSProperties}>{name}</span>}
-                {m.images.length > 0 && <Pictures images={m.images} />}
-                {m.body && <><span className="txt">{m.body}</span><span className="tm-gap" aria-hidden="true" /></>}
-                <time className="tm num" dateTime={`${m.day}T${m.time}`}>{m.time}</time>
-              </div>
-            </div>,
+            newDay ? <ChatDay key={`d${m.day}`}>{t.day(m.day)}</ChatDay> : null,
+            <Bubble key={m.id} name={m.author ?? t("Akun dihapus", "Deleted account")} photo={m.photo} mine={m.mine} first={first}
+              media={m.images.length > 0 && <Pictures images={m.images} />} text={m.body} time={m.time} dateTime={`${m.day}T${m.time}`} />,
           ];
         })}
       </div>

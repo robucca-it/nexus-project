@@ -18,11 +18,19 @@ export function ScrollEnd({ n }: { n: number }) {
     let stick = !anchored;
     const end = () => { if (stick) box.scrollTop = box.scrollHeight; };
     if (anchored) target.scrollIntoView({ block: "center" });
-    const onScroll = () => { stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 40; };
+    // Hanya gulir ke atas yang melepas; posisi juga berubah sendiri saat gambar di atas selesai dimuat.
+    let top = box.scrollTop;
+    const onScroll = () => {
+      stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 40 || (stick && box.scrollTop >= top);
+      top = box.scrollTop;
+    };
     end();
+    // Kotak tulis meninggi (lampiran, teks panjang) memendekkan daftar pesan.
+    const size = new ResizeObserver(end);
+    size.observe(box);
     box.addEventListener("scroll", onScroll, { passive: true });
     box.addEventListener("load", end, true);
-    return () => { box.removeEventListener("scroll", onScroll); box.removeEventListener("load", end, true); };
+    return () => { size.disconnect(); box.removeEventListener("scroll", onScroll); box.removeEventListener("load", end, true); };
   }, [n]);
   return <span ref={ref} aria-hidden="true" />;
 }

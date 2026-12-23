@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { notFound } from "next/navigation";
 import { isSuperAdmin, requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
@@ -7,16 +8,17 @@ import { boardFeed, boardImages, type FeedEntry } from "@/lib/moodboard";
 import { imageOn, mediaUsage } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { objectStore } from "@/lib/storage";
-import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
+import { Flash, type SearchParams } from "@/lib/ui/Flash";
 import { FileUpload } from "@/lib/ui/FileUpload";
 import { Icon } from "@/lib/ui/Icon";
 import { MediaPoller } from "@/lib/ui/MediaForm";
-import { PageHeader } from "@/lib/ui/Page";
+import { Bubble, ChatDay } from "@/lib/ui/Bubble";
+import { ChatRoom } from "@/lib/ui/ChatRoom";
 import { BrandTag } from "@/lib/ui/BrandTag";
 import { ScrollEnd } from "@/lib/ui/ScrollEnd";
 import { Submit } from "@/lib/ui/Submit";
 import { AskAssistant } from "@/lib/ui/AskAssistant";
-import { FeatureSwitch } from "@/lib/ui/FeatureSwitch";
+import { ProjectRooms } from "@/lib/ui/FeatureSwitch";
 import { deleteFile } from "../../../files/actions";
 import { pollMedia } from "../generate/actions";
 import { removeNote, sendBoard } from "./actions";
@@ -39,57 +41,42 @@ const PROMPT_EXAMPLES = [
 ];
 const RATIOS = ["16:9", "4:3", "1:1", "3:4", "4:5", "9:16"];
 
-function Img({ id, alt }: { id: number; alt: string }) {
-  return <ImagePreview id={id} alt={alt} className="mbc-img" />;
-}
-
 async function DelFile({ id, name }: { id: number; name: string }) {
   const t = await getT();
   return (
-    <form action={deleteFile} className="mbc-del">
+    <form action={deleteFile} className="msg-act">
       <input type="hidden" name="id" value={id} /><input type="hidden" name="from" value="moodboard" />
       <Submit className="ib" aria-label={t(`Hapus gambar: ${name}`, `Delete image: ${name}`)} title={t("Hapus gambar", "Delete image")} confirmText={t(`Hapus "${name}"? Tindakan ini tidak dapat dibatalkan.`, `Delete "${name}"? This cannot be undone.`)}><Icon name="trash" /></Submit>
     </form>
   );
 }
 
-async function Entry({ e, projectId }: { e: FeedEntry; projectId: number }) {
+async function Entry({ e, projectId, me }: { e: FeedEntry; projectId: number; me: number }) {
   const t = await getT();
+  const by = { name: e.author ?? t("Akun dihapus", "Deleted account"), photo: e.photo, mine: e.authorId === me, time: e.time, dateTime: `${e.day}T${e.time}` };
   if (e.t === "note") {
     return (
-      <div className={e.ai ? "msg assistant" : "msg user"}>
-        <div className="body mbc-note">
-          <b>{e.title}</b>
-          {e.body && <span>{e.body}</span>}
-          {e.url && <a href={e.url} target="_blank" rel="noopener noreferrer nofollow">{e.url}</a>}
-          <form action={removeNote} className="mbc-del">
+      <Bubble {...by} {...(e.ai ? { name: "AI", ai: true, mine: false } : {})}
+        text={<><b>{e.title}</b>{e.body && `\n${e.body}`}{e.url && <>{"\n"}<a href={e.url} target="_blank" rel="noopener noreferrer nofollow">{e.url}</a></>}</>}
+        action={
+          <form action={removeNote} className="msg-act">
             <input type="hidden" name="project_id" value={projectId} /><input type="hidden" name="id" value={e.id} />
             <Submit className="ib" aria-label={t(`Hapus catatan: ${e.title}`, `Delete note: ${e.title}`)} title={t("Hapus catatan", "Delete note")} confirmText={t(`Hapus "${e.title}"? Tindakan ini tidak dapat dibatalkan.`, `Delete "${e.title}"? This cannot be undone.`)}><Icon name="trash" /></Submit>
           </form>
-        </div>
-      </div>
+        } />
     );
   }
-  if (e.t === "image") {
-    return (
-      <div className="msg user">
-        <div className="body mbc-media"><Img id={e.id} alt={e.name} /><DelFile id={e.id} name={e.name} /></div>
-      </div>
-    );
-  }
+  if (e.t === "image") return <Bubble {...by} media={<ImagePreview id={e.id} alt={e.name} className="msg-img" />} action={<DelFile id={e.id} name={e.name} />} />;
+  const ai = { name: "AI", ai: true, time: e.finishedTime };
   return (
     <>
-      <div className="msg user">
-        {e.sourceId !== null && <div className="body mbc-media mbc-att"><Img id={e.sourceId} alt={e.source ?? t("Gambar acuan", "Reference image")} /></div>}
-        <div className="body">{e.request ?? t("Buat gambar konsep dari lingkup dan catatan.", "Generate a concept image from the scope and notes.")}{e.source && e.sourceId === null ? <span className="mbc-src">{t(" · acuan: ", " · reference: ")}{e.source}</span> : null}</div>
-      </div>
-      <div className="msg assistant">
-        {e.status === "done" && e.fileId !== null
-          ? <div className="body mbc-media"><Img id={e.fileId} alt={e.request ?? t("Gambar konsep AI", "AI concept image")} /><DelFile id={e.fileId} name={`Gambar AI ${e.id}`} /></div>
-          : e.status === "failed"
-            ? <div className="body mbc-err">{t("Gagal: ", "Failed: ")}{e.error ? t(e.error) : t("tanpa keterangan", "no details")}</div>
-            : <div className="body mbc-media"><GenLoading ratio={e.ratio} label={t(WAIT[e.status] ?? WAIT.running)} /></div>}
-      </div>
+      <Bubble {...by} media={e.sourceId !== null && <ImagePreview id={e.sourceId} alt={e.source ?? t("Gambar acuan", "Reference image")} className="msg-img src" />}
+        text={<>{e.request ?? t("Buat gambar konsep dari lingkup dan catatan.", "Generate a concept image from the scope and notes.")}{e.source && e.sourceId === null ? <span className="msg-sub">{t(" · acuan: ", " · reference: ")}{e.source}</span> : null}</>} />
+      {e.status === "done" && e.fileId !== null
+        ? <Bubble {...ai} media={<ImagePreview id={e.fileId} alt={e.request ?? t("Gambar konsep AI", "AI concept image")} className="msg-img" />} action={<DelFile id={e.fileId} name={`Gambar AI ${e.id}`} />} />
+        : e.status === "failed"
+          ? <Bubble {...ai} text={<span className="msg-err">{t("Gagal: ", "Failed: ")}{e.error ? t(e.error) : t("tanpa keterangan", "no details")}</span>} />
+          : <Bubble {...ai} time={null} media={<GenLoading ratio={e.ratio} label={t(WAIT[e.status] ?? WAIT.running)} />} />}
     </>
   );
 }
@@ -112,57 +99,47 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
   const active = feed.filter((e) => e.t === "gen" && (e.status === "queued" || e.status === "running" || e.status === "saving")).length;
 
   return (
-    <>
-      <PageHeader back={{ href: `/projects/${p.id}`, label: p.title }} title="Moodboard"
-        sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>} />
-      <Flash searchParams={searchParams} errorsOnly />
-
-      <section className="panel mbc room" aria-label="Moodboard">
-        <div className="room-top">
-          <BrandTag user={user} projectId={p.id} pill />
-          <AskAssistant projectId={p.id} text={t("Berikan ide konsep desain dari lingkup dan moodboard proyek ini.", "Suggest design concepts based on this project's scope and moodboard.")} icon>{t("Minta ide konsep", "Request concept ideas")}</AskAssistant>
-        </div>
-        <div className="chat-log mbc-log">
+    <ChatRoom title="Moodboard" feature="Moodboard" label={p.title} pick={t("Ganti proyek", "Switch project")} icon="projects" list={<ProjectRooms agency={p.agency} slug="moodboard" projectId={p.id} />}
+      note={<BrandTag user={user} projectId={p.id} />} back={{ href: `/projects/${p.id}`, label: p.title }} alerts={<Flash searchParams={searchParams} errorsOnly />}
+      actions={<AskAssistant projectId={p.id} text={t("Berikan ide konsep desain dari lingkup dan moodboard proyek ini.", "Suggest design concepts based on this project's scope and moodboard.")} icon>{t("Minta ide konsep", "Request concept ideas")}</AskAssistant>}>
+      <div className="chat">
+        <div className="chat-log">
           {feed.length === 0 && (
-            <div className="empty mbc-empty">
+            <div className="empty room-empty">
               <Icon name="photo" />
               <b>{t("Moodboard masih kosong", "The moodboard is empty")}</b>
               <span className="muted">{genOn && usage ? t("Unggah gambar atau tulis arahan untuk membuat gambar konsep.", "Upload an image or write a direction to generate a concept image.") : t("Tulis catatan, tempel tautan, atau unggah gambar.", "Write a note, paste a link, or upload an image.")}</span>
             </div>
           )}
-          {feed.map((e) => <Entry key={`${e.t}${e.id}`} e={e} projectId={p.id} />)}
+          {feed.map((e, i) => (
+            <Fragment key={`${e.t}${e.id}`}>
+              {e.day !== feed[i - 1]?.day && <ChatDay>{t.day(e.day)}</ChatDay>}
+              <Entry e={e} projectId={p.id} me={user.id} />
+            </Fragment>
+          ))}
           {genOn && <MediaPoller projectId={p.id} active={active} poll={pollMedia} />}
           <ScrollEnd n={feed.length} />
         </div>
-
-        <div className="mbc-box">
-          <form action={sendBoard} className="mbc-form">
-            <input type="hidden" name="project_id" value={p.id} />
-            <TypingTextarea name="text" rows={2} maxLength={4000} aria-label={t("Tulis catatan atau arahan gambar", "Write a note or image direction")}
+        {!storageOn && <p className="muted chat-full">{isSuperAdmin(user) ? t("Penyimpanan belum aktif (lihat README).", "Storage is not enabled (see README).") : t("Penyimpanan belum aktif. Hubungi admin.", "Storage is not enabled. Contact an admin.")}</p>}
+        <form action={sendBoard} className="chat-form bar">
+          <input type="hidden" name="project_id" value={p.id} />
+          {/* Generate aktif: gambar jadi lampiran prompt (dikirim bersama). Tanpa generate: unggah langsung ke moodboard. */}
+          {storageOn && genOn && usage && <BoardAttach projectId={p.id} maxBytes={MAX_FILE_BYTES} sent={lastJob} icon="photo" />}
+          {storageOn && !(genOn && usage) && (
+            <FileUpload projectId={p.id} maxBytes={MAX_FILE_BYTES} latestId={images[0]?.id ?? 0} board label={t("Unggah gambar", "Upload image")} accept="image/jpeg,image/png,image/webp,image/gif" hint="" icon />
+          )}
+          {genOn && usage && <IconSelect name="ratio" options={RATIOS} defaultValue="16:9" icon="ratio" label={t("Rasio gambar", "Image aspect ratio")} />}
+          <div className="chat-say">
+            <TypingTextarea name="text" rows={1} maxLength={4000} aria-label={t("Tulis catatan atau arahan gambar", "Write a note or image direction")}
               placeholder={genOn && usage ? t("Tulis arahan gambar konsep…", "Write a concept image direction…") : t("Tulis catatan atau tempel tautan…", "Write a note or paste a link…")}
               examples={genOn && usage ? PROMPT_EXAMPLES : []} />
-            <div className="mbc-bar ic">
-              <FeatureSwitch agency={p.agency} slug="moodboard" projectId={p.id} icon />
-              {genOn && usage && <IconSelect name="ratio" options={RATIOS} defaultValue="16:9" icon="ratio" label={t("Rasio gambar", "Image aspect ratio")} />}
-              {/* Generate aktif: gambar jadi lampiran prompt (dikirim bersama). Tanpa generate: unggah langsung ke moodboard. */}
-              {storageOn && genOn && usage && <BoardAttach projectId={p.id} maxBytes={MAX_FILE_BYTES} sent={lastJob} />}
-              {storageOn && !(genOn && usage) && (
-                <FileUpload projectId={p.id} maxBytes={MAX_FILE_BYTES} latestId={images[0]?.id ?? 0} board label={t("Unggah gambar", "Upload image")} accept="image/jpeg,image/png,image/webp,image/gif" hint="" icon />
-              )}
-              <span className="grow" />
-              {/* Tanpa generate (kunci penyedia belum ada), catatan tetap bisa disimpan. */}
-              {!(genOn && usage) && <Submit className="small ghost" name="do" value="note" pendingText={t("Menyimpan…", "Saving…")}>{t("Simpan catatan", "Save note")}</Submit>}
-              {genOn && usage && (
-                <Submit className="small ai" name="do" value="gambar" pendingText={t("Mengirim…", "Sending…")} disabled={usage.over}
-                  title={usage.over ? t("Batas anggaran media bulan ini telah tercapai", "This month's media budget limit has been reached") : undefined}><Icon name="sparkle" />{t("Buat gambar", "Generate")}</Submit>
-              )}
-            </div>
-          </form>
-          <div className="mbc-foot">
-            {!storageOn && <span className="muted">{isSuperAdmin(user) ? t("Penyimpanan belum aktif (lihat README).", "Storage is not enabled (see README).") : t("Penyimpanan belum aktif. Hubungi admin.", "Storage is not enabled. Contact an admin.")}</span>}
+            {/* Tanpa generate (kunci penyedia belum ada), catatan tetap bisa disimpan. */}
+            {genOn && usage
+              ? <Submit name="do" value="gambar" disabled={usage.over} title={usage.over ? t("Batas anggaran media bulan ini telah tercapai", "This month's media budget limit has been reached") : undefined}><Icon name="arrowRight" /><span className="sl">{t("Buat gambar", "Generate")}</span></Submit>
+              : <Submit name="do" value="note"><Icon name="arrowRight" /><span className="sl">{t("Simpan catatan", "Save note")}</span></Submit>}
           </div>
-        </div>
-      </section>
-    </>
+        </form>
+      </div>
+    </ChatRoom>
   );
 }

@@ -16,7 +16,7 @@ export function ScreenFit() {
       if (open) {
         root.style.setProperty("--vt", `${vv.offsetTop}px`);
         root.style.setProperty("--vh", `${vv.height}px`);
-      } else if (root.hasAttribute("data-kb") && scrollY > 0 && document.querySelector("main > :is(.team, .mbc)")) {
+      } else if (root.hasAttribute("data-kb") && scrollY > 0 && document.querySelector("main > .team")) {
         scrollTo(0, 0); // Safari kadang meninggalkan halaman tergeser setelah papan ketik ditutup
       }
       root.toggleAttribute("data-kb", open);

@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { autoGrow } from "./autoGrow";
+import { Bubble, ChatDay } from "./Bubble";
 import { Icon } from "./Icon";
 import { ActionCards, type Card } from "./ActionCards";
 import { ChangeCards, type ChangeCard } from "./ChangeCards";
@@ -11,7 +13,7 @@ import { PickedFiles } from "./PickedFiles";
 import { addFiles, type FileLimits } from "./pickFiles";
 import { useT } from "./Lang";
 
-export type ChatLine = { id: number; role: "user" | "assistant"; author: string | null; body: string; at: string };
+export type ChatLine = { id: number; role: "user" | "assistant"; author: string | null; photo: string | null; mine: boolean; body: string; day: string; time: string };
 
 type Props = {
   chatId: number | null;
@@ -21,7 +23,6 @@ type Props = {
   messages: ChatLine[];
   full: boolean;
   maxChars: number;
-  me: string;
   placeholder: string;
   /** Isi awal kolom tulis (mis. dari tautan "Minta Asisten" di halaman). */
   initialText?: string;
@@ -66,7 +67,7 @@ async function readEvents(res: Response, onEvent: (ev: { t: string; v?: string; 
 
 // Percakapan dengan Asisten. Pesan yang sudah tersimpan datang dari server (props);
 // komponen ini hanya memegang giliran yang sedang berjalan, lalu meminta server memuat ulang.
-export function AssistantChat({ chatId, projectId, brandId, messages, full, maxChars, me, placeholder, initialText, cards, run, cancel, pdfs, changes, approve, reject, cancelChange, lead }: Props) {
+export function AssistantChat({ chatId, projectId, brandId, messages, full, maxChars, placeholder, initialText, cards, run, cancel, pdfs, changes, approve, reject, cancelChange, lead }: Props) {
   const t = useT();
   const router = useRouter();
   const [text, setText] = useState(initialText ?? "");
@@ -74,6 +75,9 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
   const [error, setError] = useState<string | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   const end = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+
+  useLayoutEffect(() => autoGrow(box.current), [text]);
 
   function pick(e: React.ChangeEvent<HTMLInputElement>) {
     if (!lead) return;
@@ -167,25 +171,36 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
             <b>{t("Apa yang ingin Anda bahas?", "How can Sora help?")}</b>
           </div>
         )}
-        {messages.map((m) => (
-          <div key={m.id} className={`msg ${m.role}`}>
-            <span className="who">{m.role === "assistant" ? "Sora" : m.author ?? t("Akun dihapus", "Deleted account")}<span className="num"> · {m.at.slice(11)}</span></span>
-            <div className="body">{m.role === "assistant" ? withLinks(m.body) : m.body}</div>
-            {pdfs?.[m.id] && <PdfCards cards={pdfs[m.id]} />}
-            {cards?.[m.id] && run && cancel && <ActionCards cards={cards[m.id]} run={run} cancel={cancel} />}
-            {changes?.[m.id] && approve && reject && cancelChange && <ChangeCards cards={changes[m.id]} approve={approve} reject={reject} cancel={cancelChange} back="chat" />}
-          </div>
-        ))}
+        {messages.map((m, i) => {
+          const prev = messages[i - 1];
+          const newDay = m.day !== prev?.day;
+          return (
+            <Fragment key={m.id}>
+              {newDay && <ChatDay>{t.day(m.day)}</ChatDay>}
+              <Bubble name={m.role === "assistant" ? "Sora" : m.author ?? t("Akun dihapus", "Deleted account")} ai={m.role === "assistant"} photo={m.photo} mine={m.mine}
+                first={newDay || m.role !== prev?.role || m.author === null || m.author !== prev.author} text={m.role === "assistant" ? withLinks(m.body) : m.body} time={m.time} dateTime={`${m.day}T${m.time}`} />
+              {(pdfs?.[m.id] || cards?.[m.id] || changes?.[m.id]) && (
+                <div className="msg tmsg assistant under">
+                  <span className="av-gap" aria-hidden="true" />
+                  <div className="under-c">
+                    {pdfs?.[m.id] && <PdfCards cards={pdfs[m.id]} />}
+                    {cards?.[m.id] && run && cancel && <ActionCards cards={cards[m.id]} run={run} cancel={cancel} />}
+                    {changes?.[m.id] && approve && reject && cancelChange && <ChangeCards cards={changes[m.id]} approve={approve} reject={reject} cancel={cancelChange} back="chat" />}
+                  </div>
+                </div>
+              )}
+            </Fragment>
+          );
+        })}
         {pending && (
           <>
-            <div className="msg user"><span className="who">{me}</span><div className="body">{pending.question}</div></div>
-            <div className="msg assistant" aria-busy={!pending.answer}>
-              <span className="who">Sora</span>
-              <div className="body">
+            <Bubble name="" mine text={pending.question} />
+            <Bubble name="Sora" ai busy={!pending.answer} text={
+              <>
                 {pending.answer}
                 {(!pending.answer || pending.status) && <span className="typing">{pending.answer ? "\n" : ""}{pending.status ?? t("Sedang berpikir", "Thinking")}<i /><i /><i /></span>}
-              </div>
-            </div>
+              </>
+            } />
           </>
         )}
         <div ref={end} />
@@ -194,29 +209,31 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
       {full ? (
         <p className="muted chat-full">{t("Percakapan ini telah mencapai batas. Lanjutkan di percakapan baru.", "This conversation has reached its limit. Continue in a new one.")}</p>
       ) : (
-        <form className="chat-form" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-          <label className="sr" htmlFor="chat-text">{t("Pesan untuk Sora", "Message Sora")}</label>
-          <textarea id="chat-text" value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={lead ? 20000 : maxChars} disabled={!!pending}
-            placeholder={placeholder}
-            onKeyDown={(e) => {
-              // Enter mengirim hanya di perangkat ber-mouse; di layar sentuh Enter tetap baris baru (kirim lewat tombol).
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(hover: hover) and (pointer: fine)").matches) { e.preventDefault(); void send(); }
-            }} />
-          <button className="ai" disabled={!!pending || !text.trim() || files.length > 0} aria-busy={!!pending || undefined}>
-            {pending ? <span className="spin" aria-hidden="true" /> : <Icon name="sparkle" />}{pending ? t("Menjawab…", "Responding…") : t("Kirim", "Send")}
-          </button>
+        <form className="chat-form bar" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+          {lead && files.length > 0 && <PickedFiles files={files} disabled={!!pending} onRemove={(i) => setFiles((xs) => xs.filter((_, k) => k !== i))} />}
           {lead && (
-            <div className="chat-lead">
-              <label className="btn ghost small" aria-disabled={!!pending || files.length >= lead.maxFiles}>
-                <input type="file" multiple accept={lead.accept} onChange={pick} disabled={!!pending || files.length >= lead.maxFiles} />
-                <Icon name="upload" />{t("Lampirkan brief", "Attach brief")}
-              </label>
-              <button type="button" className="ghost small" disabled={!!pending} onClick={() => void makeLead()}>{t("Buat prospek", "Create lead")}</button>
-              {files.length > 0 && (
-                <PickedFiles files={files} disabled={!!pending} onRemove={(i) => setFiles((xs) => xs.filter((_, k) => k !== i))} />
-              )}
-            </div>
+            <label className="icsel batt-btn" title={t("Lampirkan brief", "Attach brief")} aria-disabled={!!pending || files.length >= lead.maxFiles}>
+              <Icon name="upload" />
+              <input type="file" multiple accept={lead.accept} onChange={pick} disabled={!!pending || files.length >= lead.maxFiles} aria-label={t("Lampirkan brief", "Attach brief")} />
+            </label>
           )}
+          <div className="chat-say">
+            <label className="sr" htmlFor="chat-text">{t("Pesan untuk Sora", "Message Sora")}</label>
+            <textarea id="chat-text" ref={box} value={text} onChange={(e) => setText(e.target.value)} rows={1} maxLength={lead ? 20000 : maxChars} disabled={!!pending}
+              placeholder={placeholder}
+              onKeyDown={(e) => {
+                // Enter mengirim hanya di perangkat ber-mouse; di layar sentuh Enter tetap baris baru (kirim lewat tombol).
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(hover: hover) and (pointer: fine)").matches) { e.preventDefault(); void send(); }
+              }} />
+            {lead && (
+              <button type="button" className="ghost" disabled={!!pending} onClick={() => void makeLead()} title={t("Buat prospek dari chat atau brief", "Create a lead from a chat or brief")}>
+                <Icon name="leads" /><span className="sl">{t("Buat prospek", "Create lead")}</span>
+              </button>
+            )}
+            <button disabled={!!pending || !text.trim() || files.length > 0} aria-busy={!!pending || undefined}>
+              {pending ? <span className="spin" aria-hidden="true" /> : <Icon name="arrowRight" />}<span className="sl">{t("Kirim", "Send")}</span>
+            </button>
+          </div>
         </form>
       )}
     </div>

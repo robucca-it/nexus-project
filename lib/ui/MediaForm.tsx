@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "./Icon";
 import { Submit } from "./Submit";
@@ -27,11 +27,10 @@ const EXAMPLES = {
   ],
 };
 
-// Kotak tulis Generate (gaya ruang chat, sama dengan Moodboard): pilihan jadi tombol ikon, kolom
+// Kotak tulis Pembuatan media (sama dengan ruang chat lain): pilihan jadi tombol ikon, kolom
 // mengikuti jenis yang dipilih. Server tetap memeriksa semuanya.
-export function MediaForm({ action, projectId, models, images, maxPrompt, disabled, projectSwitch }: {
+export function MediaForm({ action, projectId, models, images, maxPrompt, disabled }: {
   action: (fd: FormData) => void | Promise<void>; projectId: number; models: MediaModelView[]; images: { id: number; name: string }[]; maxPrompt: number; disabled?: boolean;
-  projectSwitch?: ReactNode;
 }) {
   const t = useT();
   const [key, setKey] = useState(models[0].key);
@@ -40,32 +39,30 @@ export function MediaForm({ action, projectId, models, images, maxPrompt, disabl
   const noSource = m.source && images.length === 0;
   const examples = m.kind === "video" ? EXAMPLES.video : m.source ? EXAMPLES.edit : EXAMPLES.image;
   return (
-    <form action={action} className="mbc-form">
+    <form action={action} className="chat-form bar">
       <input type="hidden" name="project_id" value={projectId} />
-      <TypingTextarea name="prompt" required minLength={3} maxLength={maxPrompt} rows={2} aria-label={m.source ? t("Instruksi", "Instructions") : t("Deskripsi", "Description")}
-        placeholder={m.source ? t("Tulis perubahan yang diinginkan…", "Describe the changes you want…") : t("Tulis deskripsi gambar atau video…", "Describe an image or video…")} examples={examples} />
-      <div className="mbc-bar ic">
-        {projectSwitch}
-        <IconSelect name="model" defaultValue={key} onChange={setKey} icon={m.kind === "video" ? "video" : "photo"} label="Model"
-          options={models.map((x) => ({ value: x.key, label: t(x.label), group: x.kind === "video" ? "Video" : t("Gambar", "Image") }))} />
-        <Fragment key={m.key}>
-        {m.source && (
-          <IconSelect name="source_file_id" required defaultValue="" icon="upload" label={t("Gambar acuan", "Reference image")}
-            placeholder={images.length ? t("Pilih acuan", "Select reference") : t("Belum ada gambar di Berkas", "No images in Files yet")}
-            options={images.map((f) => ({ value: String(f.id), label: f.name }))} />
-        )}
-        {m.ratios && <IconSelect name="ratio" defaultValue={m.ratios[0]} icon="ratio" label={t("Rasio", "Aspect ratio")} options={[...m.ratios]} />}
-        {m.durations && <IconSelect name="duration" defaultValue={String(m.durations.includes(5) ? 5 : m.durations[0])} icon="clock" label={t("Durasi", "Duration")}
-          options={m.durations.map((d) => ({ value: String(d), label: t(`${d} detik`, `${d} seconds`) }))} />}
-        {m.audio && (
-          <label className={`icsel${audio ? " on" : ""}`} title={audio ? t("Dengan suara", "With audio") : t("Tanpa suara", "Without audio")}>
-            <Icon name="sound" />
-            <input type="checkbox" name="audio" value="1" checked={audio} onChange={(e) => setAudio(e.target.checked)} aria-label={t("Dengan suara", "With audio")} />
-          </label>
-        )}
-        </Fragment>
-        <span className="grow" />
-        <Submit className="small ai" disabled={disabled || noSource} pendingText={t("Mengirim…", "Sending…")}><Icon name="sparkle" />{t("Buat", "Generate")}</Submit>
+      <IconSelect name="model" defaultValue={key} onChange={setKey} icon={m.kind === "video" ? "video" : "photo"} label="Model"
+        options={models.map((x) => ({ value: x.key, label: t(x.label), group: x.kind === "video" ? "Video" : t("Gambar", "Image") }))} />
+      <Fragment key={m.key}>
+      {m.source && (
+        <IconSelect name="source_file_id" required defaultValue="" icon="upload" label={t("Gambar acuan", "Reference image")}
+          placeholder={images.length ? t("Pilih acuan", "Select reference") : t("Belum ada gambar di Berkas", "No images in Files yet")}
+          options={images.map((f) => ({ value: String(f.id), label: f.name }))} />
+      )}
+      {m.ratios && <IconSelect name="ratio" defaultValue={m.ratios[0]} icon="ratio" label={t("Rasio", "Aspect ratio")} options={[...m.ratios]} />}
+      {m.durations && <IconSelect name="duration" defaultValue={String(m.durations.includes(5) ? 5 : m.durations[0])} icon="clock" label={t("Durasi", "Duration")}
+        options={m.durations.map((d) => ({ value: String(d), label: t(`${d} detik`, `${d} seconds`) }))} />}
+      {m.audio && (
+        <label className={`icsel${audio ? " on" : ""}`} title={audio ? t("Dengan suara", "With audio") : t("Tanpa suara", "Without audio")}>
+          <Icon name="sound" />
+          <input type="checkbox" name="audio" value="1" checked={audio} onChange={(e) => setAudio(e.target.checked)} aria-label={t("Dengan suara", "With audio")} />
+        </label>
+      )}
+      </Fragment>
+      <div className="chat-say">
+        <TypingTextarea name="prompt" required minLength={3} maxLength={maxPrompt} rows={1} aria-label={m.source ? t("Instruksi", "Instructions") : t("Deskripsi", "Description")}
+          placeholder={m.source ? t("Tulis perubahan yang diinginkan…", "Describe the changes you want…") : t("Tulis deskripsi gambar atau video…", "Describe an image or video…")} examples={examples} />
+        <Submit disabled={disabled || noSource}><Icon name="arrowRight" /><span className="sl">{t("Buat", "Generate")}</span></Submit>
       </div>
     </form>
   );

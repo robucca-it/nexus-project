@@ -33,12 +33,12 @@ const NAV: NavItem[] = [
   { href: "/", label: "Dashboard", icon: "dashboard", color: "#0071e3" },
   { href: "/brands", label: m("Brand", "Brands"), icon: "brand", color: "#ff2d55" },
   { href: "/projects", label: m("Proyek", "Projects"), icon: "projects", color: "#ff9500" },
-  { href: "/leads", label: m("Prospek & brief", "Leads & briefs"), short: m("Prospek", "Leads"), icon: "leads", color: "#5856d6" },
-  { href: "/tasks", label: m("Tugas saya", "My tasks"), short: m("Tugas", "Tasks"), icon: "tasks", color: "#28a745" },
+  { href: "/leads", label: m("Prospek & brief", "Leads & briefs"), icon: "leads", color: "#5856d6" },
+  { href: "/tasks", label: m("Tugas saya", "My tasks"), icon: "tasks", color: "#28a745" },
   { href: "/kalender", label: m("Kalender", "Calendar"), icon: "calendar", color: "#ff3b30" },
   { href: "/invoice", label: m("Invoice", "Invoices"), icon: "receipt", color: "#ff9500" },
   { href: "/petty-cash", label: m("Kas kecil", "Petty cash"), icon: "wallet", color: "#00c7be" },
-  { href: "/chat", label: m("Chat tim", "Team chat"), short: "Chat", icon: "chats", color: "#34c759" },
+  { href: "/chat", label: m("Chat tim", "Team chat"), icon: "chats", color: "#34c759" },
   { href: "/asisten", label: "Sora", icon: "sparkle", color: "#5856d6" },
 ];
 // Antrean persetujuan usulan Sora dan kartu brand: hanya di sidebar admin (staf melihat usulannya di kartu chat).
@@ -55,8 +55,8 @@ const featureNav = (allowed: Agency[]): NavItem[] =>
 const SIDEBAR_SLUGS = sidebarFeatures(AGENCY_CODES).map((s) => s.feature.slug);
 const FEATURE_PATH = `^/projects/\\d+/(${SIDEBAR_SLUGS.join("|")})(/|$)`;
 // Tab bar HP: empat menu harian (pilihan Hans 2026-12-22), urutan dan tombol + di tengah dari gambar referensinya (2026-12-23).
-// Menu lengkap ada di sidebar HP, Sora di tombol bulat.
-const TABS: { href: string; icon: NavItem["icon"] }[] = [{ href: "/", icon: "home" }, { href: "/chat", icon: "chat" }, { href: "/tasks", icon: "note" }, { href: "/kalender", icon: "calendar" }];
+// Hanya ikon, tanpa tulisan (permintaan Hans 2026-12-23). Menu lengkap ada di sidebar HP, Sora di tombol bulat.
+const TABS: { href: string; tab: NavItem["tab"] }[] = [{ href: "/", tab: "home" }, { href: "/chat", tab: "chat" }, { href: "/tasks", tab: "tasks" }, { href: "/kalender", tab: "calendar" }];
 
 // manifest + appleWebApp: "Tambahkan ke Layar Utama" membuka aplikasi layar penuh tanpa bilah browser.
 export const metadata: Metadata = {
@@ -80,7 +80,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       ]
     : NAV;
   const allowed = user ? AGENCY_CODES.filter((a) => canAccess(user, a)) : [];
-  const tabs = TABS.flatMap(({ href, icon }) => nav.filter((it) => it.href === href).map((it) => ({ ...it, icon })));
+  const tabs = TABS.flatMap(({ href, tab }) => nav.filter((it) => it.href === href).map((it) => ({ ...it, tab })));
   // Dipakai dua kali: sidebar desktop dan sidebar HP.
   const menu = user && (
     <>

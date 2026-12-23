@@ -3,12 +3,13 @@
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "./Icon";
+import { TabIcon, type TabIconName } from "./TabIcon";
 import { useT } from "./Lang";
 import { useUnread, unreadSum } from "./ChatUnread";
 import { m } from "../i18n";
 
 export type NavItem = {
-  href: string; label: string; short?: string; icon: IconName; color: string; badge?: number; badgeLabel?: string;
+  href: string; label: string; icon: IconName; /** Ikon khusus tab bar HP. */ tab?: TabIconName; color: string; badge?: number; badgeLabel?: string;
   /** Pola tambahan (RegExp) yang juga menandai tautan ini aktif. */
   match?: string;
   /** Pola (RegExp) yang membuat tautan ini TIDAK aktif walau awalan alamatnya cocok. */
@@ -36,9 +37,9 @@ export function NavLinks({ items, compact }: { items: NavItem[]; compact?: boole
   return items.map((item) => (item.href === "/chat" ? { ...item, badge: unread } : item)).map((it) => (
     <Link key={it.href} href={it.href} aria-current={isActive(path, it) ? "page" : undefined} title={t(it.label)} style={{ "--c": it.color } as React.CSSProperties}
       onClick={compact && path === it.href ? (e) => { e.preventDefault(); scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); } : undefined}>
-      <Icon name={it.icon} />
+      {it.tab ? <TabIcon name={it.tab} /> : <Icon name={it.icon} />}
       {compact && <Pending />}
-      <span className="lbl">{t(compact ? (it.short ?? it.label) : it.label)}</span>
+      <span className={compact ? "sr" : "lbl"}>{t(it.label)}</span>
       {!!it.badge && <span className="badge" aria-label={`${it.badge} ${t(it.badgeLabel ?? m("belum dibaca", "unread"))}`}>{it.badge > 99 ? "99+" : it.badge}</span>}
     </Link>
   ));
