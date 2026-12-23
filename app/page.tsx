@@ -161,7 +161,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
           <div className="legend">
             <span><i style={{ background: "var(--t-green)" }} />{t("Selesai ", "Completed ")}{tm.d}</span>
             <span><i style={{ background: "var(--accent)" }} />{t("Berjalan ", "In progress ")}{tm.o}</span>
-            <span><i className="hat" style={{ width: 14, height: 8, borderRadius: 99 }} />{t("Terlambat ", "Overdue ")}{tm.l}</span>
+            <span><i className="hat" style={{ width: 14, height: 8, borderRadius: "var(--radius-full)" }} />{t("Terlambat ", "Overdue ")}{tm.l}</span>
           </div>
           <div style={{ marginTop: 8 }}>
             <div className="pr tot"><span>{t("Seluruh tim", "Whole team")}</span>{total ? bar({ d: tm.d, o: tm.o, l: tm.l }) : <div className="t" />}<span className="n">{tm.d}/{total}</span></div>
