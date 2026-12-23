@@ -11,6 +11,7 @@ import { randomBytes } from "node:crypto";
 import { open as openFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { avatarUrl } from "./avatars.ts";
 import { MAX_FILE_BYTES } from "./config.ts";
 import { getSetting, setSetting, type DB } from "./db.ts";
 import { MediaError, MediaRetry, TOO_LARGE, type ImageInput, type MediaProvider } from "./mediaProvider.ts";
@@ -201,7 +202,7 @@ export function mediaUsage(conn: DB, month = todayWIB().slice(0, 7)): MediaUsage
 
 export type MediaJob = {
   id: number; kind: MediaKind; model: string; prompt: string; params: MediaParams; status: "queued" | "running" | "saving" | "done" | "failed" | "cancelled";
-  est_usd: number; file_id: number | null; file_name: string | null; file_mime: string | null; source_name: string | null; error: string | null; user: string | null; created_on: string; created_time: string;
+  est_usd: number; file_id: number | null; file_name: string | null; file_mime: string | null; source_name: string | null; error: string | null; user_id: number | null; user: string | null; photo: string | null; created_on: string; created_time: string; finished_time: string | null;
 };
 
 const parseParams = (raw: string): MediaParams => {
@@ -217,15 +218,15 @@ const parseParams = (raw: string): MediaParams => {
 export function listJobs(conn: DB, projectId: number, limit = 40, kinds: readonly MediaKind[] = ["image", "video"]): MediaJob[] {
   const rows = conn
     .prepare(
-      `SELECT j.id, j.kind, j.model, j.prompt, j.params, j.status, j.est_usd, f.id AS file_id, f.name AS file_name, f.mime AS file_mime, s.name AS source_name, j.error, u.name AS user,
-              date(j.created_at, '+7 hours') AS created_on, strftime('%H:%M', j.created_at, '+7 hours') AS created_time
+      `SELECT j.id, j.kind, j.model, j.prompt, j.params, j.status, j.est_usd, f.id AS file_id, f.name AS file_name, f.mime AS file_mime, s.name AS source_name, j.error, j.user_id, u.name AS user, u.avatar,
+              date(j.created_at, '+7 hours') AS created_on, strftime('%H:%M', j.created_at, '+7 hours') AS created_time, strftime('%H:%M', j.finished_at, '+7 hours') AS finished_time
        FROM media_jobs j LEFT JOIN users u ON u.id=j.user_id
        LEFT JOIN files f ON f.id=j.file_id AND f.status='ready'
        LEFT JOIN files s ON s.id=j.source_file_id
        WHERE j.project_id=? AND j.kind IN (SELECT value FROM json_each(?)) ORDER BY j.id DESC LIMIT ?`,
     )
-    .all(projectId, JSON.stringify(kinds), limit) as (Omit<MediaJob, "params"> & { params: string })[];
-  return rows.map((r) => ({ ...r, params: parseParams(r.params) }));
+    .all(projectId, JSON.stringify(kinds), limit) as (Omit<MediaJob, "params" | "photo"> & { params: string; avatar: string | null })[];
+  return rows.map(({ avatar, ...r }) => ({ ...r, photo: avatarUrl(r.user_id, avatar), params: parseParams(r.params) }));
 }
 
 export const activeJobs = (conn: DB, projectId: number): number =>

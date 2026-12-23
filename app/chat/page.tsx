@@ -4,8 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { MAX_TEAM_MESSAGE, listRooms, openRoom, roomMessages } from "@/lib/teamChat";
 import type { SearchParams } from "@/lib/ui/Flash";
-import { Icon } from "@/lib/ui/Icon";
-import { RoomPicker } from "@/lib/ui/RoomPicker";
+import { ChatRoom } from "@/lib/ui/ChatRoom";
 import { TeamChat } from "@/lib/ui/TeamChat";
 import { getT, pageTitle } from "@/lib/i18nServer";
 import { m } from "@/lib/i18n";
@@ -36,22 +35,8 @@ export default async function ChatPage({ searchParams }: { searchParams: SearchP
     </ul>
   );
   return (
-    <>
-      <h1 className="sr">{t("Chat tim", "Team chat")}</h1>
-      {/* HP: tanpa tombol menu dan tab bar, jadi jalan keluarnya tombol kembali. */}
-      <header className="chat-bar m-only">
-        <Link href="/" className="chat-back" aria-label={t("Kembali ke Dashboard", "Back to Dashboard")}><Icon name="back" /></Link>
-        <b aria-hidden="true">{t(room.label)}</b>
-        <RoomPicker label={t(room.label)} room={room.key} compact>{list}</RoomPicker>
-      </header>
-      <div className="chat-wrap team">
-        <section className="panel chat-main" aria-label={`Chat: ${t(room.label)}`}>
-          <div className="ph2">
-            <RoomPicker label={t(room.label)} room={room.key}>{list}</RoomPicker>
-          </div>
-          <TeamChat key={room.key} room={room.key} roomLabel={t(room.label)} initial={messages} maxChars={MAX_TEAM_MESSAGE} canAttach={objectStore() !== null} />
-        </section>
-      </div>
-    </>
+    <ChatRoom title={t("Chat tim", "Team chat")} label={t(room.label)} pick={t("Ganti ruang", "Switch room")} list={list} unreadRoom={room.key} back={{ href: "/", label: "Dashboard" }}>
+      <TeamChat key={room.key} room={room.key} roomLabel={t(room.label)} initial={messages} maxChars={MAX_TEAM_MESSAGE} canAttach={objectStore() !== null} />
+    </ChatRoom>
   );
 }
