@@ -9,7 +9,7 @@ import type { DB } from "./db.ts";
 import type { Viewer } from "./access.ts";
 import type { ObjectStore, PutTarget } from "./storage.ts";
 import { cleanFileName, cleanMime, previewKind } from "./files.ts";
-import { keyOf, openRoom, type Room } from "./teamChat.ts";
+import { openRoom, type Room } from "./teamChat.ts";
 import { MAX_IMAGES_PER_MESSAGE, MAX_PUT_BYTES } from "./config.ts";
 import { m } from "./i18n.ts";
 
@@ -32,8 +32,8 @@ export async function beginImage(
   const put = await store.presignPut(key, { mime, filename: name });
   const thumbPut = thumbKey ? await store.presignPut(thumbKey, { mime: "image/jpeg", filename: "kecil.jpg" }) : null;
   const id = conn
-    .prepare("INSERT INTO team_images (scope, project_id, name, object_key, thumb_key, mime, size_bytes, width, height, uploaded_by) VALUES (?,?,?,?,?,?,?,?,?,?)")
-    .run(p.room.scope, p.room.projectId, name, key, thumbKey, mime, p.size, dim(p.width), dim(p.height), p.userId).lastInsertRowid;
+    .prepare("INSERT INTO team_images (scope, name, object_key, thumb_key, mime, size_bytes, width, height, uploaded_by) VALUES (?,?,?,?,?,?,?,?,?)")
+    .run(p.room.key, name, key, thumbKey, mime, p.size, dim(p.width), dim(p.height), p.userId).lastInsertRowid;
   return { ok: true, id: Number(id), put, thumbPut };
 }
 
@@ -47,9 +47,9 @@ export async function checkImages(conn: DB, store: ObjectStore, userId: number, 
   // Batas 23 jam: sapuan membuang gambar yang belum terkirim setelah 24 jam, jadi keduanya tidak bertabrakan.
   const rows = conn
     .prepare(`SELECT id, message_id, object_key, thumb_key, size_bytes FROM team_images
-      WHERE id IN (SELECT value FROM json_each(?)) AND uploaded_by=? AND scope=? AND project_id IS ?
+      WHERE id IN (SELECT value FROM json_each(?)) AND uploaded_by=? AND scope=?
         AND (message_id IS NOT NULL OR created_at > datetime('now','-23 hours'))`)
-    .all(JSON.stringify(ids), userId, room.scope, room.projectId) as { id: number; message_id: number | null; object_key: string; thumb_key: string | null; size_bytes: number }[];
+    .all(JSON.stringify(ids), userId, room.key) as { id: number; message_id: number | null; object_key: string; thumb_key: string | null; size_bytes: number }[];
   if (rows.length !== new Set(ids).size || rows.length !== ids.length) return { ok: false, error: m("Gambar tidak ditemukan. Pilih kembali gambarnya.", "Image not found. Select the image again.") };
   const first = rows[0]?.message_id ?? null;
   if (first !== null && rows.every((r) => r.message_id === first)) return { ok: true, sentAs: first };
@@ -64,9 +64,9 @@ export async function checkImages(conn: DB, store: ObjectStore, userId: number, 
 
 /** Kunci objek gambar yang sudah terkirim, hanya bila orang ini boleh masuk ruang chat-nya. */
 export function imageFor(conn: DB, u: Viewer, id: number): { object_key: string; thumb_key: string | null } | null {
-  const r = conn.prepare("SELECT scope, project_id, object_key, thumb_key FROM team_images WHERE id=? AND message_id IS NOT NULL").get(id) as
-    | { scope: string; project_id: number | null; object_key: string; thumb_key: string | null } | undefined;
-  return r && openRoom(conn, u, keyOf(r.scope, r.project_id)) ? { object_key: r.object_key, thumb_key: r.thumb_key } : null;
+  const r = conn.prepare("SELECT scope, object_key, thumb_key FROM team_images WHERE id=? AND message_id IS NOT NULL").get(id) as
+    | { scope: string; object_key: string; thumb_key: string | null } | undefined;
+  return r && openRoom(u, r.scope) ? { object_key: r.object_key, thumb_key: r.thumb_key } : null;
 }
 
 /** Hapus satu gambar: objek dulu, baru barisnya (bila storage gagal, baris tetap ada untuk dicoba lagi). */

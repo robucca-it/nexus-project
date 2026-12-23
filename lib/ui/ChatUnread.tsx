@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
-import type { Unread } from "../teamChat";
+import type { RoomKey, Unread } from "../teamChat";
 import { useT } from "./Lang";
 import { plural } from "../i18n";
 
@@ -50,7 +50,7 @@ export function UnreadProvider({ initial, children }: { initial: Unread; childre
 }
 
 /** Angka pesan baru satu ruang di daftar ruang. */
-export function RoomBadge({ room }: { room: string }) {
+export function RoomBadge({ room }: { room: RoomKey }) {
   const t = useT();
   const n = useUnread().rooms[room] ?? 0;
   if (n === 0) return null;

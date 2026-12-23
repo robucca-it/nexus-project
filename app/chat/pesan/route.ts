@@ -16,7 +16,7 @@ export async function GET(req: Request) {
   if (!user) return fail(401, m("Sesi Anda telah berakhir. Muat ulang halaman, lalu masuk kembali.", "Your session has expired. Reload the page and sign in again."));
   const url = new URL(req.url);
   const conn = db();
-  const room = openRoom(conn, user, url.searchParams.get("r"));
+  const room = openRoom(user, url.searchParams.get("r"));
   if (!room) return fail(404, m("Percakapan tidak ditemukan.", "Conversation not found."));
   const after = Number(url.searchParams.get("after"));
   if (!Number.isSafeInteger(after) || after < 0) return fail(400, m("Permintaan tidak valid.", "Invalid request."));
@@ -35,7 +35,7 @@ export async function POST(req: Request) {
   const input = Input.safeParse(await req.json().catch(() => null));
   if (!input.success) return fail(400, m("Pesan tidak valid.", "Invalid message."));
   const conn = db();
-  const room = openRoom(conn, user, input.data.r);
+  const room = openRoom(user, input.data.r);
   if (!room) return fail(404, m("Percakapan tidak ditemukan.", "Conversation not found."));
   const { text, images } = input.data;
   if (images.length > 0) {

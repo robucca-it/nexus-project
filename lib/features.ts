@@ -29,7 +29,6 @@ export const FEATURES: readonly Feature[] = [
   // Presentasi (/projects/[id]/presentasi) disembunyikan dari menu atas permintaan Hans 2026-12-20;
   // halaman, data, dan draf dari Asisten tetap ada.
   { slug: "generate", label: m("Pembuatan media", "Media generation"), note: m("Gambar dan video dari deskripsi atau gambar acuan; hasil tersimpan di Berkas.", "Images and videos from a description or reference image; results are saved to Files."), agencies: BOTH, icon: "sparkle", color: "#af52de", ai: true },
-  { slug: "chat", label: m("Chat tim", "Team chat"), note: m("Percakapan tim untuk proyek ini.", "Team conversation for this project."), agencies: BOTH, icon: "chats", color: "#34c759", noSidebar: true },
   // Menu sidebar-nya "Asisten" (global); dari proyek dibuka dengan konteks proyek itu.
   { slug: "asisten", label: "Sora", note: m("Tanya jawab dan curah gagasan dengan konteks proyek ini.", "Q&A and brainstorming with this project's context."), agencies: BOTH, icon: "chat", color: "#30b0c7", ai: true, noSidebar: true },
 ];
