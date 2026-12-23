@@ -2,6 +2,7 @@
 
 import { useRef, type CSSProperties, type ReactNode } from "react";
 import { useT } from "./Lang";
+import { outsidePreview } from "./previewClick";
 
 /**
  * Gambar berkas proyek (`id`) atau gambar lain dengan alamatnya sendiri (`src`, mis. gambar chat) yang dibuka sebagai pratinjau, bukan langsung terunduh.
@@ -20,7 +21,7 @@ export function ImagePreview({ alt, className, style, thumb, children, ...from }
         {/* eslint-disable-next-line @next/next/no-img-element -- berkas privat lewat /files (redirect bertanda tangan); next/image tidak bisa mengambilnya */}
         {children ?? <img src={thumb ?? src} alt={alt} loading="lazy" />}
       </button>
-      <dialog ref={ref} className="lb" aria-label={alt || t("Pratinjau gambar", "Image preview")} onClick={(e) => { if (e.target === e.currentTarget) ref.current?.close(); }}>
+      <dialog ref={ref} className="lb" aria-label={alt || t("Pratinjau gambar", "Image preview")} onClick={(e) => { if (outsidePreview(e)) ref.current?.close(); }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- sama seperti di atas */}
         <img src={src} alt={alt} loading="lazy" style={thumb ? { background: `url("${thumb}") center / contain no-repeat` } : undefined} />
         <div className="lb-bar">

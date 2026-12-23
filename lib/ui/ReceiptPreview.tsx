@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useT } from "./Lang";
+import { outsidePreview } from "./previewClick";
 
 /**
  * Bukti kas kecil dibuka sebagai pratinjau; unduhan hanya lewat tombol Unduh. Tampilannya sama dengan
@@ -27,7 +28,7 @@ function Preview({ id, name, pdf, label, onClose }: { id: number; name: string; 
   useEffect(() => ref.current?.showModal(), []);
   const close = () => ref.current?.close();
   return (
-    <dialog ref={ref} className="lb" aria-label={label} onClose={onClose} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
+    <dialog ref={ref} className="lb" aria-label={label} onClose={onClose} onClick={(e) => { if (outsidePreview(e)) close(); }}>
       {state === "unsupported" ? (
         <p className="lb-note">{pdf
           ? t("Browser ini tidak dapat menampilkan PDF di dalam halaman. Unduh untuk membukanya.", "This browser cannot display PDFs inside the page. Download the file to open it.")
