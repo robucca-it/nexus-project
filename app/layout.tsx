@@ -10,6 +10,7 @@ import { Avatar } from "@/lib/ui/Avatar";
 import { avatarUrl } from "@/lib/avatars";
 import { NavLinks, type NavItem } from "@/lib/ui/Nav";
 import { MobileSidebar } from "@/lib/ui/MobileSidebar";
+import { ScreenFit } from "@/lib/ui/ScreenFit";
 import { CreateSheet } from "@/lib/ui/CreateSheet";
 import { ThemeToggle } from "@/lib/ui/ThemeToggle";
 import { SidebarToggle } from "@/lib/ui/SidebarToggle";
@@ -145,6 +146,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </nav>
             </div>
             <AssistantFab />
+            <ScreenFit />
           </div>
           </UnreadProvider>
         ) : (

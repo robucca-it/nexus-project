@@ -66,7 +66,16 @@ export function TeamChat({ room, roomLabel, initial, maxChars, canAttach }: { ro
   useLayoutEffect(() => {
     const el = log.current;
     if (el && stick.current) el.scrollTop = el.scrollHeight;
-  }, [messages, pics.items.length, text]); // baris gambar pilihan dan kotak tulis yang meninggi mengecilkan log: tetap di dasar
+  }, [messages]);
+
+  // Papan ketik, baris gambar pilihan, dan kotak tulis yang meninggi mengecilkan log: tetap di dasar.
+  useEffect(() => {
+    const el = log.current;
+    if (!el) return;
+    const seen = new ResizeObserver(() => { if (stick.current) el.scrollTop = el.scrollHeight; });
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, []);
 
   useEffect(() => {
     let stop = false;

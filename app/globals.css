@@ -1316,6 +1316,7 @@ dialog.mside { display: none; }
   textarea { resize: none; }
   .d-only { display: none !important; }
   .sl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .shell { min-height: 100svh; } /* 100vh di Safari iPhone ikut menghitung tinggi bilah alamat, jadi halaman pendek pun bisa tergeser */
   .shell > main { padding: calc(var(--gap) + var(--top)) var(--pr) calc(var(--dock) + var(--dock-b) + var(--gap)) var(--pl); }
   .shell > main > :nth-last-child(1 of :not(.d-only)) { margin-bottom: 0; }
   .panel { padding: 18px 16px; }
@@ -1460,7 +1461,7 @@ dialog.mside { display: none; }
   dialog.mside { width: min(320px, 100vw - 56px); height: calc(100vh - 8px - max(8px, var(--top))); height: calc(100dvh - 8px - max(8px, var(--top))); max-height: none; position: fixed; inset: 0 0 auto auto; z-index: 40; margin: max(8px, var(--top)) max(8px, env(safe-area-inset-right)) 8px auto; padding: 0; border: 0; border-radius: 26px; overflow: hidden; color: var(--ink); background: light-dark(#fff, #0f0f0f);
     transform: translateX(calc(100% + 8px)); transition: transform .32s cubic-bezier(.32, .72, 0, 1), display .32s allow-discrete, overlay .32s allow-discrete; }
   dialog.mside[open] { transform: none; }
-  html:has(dialog:is(.mside, .sheet)[open]) { overflow: hidden; }
+  html:has(dialog[open]) { overflow: hidden; }
   .mside-b, .mside nav.side { touch-action: pan-y; }
   .mside-b { position: relative; display: flex; flex-direction: column; height: 100%; }
   .mside-x { position: absolute; top: 8px; right: 8px; z-index: 1; }
@@ -1609,9 +1610,24 @@ dialog.mside { display: none; }
   select.due-st { width: auto; min-height: 40px; margin: -8px 0 -4px 38px; padding: 0 32px 0 14px; border: 0; border-radius: 13px; background-color: var(--fill); font-size: 16px; }
   button.check[aria-checked=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
-  /* Chat dan ruang setinggi layar */
-  main:has(> .mbc), main:has(> .team) { height: 100vh; height: 100dvh; }
-  .team > .chat-main { padding: 8px; border-color: transparent; background: none; box-shadow: none; } /* tanpa kartu dan tanpa blur: latar halaman langsung terlihat, gulir tetap ringan */
+  /* Chat dan ruang setinggi layar: terkunci di tempat, hanya daftar pesan (dan bagian lain yang memang panjang) yang bisa digulir.
+     touch-action di main tidak menular ke dalam bagian yang punya guliran sendiri. --vt/--vh dari ScreenFit.tsx (papan ketik). */
+  html:has(main > :is(.team, .mbc)) { overflow: hidden; }
+  .shell > main:has(> :is(.team, .mbc)) { position: fixed; inset: 0; width: auto; height: auto; overscroll-behavior: none; }
+  .shell > main:has(> :is(.team, .mbc)):not(:has(dialog.lb[open])) { touch-action: pinch-zoom; }
+  [data-kb] .shell > main:has(> :is(.team, .mbc)) { inset: var(--vt) 0 auto; height: var(--vh); padding-bottom: 8px; }
+  [data-kb] .dock { display: none; }
+  main > .mbc, main > .mbc .chat-log, .team .chat-log { overscroll-behavior: contain; }
+  /* Chat tim: hanya pesan dan kotak tulis; tombol menu dan tab bar tidak tampil. */
+  .shell:has(> main > .team) > :is(.burger, .dock) { display: none; }
+  .shell > main:has(> .team) { padding-top: calc(8px + var(--top)); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .chat-bar { flex: none; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 8px; }
+  .chat-bar > b { text-align: center; font-size: 17px; font-weight: 600; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chat-back, .rooms-b.ic { position: relative; display: grid; place-items: center; width: 44px; height: 44px; margin: 0; padding: 0; border-radius: 50%; background: var(--panel); color: var(--ink); box-shadow: var(--shadow); }
+  .chat-back svg, .rooms-b.ic svg { width: 22px; height: 22px; color: inherit; transform: none; }
+  .rooms-b.ic .badge { position: absolute; top: -4px; right: -4px; }
+  .rooms-b.ic + dialog.rooms { transform-origin: 100% 0; }
+  .team > .chat-main { padding: 0; overflow: hidden; border-color: transparent; background: none; box-shadow: none; } /* tanpa kartu dan tanpa blur: latar halaman langsung terlihat, gulir tetap ringan */
   .team .chat-main > .ph2 { display: none; }
   .team .chat-log { border-radius: 14px; }
   .msg.tmsg .tm, .msg.tmsg.user .tm { opacity: 1; } .msg.tmsg:not(.user) .tm { color: var(--muted); }
