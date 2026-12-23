@@ -130,14 +130,14 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
               <div><label htmlFor="tone">Tone of voice</label><textarea id="tone" name="tone" rows={2} defaultValue={st.tone ?? ""} /></div>
             </div>
             <label>{t("Pilar konten (porsi total ", "Content pillars (total share ")}{shareTotal}%{shareTotal !== 100 && pillars.length ? t(", sebaiknya 100%", ", should be 100%") : ""})</label>
-            <table>
+            <table className="pil">
               <thead><tr><th>{t("Pilar", "Pillar")}</th><th>{t("Tujuan", "Objective")}</th><th style={{ width: 90 }}>{t("Porsi %", "Share %")}</th></tr></thead>
               <tbody>
                 {[...pillars, { name: "", goal: "", share: 0 }].map((x, i) => (
                   <tr key={i}>
                     <td><input name="pillar_name" defaultValue={x.name} placeholder={i === pillars.length ? t("Pilar baru", "New pillar") : ""} aria-label={t("Nama pilar", "Pillar name")} /></td>
-                    <td><input name="pillar_goal" defaultValue={x.goal} aria-label={t("Tujuan pilar", "Pillar objective")} /></td>
-                    <td><input name="pillar_share" type="number" min={0} max={100} defaultValue={x.name ? x.share : ""} aria-label={t("Porsi", "Share")} /></td>
+                    <td><input name="pillar_goal" defaultValue={x.goal} placeholder={t("Tujuan", "Objective")} aria-label={t("Tujuan pilar", "Pillar objective")} /></td>
+                    <td><input name="pillar_share" type="number" min={0} max={100} placeholder="%" defaultValue={x.name ? x.share : ""} aria-label={t("Porsi", "Share")} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -148,7 +148,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
             </div>
           </>
         )}
-        <div className="row" style={{ marginTop: 12 }}>
+        <div className="row fr" style={{ marginTop: 12 }}>
           <button className="ghost">{st ? t("Simpan strategi", "Save strategy") : t("Simpan brief", "Save brief")}</button>
           {st && <AskAssistant projectId={p.id} className="ai" text={t("Susun strategi & pilar konten dari brief yang tersimpan.", "Draft the content strategy & pillars from the saved brief.")}>{pillars.length ? t("Susun ulang", "Redraft") : t("Susun strategi & pilar", "Draft strategy & pillars")}</AskAssistant>}
         </div>
@@ -219,7 +219,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
                   <label htmlFor={`sl${c.id}`}>{t("Daftar pengambilan gambar (satu per baris)", "Shot list (one per line)")}</label>
                   <textarea id={`sl${c.id}`} name="shot_list" rows={4} defaultValue={c.shot_list ?? ""} />
                   {!c.revision_todo && <input type="hidden" name="revision_todo" value="" />}
-                  <div className="row" style={{ marginTop: 10 }}>
+                  <div className="row fr" style={{ marginTop: 10 }}>
                     <input type="date" name="publish_date" defaultValue={c.publish_date} style={{ width: 160 }} aria-label={t("Tanggal publikasi", "Publish date")} />
                     <input type="hidden" name="status_seen" value={c.status} />
                     <select name="status" defaultValue={c.status} style={{ width: 170 }} aria-label="Status">
@@ -281,11 +281,11 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
                     <form action={generateContentMedia} className="ai-vis-form">
                       <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="content_id" value={c.id} />
                       <div className="grid3">
-                        <div><label htmlFor={`vk${c.id}`}>{t("Jenis", "Type")}</label>
+                        <div className="w8"><label htmlFor={`vk${c.id}`}>{t("Jenis", "Type")}</label>
                           <select id={`vk${c.id}`} name="kind" defaultValue={vidOn && isVideo(c.platform) ? "video" : "image"}>
                             <option value="image">{t("Gambar (±", "Image (±")}{rp(0.05, kurs)})</option>{vidOn && <option value="video">{t("Video 5 detik (±", "5-second video (±")}{rp(1.32, kurs)})</option>}
                           </select></div>
-                        <div><label htmlFor={`vr${c.id}`}>{t("Rasio", "Aspect ratio")}</label>
+                        <div className="w4"><label htmlFor={`vr${c.id}`}>{t("Rasio", "Aspect ratio")}</label>
                           <select id={`vr${c.id}`} name="ratio" defaultValue={defaultRatio(c.platform)}>{RATIOS.map((r) => <option key={r}>{r}</option>)}</select></div>
                         <div><label htmlFor={`vs${c.id}`}>{t("Acuan (opsional)", "Reference (optional)")}</label>
                           <select id={`vs${c.id}`} name="source_file_id" defaultValue=""><option value="">{t("Tanpa acuan", "No reference")}</option>{attImages.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></div>

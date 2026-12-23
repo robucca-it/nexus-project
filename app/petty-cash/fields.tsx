@@ -22,13 +22,13 @@ export async function PettyFields({ conn, e, today, projects, n, editCategories 
   return (
     <>
       <div className="grid3">
-        <div><label htmlFor={`pk${n}`}>{t("Jenis", "Type")}</label>
+        <div className="w6"><label htmlFor={`pk${n}`}>{t("Jenis", "Type")}</label>
           <select id={`pk${n}`} name="kind" defaultValue={e?.kind ?? "keluar"}>{Object.entries(PETTY_KINDS).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></div>
-        <div><label htmlFor={`pd${n}`}>{t("Tanggal", "Date")}</label><input id={`pd${n}`} type="date" name="date" defaultValue={e?.entry_date ?? today} max={today} required /></div>
+        <div className="w6"><label htmlFor={`pd${n}`}>{t("Tanggal", "Date")}</label><input id={`pd${n}`} type="date" name="date" defaultValue={e?.entry_date ?? today} max={today} required /></div>
         <div><label htmlFor={`pa${n}`}>{t("Nominal (Rp)", "Amount (Rp)")}</label><input id={`pa${n}`} name="amount" type="number" min={1} max={MAX_UNIT_PRICE} step={1} inputMode="numeric" defaultValue={e ? String(e.amount) : ""} required /></div>
         <div><label htmlFor={`pe${n}`}>{t("Keperluan", "Description")}</label><input id={`pe${n}`} name="description" defaultValue={e?.description ?? ""} maxLength={200} required placeholder={t("Parkir survei, bahan bakar, konsumsi rapat", "Site visit parking, fuel, meeting refreshments")} /></div>
         <CategoryField id={`pc${n}`} value={e?.category ?? ""} categories={categories} removed={removed} editable={editCategories} maxLength={MAX_CATEGORY_NAME} />
-        <div><label htmlFor={`pp${n}`}>{t("Proyek", "Project")}</label>
+        <div className="w6"><label htmlFor={`pp${n}`}>{t("Proyek", "Project")}</label>
           <select id={`pp${n}`} name="project_id" defaultValue={e?.project_id ? String(e.project_id) : ""}>
             <option value="">{t("Tanpa proyek", "No project")}</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select></div>

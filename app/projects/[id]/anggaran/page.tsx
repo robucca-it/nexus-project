@@ -30,11 +30,11 @@ async function PurchaseFields({ r, users, n }: { r: Purchase | null; users: Memb
         <div><label htmlFor={`pi${n}`}>{t("Barang atau jasa", "Goods or services")}</label><input id={`pi${n}`} name="item" defaultValue={r?.item ?? ""} required maxLength={200} /></div>
         <div><label htmlFor={`ps${n}`}>{t("Spesifikasi", "Specifications")}</label><input id={`ps${n}`} name="spec" defaultValue={r?.spec ?? ""} maxLength={500} /></div>
         <div><label htmlFor={`pv${n}`}>Vendor</label><input id={`pv${n}`} name="vendor" defaultValue={r?.vendor ?? ""} maxLength={120} /></div>
-        <div><label htmlFor={`pq${n}`}>{t("Jumlah", "Quantity")}</label><input id={`pq${n}`} name="qty" defaultValue={qtyInput(r?.qty_milli ?? null)} {...QTY} /></div>
-        <div><label htmlFor={`pu${n}`}>{t("Satuan", "Unit")}</label><input id={`pu${n}`} name="unit" defaultValue={r?.unit ?? ""} maxLength={20} /></div>
-        <div><label htmlFor={`pp${n}`}>{t("Harga satuan (Rp)", "Unit price (Rp)")}</label><input id={`pp${n}`} name="price" defaultValue={r?.unit_price ?? ""} {...PRICE} /></div>
-        <div><label htmlFor={`pd${n}`}>{t("Tanggal dibutuhkan", "Required by")}</label><input id={`pd${n}`} type="date" name="needed_by" defaultValue={r?.needed_by ?? ""} /></div>
-        <div><label htmlFor={`pc${n}`}>{t("PIC", "Assignee")}</label>
+        <div className="w3"><label htmlFor={`pq${n}`}>{t("Jumlah", "Quantity")}</label><input id={`pq${n}`} name="qty" defaultValue={qtyInput(r?.qty_milli ?? null)} {...QTY} /></div>
+        <div className="w3"><label htmlFor={`pu${n}`}>{t("Satuan", "Unit")}</label><input id={`pu${n}`} name="unit" defaultValue={r?.unit ?? ""} maxLength={20} /></div>
+        <div className="w6"><label htmlFor={`pp${n}`}>{t("Harga satuan (Rp)", "Unit price (Rp)")}</label><input id={`pp${n}`} name="price" defaultValue={r?.unit_price ?? ""} {...PRICE} /></div>
+        <div className="w6"><label htmlFor={`pd${n}`}>{t("Tanggal dibutuhkan", "Required by")}</label><input id={`pd${n}`} type="date" name="needed_by" defaultValue={r?.needed_by ?? ""} /></div>
+        <div className="w6"><label htmlFor={`pc${n}`}>{t("PIC", "Assignee")}</label>
           <select id={`pc${n}`} name="pic_id" defaultValue={r?.pic_id ?? ""}><option value="">{t("Tanpa PIC", "Unassigned")}</option>{users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></div>
         <div><label htmlFor={`pt${n}`}>Status</label>
           <select id={`pt${n}`} name="status" defaultValue={r?.status ?? "rencana"}>{Object.entries(PURCHASE_STATUSES).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></div>
@@ -147,7 +147,7 @@ export default async function BudgetPage({ params, searchParams }: { params: Pro
           ))}
           <div className="panel">
             {rab.sections.length > 0 && <div className="btotal"><span>{t("Total RAB", "BOQ total")}</span><b className="num">{fmtRp(rab.total)}</b></div>}
-            <form action={addSection} className="row">
+            <form action={addSection} className="row fr">
               <input type="hidden" name="project_id" value={p.id} />
               <input name="name" required maxLength={120} placeholder={t("Kelompok baru, contoh: Pekerjaan persiapan", "New section, for example: Preliminary works")} aria-label={t("Nama kelompok pekerjaan baru", "New work section name")} style={{ flex: "1 1 260px", width: "auto" }} />
               <Submit className="small" pendingText={t("Menambah…", "Adding…")}><Icon name="plus" />{t("Tambah kelompok", "Add section")}</Submit>

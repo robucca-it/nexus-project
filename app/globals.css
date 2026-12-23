@@ -1289,6 +1289,7 @@ dialog.mside { display: none; }
     --fill: light-dark(#f3f1fa, rgba(255,255,255,.08)); --fill-h: light-dark(#e9e5f6, rgba(255,255,255,.15)); --well: light-dark(#f5f3fb, #25242e); --seg-on: var(--ink); }
   body { overscroll-behavior-y: none; }
   .ambient { background: radial-gradient(90% 420px at 100% 0, light-dark(#dfe6ff, #1d1a3a), transparent), radial-gradient(80% 420px at 0 0, light-dark(#f1e6fb, #241833), transparent); }
+  .ambient { -webkit-mask-image: linear-gradient(transparent, #000 110px); mask-image: linear-gradient(transparent, #000 110px); } /* menyatu dengan bilah status HP */
   .ambient i { display: none; }
   .panel, details.disc, .mods a, .kpi, .seg, .chipx, a.cs { -webkit-backdrop-filter: none; backdrop-filter: none; }
   a, button, summary, select, label { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -1476,8 +1477,53 @@ dialog.mside { display: none; }
   .panel .row > input { min-width: 0; max-width: 100%; }
   .kpi-s { align-items: baseline; line-height: 1.35; } .kpi-s::before { flex: none; }
 
-  /* Form satu kolom: jarak antar-isian cukup dari margin label */
-  .grid3, .grid2:not(.eq, .akun, .bm-cmp, .disc-b):not(:has(> .panel)) { row-gap: 0; }
+  /* Form: kisi 12 kolom. Isian selebar kartu, kecuali diberi porsi .w3 sampai .w8 sesuai panjang isinya (nomor, tanggal, jumlah). */
+  .grid3, .grid2:not(.eq, .akun, .bm-cmp, .disc-b):not(:has(> .panel)) { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: end; gap: 14px 8px; }
+  :is(.grid2, .grid3) > * { grid-column: 1 / -1; min-width: 0; }
+  :is(.grid2, .grid3) > .w3 { grid-column: span 3; } :is(.grid2, .grid3) > .w4 { grid-column: span 4; } :is(.grid2, .grid3) > .w5 { grid-column: span 5; }
+  :is(.grid2, .grid3) > .w6 { grid-column: span 6; } :is(.grid2, .grid3) > .w7 { grid-column: span 7; } :is(.grid2, .grid3) > .w8 { grid-column: span 8; }
+  :is(.grid2, .grid3) > div > label:first-child, :is(.panel, .disc-b, form) > label:first-child, form > label:nth-child(1 of :not([type=hidden])), form > div:nth-child(1 of :not([type=hidden])) > label:first-child, .disc-b > p:nth-child(1 of :not([type=hidden])) { margin-top: 0; }
+  :is(label, input:not([type=hidden]), select, textarea, div, details, summary, table) + :is(.grid2, .grid3) { margin-top: 14px; }
+  button.pcat-b, button.pcat-b:hover { top: 0; }
+  input, select, textarea { padding-left: 12px; padding-right: 12px; }
+  select { padding-right: 30px; text-overflow: ellipsis; background-position: right 12px center; }
+  /* Tinggi kotak tulis mengikuti isinya. */
+  textarea { min-height: 88px; } textarea:where([rows="2"], [rows="3"]) { min-height: 66px; } :where(form:not(.chat-form, .mbc-form)) textarea { field-sizing: content; }
+  /* Tanggal: gaya bawaan iPhone tidak patuh pada lebar kolom dan menaruh isinya di tengah. */
+  input:is([type=date], [type=month]) { position: relative; height: 44px; -webkit-appearance: none; appearance: none; min-width: 0; text-align: left; padding-right: 32px;
+    background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2386868b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='3.5'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3C/svg%3E") no-repeat right 10px center / 18px; }
+  input::-webkit-date-and-time-value { margin: 0; text-align: left; }
+  input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; }
+  /* Tombol form berbagi lebar baris yang sama. */
+  .actions > :is(button, a.btn, form), .actions > form > button, .fr > :is(button, a.btn) { flex: 1 1 auto; } .actions > form { display: flex; } .actions > :is(button, a.btn) { padding: 0 12px; }
+  .actions > label.check { flex: 1 1 100%; } .actions:has(> label.check) { gap: 0; }
+  .fr > a.btn { justify-content: center; } .fr { gap: 8px; } .fr > :is(input, select) { flex: 1 1 40%; width: auto !important; min-width: 0; } .fr > :is(input, select) ~ button:not(.danger, .ai, .ghost) { flex-basis: 100%; }
+
+  .disc-b.bm-link { margin: 0; padding-top: 0; }
+
+  /* Pilar konten: nama dan porsi sebaris, tujuan di bawahnya */
+  table.pil, .pil tbody { display: block; } .pil thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .pil tr { display: grid; grid-template-columns: minmax(0, 1fr) 72px; gap: 8px; padding: 0 0 12px; } .pil tr + tr { padding-top: 12px; border-top: 1px solid var(--line); }
+  .pil td { padding: 0; border: 0; } .pil td:nth-child(2) { order: 1; grid-column: 1 / -1; }
+
+  /* Baris tugas: ringkas, isiannya terbuka saat disentuh */
+  .trow:not(.add, .head) { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 0; }
+  .trow .tt { position: relative; flex: 1 1 100%; padding-right: 32px; }
+  .trow.done .tt { text-decoration: none; } .trow.done .tn { text-decoration: line-through; }
+  .t-meta { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; margin-top: 6px; font-size: 13px; font-weight: 400; color: var(--muted); }
+  button.t-open, button.t-open:hover { position: absolute; inset: -12px 0; min-height: 0; padding: 0; border-radius: 0; background: none; }
+  button.t-open:active { transform: none; background: color-mix(in srgb, var(--fill-h) 50%, transparent); }
+  button.t-open::after { content: ""; position: absolute; top: 50%; right: 6px; width: 8px; height: 8px; margin-top: -6px; border: solid var(--muted); border-width: 0 1.8px 1.8px 0; transform: rotate(45deg); transition: transform .2s var(--ease); }
+  .trow.open button.t-open::after { transform: translateY(4px) rotate(225deg); }
+  .trow:not(.add, .head, .open) > form { display: none; }
+  .trow:not(.add) :is(select, input) { flex: 1 1 calc(50% - 4px); width: auto; } .trow:not(.add) select[name=status] { flex: 1 1 0; }
+  .trow:not(.add) .save { flex: none; padding: 0 16px; }
+
+  /* Baris tagihan invoice */
+  .invf-r { grid-template-columns: minmax(0, .7fr) minmax(0, 1fr) minmax(0, 1.7fr); }
+  .invf-r > .ib:disabled { visibility: hidden; }
+  .invf-sum { gap: 16px; padding-top: 14px; }
+  .shell:has(> main :is(.invf, form.panel, .brow, details[open] form)) > .fab { display: none; } /* jangan menutupi kolom formulir */
 
   /* Filter: penuh selebar layar, tiap pilihan sama lebar */
   .seg { display: flex; gap: 8px; margin-inline: calc(-1 * var(--pl)) calc(-1 * var(--pr)); padding: 2px var(--pr) 2px var(--pl); max-width: none; border: 0; border-radius: 0; background: none; box-shadow: none; overscroll-behavior-x: contain; }
@@ -1570,6 +1616,7 @@ dialog.mside { display: none; }
   .as-card .as-main { flex: 1; }
   .as-main .chat-pick { flex-wrap: nowrap; } .as-main .chat-pick select { flex: 1; min-width: 0; max-width: none; } .as-main .chat-pick > span { display: none; }
 }
+@media (max-width: 359px) { :is(.grid2, .grid3) > :is(.w5, .w6, .w7) { grid-column: 1 / -1; } .trow input[type=date] { padding-right: 6px; background-image: none; } }
 @media (min-width: 600px) and (max-width: 860px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @keyframes bar-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes rooms { from { opacity: 0; transform: scale(.94); } }

@@ -35,14 +35,14 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
           <input type="hidden" name="id" value={l.id} />
           <label htmlFor="l-client_name">{t("Nama klien / brand", "Client / brand name")}</label><input id="l-client_name" name="client_name" defaultValue={l.client_name} required />
           <div className="grid2">
-            <div><label htmlFor="l-agency">{t("Divisi", "Division")}</label>
+            <div className="w6"><label htmlFor="l-agency">{t("Divisi", "Division")}</label>
               <select id="l-agency" name="agency" defaultValue={l.agency ?? ""}><option value="">{t("Belum ditentukan", "Not set")}</option><option value="NRT">Studio Narta</option><option value="WPB">WP Build</option></select></div>
-            <div><label htmlFor="l-status">Status</label>
+            <div className="w6"><label htmlFor="l-status">Status</label>
               <select id="l-status" name="status" defaultValue={l.status}>{Object.entries(LEAD_STATUSES).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></div>
-            <div><label htmlFor="l-contact_name">{t("Kontak", "Contact")}</label><input id="l-contact_name" name="contact_name" defaultValue={l.contact_name ?? ""} /></div>
-            <div><label htmlFor="l-phone">{t("Nomor WhatsApp", "WhatsApp number")}</label><input id="l-phone" name="phone" defaultValue={l.phone ?? ""} /></div>
-            <div><label htmlFor="l-city">{t("Kota", "City")}</label><input id="l-city" name="city" defaultValue={l.city ?? ""} /></div>
-            <div><label htmlFor="l-services">{t("Layanan", "Services")}</label><input id="l-services" name="services" defaultValue={l.services ?? ""} /></div>
+            <div className="w5"><label htmlFor="l-contact_name">{t("Kontak", "Contact")}</label><input id="l-contact_name" name="contact_name" defaultValue={l.contact_name ?? ""} /></div>
+            <div className="w7"><label htmlFor="l-phone">{t("Nomor WhatsApp", "WhatsApp number")}</label><input id="l-phone" name="phone" defaultValue={l.phone ?? ""} /></div>
+            <div className="w5"><label htmlFor="l-city">{t("Kota", "City")}</label><input id="l-city" name="city" defaultValue={l.city ?? ""} /></div>
+            <div className="w7"><label htmlFor="l-services">{t("Layanan", "Services")}</label><input id="l-services" name="services" defaultValue={l.services ?? ""} /></div>
             <div><label htmlFor="l-budget_text">{t("Anggaran (menurut klien)", "Budget (as stated by client)")}</label><input id="l-budget_text" name="budget_text" defaultValue={l.budget_text ?? ""} /></div>
             <div><label htmlFor="l-deadline_text">{t("Tenggat (menurut klien)", "Timeline (as stated by client)")}</label><input id="l-deadline_text" name="deadline_text" defaultValue={l.deadline_text ?? ""} /></div>
           </div>
