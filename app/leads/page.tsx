@@ -13,6 +13,7 @@ import { getT } from "@/lib/i18nServer";
 export default async function LeadsPage({ searchParams }: { searchParams: SearchParams }) {
   const t = await getT();
   const user = await requireUser();
+  const { baru } = await searchParams;
   const scope = scopeOf(user);
   // Lead yang agency-nya belum jelas terlihat semua divisi supaya bisa dipilah.
   const leads = db()
@@ -23,7 +24,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Search
     <>
       <PageHeader title={t("Prospek & brief", "Leads & briefs")} icon="leads" color="#5856d6" />
       <Flash searchParams={searchParams} />
-      <details className="disc" open={leads.length === 0}>
+      <details className="disc" id="baru" open={leads.length === 0 || baru === "1"}>
         <summary><Icon name="plus" />{t("Prospek baru", "New lead")}</summary>
         <div className="disc-b grid2">
           <div>

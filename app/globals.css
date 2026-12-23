@@ -1271,16 +1271,28 @@ dialog.pcat-d::backdrop { background: rgba(0, 0, 0, .4); }
 
 /* ==========================================================================
    TAMPILAN HP (<= 860px)
-   Judul menempel di atas, tab bar di bawah (.dock) dengan tombol Sora melayang di atasnya, menu lengkap di
-   sidebar yang dibuka dari kiri atas (lib/ui/MobileSidebar.tsx), tabel jadi baris padat.
+   Gaya aplikasi HP dari gambar referensi Hans (2026-12-23): kartu putih padat, aksen ungu, pil hitam, tab bar
+   dengan tombol + di tengah (.dock), tombol Sora melayang di atasnya, menu lengkap di sidebar yang dibuka dari
+   kanan atas (lib/ui/MobileSidebar.tsx), tabel jadi baris padat. Kartu sengaja TANPA backdrop-filter dan latar
+   tidak bergerak: keduanya digambar ulang tiap piksel gulir dan membuat HP tersendat.
    ========================================================================== */
 @media (min-width: 861px) { .m-only { display: none !important; } }
 dialog.mside { display: none; }
 @media (max-width: 860px) {
-  :root { --dock: 60px; --dock-b: calc(8px + env(safe-area-inset-bottom)); --fab: 0px; --top: env(safe-area-inset-top); --radius: 20px;
+  :root { --dock: 66px; --dock-b: calc(8px + env(safe-area-inset-bottom)); --fab: 0px; --top: env(safe-area-inset-top); --radius: 20px;
     --pl: max(var(--gap), env(safe-area-inset-left)); --pr: max(var(--gap), env(safe-area-inset-right));
     /* Teks kecil di atas latar berwarna: kontras minimal 4,5:1 di terang dan gelap. */
-    --muted: light-dark(#5c5c63, #a6a6ac); --link: light-dark(#0062c4, #5cb0ff); --warn: light-dark(#c40013, #ff7a70); --ai: light-dark(#4b49c4, #a5a2ff); }
+    --muted: light-dark(#62606d, #a8a6b3); --link: light-dark(#5a2fd6, #b3a1ff); --warn: light-dark(#c40013, #ff7a70); --ai: light-dark(#5a2fd6, #b3a1ff);
+    --accent: #6d3df0; --accent-h: #6d3df0; --bg: light-dark(#f8f7fd, #0d0c13); --panel: light-dark(#fff, #1b1a22);
+    --glass: var(--panel); --glass-strong: var(--panel); --glass-sheen: none; --glass-line: light-dark(rgba(60,40,140,.07), rgba(255,255,255,.08)); --glass-hi: 0 0 transparent;
+    --shadow: light-dark(0 10px 28px -14px rgba(60,40,140,.2), 0 0 transparent); --line: light-dark(rgba(40,30,80,.1), rgba(255,255,255,.1));
+    --fill: light-dark(#f3f1fa, rgba(255,255,255,.08)); --fill-h: light-dark(#e9e5f6, rgba(255,255,255,.15)); --well: light-dark(#f5f3fb, #25242e); --seg-on: var(--ink); }
+  body { overscroll-behavior-y: none; }
+  .ambient { background: radial-gradient(90% 420px at 100% 0, light-dark(#dfe6ff, #1d1a3a), transparent), radial-gradient(80% 420px at 0 0, light-dark(#f1e6fb, #241833), transparent); }
+  .ambient i { display: none; }
+  .panel, details.disc, .mods a, .kpi, .seg, .chipx, a.cs { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  a, button, summary, select, label { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .dock, .burger, .bell, .sec-h, .seg, .sheet-l, .mside nav { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   /* Tombol Sora melayang: hanya ikut dihitung untuk posisi isian yang difokus, bukan jarak bawah halaman. */
   :root:has(.shell > .fab) { --fab: calc(56px + var(--gap)); }
   /* Isian yang sedang difokus tidak boleh tertutup judul, tab bar, atau tombol Sora. */
@@ -1290,24 +1302,34 @@ dialog.mside { display: none; }
   .sl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .shell > main { padding: calc(var(--gap) + var(--top)) var(--pr) calc(var(--dock) + var(--dock-b) + var(--gap)) var(--pl); }
   .shell > main > :nth-last-child(1 of :not(.d-only)) { margin-bottom: 0; }
-  .panel { padding: 16px; }
+  .panel { padding: 18px 16px; }
+  .panel h2, .sec-h h2 { font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
 
   /* Judul halaman: satu baris yang menempel. .ph dan .ph-row dilepas supaya sticky berlaku sepanjang halaman. */
   main:not(:has(> .room)) .ph, .ph.wide > .ph-row { display: contents; }
-  main:not(:has(> .room)) .ph:not(.wide) > .ph-row, main:not(:has(> .room)) .ph.wide .ph-t {
+  main:not(:has(> .room)) .ph:not(.wide) > .ph-row, main:not(:has(> .room)) .ph.wide .ph-t, .hello {
     position: sticky; top: 0; z-index: 8; display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 10px;
-    min-height: 60px; margin: calc(-1 * (var(--gap) + var(--top))) calc(-1 * var(--pr)) 8px calc(-1 * var(--pl)); padding: calc(8px + var(--top)) calc(var(--pr) + 4px) 8px calc(var(--pl) + 44px);
-    background: color-mix(in srgb, var(--bg) 62%, transparent); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border-bottom: 1px solid var(--line); }
+    min-height: 60px; margin: calc(-1 * (var(--gap) + var(--top))) calc(-1 * var(--pr)) 8px calc(-1 * var(--pl)); padding: calc(8px + var(--top)) calc(var(--pr) + 54px) 8px calc(var(--pl) + 4px); }
+  /* Bahan judul di lapisan sendiri: bening saat di puncak halaman, muncul begitu isi lewat di bawahnya. */
+  main:not(:has(> .room)) .ph:not(.wide) > .ph-row::before, main:not(:has(> .room)) .ph.wide .ph-t::before, .hello::before { content: ""; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--bg) 78%, transparent); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border-bottom: 1px solid var(--line); }
+  @supports (animation-timeline: scroll()) {
+    main:not(:has(> .room)) .ph:not(.wide) > .ph-row::before, main:not(:has(> .room)) .ph.wide .ph-t::before, .hello::before { opacity: 0; animation: bar-in linear both; animation-timeline: scroll(root); animation-range: 0 28px; }
+  }
+  .ph:has(+ .hello) { display: none !important; }
+  .hello { margin-bottom: 12px; }
+  .hello > a { flex: none; border-radius: 50%; }
+  .hello p { flex: 1; min-width: 0; margin: 0; line-height: 1.25; }
+  .hello p span { display: block; font-size: 14px; color: var(--muted); } .hello p b { display: block; font-size: 18px; font-weight: 700; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   main:not(:has(> .room)) .ph.wide .ph-t { justify-content: flex-start; }
   .ph-t { display: flex; align-items: center; gap: 4px; flex: 1; }
   .ph-tt { min-width: 0; }
-  .ph h1 { font-size: 21px; line-height: 1.2; }
+  .ph h1 { font-size: 23px; font-weight: 700; line-height: 1.2; }
   .ph .ph-tt > h1 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
   .ph .crumb ~ .ph-tt h1 { font-size: 18px; }
   .ph-sub { flex-wrap: nowrap; gap: 6px; margin-top: 2px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ph-sub:not(:has(> *)) { display: block; }
   .ph-sub > * { flex: none; } .ph-sub > :last-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .ph .crumb { flex: none; justify-content: center; width: 36px; height: 44px; margin: 0 0 0 -4px; padding: 0; border-radius: 50%; }
+  .ph .crumb { flex: none; justify-content: center; width: 36px; height: 44px; margin: 0 0 0 -8px; padding: 0; border-radius: 50%; color: var(--ink); }
   .ph .crumb svg { width: 24px; height: 24px; }
   .ph .crumb span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .ph-act { flex: none; flex-wrap: nowrap; }
@@ -1327,16 +1349,75 @@ dialog.mside { display: none; }
   .pipe a::after { inset: -14px 0; }
   table.rt :is(td[data-l] a, .pc-bukti) { padding-block: 6px; }
 
+  /* Judul bagian, daftar pilihan ringkas, dan pil filter */
+  .sec-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin: 4px 4px 8px; }
+  .sec-h h2 { margin: 0; font-size: 23px; }
+  .sec-h > a { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; font-size: 14px; font-weight: 500; } .sec-h > a svg { width: 16px; height: 16px; }
+  .m-only + .m-only > .sec-h { margin-top: 20px; } section.m-only:has(> .pcards, > .panel) { margin-bottom: var(--gap); }
+  select.nsel { flex: none; width: auto; max-width: 170px; min-height: 44px; padding: 0 34px 0 14px; border: 1px solid var(--line); border-radius: 14px; background-color: var(--panel); font-size: 16px; font-weight: 500; text-overflow: ellipsis; }
+
+  /* Kartu ringkasan berwarna */
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tile { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px 8px; min-height: 104px; padding: 16px; border-radius: 18px; background: light-dark(var(--t), color-mix(in srgb, var(--s) 20%, #16151c)); color: var(--ink); transition: transform .16s var(--ease); }
+  .tile:hover { text-decoration: none; } .tile:active { transform: scale(.97); }
+  .tile b { font-size: 28px; font-weight: 700; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .tile span { white-space: nowrap; font-size: 14px; font-weight: 500; line-height: 1.25; }
+  .tile > svg:last-child { justify-self: end; width: 20px; height: 20px; }
+  .spark { width: 60px; height: 26px; color: light-dark(var(--s), color-mix(in srgb, var(--s) 60%, #fff)); }
+  .tile.t-a { --t: #ebe8f8; --s: #6d3df0; } .tile.t-b { --t: #fdefe6; --s: #e8622c; } .tile.t-c { --t: #dbf0fd; --s: #1193c9; } .tile.t-d { --t: #e5f6ec; --s: #2fae66; }
+
+  /* Kartu proyek */
+  .pcards { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); margin: 0; padding: 0; }
+  .pcard { position: relative; padding: 14px 16px 16px; border: 1px solid var(--glass-line); border-radius: 20px; background: var(--panel); box-shadow: var(--shadow); transition: background-color .12s; }
+  .pcard:has(.pcard-t:active) { background: var(--fill); }
+  .pcard-h { display: flex; align-items: center; gap: 8px; }
+  .pcard-d { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 12px 0 10px; border-radius: 17px; background: var(--fill); font-size: 13px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; } .pcard-d svg { width: 17px; height: 17px; color: var(--link); }
+  .pcard-d.late, .pcard-d.late svg { color: var(--warn); }
+  .pcard .tag { justify-content: flex-start; background: none; padding: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .pcard-t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 10px; color: var(--ink); font-size: 17px; font-weight: 700; line-height: 1.3; letter-spacing: -.015em; overflow-wrap: anywhere; } .pcard-t:hover { text-decoration: none; }
+  .pcard-t::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+  .pcard-c { margin: 2px 0 8px; font-size: 13.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pcard-n { display: flex; gap: 20px; margin: 0; font-size: 13.5px; font-weight: 500; } .pcard-n span::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--accent); vertical-align: 1px; } .pcard-n .ok::before { background: #2fae66; }
+  .cmenu { position: relative; z-index: 1; flex: none; margin: -2px -4px -2px auto; }
+  .cmenu > button.ib { background: var(--fill); color: var(--ink); background-clip: content-box; padding: 4px; } .cmenu > button.ib svg { width: 20px; height: 20px; }
+  .cmenu:has(.cmenu-l) { z-index: 3; }
+  .cmenu-l { position: absolute; top: calc(100% + 2px); right: 0; min-width: 160px; padding: 6px; border-radius: 16px; background: light-dark(#fff, #2b2a35); box-shadow: 0 16px 40px -10px light-dark(rgba(40,30,90,.35), #000), 0 0 0 1px var(--line); animation: rooms .14s ease-out; transform-origin: 100% 0; }
+  .cmenu-l a { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 11px; color: var(--ink); font-size: 15px; font-weight: 500; } .cmenu-l a:hover { text-decoration: none; } .cmenu-l a:active { background: var(--fill-h); }
+  .cmenu-l a + a { border-top: 1px solid var(--line); border-radius: 0 0 11px 11px; } .cmenu-l svg { width: 19px; height: 19px; color: var(--link); } .cmenu-l .del svg { color: var(--warn); }
+
+  /* Lembar bawah. Buka/tutup memakai transisi, jadi geseran jari menyambung ke animasi tutup. */
+  dialog.sheet { position: fixed; inset: auto 0 0; z-index: 40; width: 100%; max-width: 560px; max-height: 85dvh; margin: 0 auto; padding: 0; border: 0; border-radius: 28px 28px 0 0; overflow: visible; color: var(--ink); background: light-dark(#fff, #1b1a22);
+    transform: translateY(100%); transition: transform .34s cubic-bezier(.32, .72, 0, 1), display .34s allow-discrete, overlay .34s allow-discrete; }
+  dialog.sheet[open] { transform: none; }
+  dialog.sheet::after { content: ""; position: absolute; top: 100%; left: 0; right: 0; height: 50vh; background: inherit; }
+  @starting-style { dialog.sheet[open] { transform: translateY(100%); } dialog.mside[open] { transform: translateX(calc(100% + 8px)); } }
+  dialog:is(.sheet, .mside)::backdrop { background: rgba(16, 12, 32, .42); opacity: 0; transition: opacity .28s, display .28s allow-discrete, overlay .28s allow-discrete; }
+  dialog:is(.sheet, .mside)[open]::backdrop { opacity: 1; }
+  @starting-style { dialog:is(.sheet, .mside)[open]::backdrop { opacity: 0; } }
+  /* touch-action harus di elemen yang bisa digulir; tanpa ini browser mengambil alih geseran untuk menutup. */
+  .sheet-in { touch-action: none; max-height: 85dvh; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px calc(16px + env(safe-area-inset-bottom)); }
+  @media (max-height: 520px) { .sheet-in { touch-action: pan-y; } }
+  .sheet-grab { display: block; width: 38px; height: 5px; margin: 8px auto 4px; border-radius: 3px; background: light-dark(#d5d1e3, #4a4856); }
+  .sheet-h { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding-left: 4px; } .sheet-h h2 { margin: 0; font-size: 20px; font-weight: 700; }
+  .sheet-l { list-style: none; margin: 0; padding: 0; } .sheet-l li + li { border-top: 1px solid var(--line); }
+  .sheet-l a { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 0 4px; border-radius: 12px; color: var(--ink); } .sheet-l a:hover { text-decoration: none; } .sheet-l a:active { background: var(--fill); }
+  .sheet-l b { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; } .sheet-l .num { font-weight: 600; } .sheet-l a > svg { width: 18px; height: 18px; color: var(--muted); }
+  .chip-i { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 13px; background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c); } .chip-i svg { width: 21px; height: 21px; }
+
   /* Tab bar, tombol Sora melayang di kanan atasnya */
   .dock { position: fixed; left: 0; right: 0; bottom: var(--dock-b); z-index: 10; display: flex; align-items: stretch; height: var(--dock); max-width: 560px; margin: 0 auto; padding: 0 var(--pr) 0 var(--pl); }
   .dock a, .fab { -webkit-tap-highlight-color: transparent; transition: opacity .12s; }
   .dock a:active, .fab:active { opacity: .5; transform: none; }
-  .dock > nav.tabs, .fab, .fab:hover { background-color: light-dark(rgba(255, 255, 255, .86), rgba(22, 22, 26, .92)); background-image: var(--glass-sheen); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border: 1px solid var(--glass-line); box-shadow: var(--glass-hi), var(--shadow); }
-  nav.tabs { flex: 1; min-width: 0; display: flex; padding: 4px; border-radius: 30px; }
-  nav.tabs > a { position: relative; flex: 1 1 auto; display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; min-height: 0; padding: 0 2px; border-radius: 26px; background: none; color: var(--muted); font: 500 11px/1.2 var(--font); letter-spacing: 0; }
+  .dock > nav.tabs, .fab, .fab:hover { background: light-dark(#fff, #211f2a); -webkit-backdrop-filter: none; backdrop-filter: none; border: 1px solid var(--glass-line); box-shadow: 0 8px 30px -6px light-dark(rgba(50, 35, 120, .28), #000); }
+  nav.tabs { flex: 1; min-width: 0; display: flex; align-items: stretch; padding: 4px 6px; border-radius: 28px; }
+  nav.tabs > button.tab-add { flex: none; align-self: center; width: 50px; height: 50px; min-height: 0; margin: 0 4px; padding: 0; border-radius: 17px; background: var(--ink); color: var(--bg); transition: transform .12s var(--ease); }
+  nav.tabs > button.tab-add:active { transform: scale(.92); } nav.tabs > button.tab-add svg { width: 25px; height: 25px; }
+  nav.tabs > a { position: relative; flex: 1 1 0; display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; min-height: 0; padding: 0 2px; border-radius: 26px; background: none; color: var(--muted); font: 500 11px/1.2 var(--font); letter-spacing: 0; }
   nav.tabs > a:hover { text-decoration: none; }
-  nav.tabs > a svg { width: 23px; height: 23px; }
-  nav.tabs > a[aria-current=page] { background: light-dark(var(--seg-on), rgba(255, 255, 255, .1)); color: var(--link); font-weight: 600; }
+  nav.tabs > a svg { width: 25px; height: 25px; }
+  nav.tabs > a:is([aria-current=page], :has(.pend)) { color: var(--link); font-weight: 600; }
+  nav.tabs:has(.pend) > a:not(:has(.pend)) { color: var(--muted); font-weight: 500; }
+  nav.tabs > a:is([aria-current=page], :has(.pend)) svg { fill: color-mix(in srgb, currentColor 22%, transparent); } nav.tabs:has(.pend) > a:not(:has(.pend)) svg { fill: none; }
   nav.tabs .badge { position: absolute; top: 3px; left: calc(50% + 5px); min-width: 17px; height: 17px; font-size: 10px; }
   .fab { right: var(--pr); bottom: calc(var(--dock) + var(--dock-b) + var(--gap)); display: grid; place-items: center; width: 56px; height: 56px; min-height: 0; padding: 0; border-radius: 50%; color: var(--ai); }
   .fab span { display: none; }
@@ -1346,32 +1427,33 @@ dialog.mside { display: none; }
   .shell:has(> main textarea:focus) > .fab { visibility: hidden; } /* jangan menutupi kolom yang sedang ditulis */
 
   /* Tombol dan sidebar menu lengkap. Tombolnya tetap di tempat, menumpang di baris judul atau baris pertama ruang. */
-  .burger { position: fixed; top: calc(8px + var(--top)); left: calc(var(--pl) - 4px); z-index: 9; display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; border-radius: 50%; background: none; color: var(--ink); -webkit-tap-highlight-color: transparent; }
-  .burger:hover { background: none; } .burger:active { background: var(--fill-h); transform: none; }
-  .burger svg { width: 24px; height: 24px; }
-  .burger-n { position: absolute; top: 9px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--warn); }
-  .shell:has(> main > .room) > .burger { background: var(--panel); box-shadow: var(--shadow), inset 0 0 0 1px var(--line); }
-  .shell:has(> main > .room) > .burger { top: calc(var(--gap) + 17px + var(--top)); left: calc(var(--pl) + 17px); }
+  .burger { position: fixed; top: calc(8px + var(--top)); right: var(--pr); z-index: 9; }
+  .burger, .bell { display: grid; place-items: center; flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 15px; background: var(--panel); color: var(--ink); }
+  .bell { position: relative; } .bell .badge { position: absolute; top: -5px; right: -5px; min-width: 19px; height: 19px; background: var(--warn); color: light-dark(#fff, #000); }
+  :is(.burger, .bell):hover { background: var(--panel); } :is(.burger, .bell):active { background: var(--fill-h); transform: none; }
+  :is(.burger, .bell) svg { width: 23px; height: 23px; }
+  .burger-n { position: absolute; top: -3px; right: -3px; width: 11px; height: 11px; border-radius: 50%; background: var(--warn); }
+  .shell:has(> main > .room) > .burger { top: calc(var(--gap) + 17px + var(--top)); right: calc(var(--pr) + 13px); }
   main:has(> .room) > .alert { order: 1; margin: var(--gap) 0 0; }
-  .as-list { margin-left: 52px; }
+  .as-list { margin-right: 54px; } .as-list:not(:has(ul)) + .as-main > .ph2 { margin-right: 54px; }
   .room > .mbc-log:first-child { padding-top: 56px; }
-  .room-top { min-height: 44px; padding-left: 52px; } .room-top > .icx:last-child { margin-left: auto; }
+  .room-top { min-height: 44px; padding-right: 54px; } .room-top > .icx:last-child { margin-left: auto; }
   .ph h1 > svg { display: none; }
 
   dialog.mside[open] { display: block; }
-  dialog.mside { width: min(320px, 100vw - 56px); height: calc(100vh - 8px - max(8px, var(--top))); height: calc(100dvh - 8px - max(8px, var(--top))); max-height: none; margin: max(8px, var(--top)) auto 8px max(8px, env(safe-area-inset-left)); padding: 0; border: 0; border-radius: 26px; overflow: hidden; color: var(--ink); background: light-dark(#f6f7fb, #161618); }
-  dialog.mside::backdrop { background: rgba(0, 0, 0, .4); }
-  dialog.mside[open] { animation: mside .28s cubic-bezier(.2, .8, .2, 1); }
-  dialog.mside[open]::backdrop { animation: mside-b .2s ease-out; }
-  html:has(dialog.mside[open]) { overflow: hidden; }
+  dialog.mside { width: min(320px, 100vw - 56px); height: calc(100vh - 8px - max(8px, var(--top))); height: calc(100dvh - 8px - max(8px, var(--top))); max-height: none; position: fixed; inset: 0 0 auto auto; z-index: 40; margin: max(8px, var(--top)) max(8px, env(safe-area-inset-right)) 8px auto; padding: 0; border: 0; border-radius: 26px; overflow: hidden; color: var(--ink); background: light-dark(#fff, #16151c);
+    transform: translateX(calc(100% + 8px)); transition: transform .32s cubic-bezier(.32, .72, 0, 1), display .32s allow-discrete, overlay .32s allow-discrete; }
+  dialog.mside[open] { transform: none; }
+  html:has(dialog:is(.mside, .sheet)[open]) { overflow: hidden; }
+  .mside-b, .mside nav.side { touch-action: pan-y; }
   .mside-b { position: relative; display: flex; flex-direction: column; height: 100%; }
   .mside-x { position: absolute; top: 8px; right: 8px; z-index: 1; }
   .mside nav.side { position: static; display: flex; flex: 1; min-height: 0; height: auto; margin: 0; padding: 8px 12px 12px; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; overscroll-behavior: contain; }
   .mside nav.side .sec { padding: 16px 12px 6px; font-size: 13px; }
-  .mside nav.side a { flex: none; min-height: 46px; gap: 14px; padding: 0 12px; font-size: 16px; }
-  .mside nav.side a svg { width: 22px; height: 22px; }
+  .mside nav.side a { flex: none; min-height: 48px; gap: 14px; padding: 0 12px; font-size: 16px; }
+  .mside nav.side a svg { width: 32px; height: 32px; padding: 6px; border-radius: 10px; background: color-mix(in srgb, var(--c) 13%, transparent); }
   .mside nav.side a:active { background: var(--fill-h); }
-  .mside nav.side a[aria-current=page] { background: light-dark(#fff, rgba(255, 255, 255, .1)); }
+  .mside nav.side a[aria-current=page] { background: var(--fill); box-shadow: none; }
   .mside .who { display: flex; align-items: center; gap: 4px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
   .mside .who .me { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 48px; color: var(--ink); }
   .mside .who .av { --s: 38px; }
@@ -1398,7 +1480,9 @@ dialog.mside { display: none; }
   .grid3, .grid2:not(.eq, .akun, .bm-cmp, .disc-b):not(:has(> .panel)) { row-gap: 0; }
 
   /* Filter: penuh selebar layar, tiap pilihan sama lebar */
-  .seg { display: flex; border-radius: 14px; } .seg a { flex: 1 0 auto; justify-content: center; min-height: 38px; padding: 0 12px; border-radius: 11px; }
+  .seg { display: flex; gap: 8px; margin-inline: calc(-1 * var(--pl)) calc(-1 * var(--pr)); padding: 2px var(--pr) 2px var(--pl); max-width: none; border: 0; border-radius: 0; background: none; box-shadow: none; overscroll-behavior-x: contain; }
+  .seg a { flex: none; justify-content: center; min-height: 40px; padding: 0 16px; border: 1px solid var(--line); border-radius: 13px; background: var(--panel); }
+  .seg a[aria-current=page] { border-color: var(--ink); background: var(--ink); color: var(--bg); box-shadow: none; }
 
   /* Tabel jadi baris padat: judul di atas, sisanya mengalir. .nl = tanpa label, .nil = kosong (disembunyikan). */
   table.rt, table.rt tbody { display: block; }
@@ -1436,7 +1520,7 @@ dialog.mside { display: none; }
 
   /* Kalender */
   .chipx a { width: 36px; height: 44px; }
-  .cal-bar { gap: 10px; } .cal-bar .seg { width: 100%; }
+  .cal-bar { gap: 10px; } .cal-bar .seg { flex: 1; }
   .cm-top { display: flex; align-items: center; margin: -8px -12px 0 0; }
   .cm-top h2 { flex: 1; min-width: 0; margin: 0; } .cm-top h2 span { font-weight: 400; color: var(--muted); }
   .cm-top a { display: grid; place-items: center; min-width: 44px; height: 44px; color: var(--ink); } .cm-top a.now { padding: 0 8px; color: var(--link); font-size: 14px; font-weight: 500; }
@@ -1457,6 +1541,13 @@ dialog.mside { display: none; }
   .cm ul.due a::after { content: ""; position: absolute; inset: 0; } .cm ul.due li:has(a:active) { background: var(--fill); }
   .cm > .empty { padding: 20px 12px; border-top: 1px solid var(--line); }
 
+  /* To-do list: potong daftar panjang, pilihan status langsung simpan */
+  ul.due.cut li:nth-child(n + 6) { display: none; }
+  button.due-more { width: 100%; margin-top: 12px; border-radius: 14px; }
+  ul.due li:has(.due-st) { flex-wrap: wrap; } ul.due li:has(.due-st) > a { flex-basis: calc(100% - 38px); }
+  select.due-st { width: auto; min-height: 40px; margin: -8px 0 -4px 38px; padding: 0 32px 0 14px; border: 0; border-radius: 13px; background-color: var(--fill); font-size: 16px; }
+  button.check[aria-checked=true] { background: var(--accent); border-color: var(--accent); color: #fff; }
+
   /* Chat dan ruang setinggi layar */
   main:has(> .mbc), main:has(> .team) { height: 100vh; height: 100dvh; }
   .team > .chat-main { padding: 8px; }
@@ -1465,7 +1556,7 @@ dialog.mside { display: none; }
   .rooms-b:hover { background: var(--panel); } .rooms-b:active { background: var(--fill-h); transform: none; }
   .rooms-b b { min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rooms-b .badge { flex: none; } .rooms-b svg { flex: none; width: 20px; height: 20px; color: var(--muted); transform: rotate(90deg); }
-  dialog.rooms { width: min(300px, 100vw - 72px); max-height: min(70vh, 520px); margin: calc(60px + var(--top)) auto auto calc(var(--pl) + 46px); padding: 14px 8px 8px; border: 0; border-radius: 22px; overflow-y: auto; overscroll-behavior: contain; color: var(--ink); background: light-dark(#f6f7fb, #1c1c1f); box-shadow: 0 18px 50px -12px rgba(0, 0, 0, .35); }
+  dialog.rooms { width: min(300px, 100vw - 72px); max-height: min(70vh, 520px); margin: calc(60px + var(--top)) auto auto var(--pl); padding: 14px 8px 8px; border: 0; border-radius: 22px; overflow-y: auto; overscroll-behavior: contain; color: var(--ink); background: light-dark(#f6f7fb, #1c1c1f); box-shadow: 0 18px 50px -12px rgba(0, 0, 0, .35); }
   dialog.rooms::backdrop { background: rgba(0, 0, 0, .2); }
   dialog.rooms[open] { animation: rooms .16s ease-out; transform-origin: 0 0; }
   dialog.rooms ul { margin: 0; max-height: none; }
@@ -1480,9 +1571,8 @@ dialog.mside { display: none; }
   .as-main .chat-pick { flex-wrap: nowrap; } .as-main .chat-pick select { flex: 1; min-width: 0; max-width: none; } .as-main .chat-pick > span { display: none; }
 }
 @media (min-width: 600px) and (max-width: 860px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@keyframes mside { from { transform: translateX(calc(-100% - 8px)); } }
+@keyframes bar-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes rooms { from { opacity: 0; transform: scale(.94); } }
-@keyframes mside-b { from { opacity: 0; } }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  @media (max-width: 860px) { .dock > nav.tabs, .fab, .ph-row, .ph-t { background-color: light-dark(#fff, #1c1c1e); } }
+  @media (max-width: 860px) { .ph-row::before, .ph-t::before, .hello::before { background-color: var(--bg); } }
 }

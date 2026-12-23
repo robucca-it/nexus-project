@@ -41,9 +41,9 @@ export function MonthView({ items, month, today, mine }: { items: CalItem[]; mon
     <div className="panel cm m-only">
       <div className="cm-top">
         <h2>{t.date(day)} {day.slice(0, 4)} <span>{new Date(`${day}T00:00:00Z`).toLocaleDateString(t.locale, { weekday: "long", timeZone: "UTC" })}</span></h2>
-        {month !== thisMonth && <Link className="now" href={url(thisMonth)} onClick={() => setPicked(null)}>{t("Hari ini", "Today")}</Link>}
-        <Link href={url(shiftMonth(month, -1))} aria-label={t("Bulan sebelumnya", "Previous month")}><Icon name="back" /></Link>
-        <Link href={url(shiftMonth(month, 1))} aria-label={t("Bulan berikutnya", "Next month")}><Icon name="chevron" /></Link>
+        {month !== thisMonth && <Link className="now" scroll={false} href={url(thisMonth)} onClick={() => setPicked(null)}>{t("Hari ini", "Today")}</Link>}
+        <Link scroll={false} href={url(shiftMonth(month, -1))} aria-label={t("Bulan sebelumnya", "Previous month")}><Icon name="back" /></Link>
+        <Link scroll={false} href={url(shiftMonth(month, 1))} aria-label={t("Bulan berikutnya", "Next month")}><Icon name="chevron" /></Link>
       </div>
       <div className="cm-grid" role="group" aria-label={t("Pilih tanggal", "Select a date")}>
         {DAYS.map((d) => <span key={d} aria-hidden="true">{t(d)}</span>)}

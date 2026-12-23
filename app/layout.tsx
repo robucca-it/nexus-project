@@ -10,6 +10,7 @@ import { Avatar } from "@/lib/ui/Avatar";
 import { avatarUrl } from "@/lib/avatars";
 import { NavLinks, type NavItem } from "@/lib/ui/Nav";
 import { MobileSidebar } from "@/lib/ui/MobileSidebar";
+import { CreateSheet } from "@/lib/ui/CreateSheet";
 import { ThemeToggle } from "@/lib/ui/ThemeToggle";
 import { SidebarToggle } from "@/lib/ui/SidebarToggle";
 import { initScript } from "@/lib/ui/initScript";
@@ -50,11 +51,21 @@ const featureNav = (allowed: Agency[]): NavItem[] =>
   sidebarFeatures(allowed).map(({ feature: f, href }) => ({ href, label: f.label, icon: f.icon, color: f.color, match: `^/projects/\\d+/${f.slug}(/|$)` }));
 const SIDEBAR_SLUGS = sidebarFeatures(AGENCY_CODES).map((s) => s.feature.slug);
 const FEATURE_PATH = `^/projects/\\d+/(${SIDEBAR_SLUGS.join("|")})(/|$)`;
-// Tab bar HP (pilihan Hans 2026-12-22): empat menu harian. Menu lengkap ada di sidebar HP, Sora di tombol bulat.
-const TABS = ["/", "/tasks", "/chat", "/kalender"];
+// Tab bar HP: empat menu harian (pilihan Hans 2026-12-22), urutan dan tombol + di tengah dari gambar referensinya (2026-12-23).
+// Menu lengkap ada di sidebar HP, Sora di tombol bulat.
+const TABS: { href: string; icon: NavItem["icon"] }[] = [{ href: "/", icon: "home" }, { href: "/chat", icon: "chat" }, { href: "/tasks", icon: "note" }, { href: "/kalender", icon: "calendar" }];
 
-export const metadata: Metadata = { title: "Back Office", robots: { index: false, follow: false } };
-export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
+// manifest + appleWebApp: "Tambahkan ke Layar Utama" membuka aplikasi layar penuh tanpa bilah browser.
+export const metadata: Metadata = {
+  title: "Back Office", robots: { index: false, follow: false },
+  manifest: "/manifest.webmanifest",
+  icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-180.png" },
+  appleWebApp: { capable: true, title: "Back Office", statusBarStyle: "default" },
+};
+export const viewport: Viewport = {
+  width: "device-width", initialScale: 1, viewportFit: "cover",
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f4f2fc" }, { media: "(prefers-color-scheme: dark)", color: "#0d0c13" }],
+};
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const t = await getT();
@@ -66,6 +77,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       ]
     : NAV;
   const allowed = user ? AGENCY_CODES.filter((a) => canAccess(user, a)) : [];
+  const tabs = TABS.flatMap(({ href, icon }) => nav.filter((it) => it.href === href).map((it) => ({ ...it, icon })));
   // Dipakai dua kali: sidebar desktop dan sidebar HP.
   const menu = user && (
     <>
@@ -127,7 +139,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <main id="main">{children}</main>
             <div className="dock">
               <nav className="tabs" aria-label={t("Menu utama", "Main menu")}>
-                <NavLinks items={TABS.flatMap((h) => nav.filter((it) => it.href === h))} compact />
+                <NavLinks items={tabs.slice(0, 2)} compact />
+                <CreateSheet invoice={allowed.length > 0} />
+                <NavLinks items={tabs.slice(2)} compact />
               </nav>
             </div>
             <AssistantFab />

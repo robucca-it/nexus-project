@@ -9,6 +9,8 @@ import { Empty, PageHeader } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
 import { Icon } from "@/lib/ui/Icon";
 import { listTodos } from "@/lib/todos";
+import { myOpenTasks } from "@/lib/dashboard";
+import { DueList } from "../DueList";
 import { updateTask } from "../actions";
 import { addTodoAction, deleteTodoAction, toggleTodoAction } from "./actions";
 import { getT } from "@/lib/i18nServer";
@@ -20,26 +22,20 @@ export default async function MyTasks({ searchParams }: { searchParams: SearchPa
   const today = todayWIB();
   const { tgl } = await searchParams; // tanggal yang dibawa tombol + di kalender
   const due = typeof tgl === "string" && isIsoDate(tgl) ? tgl : undefined;
-  const tasks = db()
-    .prepare(
-      `SELECT t.id, t.title, t.status, t.due_date, t.assignee_id, p.id AS pid, p.code, p.agency
-       FROM tasks t JOIN projects p ON p.id=t.project_id
-       WHERE t.assignee_id=? AND t.status!='selesai' AND p.status NOT IN ('batal','selesai') AND (? IS NULL OR p.agency=?)
-       ORDER BY t.due_date IS NULL, t.due_date`,
-    )
-    .all(user.id, scopeOf(user), scopeOf(user)) as { id: number; title: string; status: string; due_date: string | null; assignee_id: number; pid: number; code: string; agency: string }[];
+  const tasks = myOpenTasks(db(), user.id, scopeOf(user));
   const todos = listTodos(db(), user.id);
   const late = tasks.filter((item) => item.due_date && item.due_date < today).length + todos.open.filter((item) => item.due_date && item.due_date < today).length;
   const openCount = tasks.length + todos.open.length;
   return (
     <>
       <PageHeader title={t("Tugas saya", "My tasks")} icon="tasks" color="#28a745" sub={openCount ? t(`${tasks.length} tugas proyek, ${todos.open.length} tugas pribadi${late ? `, ${late} terlambat` : ""}`, `${tasks.length} ${plural(tasks.length, "project task")}, ${todos.open.length} ${plural(todos.open.length, "personal task")}${late ? `, ${late} overdue` : ""}`) : undefined}>
-        <Link className="btn ghost small" href="/kalender?saya=1">{t("Kalender", "Calendar")}<Icon name="chevron" /></Link>
+        <Link className="btn ghost small d-only" href="/kalender?saya=1">{t("Kalender", "Calendar")}<Icon name="chevron" /></Link>
       </PageHeader>
       <Flash searchParams={searchParams} />
       <div className="panel">
         <div className="ph2"><h2>{t("Tugas proyek", "Project tasks")}</h2></div>
-        {tasks.length === 0 ? <Empty title={t("Tidak ada tugas terbuka", "No open tasks")} /> : (
+        <div className="m-only"><DueList tasks={tasks} today={today} empty={t("Tidak ada tugas terbuka", "No open tasks")} statuses /></div>
+        <div className="d-only">{tasks.length === 0 ? <Empty title={t("Tidak ada tugas terbuka", "No open tasks")} /> : (
           <table className="rt">
             <thead><tr><th>{t("Tenggat", "Due date")}</th><th>{t("Tugas", "Task")}</th><th>{t("Proyek", "Project")}</th><th>Status</th></tr></thead>
             <tbody>
@@ -53,7 +49,7 @@ export default async function MyTasks({ searchParams }: { searchParams: SearchPa
                     <td>
                       <form action={updateTask} key={item.status} className="row" style={{ flexWrap: "nowrap" }}>
                         <input type="hidden" name="id" value={item.id} />
-                        <input type="hidden" name="assignee_id" value={item.assignee_id} />
+                        <input type="hidden" name="assignee_id" value={item.assignee_id ?? ""} />
                         <input type="hidden" name="due_date" value={item.due_date ?? ""} />
                         <select name="status" defaultValue={item.status} aria-label={`Status: ${item.title}`} style={{ minWidth: 130 }}>
                           {Object.entries(TASK_STATUSES).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}
@@ -66,7 +62,7 @@ export default async function MyTasks({ searchParams }: { searchParams: SearchPa
               })}
             </tbody>
           </table>
-        )}
+        )}</div>
       </div>
 
       <div className="panel" id="todo">
