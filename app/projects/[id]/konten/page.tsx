@@ -178,7 +178,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
             const jobs = aiJobs.get(c.id) ?? [];
             const attImages = att.filter((f) => /^image\/(jpeg|png|webp)$/.test(f.mime));
             return (
-              <details key={c.id} id={`c${c.id}`} className="item" open={openId === c.id}>
+              <details key={c.id} id={`c${c.id}`} data-drop={c.idea} className="item" open={openId === c.id}>
                 <summary>
                   <span className="d">{c.publish_date.slice(8)}</span>
                   <span className="grow"><b>{c.idea}</b><span className="muted"> · {c.platform}{c.pillar ? ` · ${c.pillar}` : ""}{att.length > 0 ? t(` · ${att.length} lampiran`, ` · ${att.length} ${plural(att.length, "attachment")}`) : ""}</span></span>

@@ -169,7 +169,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         </form>
       </div>
 
-      {showFiles && <div className="panel" id="berkas">
+      {showFiles && <div className="panel" id="berkas" data-drop={t("Berkas proyek", "Project files")}>
         <div className="ph2">
           <h2>{t("Berkas", "Files")}</h2>
           {files.count > 0 && <span className="muted num">{files.count}{t(" berkas · ", files.count === 1 ? " file · " : " files · ")}{t.bytes(files.bytes)}</span>}

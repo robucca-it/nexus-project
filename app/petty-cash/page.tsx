@@ -93,7 +93,7 @@ export default async function PettyCashPage({ searchParams }: { searchParams: Se
       </section>
 
       {mine.length > 0 && (
-        <details className="disc" id="baru" open={sp.baru === "1" || (rows.length === 0 && month === thisMonth)}>
+        <details className="disc" id="baru" data-drop={t("Bukti pengeluaran baru", "Receipt for a new expense")} open={sp.baru === "1" || (rows.length === 0 && month === thisMonth)}>
           <summary><Icon name="plus" />{t("Catat pengeluaran", "Record an expense")}</summary>
           <PettyCreateForm accept={RECEIPT_ACCEPT} maxBytes={MAX_RECEIPT_BYTES} maxFiles={MAX_RECEIPTS} storage={objectStore() !== null}>
             {mine.length > 1 ? (
