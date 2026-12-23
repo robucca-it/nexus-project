@@ -40,7 +40,6 @@ export function TeamChat({ room, roomLabel, initial, maxChars, canAttach }: { ro
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [dragging, setDragging] = useState(false);
   const pics = useChatImages(room);
   const { setRooms } = useUnread();
   const log = useRef<HTMLDivElement>(null);
@@ -133,15 +132,12 @@ export function TeamChat({ room, roomLabel, initial, maxChars, canAttach }: { ro
 
   let prev: TeamMessage | null = null;
   return (
-    <div className={dragging ? "chat drop" : "chat"}
-      onDragOver={(e) => { if (canAttach && e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragging(true); } }}
-      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}
-      onDrop={(e) => { if (!canAttach || !e.dataTransfer.types.includes("Files")) return; e.preventDefault(); setDragging(false); pics.add(Array.from(e.dataTransfer.files)); }}>
+    <div className="chat">
       <div className="chat-log" ref={log} role="log" aria-live="polite" aria-label={t(`Pesan di ${roomLabel}`, `Messages in ${roomLabel}`)}
         onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}>
         {messages.length === 0 ? <div className="empty muted">{t("Belum ada pesan.", "No messages yet.")}</div> : messages.map((m) => {
           const newDay = m.day !== prev?.day;
-          // Seperti aplikasi pesan: pesan berurutan dari orang yang sama digabung; nama, foto, dan ekor hanya di pesan pertama.
+          // Seperti aplikasi pesan: pesan berurutan dari orang yang sama digabung; nama hanya di pesan pertama, foto dan ekor di pesan terakhir.
           const first = newDay || m.authorId !== prev?.authorId || m.authorId === null;
           prev = m;
           return [

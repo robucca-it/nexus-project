@@ -40,7 +40,7 @@ export default async function EditPettyPage({ params, searchParams }: { params: 
           <Submit className="danger" formAction={deletePettyAction} formNoValidate confirmText={t(`Hapus "${e.description}"${receipts.length ? " beserta buktinya" : ""}? Tindakan ini tidak dapat dibatalkan.`, `Delete "${e.description}"${receipts.length ? " and its receipts" : ""}? This cannot be undone.`)}>{t("Hapus", "Delete")}</Submit>
         </div>
       </form>
-      <section className="panel" aria-labelledby="bukti">
+      <section className="panel" aria-labelledby="bukti" data-drop={t("Bukti transaksi", "Receipts")}>
         <h2 id="bukti">{t("Bukti transaksi", "Receipts")}</h2>
         {receipts.length > 0 && (
           <div className="pc-rcpts">

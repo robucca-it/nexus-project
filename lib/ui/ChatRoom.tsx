@@ -30,7 +30,7 @@ export async function ChatRoom({ title, label, pick, icon, list, unreadRoom, fea
       </header>
       {alerts}
       <div className="chat-wrap team">
-        <section className={className ? `panel chat-main ${className}` : "panel chat-main"} aria-label={`${title}: ${label}`}>
+        <section className={className ? `panel chat-main ${className}` : "panel chat-main"} aria-label={`${title}: ${label}`} data-drop={label}>
           <div className="ph2">
             <RoomPicker label={label} pick={pick} room={unreadRoom}>{list}</RoomPicker>
             {note && <span className="muted chat-note">{note}</span>}

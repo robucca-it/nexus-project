@@ -113,7 +113,7 @@ async function Knowledge({ brandId, entries, active, manage }: { brandId: number
   return (
     <>
       {active && (
-        <details className="disc bm-dok" key={`dok${entries.length}`}>
+        <details className="disc bm-dok" data-drop={t("Isi dari dokumen", "Import from documents")} key={`dok${entries.length}`}>
           <summary><Icon name="upload" />{t("Isi dari dokumen", "Import from documents")}</summary>
           <div className="disc-b"><DocCards brandId={brandId} done={manage ? "/persetujuan" : `/brands/${brandId}`} limits={BRIEF_LIMITS} /></div>
         </details>

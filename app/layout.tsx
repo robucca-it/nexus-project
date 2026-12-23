@@ -24,6 +24,7 @@ import { db } from "@/lib/db";
 import { unreadByRoom } from "@/lib/teamChat";
 import { UnreadProvider } from "@/lib/ui/ChatUnread";
 import { AssistantFab } from "@/lib/ui/AssistantFab";
+import { DropFiles } from "@/lib/ui/DropFiles";
 import { LangProvider, LangToggle } from "@/lib/ui/Lang";
 import { getT } from "@/lib/i18nServer";
 import { m } from "@/lib/i18n";
@@ -150,6 +151,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </div>
             <AssistantFab />
             <ScreenFit />
+            <DropFiles />
           </div>
           </PushProvider>
           </UnreadProvider>

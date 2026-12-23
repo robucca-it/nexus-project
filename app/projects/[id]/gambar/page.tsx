@@ -68,7 +68,7 @@ export default async function DrawingsPage({ params, searchParams }: { params: P
             const label = t(isKey(DRAWING_STATUSES, d.status) ? DRAWING_STATUSES[d.status] : d.status);
             const reviewed = d.status !== "draf" && isKey(DRAWING_STATUSES, d.status) ? t(DRAWING_STATUSES[d.status]).toLowerCase() : null;
             return (
-              <details className="item" id={`g${d.id}`} key={d.id} open={d.id === open || undefined}>
+              <details className="item" data-drop={d.title} id={`g${d.id}`} key={d.id} open={d.id === open || undefined}>
                 <summary>
                   <span className="grow"><b>{d.title}</b></span>
                   <span className="muted num">{d.versions.length ? `v${latest.no} · ${t.date(latest.uploaded_on)}` : t("belum ada versi", "no versions yet")}</span>

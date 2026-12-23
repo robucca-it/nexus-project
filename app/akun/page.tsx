@@ -130,7 +130,7 @@ export default async function AkunPage({ searchParams }: { searchParams: SearchP
       <PageHeader title={t("Akun", "Account")} icon="account" color="#8e8e93" />
       <Flash searchParams={searchParams} />
       <div className="grid2 akun">
-        <section className="panel me" aria-label={t("Profil", "Profile")}>
+        <section className="panel me" data-drop={t("Foto profil", "Profile photo")} aria-label={t("Profil", "Profile")}>
           <AvatarUpload key={u.avatar ?? ""} name={u.name} photo={avatarUrl(u.id, u.avatar)} upload={uploadAvatar} remove={deleteAvatar}>
             <h2>{u.name}</h2>
             <p className="muted">{u.email}</p>
