@@ -33,6 +33,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const t = await getT();
   const user = await requireUser();
   const { id } = await params;
+  const { buka } = await searchParams; // bagian yang langsung terbuka, dari menu kartu proyek di HP
   const conn = db();
   const p = conn
     .prepare("SELECT p.*, c.name AS client, b.name AS brand FROM projects p JOIN clients c ON c.id=p.client_id LEFT JOIN brands b ON b.id=p.brand_id WHERE p.id=?")
@@ -92,7 +93,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         </dl>
       </div>
 
-      <details className="disc chev">
+      <details className="disc chev" id="ubah" open={buka === "ubah"}>
         <summary><Icon name="chevron" />{t("Ubah detail proyek", "Edit project details")}</summary>
         <form className="disc-b" action={updateProject} key={`${p.status}|${p.dp_received}`}>
           <input type="hidden" name="id" value={p.id} />
@@ -226,7 +227,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       </div>
 
       {canDelete && (
-        <details className="disc chev" id="hapus">
+        <details className="disc chev" id="hapus" open={buka === "hapus"}>
           <summary><Icon name="chevron" />{t("Hapus proyek", "Delete project")}<span className="muted">{t("Khusus admin", "Admins only")}</span></summary>
           <form className="disc-b" action={deleteProjectAction}>
             <input type="hidden" name="id" value={p.id} />

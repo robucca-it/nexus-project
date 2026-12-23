@@ -1,6 +1,7 @@
 // Query untuk dashboard. Semua pasti (tanpa AI) dan dibatasi per divisi lewat `scope`
 // (null = semua agency). Proyek batal/ditahan/selesai tidak dihitung.
 import type { DB } from "./db.ts";
+import { addDays } from "./util.ts";
 
 const ACTIVE = "p.status NOT IN ('batal','selesai','ditahan')";
 
@@ -59,4 +60,51 @@ export function contentOfMonth(conn: DB, scope: string | null, month: string): M
        ORDER BY ci.publish_date, ci.id`,
     )
     .all(month, scope, scope) as MonthContent[];
+}
+
+export type ProjectCard = {
+  id: number; code: string; agency: string; title: string; status: string; due_date: string | null; client: string; tasks: number; done: number;
+};
+
+/** Proyek untuk kartu di HP. `closed` = arsip (selesai atau batal); selain itu semua yang masih terbuka, tenggat terdekat dulu. */
+export function projectCards(conn: DB, scope: string | null, closed: boolean): ProjectCard[] {
+  return conn
+    .prepare(
+      `SELECT p.id, p.code, p.agency, p.title, p.status, p.due_date, c.name AS client,
+         (SELECT COUNT(*) FROM tasks t WHERE t.project_id=p.id) AS tasks,
+         (SELECT COUNT(*) FROM tasks t WHERE t.project_id=p.id AND t.status='selesai') AS done
+       FROM projects p JOIN clients c ON c.id=p.client_id
+       WHERE (p.status IN ('selesai','batal')) = ? AND (? IS NULL OR p.agency=?)
+       ORDER BY ${closed ? "" : "p.due_date IS NULL, p.due_date, "}p.code DESC LIMIT 300`,
+    )
+    .all(closed ? 1 : 0, scope, scope) as ProjectCard[];
+}
+
+export type MyTask = Omit<UpcomingTask, "due_date"> & { due_date: string | null };
+
+/** Tugas proyek yang belum selesai milik satu orang (halaman Tugas saya). */
+export function myOpenTasks(conn: DB, userId: number, scope: string | null): MyTask[] {
+  return conn
+    .prepare(
+      `SELECT t.id, t.title, t.status, t.due_date, p.id AS pid, p.code, p.agency, c.name AS client, t.assignee_id, NULL AS assignee, NULL AS assignee_avatar
+       FROM tasks t JOIN projects p ON p.id=t.project_id JOIN clients c ON c.id=p.client_id
+       WHERE t.assignee_id=? AND t.status!='selesai' AND p.status NOT IN ('batal','selesai') AND (? IS NULL OR p.agency=?)
+       ORDER BY t.due_date IS NULL, t.due_date, t.id`,
+    )
+    .all(userId, scope, scope) as MyTask[];
+}
+
+/** Senin sampai Minggu yang memuat `today`. */
+export function weekOf(today: string): { from: string; to: string } {
+  const from = addDays(today, -((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7));
+  return { from, to: addDays(from, 6) };
+}
+
+/** Jumlah tanggal per hari dari `from` sampai `to` (inklusif), untuk garis kecil di kartu ringkasan. */
+export function perDay(dates: (string | null)[], from: string, to: string): number[] {
+  const n = new Map<string, number>();
+  for (const d of dates) if (d) n.set(d, (n.get(d) ?? 0) + 1);
+  const out: number[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) out.push(n.get(d) ?? 0);
+  return out;
 }
