@@ -4,11 +4,13 @@ import { useRef } from "react";
 import { Icon } from "./Icon";
 import { useT } from "./Lang";
 import { plural } from "../i18n";
+import { useDragClose } from "./Sheet";
 
-// Sidebar untuk HP: tombol di kiri atas membuka panel kiri berisi menu lengkap (isi sama dengan sidebar desktop).
+// Sidebar untuk HP: tombol di kanan atas (dekat ibu jari) membuka panel kanan berisi menu lengkap (isi sama dengan sidebar desktop).
 export function MobileSidebar({ badge, children }: { badge?: number; children: React.ReactNode }) {
   const t = useT();
   const dialog = useRef<HTMLDialogElement>(null);
+  useDragClose(dialog, "x");
   return (
     <>
       <button type="button" className="burger m-only" aria-label={badge ? t(`Buka menu, ${badge} usulan menunggu persetujuan`, `Open menu, ${badge} ${plural(badge, "suggestion")} pending approval`) : t("Buka menu", "Open menu")} aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>

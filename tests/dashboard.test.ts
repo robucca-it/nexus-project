@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openDb, createProject } from "../lib/db.ts";
-import { contentOfMonth, teamProgress, upcomingTasks } from "../lib/dashboard.ts";
+import { contentOfMonth, myOpenTasks, perDay, projectCards, teamProgress, upcomingTasks, weekOf } from "../lib/dashboard.ts";
 
 function setup() {
   const db = openDb(":memory:");
@@ -55,4 +55,38 @@ test("konten bulanan: hanya bulan itu, tanpa status ide, patuh divisi", () => {
   ci(w.id, "2026-12-05", "draf");
   assert.equal(contentOfMonth(db, null, "2026-12").length, 2);
   assert.deepEqual(contentOfMonth(db, "NRT", "2026-12").map((c) => c.status), ["terbit"]);
+});
+
+test("kartu proyek: aktif dan arsip terpisah, tenggat terdekat dulu, jumlah tugas benar, patuh divisi", () => {
+  const { db, n, w, rani, t } = setup();
+  t(n.id, "a", rani, null, "selesai");
+  t(n.id, "b", rani, null, "todo");
+  db.prepare("UPDATE projects SET due_date='2026-12-20' WHERE id=?").run(w.id);
+  const open = projectCards(db, null, false);
+  assert.deepEqual(open.map((p) => p.id), [w.id, n.id]); // tanpa tenggat di akhir
+  assert.deepEqual([open[1].tasks, open[1].done], [2, 1]);
+  assert.deepEqual(projectCards(db, "NRT", false).map((p) => p.id), [n.id]);
+  assert.deepEqual(projectCards(db, null, true), []);
+  db.prepare("UPDATE projects SET status='selesai' WHERE id=?").run(n.id);
+  db.prepare("UPDATE projects SET status='batal' WHERE id=?").run(w.id);
+  assert.equal(projectCards(db, null, true).length, 2);
+  assert.deepEqual(projectCards(db, "WPB", true).map((p) => p.id), [w.id]);
+});
+
+test("tugas saya: hanya milik sendiri yang terbuka, tanpa tenggat di akhir, patuh divisi", () => {
+  const { db, n, w, rani, sekar, t } = setup();
+  t(n.id, "tanpa tenggat", rani, null, "todo");
+  t(n.id, "besok", rani, "2026-12-15", "review");
+  t(n.id, "beres", rani, "2026-12-14", "selesai");
+  t(n.id, "orang lain", sekar, "2026-12-14", "todo");
+  t(w.id, "divisi lain", rani, "2026-12-10", "todo");
+  assert.deepEqual(myOpenTasks(db, rani, "NRT").map((x) => x.title), ["besok", "tanpa tenggat"]);
+  assert.equal(myOpenTasks(db, rani, null).length, 3);
+});
+
+test("rentang minggu Senin sampai Minggu dan hitungan per hari", () => {
+  assert.deepEqual(weekOf("2026-12-23"), { from: "2026-12-21", to: "2026-12-27" });
+  assert.deepEqual(weekOf("2026-12-27"), { from: "2026-12-21", to: "2026-12-27" });
+  assert.deepEqual(weekOf("2027-01-01"), { from: "2026-12-28", to: "2027-01-03" });
+  assert.deepEqual(perDay(["2026-12-22", null, "2026-12-22", "2026-12-24", "2026-12-30"], "2026-12-21", "2026-12-24"), [0, 2, 0, 1]);
 });

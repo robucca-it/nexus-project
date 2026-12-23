@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "./Icon";
 import { useT } from "./Lang";
@@ -21,15 +21,23 @@ function isActive(path: string, it: NavItem) {
   return it.href === "/" ? path === "/" : path === it.href || path.startsWith(`${it.href}/`);
 }
 
+/** Penanda "sedang dibuka": tab yang disentuh langsung menyala tanpa menunggu server (lihat .pend di globals.css). */
+function Pending() {
+  return useLinkStatus().pending ? <i className="pend" aria-hidden="true" /> : null;
+}
+
 // Tautan navigasi dengan penanda halaman aktif (aria-current). Dipakai sidebar dan tab bar mobile.
+// Di tab bar, menyentuh tab yang sedang terbuka menggulir halaman ke atas, seperti aplikasi HP.
 export function NavLinks({ items, compact }: { items: NavItem[]; compact?: boolean }) {
   const t = useT();
   const path = usePathname();
   // Angka chat dibaca langsung dari sumbernya: layout tidak dirender ulang saat pindah halaman.
   const unread = unreadSum(useUnread().rooms);
   return items.map((item) => (item.href === "/chat" ? { ...item, badge: unread } : item)).map((it) => (
-    <Link key={it.href} href={it.href} aria-current={isActive(path, it) ? "page" : undefined} title={t(it.label)} style={{ "--c": it.color } as React.CSSProperties}>
+    <Link key={it.href} href={it.href} aria-current={isActive(path, it) ? "page" : undefined} title={t(it.label)} style={{ "--c": it.color } as React.CSSProperties}
+      onClick={compact && path === it.href ? (e) => { e.preventDefault(); scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); } : undefined}>
       <Icon name={it.icon} />
+      {compact && <Pending />}
       <span className="lbl">{t(compact ? (it.short ?? it.label) : it.label)}</span>
       {!!it.badge && <span className="badge" aria-label={`${it.badge} ${t(it.badgeLabel ?? m("belum dibaca", "unread"))}`}>{it.badge > 99 ? "99+" : it.badge}</span>}
     </Link>

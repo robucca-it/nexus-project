@@ -9,7 +9,11 @@ import { Submit } from "@/lib/ui/Submit";
 import { todayWIB } from "@/lib/util";
 import { createProjectAction } from "../actions";
 import { scopeOf } from "@/lib/access";
+import { mayDeleteProject } from "@/lib/projectDelete";
 import { listBrands } from "@/lib/brands";
+import { projectCards } from "@/lib/dashboard";
+import { NavSelect } from "@/lib/ui/NavSelect";
+import { ProjectCards, ProjectTabs } from "@/lib/ui/ProjectCards";
 import { AgencyBrandFields } from "@/lib/ui/AgencyBrandFields";
 import { getT } from "@/lib/i18nServer";
 import { plural } from "@/lib/i18n";
@@ -34,20 +38,29 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
     }[];
   const brands = listBrands(db(), user).map(({ id, name, agency }) => ({ id, name, agency }));
   const today = todayWIB();
+  // Versi HP: kartu, dipisah aktif/arsip. Divisi dipilih lewat daftar di judul.
+  const closed = sp.arsip === "1";
+  const cards = { open: projectCards(db(), agency, false), closed: projectCards(db(), agency, true) };
+  const url = (a: string | null, archive: boolean) => {
+    const q = new URLSearchParams({ ...(a && !scope ? { agency: a } : {}), ...(archive ? { arsip: "1" } : {}) }).toString();
+    return q ? `/projects?${q}` : "/projects";
+  };
   return (
     <>
       <PageHeader title={t("Proyek", "Projects")} icon="projects" color="#ff9500" sub={rows.length ? t(`${rows.length} proyek`, `${rows.length} ${plural(rows.length, "project")}`) : undefined}>
         <Link href="/brands" className="btn ghost small d-only"><Icon name="brand" />{t("Brand", "Brands")}</Link>
         <Link href="/invoice" className="btn ghost small d-only"><Icon name="receipt" />{t("Invoice", "Invoices")}</Link>
         <Link href="/petty-cash" className="btn ghost small d-only"><Icon name="wallet" />{t("Kas kecil", "Petty cash")}</Link>
+        {!scope && <NavSelect label={t("Filter divisi", "Filter by division")} value={url(agency, closed)}
+          options={[{ href: url(null, closed), label: t("Semua divisi", "All divisions") }, ...Object.entries(AGENCIES).map(([k, v]) => ({ href: url(k, closed), label: v }))]} />}
       </PageHeader>
       <Flash searchParams={searchParams} />
-      {!scope && <nav className="seg" aria-label={t("Filter agency", "Filter by division")}>
+      {!scope && <nav className="seg d-only" aria-label={t("Filter agency", "Filter by division")}>
         <Link href="/projects" aria-current={agency === null ? "page" : undefined}>{t("Semua", "All")}</Link>
         <Link href="/projects?agency=NRT" aria-current={agency === "NRT" ? "page" : undefined}>Studio Narta</Link>
         <Link href="/projects?agency=WPB" aria-current={agency === "WPB" ? "page" : undefined}>WP Build</Link>
       </nav>}
-      <details className="disc" open={rows.length === 0}>
+      <details className="disc" id="baru" open={rows.length === 0 || sp.baru === "1"}>
         <summary><Icon name="plus" />{t("Proyek baru", "New project")}</summary>
         <form className="disc-b" action={createProjectAction}>
           <div className="grid3">
@@ -62,7 +75,11 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
           <div className="actions"><Submit pendingText={t("Membuat…", "Creating…")}>{t("Buat proyek", "Create project")}</Submit></div>
         </form>
       </details>
-      <div className="panel">
+      <section className="m-only" aria-label={t("Daftar proyek", "Project list")}>
+        <ProjectTabs t={t} closed={closed} open={cards.open.length} archived={cards.closed.length} href={(a) => url(agency, a)} />
+        <ProjectCards t={t} rows={closed ? cards.closed : cards.open} today={today} mayDelete={mayDeleteProject(user)} empty={closed ? t("Belum ada proyek di arsip", "No closed projects") : t("Belum ada proyek aktif", "No active projects")} />
+      </section>
+      <div className="panel d-only">
         {rows.length === 0 ? <Empty title={t("Belum ada proyek", "No projects yet")} /> : (
           <table className="rt">
             <thead><tr><th>{t("Proyek", "Project")}</th><th>{t("Klien", "Client")}</th><th>Status</th><th>{t("DP", "Down payment")}</th><th>{t("Tenggat", "Due date")}</th><th>{t("Tugas terbuka", "Open tasks")}</th></tr></thead>
