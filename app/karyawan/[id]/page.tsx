@@ -28,9 +28,9 @@ export default async function KaryawanEdit({ params, searchParams }: { params: P
         <div className="grid2">
           <div><label htmlFor="n">{t("Nama", "Name")}</label><input id="n" name="name" defaultValue={u.name} required maxLength={100} /></div>
           <div><label htmlFor="e">Email</label><input id="e" name="email" type="email" defaultValue={u.email} required maxLength={200} /></div>
-          <div><label htmlFor="a">{t("Divisi", "Division")}</label>
+          <div className="w6"><label htmlFor="a">{t("Divisi", "Division")}</label>
             <select id="a" name="agency" defaultValue={u.agency}>{Object.entries(USER_AGENCIES).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></div>
-          <div><label htmlFor="r">{t("Peran", "Role")}</label>
+          <div className="w6"><label htmlFor="r">{t("Peran", "Role")}</label>
             <select id="r" name="role" defaultValue={u.role}>{Object.entries(USER_ROLES).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></div>
         </div>
         <div className="actions"><Submit pendingText={t("Menyimpan…", "Saving…")}>{t("Simpan", "Save")}</Submit></div>

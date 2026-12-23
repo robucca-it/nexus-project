@@ -56,10 +56,10 @@ export function InvoiceForm({ action, hidden, values, projects, profiles, submit
             </select>
           </div>
           <div><label htmlFor="if-to">{t("Ditagihkan kepada", "Billed to")}</label><input id="if-to" name="billed_to" required maxLength={200} value={billed} onChange={(e) => setBilled(e.target.value)} /></div>
-          <div><label htmlFor="if-sub">{t("Perihal", "Subject")}</label><input id="if-sub" name="subject" maxLength={200} defaultValue={values.subject} /></div>
-          <div><label htmlFor="if-seq">{t("Nomor", "Number")}</label><input id="if-seq" name="seq" inputMode="numeric" pattern="\d{1,4}" defaultValue={values.seq} /></div>
-          <div><label htmlFor="if-date">{t("Tanggal invoice", "Invoice date")}</label><input id="if-date" type="date" name="issue_date" required defaultValue={values.issue_date} /></div>
-          <div><label htmlFor="if-due">{t("Jatuh tempo", "Due date")}</label><input id="if-due" type="date" name="due_date" defaultValue={values.due_date} /></div>
+          <div className="w8"><label htmlFor="if-sub">{t("Perihal", "Subject")}</label><input id="if-sub" name="subject" maxLength={200} defaultValue={values.subject} /></div>
+          <div className="w4"><label htmlFor="if-seq">{t("Nomor", "Number")}</label><input id="if-seq" name="seq" inputMode="numeric" pattern="\d{1,4}" defaultValue={values.seq} /></div>
+          <div className="w6"><label htmlFor="if-date">{t("Tanggal invoice", "Invoice date")}</label><input id="if-date" type="date" name="issue_date" required defaultValue={values.issue_date} /></div>
+          <div className="w6"><label htmlFor="if-due">{t("Jatuh tempo", "Due date")}</label><input id="if-due" type="date" name="due_date" defaultValue={values.due_date} /></div>
         </div>
         {profiles.length > 1 && (
           <div>
@@ -79,7 +79,7 @@ export function InvoiceForm({ action, hidden, values, projects, profiles, submit
             <div className="invf-r" key={n}>
               <input name="d" aria-label={t(`Uraian baris ${n + 1}`, `Line ${n + 1} description`)} placeholder={t("Uraian", "Description")} maxLength={300} value={r.d} onChange={(e) => set(n, "d", e.target.value)} />
               <input name="q" aria-label={t(`Jumlah baris ${n + 1}`, `Line ${n + 1} quantity`)} placeholder={t("Jumlah", "Quantity")} inputMode="decimal" value={r.q} onChange={(e) => set(n, "q", e.target.value)} />
-              <input name="u" aria-label={t(`Satuan baris ${n + 1}`, `Line ${n + 1} unit`)} placeholder="Set, Lot, Pc" maxLength={30} value={r.u} onChange={(e) => set(n, "u", e.target.value)} />
+              <input name="u" aria-label={t(`Satuan baris ${n + 1}`, `Line ${n + 1} unit`)} placeholder="Lot" maxLength={30} value={r.u} onChange={(e) => set(n, "u", e.target.value)} />
               <input name="p" aria-label={t(`Harga satuan baris ${n + 1}`, `Line ${n + 1} unit price`)} placeholder={t("Harga (Rp)", "Price (Rp)")} inputMode="numeric" value={r.p} onChange={(e) => set(n, "p", e.target.value)} />
               <span className="r num invf-tot">{rp(num(r.q) * int(r.p))}</span>
               <button type="button" className="ib" aria-label={t(`Hapus baris ${n + 1}`, `Delete line ${n + 1}`)} title={t("Hapus baris", "Delete line")} disabled={rows.length === 1}
@@ -91,8 +91,8 @@ export function InvoiceForm({ action, hidden, values, projects, profiles, submit
 
         <div className="invf-sum">
           <div className="grid3">
-            <div><label htmlFor="if-disc">{t("Diskon (Rp)", "Discount (Rp)")}</label><input id="if-disc" name="discount" inputMode="numeric" value={money.discount} onChange={(e) => setMoney({ ...money, discount: e.target.value })} /></div>
-            <div><label htmlFor="if-tax">{t("Pajak (%)", "Tax (%)")}</label><input id="if-tax" name="tax" inputMode="decimal" placeholder="0" value={money.tax} onChange={(e) => setMoney({ ...money, tax: e.target.value })} /></div>
+            <div className="w8"><label htmlFor="if-disc">{t("Diskon (Rp)", "Discount (Rp)")}</label><input id="if-disc" name="discount" inputMode="numeric" value={money.discount} onChange={(e) => setMoney({ ...money, discount: e.target.value })} /></div>
+            <div className="w4"><label htmlFor="if-tax">{t("Pajak (%)", "Tax (%)")}</label><input id="if-tax" name="tax" inputMode="decimal" placeholder="0" value={money.tax} onChange={(e) => setMoney({ ...money, tax: e.target.value })} /></div>
             <div><label htmlFor="if-paid">{t("Sudah dibayar / DP (Rp)", "Paid / down payment (Rp)")}</label><input id="if-paid" name="paid" inputMode="numeric" value={money.paid} onChange={(e) => setMoney({ ...money, paid: e.target.value })} /></div>
           </div>
           <dl className="invf-dl">

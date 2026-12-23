@@ -68,8 +68,8 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
             <div><label htmlFor="pk">{t("Jenis", "Type")}</label><select id="pk" name="kind">{Object.entries(PROJECT_KINDS).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></div>
             <div><label htmlFor="pc">{t("Klien", "Client")}</label><input id="pc" name="client_name" required /></div>
             <div><label htmlFor="pt">{t("Judul", "Title")}</label><input id="pt" name="title" required /></div>
-            <div><label htmlFor="ps">{t("Tanggal mulai", "Start date")}</label><input id="ps" type="date" name="start_date" /></div>
-            <div><label htmlFor="pd">{t("Tenggat", "Due date")}</label><input id="pd" type="date" name="due_date" /></div>
+            <div className="w6"><label htmlFor="ps">{t("Tanggal mulai", "Start date")}</label><input id="ps" type="date" name="start_date" /></div>
+            <div className="w6"><label htmlFor="pd">{t("Tenggat", "Due date")}</label><input id="pd" type="date" name="due_date" /></div>
           </div>
           <label htmlFor="psc">{t("Lingkup pekerjaan", "Scope of work")}</label><textarea id="psc" name="scope" />
           <div className="actions"><Submit pendingText={t("Membuat…", "Creating…")}>{t("Buat proyek", "Create project")}</Submit></div>

@@ -11,6 +11,7 @@ import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { Empty, PageHeader, StatusTag } from "@/lib/ui/Page";
 import { Icon } from "@/lib/ui/Icon";
 import { Submit } from "@/lib/ui/Submit";
+import { TaskRow } from "@/lib/ui/TaskRow";
 import { featureHref, featuresFor } from "@/lib/features";
 import { FileUpload } from "@/lib/ui/FileUpload";
 import { AskAssistant } from "@/lib/ui/AskAssistant";
@@ -99,11 +100,11 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           <input type="hidden" name="id" value={p.id} />
           <div className="grid3">
             <div><label htmlFor="f-title">{t("Judul", "Title")}</label><input id="f-title" name="title" defaultValue={p.title} /></div>
-            <div><label htmlFor="f-status">Status</label>
+            <div className="w6"><label htmlFor="f-status">Status</label>
               <select id="f-status" name="status" defaultValue={p.status}>{Object.entries(PROJECT_STATUSES).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></div>
-            <div><label htmlFor="f-rev">{t("Batas revisi", "Revision limit")}</label><input id="f-rev" type="number" min={0} inputMode="numeric" name="revision_limit" defaultValue={p.revision_limit ?? ""} /></div>
-            <div><label htmlFor="f-start">{t("Mulai", "Start date")}</label><input id="f-start" type="date" name="start_date" defaultValue={p.start_date ?? ""} /></div>
-            <div><label htmlFor="f-due">{t("Tenggat", "Due date")}</label><input id="f-due" type="date" name="due_date" defaultValue={p.due_date ?? ""} /></div>
+            <div className="w6"><label htmlFor="f-rev">{t("Batas revisi", "Revision limit")}</label><input id="f-rev" type="number" min={0} inputMode="numeric" name="revision_limit" defaultValue={p.revision_limit ?? ""} /></div>
+            <div className="w6"><label htmlFor="f-start">{t("Mulai", "Start date")}</label><input id="f-start" type="date" name="start_date" defaultValue={p.start_date ?? ""} /></div>
+            <div className="w6"><label htmlFor="f-due">{t("Tenggat", "Due date")}</label><input id="f-due" type="date" name="due_date" defaultValue={p.due_date ?? ""} /></div>
           </div>
           <label htmlFor="f-scope">{t("Lingkup pekerjaan", "Scope of work")}</label><textarea id="f-scope" name="scope" defaultValue={p.scope ?? ""} />
           <div className="actions">
@@ -134,10 +135,12 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           <>
             <div className="trow head" aria-hidden="true"><span>{t("Tugas", "Task")}</span><span>{t("PIC", "Assignee")}</span><span>{t("Tenggat", "Due date")}</span><span>Status</span><span /><span /></div>
             {tasks.map((tk) => (
-              <div key={tk.id} className={`trow${tk.status === "selesai" ? " done" : ""}`}>
-                <span className="tt">{tk.title} {tk.ai_generated ? <span className="tag ai">AI</span> : null}</span>
-                {/* key: pasang ulang form setelah disimpan; tanpa ini React me-reset pilihan ke nilai lama sampai halaman dimuat ulang. */}
-                <form action={updateTask} key={`${tk.status}|${tk.assignee_id}|${tk.due_date}`}>
+              // key: pasang ulang baris setelah disimpan; tanpa ini React me-reset pilihan ke nilai lama sampai halaman dimuat ulang.
+              <TaskRow key={`${tk.id}|${tk.status}|${tk.assignee_id}|${tk.due_date}`} done={tk.status === "selesai"} label={t(`Ubah tugas: ${tk.title}`, `Edit task: ${tk.title}`)}
+                title={<>{tk.title} {tk.ai_generated ? <span className="tag ai">AI</span> : null}</>}
+                meta={<><StatusTag status={tk.status} label={t(isKey(TASK_STATUSES, tk.status) ? TASK_STATUSES[tk.status] : tk.status)} /><span>{users.find((u) => u.id === tk.assignee_id)?.name ?? t("Tanpa PIC", "Unassigned")}</span>
+                  {tk.due_date && <span className={`num${tk.due_date < today && tk.status !== "selesai" ? " overdue" : ""}`}>{t.date(tk.due_date)}</span>}</>}>
+                <form action={updateTask}>
                   <input type="hidden" name="id" value={tk.id} />
                   <select name="assignee_id" defaultValue={tk.assignee_id ?? ""} aria-label={t(`PIC: ${tk.title}`, `Assignee: ${tk.title}`)}>
                     <option value="">{t("Tanpa PIC", "Unassigned")}</option>{users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
@@ -153,7 +156,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                   <input type="hidden" name="id" value={tk.id} />
                   <Submit className="ib danger del" aria-label={t(`Hapus tugas: ${tk.title}`, `Delete task: ${tk.title}`)} title={t("Hapus tugas", "Delete task")} confirmText={t(`Hapus "${tk.title}"? Tindakan ini tidak dapat dibatalkan.`, `Delete "${tk.title}"? This cannot be undone.`)}><Icon name="trash" /></Submit>
                 </form>
-              </div>
+              </TaskRow>
             ))}
           </>
         )}

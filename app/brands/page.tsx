@@ -37,9 +37,9 @@ export default async function BrandsPage({ searchParams }: { searchParams: Searc
           <form className="disc-b" action={createBrandAction}>
             <div className="grid3">
               <div><label htmlFor="b-name">{t("Nama brand", "Brand name")}</label><input id="b-name" name="name" required maxLength={100} /></div>
-              <div><label htmlFor="b-ag">{t("Divisi pemilik", "Owning division")}</label>
+              <div className="w6"><label htmlFor="b-ag">{t("Divisi pemilik", "Owning division")}</label>
                 <select id="b-ag" name="agency" required defaultValue={scope ?? undefined}>{agencies.map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></div>
-              <div><label htmlFor="b-cl">{t("Klien (opsional)", "Client (optional)")}</label>
+              <div className="w6"><label htmlFor="b-cl">{t("Klien (opsional)", "Client (optional)")}</label>
                 <select id="b-cl" name="client_id" defaultValue=""><option value="">{t("Tanpa klien", "No client")}</option>{clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
             </div>
             <p className="muted">{t("Divisi tidak dapat diubah setelah brand dibuat.", "The division cannot be changed after the brand is created.")}</p>
