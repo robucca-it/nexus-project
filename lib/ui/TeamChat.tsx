@@ -41,6 +41,7 @@ export function TeamChat({ room, roomLabel, initial, maxChars, canAttach }: { ro
   const pics = useChatImages(room);
   const { setRooms } = useUnread();
   const log = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
   const lastId = useRef(initial.length ? initial[initial.length - 1].id : 0);
   const stick = useRef(true); // ikut turun hanya bila pembaca memang di dasar log
 
@@ -54,10 +55,18 @@ export function TeamChat({ room, roomLabel, initial, maxChars, canAttach }: { ro
     lastId.current = Math.max(lastId.current, ...incoming.map((m) => m.id));
   }, []);
 
+  // Kotak tulis satu baris; bertambah tinggi hanya bila isinya lebih dari satu baris (batasnya di CSS).
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = "";
+    if (el.scrollHeight > el.clientHeight) el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+  }, [text]);
+
   useLayoutEffect(() => {
     const el = log.current;
     if (el && stick.current) el.scrollTop = el.scrollHeight;
-  }, [messages, pics.items.length]); // baris gambar pilihan mengecilkan log: tetap di dasar
+  }, [messages, pics.items.length, text]); // baris gambar pilihan dan kotak tulis yang meninggi mengecilkan log: tetap di dasar
 
   useEffect(() => {
     let stop = false;
@@ -158,7 +167,7 @@ export function TeamChat({ room, roomLabel, initial, maxChars, canAttach }: { ro
           </label>
         )}
         <label className="sr" htmlFor="team-text">{t("Pesan untuk ", "Message ")}{roomLabel}</label>
-        <textarea id="team-text" value={text} maxLength={maxChars} placeholder={t("Tulis pesan…", "Write a message…")}
+        <textarea id="team-text" ref={box} rows={1} value={text} maxLength={maxChars} placeholder={t("Tulis pesan…", "Write a message…")}
           onChange={(e) => setText(e.target.value)}
           onPaste={(e) => {
             // Tangkapan layar yang ditempel. Salinan dari Word/Excel juga membawa gambar, tetapi yang dimaksud teksnya.

@@ -10,7 +10,7 @@ import { useT } from "./Lang";
 // halaman proyek -> chat proyek itu, halaman brand -> chat brand itu, selain itu chat umum.
 // Di HP tombol menghilang saat halaman mentok di bawah (.fab-end) supaya tidak menutupi isi terakhir.
 // Disembunyikan di halaman yang punya kolom tulis sendiri di bawah (chat) atau tampilan penuh.
-const HIDE = [/^\/asisten/, /^\/chat/, /^\/projects\/\d+\/(chat|moodboard|generate|model|tur)/, /\/tayang/, /\/cetak/];
+const HIDE = [/^\/asisten/, /^\/chat/, /^\/projects\/\d+\/(moodboard|generate|model|tur)/, /\/tayang/, /\/cetak/];
 
 /** True saat halaman sudah digulir sampai bawah dan isi terakhirnya ada di belakang tombol. */
 function useAtEnd(path: string) {

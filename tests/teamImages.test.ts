@@ -35,7 +35,7 @@ const foto = { name: "denah.jpg", mime: "image/jpeg", size: 1000, width: 4000, h
 const keys = (db: DB, id: number) => db.prepare("SELECT object_key, thumb_key FROM team_images WHERE id=?").get(id) as { object_key: string; thumb_key: string | null };
 
 async function uploaded(s: ReturnType<typeof seed>, who: { id: number; agency: "NRT" | "WPB" | "ALL" }, key: string, o: Partial<typeof foto> = {}) {
-  const r = await beginImage(s.db, s.store, { room: openRoom(s.db, who, key)!, userId: who.id, ...foto, ...o });
+  const r = await beginImage(s.db, s.store, { room: openRoom(who, key)!, userId: who.id, ...foto, ...o });
   assert.ok(r.ok);
   const k = keys(s.db, r.id);
   s.objects.set(k.object_key, 1000);
@@ -45,7 +45,7 @@ async function uploaded(s: ReturnType<typeof seed>, who: { id: number; agency: "
 
 test("gambar chat: diunggah, dikirim tanpa teks, lalu hanya anggota ruang yang bisa membukanya", async () => {
   const s = seed();
-  const room = openRoom(s.db, s.wira, "WPB")!;
+  const room = openRoom(s.wira, "WPB")!;
   const id = await uploaded(s, s.wira, "WPB");
   assert.match(keys(s.db, id).object_key, /^chat\/[0-9a-f]{32}$/);
   assert.equal(imageFor(s.db, s.wira, id), null, "belum terkirim: belum bisa dibuka");
@@ -61,7 +61,7 @@ test("gambar chat: diunggah, dikirim tanpa teks, lalu hanya anggota ruang yang b
 
 test("gambar chat: tanpa batas ukuran dari aplikasi, hanya batas penyimpanan; jenis file diperiksa", async () => {
   const s = seed();
-  const room = openRoom(s.db, s.wira, "all")!;
+  const room = openRoom(s.wira, "all")!;
   const begin = (o: Partial<typeof foto>) => beginImage(s.db, s.store, { room, userId: s.wira.id, ...foto, ...o });
   assert.ok((await begin({ size: 2 * 1024 ** 3 })).ok);
   assert.ok((await begin({ size: MAX_PUT_BYTES })).ok);
@@ -74,8 +74,8 @@ test("gambar chat: tanpa batas ukuran dari aplikasi, hanya batas penyimpanan; je
 
 test("gambar chat: gambar milik orang lain, ruang lain, belum sampai, atau terlalu banyak ditolak", async () => {
   const s = seed();
-  const wpb = openRoom(s.db, s.wira, "WPB")!;
-  const all = openRoom(s.db, s.wira, "all")!;
+  const wpb = openRoom(s.wira, "WPB")!;
+  const all = openRoom(s.wira, "all")!;
   const id = await uploaded(s, s.wira, "WPB");
   const err = async (who: { id: number }, room: typeof wpb, ids: number[]) => { const r = await checkImages(s.db, s.store, who.id, room, ids); return r.ok ? "ok" : r.error; };
   assert.match(await err(s.budi, wpb, [id]), /tidak ditemukan/);
@@ -95,7 +95,7 @@ test("gambar chat: gambar milik orang lain, ruang lain, belum sampai, atau terla
 test("gambar chat: yang tidak jadi dikirim disapu setelah sehari, yang terkirim tidak", async () => {
   const s = seed();
   const sent = await uploaded(s, s.wira, "all");
-  assert.ok(sendTeamMessage(s.db, s.wira.id, openRoom(s.db, s.wira, "all")!, "ini", [sent]).ok);
+  assert.ok(sendTeamMessage(s.db, s.wira.id, openRoom(s.wira, "all")!, "ini", [sent]).ok);
   const old = await uploaded(s, s.wira, "all");
   const fresh = await uploaded(s, s.wira, "all");
   s.db.prepare("UPDATE team_images SET created_at=datetime('now','-2 days') WHERE id IN (?,?)").run(sent, old);
@@ -109,10 +109,12 @@ test("gambar chat: yang tidak jadi dikirim disapu setelah sehari, yang terkirim 
 
 test("gambar chat: hapus proyek ikut menghapus gambar ruang proyek itu dari penyimpanan", async () => {
   const s = seed();
-  const room = `p${s.project.id}`;
-  const id = await uploaded(s, s.wira, room);
-  assert.ok(sendTeamMessage(s.db, s.wira.id, openRoom(s.db, s.wira, room)!, "", [id]).ok);
-  await uploaded(s, s.wira, room); // belum terkirim
+  // Ruang per proyek sudah ditutup; gambar lamanya masih ada di penyimpanan sampai proyeknya dihapus.
+  const mid = s.db.prepare("INSERT INTO team_messages (scope, project_id, user_id, body) VALUES ('project',?,?,'')").run(s.project.id, s.wira.id).lastInsertRowid;
+  const [sent, unsent] = [await uploaded(s, s.wira, "WPB"), await uploaded(s, s.wira, "WPB")];
+  s.db.prepare("UPDATE team_images SET scope='project', project_id=? WHERE id IN (?,?)").run(s.project.id, sent, unsent);
+  s.db.prepare("UPDATE team_images SET message_id=? WHERE id=?").run(mid, sent);
+  assert.equal(imageFor(s.db, s.wira, sent), null, "ruangnya sudah ditutup");
   await uploaded(s, s.wira, "all");
   assert.equal((await deleteProject(s.db, null, s.project.id, s.project.code)).ok, false, "tanpa penyimpanan, proyek tidak dihapus");
   assert.ok((await deleteProject(s.db, s.store, s.project.id, s.project.code)).ok);

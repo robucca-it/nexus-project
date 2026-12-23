@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   if (!input.success) return fail(400, m("Permintaan tidak valid.", "Invalid request."));
   const { r, ...image } = input.data;
   const conn = db();
-  const room = openRoom(conn, user, r);
+  const room = openRoom(user, r);
   if (!room) return fail(404, m("Percakapan tidak ditemukan.", "Conversation not found."));
   const store = objectStore();
   if (!store) return fail(503, m("Penyimpanan belum aktif.", "Storage is not enabled."));

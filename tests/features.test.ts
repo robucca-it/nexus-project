@@ -4,8 +4,8 @@ import { existsSync } from "node:fs";
 import { FEATURES, divisionFor, featureHref, featuresFor, findFeature, sidebarFeatures } from "../lib/features.ts";
 
 test("fitur per divisi: WP Build dan Studio Narta, yang bersama muncul di keduanya", () => {
-  assert.deepEqual(featuresFor("WPB").map((f) => f.slug), ["moodboard", "model", "tur", "anggaran", "generate", "chat", "asisten"]);
-  assert.deepEqual(featuresFor("NRT").map((f) => f.slug), ["konten", "generate", "chat", "asisten"]);
+  assert.deepEqual(featuresFor("WPB").map((f) => f.slug), ["moodboard", "model", "tur", "anggaran", "generate", "asisten"]);
+  assert.deepEqual(featuresFor("NRT").map((f) => f.slug), ["konten", "generate", "asisten"]);
   assert.equal(findFeature("NRT", "moodboard"), undefined, "fitur WP Build tidak bisa dibuka lewat divisi lain");
   assert.equal(findFeature("WPB", "konten"), undefined);
   assert.equal(findFeature("WPB", "presentasi"), undefined, "presentasi tidak ada di menu");
