@@ -3,7 +3,7 @@
 // Urutan sengaja dibuat supaya kegagalan di tengah jalan tetap aman dan bisa diulang:
 // 1. Semua link publik (pratinjau konten, gambar kerja, tur 360) dicabut lebih dulu, jadi klien
 //    langsung kehilangan akses walau langkah berikutnya gagal.
-// 2. Berkas dihapus satu per satu lewat removeFile (objek di bucket dulu, baru barisnya). Bila
+// 2. Berkas dan gambar chat proyek dihapus satu per satu lewat removeFile/removeTeamImage (objek di bucket dulu, baru barisnya). Bila
 //    storage putus, proses berhenti dan berkas yang tersisa tetap tercatat; tekan hapus lagi.
 // 3. Satu transaksi: biaya generate media dipindah ke media_spend_carry (pagu bulan itu tidak
 //    "kembali"), lead yang menunjuk proyek ini dilepas, lalu baris proyek dihapus. Tabel lain
@@ -13,6 +13,7 @@
 // Tidak bergantung pada Next.js supaya bisa diuji langsung.
 import type { DB } from "./db.ts";
 import { removeFile } from "./files.ts";
+import { removeTeamImage } from "./teamImages.ts";
 import { ACTIVE, COUNTED } from "./media.ts";
 import type { ObjectStore } from "./storage.ts";
 import { m } from "./i18n.ts";
@@ -36,6 +37,7 @@ const COUNTS: [label: string, sql: string][] = [
   [m("gambar kerja", "drawing(s)"), "SELECT COUNT(*) FROM drawings WHERE project_id=@id"],
   [m("presentasi", "presentation(s)"), "SELECT COUNT(*) FROM decks WHERE project_id=@id"],
   [m("percakapan Sora", "Sora conversation(s)"), "SELECT COUNT(*) FROM assistant_chats WHERE project_id=@id"],
+  [m("gambar chat", "chat image(s)"), "SELECT COUNT(*) FROM team_images WHERE project_id=@id AND message_id IS NOT NULL"],
   [m("riwayat pembuatan media", "media job(s)"), "SELECT COUNT(*) FROM media_jobs WHERE project_id=@id"],
   [m("tautan klien", "client link(s)"), `SELECT (SELECT COUNT(*) FROM review_links WHERE project_id=@id AND revoked=0 AND expires_at > datetime('now'))
                        + (SELECT COUNT(*) FROM drawings WHERE project_id=@id AND share_token IS NOT NULL AND share_expires_at > datetime('now'))
@@ -68,7 +70,8 @@ export async function deleteProject(conn: DB, store: ObjectStore | null, project
   const busy = (n: number): DeleteResult => ({ ok: false, error: m(`Masih ada ${n} pembuatan media yang berjalan. Tunggu atau batalkan terlebih dahulu, lalu hapus kembali.`, `Media generation is still running (${n}). Wait for it to finish or cancel it, then delete again.`) });
   if (activeJobs() > 0) return busy(activeJobs());
   const fileIds = () => conn.prepare("SELECT id FROM files WHERE project_id=? ORDER BY id").pluck().all(projectId) as number[];
-  if (!store && fileIds().length > 0) return { ok: false, error: m("Penyimpanan belum aktif, sehingga file tidak dapat dibersihkan. Proyek tidak dihapus.", "Storage is not enabled, so the files cannot be removed. The project was not deleted.") };
+  const chatImageIds = () => conn.prepare("SELECT id FROM team_images WHERE project_id=? ORDER BY id").pluck().all(projectId) as number[];
+  if (!store && fileIds().length + chatImageIds().length > 0) return { ok: false, error: m("Penyimpanan belum aktif, sehingga file tidak dapat dibersihkan. Proyek tidak dihapus.", "Storage is not enabled, so the files cannot be removed. The project was not deleted.") };
 
   conn.transaction(() => {
     conn.prepare("UPDATE review_links SET revoked=1 WHERE project_id=?").run(projectId);
@@ -77,10 +80,11 @@ export async function deleteProject(conn: DB, store: ObjectStore | null, project
   })();
 
   for (const id of fileIds()) await removeFile(conn, store!, id);
+  for (const id of chatImageIds()) await removeTeamImage(conn, store!, id);
 
   return conn.transaction((): DeleteResult => {
     // Unggahan baru yang masuk selama berkas dibersihkan: jangan tinggalkan objeknya tanpa catatan.
-    if ((conn.prepare("SELECT COUNT(*) FROM files WHERE project_id=?").pluck().get(projectId) as number) > 0)
+    if (fileIds().length + chatImageIds().length > 0)
       return { ok: false, error: m("Ada file baru yang masuk saat proyek sedang dihapus. Hapus sekali lagi.", "A new file was added while the project was being deleted. Delete it once more.") };
     if (activeJobs() > 0) return busy(activeJobs());
     conn

@@ -1,11 +1,14 @@
 import { z } from "zod";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { markRead, openRoom, roomMessages, sendTeamMessage } from "@/lib/teamChat";
+import { markRead, openRoom, roomMessages, sendTeamMessage, teamMessage, unreadByRoom } from "@/lib/teamChat";
+import { checkImages } from "@/lib/teamImages";
+import { objectStore, StoreError } from "@/lib/storage";
 import { m } from "@/lib/i18n";
 
-// GET  ?r=<ruang>&after=<id>  -> { messages }  pesan baru sejak id itu; sekaligus menandai sudah dibaca
-// POST { r, text }            -> { message }   kirim pesan
+// GET  ?r=<ruang>&after=<id>[&seen=1] -> { messages, unread }  pesan baru sejak id itu + jumlah belum dibaca per ruang.
+//      seen=1: ruangnya sedang tampil di layar, jadi semuanya ditandai sudah dibaca. Tab di latar belakang tidak mengirimnya.
+// POST { r, text, images }            -> { message }           kirim pesan; images = id dari POST /chat/gambar
 const fail = (status: number, error: string) => Response.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
 
 export async function GET(req: Request) {
@@ -18,11 +21,11 @@ export async function GET(req: Request) {
   const after = Number(url.searchParams.get("after"));
   if (!Number.isSafeInteger(after) || after < 0) return fail(400, m("Permintaan tidak valid.", "Invalid request."));
   const messages = roomMessages(conn, user.id, room, after);
-  if (messages.length) markRead(conn, user.id, room.key, messages[messages.length - 1].id);
-  return Response.json({ messages }, { headers: { "Cache-Control": "no-store" } });
+  if (url.searchParams.has("seen")) markRead(conn, user.id, room.key, messages.at(-1)?.id ?? after);
+  return Response.json({ messages, unread: unreadByRoom(conn, user) }, { headers: { "Cache-Control": "no-store" } });
 }
 
-const Input = z.object({ r: z.string().max(20), text: z.string().max(20_000) });
+const Input = z.object({ r: z.string().max(20), text: z.string().max(20_000), images: z.array(z.number().int().positive()).max(100).default([]) });
 
 export async function POST(req: Request) {
   const user = await currentUser();
@@ -34,7 +37,21 @@ export async function POST(req: Request) {
   const conn = db();
   const room = openRoom(conn, user, input.data.r);
   if (!room) return fail(404, m("Percakapan tidak ditemukan.", "Conversation not found."));
-  const r = sendTeamMessage(conn, user.id, room, input.data.text);
+  const { text, images } = input.data;
+  if (images.length > 0) {
+    const store = objectStore();
+    if (!store) return fail(503, m("Penyimpanan belum aktif.", "Storage is not enabled."));
+    try {
+      const c = await checkImages(conn, store, user.id, room, images);
+      if (!c.ok) return fail(400, c.error);
+      if (c.sentAs !== null) return Response.json({ message: teamMessage(conn, user.id, room, c.sentAs) }, { headers: { "Cache-Control": "no-store" } });
+    } catch (e) {
+      if (!(e instanceof StoreError)) throw e;
+      console.error("[chat]", e);
+      return fail(502, m("Penyimpanan tidak dapat dihubungi. Coba lagi nanti.", "Storage is unavailable. Try again later."));
+    }
+  }
+  const r = sendTeamMessage(conn, user.id, room, text, images);
   if (!r.ok) return fail(400, r.error);
   return Response.json({ message: r.message }, { headers: { "Cache-Control": "no-store" } });
 }

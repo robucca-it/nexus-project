@@ -1,4 +1,4 @@
-// Chat tim: ruang bersama, ruang per divisi, dan ruang per proyek. Pesan teks saja.
+// Chat tim: ruang bersama, ruang per divisi, dan ruang per proyek. Isi pesan: teks, gambar (lib/teamImages.ts), atau keduanya.
 // Pesan baru diambil browser dengan polling singkat (lib/ui/TeamChat.tsx), bukan koneksi terbuka:
 // tim kecil, satu proses di server 1 GB, dan tanpa infrastruktur tambahan.
 // Tidak bergantung pada Next.js supaya bisa diuji langsung.
@@ -12,8 +12,12 @@ const PAGE = 100;
 
 export type RoomKey = string;
 export type Room = { key: RoomKey; label: string; sub: string; scope: "all" | "NRT" | "WPB" | "project"; projectId: number | null };
-export type TeamMessage = { id: number; authorId: number | null; author: string | null; photo: string | null; mine: boolean; body: string; day: string; time: string };
-export type RoomSummary = Room & { unread: number; lastAt: string | null };
+export type TeamMessage = { id: number; authorId: number | null; author: string | null; photo: string | null; mine: boolean; body: string; images: TeamImage[]; day: string; time: string };
+/** Gambar dalam pesan. thumb = ada versi kecilnya; width/height NULL bila browser pengirim tidak bisa membacanya. */
+export type TeamImage = { id: number; name: string; width: number | null; height: number | null; thumb: boolean };
+export type RoomSummary = Room & { lastAt: string | null };
+/** Jumlah pesan belum dibaca per kunci ruang (hanya ruang yang ada pesan barunya). */
+export type Unread = Record<RoomKey, number>;
 
 type Who = Viewer & { id: number };
 
@@ -23,7 +27,8 @@ const FIXED: Room[] = [
   { key: "NRT", label: "Studio Narta", sub: m("Tim Studio Narta", "Studio Narta team"), scope: "NRT", projectId: null },
 ];
 
-const keyOf = (scope: string, projectId: number | null): RoomKey => (scope === "project" ? `p${projectId}` : scope);
+/** Kunci ruang dari kolom scope/project_id yang tersimpan di pesan dan gambarnya. */
+export const keyOf = (scope: string, projectId: number | null): RoomKey => (scope === "project" ? `p${projectId}` : scope);
 const sees = (u: Viewer, agency: string) => u.agency === "ALL" || u.agency === agency;
 
 /** Ruang dari kuncinya, hanya bila orang ini boleh masuk. null = tidak ada atau tidak boleh (tampilkan 404). */
@@ -46,24 +51,56 @@ const MSG_SQL = `SELECT m.id, m.user_id, u.name AS author, u.avatar, m.body,
   WHERE m.scope=? AND m.project_id IS ?`;
 
 type Row = { id: number; user_id: number | null; author: string | null; avatar: string | null; body: string; day: string; time: string };
-const shape = (me: number) => (r: Row): TeamMessage => ({ id: r.id, authorId: r.user_id, author: r.author, photo: avatarUrl(r.user_id, r.avatar), mine: r.user_id === me, body: r.body, day: r.day, time: r.time });
+const shape = (me: number) => (r: Row): TeamMessage => ({ id: r.id, authorId: r.user_id, author: r.author, photo: avatarUrl(r.user_id, r.avatar), mine: r.user_id === me, body: r.body, images: [], day: r.day, time: r.time });
+
+function withImages(conn: DB, messages: TeamMessage[]): TeamMessage[] {
+  if (messages.length === 0) return messages;
+  const byId = new Map(messages.map((x) => [x.id, x]));
+  const rows = conn
+    .prepare("SELECT id, message_id, name, width, height, thumb_key IS NOT NULL AS thumb FROM team_images WHERE message_id IN (SELECT value FROM json_each(?)) ORDER BY id")
+    .all(JSON.stringify([...byId.keys()])) as { id: number; message_id: number; name: string; width: number | null; height: number | null; thumb: number }[];
+  for (const r of rows) byId.get(r.message_id)!.images.push({ id: r.id, name: r.name, width: r.width, height: r.height, thumb: r.thumb === 1 });
+  return messages;
+}
 
 /** Pesan terbaru (maks 100), urut lama ke baru; atau, dengan `after`, hanya yang lebih baru dari id itu. */
 export function roomMessages(conn: DB, me: number, room: Room, after?: number): TeamMessage[] {
   if (after !== undefined) {
-    return (conn.prepare(`${MSG_SQL} AND m.id > ? ORDER BY m.id LIMIT 200`).all(room.scope, room.projectId, after) as Row[]).map(shape(me));
+    return withImages(conn, (conn.prepare(`${MSG_SQL} AND m.id > ? ORDER BY m.id LIMIT 200`).all(room.scope, room.projectId, after) as Row[]).map(shape(me)));
   }
-  return (conn.prepare(`${MSG_SQL} ORDER BY m.id DESC LIMIT ${PAGE}`).all(room.scope, room.projectId) as Row[]).reverse().map(shape(me));
+  return withImages(conn, (conn.prepare(`${MSG_SQL} ORDER BY m.id DESC LIMIT ${PAGE}`).all(room.scope, room.projectId) as Row[]).reverse().map(shape(me)));
 }
 
-export function sendTeamMessage(conn: DB, me: number, room: Room, raw: unknown): { ok: true; message: TeamMessage } | { ok: false; error: string } {
+/** Satu pesan di ruang ini. */
+export function teamMessage(conn: DB, me: number, room: Room, id: number): TeamMessage | null {
+  const row = conn.prepare(`${MSG_SQL} AND m.id=?`).get(room.scope, room.projectId, id) as Row | undefined;
+  return row ? withImages(conn, [shape(me)(row)])[0] : null;
+}
+
+/**
+ * Kirim pesan. `imageIds` = gambar yang sudah diperiksa checkImages (lib/teamImages.ts); pesan dan tautan
+ * gambarnya tersimpan bersama atau tidak sama sekali.
+ */
+export function sendTeamMessage(conn: DB, me: number, room: Room, raw: unknown, imageIds: number[] = []): { ok: true; message: TeamMessage } | { ok: false; error: string } {
   const body = typeof raw === "string" ? raw.replace(/\r\n?/g, "\n").trim() : "";
-  if (!body) return { ok: false, error: m("Pesan wajib diisi.", "Message is required.") };
+  if (!body && imageIds.length === 0) return { ok: false, error: m("Pesan wajib diisi.", "Message is required.") };
   if (body.length > MAX_TEAM_MESSAGE) return { ok: false, error: m(`Pesan terlalu panjang (maksimal ${MAX_TEAM_MESSAGE.toLocaleString("id-ID")} karakter).`, `The message is too long (maximum ${MAX_TEAM_MESSAGE.toLocaleString("en-US")} characters).`) };
-  const id = Number(conn.prepare("INSERT INTO team_messages (scope, project_id, user_id, body) VALUES (?,?,?,?)").run(room.scope, room.projectId, me, body).lastInsertRowid);
-  markRead(conn, me, room.key, id);
-  const row = conn.prepare(`${MSG_SQL} AND m.id=?`).get(room.scope, room.projectId, id) as Row;
-  return { ok: true, message: shape(me)(row) };
+  const missing = new Error("gambar tidak cocok");
+  const save = conn.transaction((): number => {
+    const mid = Number(conn.prepare("INSERT INTO team_messages (scope, project_id, user_id, body) VALUES (?,?,?,?)").run(room.scope, room.projectId, me, body).lastInsertRowid);
+    const n = conn
+      .prepare("UPDATE team_images SET message_id=? WHERE id IN (SELECT value FROM json_each(?)) AND message_id IS NULL AND uploaded_by=? AND scope=? AND project_id IS ?")
+      .run(mid, JSON.stringify(imageIds), me, room.scope, room.projectId).changes;
+    if (n !== imageIds.length) throw missing; // batalkan pesannya juga
+    markRead(conn, me, room.key, mid);
+    return mid;
+  });
+  try {
+    return { ok: true, message: teamMessage(conn, me, room, save.immediate())! };
+  } catch (e) {
+    if (e !== missing) throw e;
+    return { ok: false, error: m("Gambar tidak ditemukan. Pilih kembali gambarnya.", "Image not found. Select the image again.") };
+  }
 }
 
 /** Tandai sudah dibaca sampai pesan `lastId` (tidak pernah mundur). */
@@ -76,7 +113,7 @@ export function markRead(conn: DB, userId: number, room: RoomKey, lastId: number
 
 // Pesan yang belum dibaca orang ini di ruang yang boleh ia lihat. Pesan sendiri tidak dihitung; akun baru
 // tidak mewarisi riwayat sebelum akunnya dibuat sebagai "belum dibaca".
-const UNREAD_SQL = `SELECT m.scope, m.project_id, COUNT(*) AS n, MAX(m.created_at) AS last_at
+const UNREAD_SQL = `SELECT m.scope, m.project_id, COUNT(*) AS n
   FROM team_messages m
   JOIN users me ON me.id = ?
   LEFT JOIN projects p ON p.id = m.project_id
@@ -86,8 +123,9 @@ const UNREAD_SQL = `SELECT m.scope, m.project_id, COUNT(*) AS n, MAX(m.created_a
     AND (m.scope = 'all' OR me.agency = 'ALL' OR m.scope = me.agency OR (m.scope = 'project' AND p.agency = me.agency))
   GROUP BY m.scope, m.project_id`;
 
-export function unreadTotal(conn: DB, u: Who): number {
-  return (conn.prepare(UNREAD_SQL).all(u.id) as { n: number }[]).reduce((a, r) => a + r.n, 0);
+export function unreadByRoom(conn: DB, u: Who): Unread {
+  const rows = conn.prepare(UNREAD_SQL).all(u.id) as { scope: string; project_id: number | null; n: number }[];
+  return Object.fromEntries(rows.map((r) => [keyOf(r.scope, r.project_id), r.n]));
 }
 
 /**
@@ -95,7 +133,6 @@ export function unreadTotal(conn: DB, u: Who): number {
  * berisi pesan (terbaru di atas). `current` ikut ditampilkan walau belum ada pesannya.
  */
 export function listRooms(conn: DB, u: Who, current: Room | null): RoomSummary[] {
-  const unread = new Map((conn.prepare(UNREAD_SQL).all(u.id) as { scope: string; project_id: number | null; n: number }[]).map((r) => [keyOf(r.scope, r.project_id), r.n]));
   const last = new Map(
     (conn.prepare("SELECT scope, project_id, strftime('%Y-%m-%d %H:%M', MAX(created_at), '+7 hours') AS at FROM team_messages GROUP BY scope, project_id").all() as { scope: string; project_id: number | null; at: string }[])
       .map((r) => [keyOf(r.scope, r.project_id), r.at]),
@@ -113,5 +150,5 @@ export function listRooms(conn: DB, u: Who, current: Room | null): RoomSummary[]
     .all(u.agency, u.agency) as { id: number; code: string; title: string }[];
   const rooms: Room[] = [...fixed, ...projects.map((p) => ({ key: `p${p.id}`, label: p.title, sub: m(`Proyek ${p.code}`, `Project ${p.code}`), scope: "project" as const, projectId: p.id }))];
   if (current && !rooms.some((r) => r.key === current.key)) rooms.push(current);
-  return rooms.map((r) => ({ ...r, unread: unread.get(r.key) ?? 0, lastAt: last.get(r.key) ?? null }));
+  return rooms.map((r) => ({ ...r, lastAt: last.get(r.key) ?? null }));
 }

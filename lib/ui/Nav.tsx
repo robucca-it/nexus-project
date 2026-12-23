@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "./Icon";
 import { useT } from "./Lang";
+import { useUnread, unreadSum } from "./ChatUnread";
 import { m } from "../i18n";
 
 export type NavItem = {
@@ -24,7 +25,9 @@ function isActive(path: string, it: NavItem) {
 export function NavLinks({ items, compact }: { items: NavItem[]; compact?: boolean }) {
   const t = useT();
   const path = usePathname();
-  return items.map((it) => (
+  // Angka chat dibaca langsung dari sumbernya: layout tidak dirender ulang saat pindah halaman.
+  const unread = unreadSum(useUnread().rooms);
+  return items.map((item) => (item.href === "/chat" ? { ...item, badge: unread } : item)).map((it) => (
     <Link key={it.href} href={it.href} aria-current={isActive(path, it) ? "page" : undefined} title={t(it.label)} style={{ "--c": it.color } as React.CSSProperties}>
       <Icon name={it.icon} />
       <span className="lbl">{t(compact ? (it.short ?? it.label) : it.label)}</span>
