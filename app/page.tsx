@@ -122,7 +122,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
       </section>
 
       <section className="kpis d-only" aria-label={t("Ringkasan", "Summary")}>
-        <a className="kpi" href="#dd" style={{ "--c": "var(--t-blue)" } as React.CSSProperties}>
+        <a className="kpi" href="#dd" style={{ "--c": "var(--t-blue)", "--i": "#0071e3" } as React.CSSProperties}>
           <span className="kpi-l"><Icon name="calendar" />{t("Tenggat 7 hari ke depan", "Due in the next 7 days")}</span>
           <b className="kpi-v">{tasks.length}</b>
           <span className="kpi-s" style={lateDue ? ({ "--c": "var(--warn)" } as React.CSSProperties) : undefined}>{lateDue ? t(`${lateDue} terlambat`, `${lateDue} overdue`) : t("Sesuai jadwal", "On schedule")}</span>
@@ -133,7 +133,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
           <div className="kpi-bar" aria-hidden="true"><i style={{ width: `${total ? (tm.d / total) * 100 : 0}%` }} /></div>
           <span className="kpi-s">{tm.d}{t(" dari ", " of ")}{total}{t(" tugas", total === 1 ? " task" : " tasks")}</span>
         </div>
-        <div className={`kpi${tm.l ? " warn" : ""}`} style={{ "--c": tm.l ? "var(--warn)" : "var(--t-gray)" } as React.CSSProperties}>
+        <div className={`kpi${tm.l ? " warn" : ""}`} style={{ "--c": tm.l ? "var(--warn)" : "var(--t-gray)", "--i": tm.l ? "var(--warn)" : "#28a745" } as React.CSSProperties}>
           <span className="kpi-l"><Icon name="tasks" />{t("Tugas terlambat", "Overdue tasks")}</span>
           <b className="kpi-v">{tm.l}</b>
           <span className="kpi-s">{tm.o}{t(" sedang berjalan", " in progress")}</span>
