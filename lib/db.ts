@@ -61,6 +61,10 @@ const ADDED_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["invoices", "profile_id", "INTEGER REFERENCES invoice_profiles(id)"],
   // Waktu pesan chat tim ditarik pengirimnya (lib/teamChat.ts `recallMessage`).
   ["team_messages", "recalled_at", "TEXT"],
+  // Balasan, sematan, dan nomor perubahan pesan chat tim (lihat lib/schema.sql).
+  ["team_messages", "reply_to", "INTEGER REFERENCES team_messages(id) ON DELETE SET NULL"],
+  ["team_messages", "pinned_at", "TEXT"],
+  ["team_messages", "rev", "INTEGER NOT NULL DEFAULT 0"],
 ];
 
 function migrate(conn: DB) {
@@ -82,6 +86,9 @@ function migrate(conn: DB) {
   for (const table of ["media_jobs", "media_spend_carry"]) widenCheck(conn, table, OLD_KIND, NEW_KIND);
   // Pesan chat tim boleh tanpa teks sejak bisa berisi gambar.
   widenCheck(conn, "team_messages", "CHECK (length(body) BETWEEN 1 AND 4000)", "CHECK (length(body) <= 4000)");
+  conn.exec("CREATE INDEX IF NOT EXISTS team_messages_rev ON team_messages(scope, rev) WHERE rev > 0");
+  conn.exec("CREATE INDEX IF NOT EXISTS team_messages_pin ON team_messages(scope, pinned_at) WHERE pinned_at IS NOT NULL");
+  conn.exec("CREATE INDEX IF NOT EXISTS team_messages_reply ON team_messages(reply_to) WHERE reply_to IS NOT NULL");
   conn.exec("CREATE INDEX IF NOT EXISTS assistant_chats_brand_idx ON assistant_chats(brand_id)");
   conn.exec("CREATE INDEX IF NOT EXISTS assistant_chats_owner_idx ON assistant_chats(created_by) WHERE project_id IS NULL AND brand_id IS NULL");
 }

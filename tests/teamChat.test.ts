@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "./assertId.ts";
 import { openDb, createProject, type DB } from "../lib/db.ts";
-import { listRooms, markRead, MAX_TEAM_MESSAGE, openRoom, recalledSince, recallMessage, roomMessages, sendTeamMessage, unreadByRoom } from "../lib/teamChat.ts";
+import { MAX_PINS } from "../lib/config.ts";
+import { changedMessages, listRooms, markRead, MAX_TEAM_MESSAGE, messageReaders, olderMessages, openRoom, pinMessage, reactTo, recallMessage, roomMessages, roomState, sendTeamMessage, unreadByRoom } from "../lib/teamChat.ts";
 
 const unreadTotal = (db: DB, u: { id: number; agency: "NRT" | "WPB" | "ALL" }) => Object.values(unreadByRoom(db, u)).reduce((a, n) => a + n, 0);
 
@@ -112,7 +113,8 @@ test("chat tim: tarik pesan hanya oleh pengirimnya; isinya terhapus dan tidak di
   assert.equal(db.prepare("SELECT body FROM team_messages WHERE id=?").pluck().get(a), "", "isi benar-benar hilang dari database");
   assert.deepEqual(roomMessages(db, boss.id, room).map((m) => [m.body, m.recalled]), [["", true], ["tetap", false]]);
   assert.deepEqual(unreadByRoom(db, boss), { WPB: 1 });
-  assert.deepEqual([recalledSince(db, room, 0), recalledSince(db, room, a), recalledSince(db, room, a + 1), recalledSince(db, openRoom(wira, "all")!, 0)], [[a], [a], [], []]);
+  const changed = (rev: number, from: number, key = "WPB") => changedMessages(db, boss.id, openRoom(boss, key)!, rev, from).map((m) => [m.id, m.recalled]);
+  assert.deepEqual([changed(0, 0), changed(0, a), changed(0, a + 1), changed(1, 0), changed(0, 0, "all")], [[[a, true]], [[a, true]], [], [], []]);
 
   const at = () => db.prepare("SELECT recalled_at FROM team_messages WHERE id=?").pluck().get(a);
   db.prepare("UPDATE team_messages SET recalled_at='2026-01-01 00:00:00' WHERE id=?").run(a);
@@ -120,4 +122,84 @@ test("chat tim: tarik pesan hanya oleh pengirimnya; isinya terhapus dan tidak di
   assert.equal(at(), "2026-01-01 00:00:00");
   db.prepare("UPDATE users SET agency='NRT' WHERE id=?").run(wira.id);
   assert.equal(recallMessage(db, { ...wira, agency: "NRT" }, b), null, "pindah divisi: ruang lamanya sudah tertutup");
+});
+
+/** Semua orang di seed(), dengan pintasan untuk mengirim pesan. */
+function chat() {
+  const s = seed();
+  const say = (u: { id: number; agency: "NRT" | "WPB" | "ALL" }, key: string, t: string, reply: number | null = null) => {
+    const r = sendTeamMessage(s.db, u.id, openRoom(u, key)!, t, [], reply);
+    assert.ok(r.ok);
+    return r.message;
+  };
+  return { ...s, say, wpb: openRoom(s.wira, "WPB")! };
+}
+
+test("chat tim: balasan membawa kutipan; kutipannya ikut hilang bila pesan asalnya ditarik", () => {
+  const { db, wira, boss, say, wpb } = chat();
+  const a = say(wira, "WPB", "Survei jam berapa?");
+  const b = say(boss, "WPB", "Jam 9", a.id);
+  assert.deepEqual(b.reply, { id: a.id, author: "Wira", mine: false, body: "Survei jam berapa?", image: null, recalled: false });
+  assert.equal(roomMessages(db, wira.id, wpb)[1].reply?.mine, true);
+  const other = say(boss, "all", "Ruang lain");
+  assert.equal(sendTeamMessage(db, wira.id, wpb, "x", [], other.id).ok, false, "tidak bisa mengutip isi ruang lain");
+  const { rev } = roomState(db, boss.id, wpb);
+  recallMessage(db, wira, a.id);
+  assert.deepEqual(changedMessages(db, boss.id, wpb, rev, 0).map((x) => [x.id, x.recalled, x.reply?.recalled, x.reply?.body]), [[a.id, true, undefined, undefined], [b.id, false, true, ""]]);
+  assert.match((sendTeamMessage(db, boss.id, wpb, "x", [], a.id) as { error: string }).error, /sudah ditarik/);
+});
+
+test("chat tim: satu reaksi per orang, hanya di ruang yang boleh dimasuki, hilang bersama pesannya", () => {
+  const { db, wira, nadia, boss, say, wpb } = chat();
+  const a = say(boss, "WPB", "Selesai");
+  assert.equal(reactTo(db, nadia, a.id, "👍"), null, "divisi lain");
+  reactTo(db, wira, a.id, "👍");
+  reactTo(db, wira, a.id, "❤️");
+  assert.deepEqual(reactTo(db, boss, a.id, "🙏")?.message.reactions, [{ emoji: "❤️", name: "Wira", mine: false }, { emoji: "🙏", name: "Boss", mine: true }]);
+  assert.deepEqual(changedMessages(db, wira.id, wpb, 2, 0).map((x) => x.reactions.length), [2]);
+  assert.equal(reactTo(db, wira, a.id, null)?.message.reactions.length, 1);
+  assert.deepEqual(unreadByRoom(db, wira), { WPB: 1 }, "reaksi bukan pesan baru");
+  recallMessage(db, boss, a.id);
+  assert.deepEqual(roomMessages(db, wira.id, wpb)[0].reactions, []);
+  assert.equal(reactTo(db, wira, a.id, "👍"), null, "pesan yang ditarik tidak bisa diberi reaksi");
+});
+
+test("chat tim: sematan berlaku untuk seluruh ruang, dibatasi, dan lepas saat pesannya ditarik", () => {
+  const { db, wira, nadia, boss, say, wpb } = chat();
+  const ids = Array.from({ length: MAX_PINS + 1 }, (_, i) => say(wira, "WPB", `Pesan ${i}`).id);
+  const pins = () => roomState(db, boss.id, wpb).pins.map((p) => p.id);
+  assert.equal(pinMessage(db, nadia, ids[0], true), null);
+  ids.forEach((id, i) => { pinMessage(db, boss, id, true); db.prepare("UPDATE team_messages SET pinned_at=? WHERE id=?").run(`2026-01-0${i + 1} 00:00:00`, id); });
+  assert.deepEqual(pins(), ids.slice(1).reverse(), "terbaru di atas, yang terlama dilepas");
+  assert.equal(roomMessages(db, boss.id, wpb)[0].pinned, false);
+  pinMessage(db, wira, ids[1], false);
+  recallMessage(db, wira, ids[2]);
+  assert.deepEqual(pins(), [ids[3]]);
+  assert.deepEqual(olderMessages(db, wira.id, wpb, ids[1], ids[3]).map((x) => x.id), [ids[1], ids[2]]);
+});
+
+test("chat tim: biru hanya setelah semua anggota ruang membaca; Info menyebut siapa dan kapan", () => {
+  const { db, wira, nadia, boss, user, say, wpb } = chat();
+  const budi = user("Budi", "WPB");
+  const a = say(wira, "WPB", "Gambar final sudah diunggah").id;
+  const read = () => roomState(db, wira.id, wpb).read;
+  const names = () => { const r = messageReaders(db, wira, a)!; return [r.read.map((x) => x.name), r.unread.map((x) => x.name)]; };
+  assert.equal(read(), 0);
+  assert.deepEqual(names(), [[], ["Boss", "Budi"]], "Nadia bukan anggota ruang ini");
+  markRead(db, boss.id, "WPB", a);
+  assert.ok(read() < a, "Budi belum membaca");
+  db.prepare("UPDATE team_seen SET read_at='2026-12-24 02:15:00' WHERE user_id=?").run(boss.id);
+  assert.deepEqual(messageReaders(db, wira, a)!.read, [{ name: "Boss", photo: null, day: "2026-12-24", time: "09:15" }]);
+  markRead(db, budi.id, "WPB", 9_999_999);
+  assert.equal(read(), a);
+  assert.deepEqual(names()[1], []);
+  const b = say(wira, "WPB", "Satu lagi").id;
+  assert.equal(read(), a, "id karangan dari browser tidak menandai pesan yang belum ditulis");
+  assert.equal(messageReaders(db, boss, b), null, "Info hanya untuk pengirimnya");
+  assert.equal(messageReaders(db, nadia, a), null);
+
+  user("Baru", "WPB", "2999-01-01 00:00:00");
+  assert.deepEqual([read(), names()[1]], [a, []], "akun baru tidak menahan pesan lama");
+  db.prepare("DELETE FROM team_seen WHERE user_id=?").run(boss.id);
+  assert.deepEqual(messageReaders(db, wira, a)!.read.find((x) => x.name === "Boss"), { name: "Boss", photo: null, day: null, time: null }, "dibaca sebelum jam dicatat");
 });

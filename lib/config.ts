@@ -75,6 +75,10 @@ export const MAX_FILE_BYTES = 500 * 1024 * 1024;
 // hanya batas R2 untuk satu kali PUT: 5 GiB dikurangi 5 MiB (developers.cloudflare.com/r2/platform/limits).
 export const MAX_PUT_BYTES = 5 * 1024 ** 3 - 5 * 1024 ** 2;
 export const MAX_IMAGES_PER_MESSAGE = 10;
+/** Reaksi yang bisa dipilih di chat tim. */
+export const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"] as const;
+/** Pesan tersemat per ruang. */
+export const MAX_PINS = 3;
 
 // Status pembelian (WP Build). PLACEHOLDER: alur dan status pembelian dari client belum
 // diterima. Empat status ini hanya titik awal yang umum dan harus dicocokkan dulu.

@@ -6,7 +6,7 @@
   --ink: light-dark(#1d1d1f, #fafafa); --muted: light-dark(#6e6e73, #a1a1a1); --line: light-dark(rgba(0,0,0,.08), rgba(255,255,255,.1));
   --field: light-dark(#d2d2d7, #3d3d3d); --link: light-dark(#0066cc, #fafafa);
   /* Mode gelap = hitam legam tanpa warna hiasan: aksen putih, jadi teks di atas aksen WAJIB --on-accent, bukan #fff. */
-  --accent: light-dark(#0071e3, #fafafa); --accent-h: light-dark(#0077ed, #d4d4d4); --on-accent: light-dark(#fff, #000); --mine: light-dark(var(--accent), var(--bub)); --bub: light-dark(#fff, #242626);
+  --accent: light-dark(#0071e3, #fafafa); --accent-h: light-dark(#0077ed, #d4d4d4); --on-accent: light-dark(#fff, #000); --mine: light-dark(var(--accent), var(--bub)); --tick: light-dark(#7ee8ff, #53bdeb); --bub: light-dark(#fff, #242626);
   /* Warna hanya untuk indikator status; di mode gelap dicerahkan supaya kontras di atas hitam. */
   --t-gray: light-dark(#8e8e93, #8f8f8f); --t-blue: light-dark(#0071e3, #fafafa); --t-orange: light-dark(#ff9500, #ffb224); --t-green: light-dark(#34c759, #2bd576); --t-red: light-dark(#ff3b30, #ff6058);
   --warn: light-dark(#d70015, #ff6058); --ok: light-dark(#1f7a35, #2bd576); --ai: light-dark(#5856d6, #d4d4d4); --orange: light-dark(#b25000, #ffb224);
@@ -694,7 +694,7 @@ dialog.rooms a:active { background: var(--fill-h); }
 .team .ph2 { margin: -8px 0 10px -8px; }
 .team .chat-day { margin: 10px 0 6px; } .team .chat-day span { background: light-dark(#fff, #1a1a1a); box-shadow: 0 1px .5px rgb(0 0 0 / .1); }
 /* Bubble mengikuti gambar acuan: sudut penuh, ekor melengkung di kiri bawah (pesan sendiri: kanan bawah), jam sedikit di bawah garis teks */
-.msg.tmsg { --tg: 47px; display: flex; align-items: flex-end; gap: 8px; max-width: min(65ch, 75%); }
+.msg.tmsg { --tg: calc(47px + var(--tg-t, 0px) + var(--tg-p, 0px)); display: flex; align-items: flex-end; gap: 8px; max-width: min(65ch, 75%); }
 .msg.tmsg.first { margin-top: 8px; }
 .msg.tmsg .av, .msg.tmsg .av-gap { --s: 32px; flex: none; width: 32px; }
 .msg.tmsg .body { position: relative; isolation: isolate; min-width: 0; padding: 6px 12px 8px; border-radius: var(--radius-xl) var(--radius-xl) var(--radius-xl) var(--radius-2xl); background: var(--bub); color: light-dark(var(--ink), #fafafa); font-size: 15px; line-height: 20px; letter-spacing: 0; }
@@ -917,18 +917,54 @@ details.item .body.ai-vis { padding-top: 0; }
 .msg:hover .msg-act, .msg-act:focus-within { opacity: 1; }
 @media (hover: none) { .msg-act { opacity: 1; } }
 /* Menu pesan (lib/ui/MsgMenu.tsx). Desktop: tombol kecil di sudut bubble saat kursor diarahkan. HP: pesannya ditahan. */
-.msg:has(> .msg-more) { position: relative; }
 .msg-more { --mb: var(--bub); position: absolute; z-index: 1; top: 5px; right: 5px; display: grid; place-items: center; width: 24px; height: 24px; min-height: 0; padding: 0; border-radius: var(--radius-full); background: color-mix(in srgb, var(--mb), light-dark(#000, #fff) 14%); color: var(--ink); opacity: 0; transition: opacity .12s var(--ease); }
-.msg.user > .msg-more { --mb: var(--mine); color: #fff; }
+.msg.user .msg-more { --mb: var(--mine); color: #fff; }
 .msg-more svg { width: 14px; height: 14px; stroke-width: 2.6; transform: rotate(90deg); }
-.msg:hover > .msg-more, .msg-more:focus-visible, .msg-more.on { opacity: 1; }
-@media (hover: none) { .msg-more { opacity: 0 !important; pointer-events: none; } .msg:has(> .msg-more) .body { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } }
+.msg:hover .msg-more, .msg-more:focus-visible, .msg-more.on { opacity: 1; }
+.msg-emo { position: absolute; z-index: 1; right: calc(100% + 8px); inset-block: 0; margin-block: auto; display: grid; place-items: center; width: 32px; height: 32px; min-height: 0; padding: 0; border-radius: var(--radius-full); background: light-dark(#fff, #2a2b2b); color: light-dark(#6b6b70, #fff); box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / .06), rgb(255 255 255 / .08)); opacity: 0; transition: opacity .12s var(--ease); }
+.msg.assistant .msg-emo { right: auto; left: calc(100% + 8px); }
+.msg-emo::before { content: ""; position: absolute; inset: -4px -10px; } /* jembatan ke bubble: kursor tidak keluar dari pesan di jalan */
+.msg-emo svg { width: 18px; height: 18px; }
+.msg-more:hover, .msg-emo:hover { filter: brightness(1.12); }
+.msg:hover .msg-emo, .msg-emo:focus-visible, .msg-emo.on { opacity: 1; }
+@media (hover: none) { .msg-more, .msg-emo { opacity: 0 !important; pointer-events: none; } .msg:has(.msg-more) .body { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } }
 .mmenu-l { position: fixed; inset: 0; width: auto; height: auto; margin: 0; padding: 0; border: 0; background: none; overflow: hidden; touch-action: none; }
 .mmenu { position: absolute; min-width: 134px; padding: 6px; border-radius: var(--radius-lg); background: light-dark(rgb(255 255 255 / .86), rgb(42 43 43 / .88)); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / .1), rgb(255 255 255 / .16)), 0 10px 32px rgb(0 0 0 / .24); animation: rooms .12s ease-out; }
 .mmenu button { display: block; width: 100%; min-height: 24px; padding: 0 10px; border-radius: max(0px, var(--radius-lg) - 6px); background: none; color: var(--ink); font-size: 13px; font-weight: 400; letter-spacing: 0; text-align: left; white-space: nowrap; }
 .mmenu button:hover, .mmenu button:focus-visible { background: var(--fill-h); } .mmenu button:active { transform: none; }
 .mmenu hr { height: 1px; margin: 5px 10px; border: 0; background: light-dark(rgb(0 0 0 / .12), rgb(255 255 255 / .16)); }
 @media (hover: none) { .mmenu { min-width: 180px; } .mmenu button { min-height: 44px; font-size: 16px; } }
+.emo { display: flex; gap: 2px; padding: 0 2px; } .mmenu .emo button { width: 38px; min-height: 38px; padding: 0; border-radius: var(--radius-full); font-size: 24px; line-height: 1; text-align: center; transition: transform .12s var(--ease); }
+.mmenu .emo button:hover { background: none; transform: scale(1.18); } .mmenu .emo button[aria-checked=true] { background: var(--fill-h); }
+@media (hover: none) { .mmenu .emo button { width: 44px; min-height: 44px; font-size: 26px; } }
+/* Centang dua, tanda sematan, dan reaksi di bubble */
+.msg.tmsg:has(.tks) { --tg-t: 21px; } .msg.tmsg:has(.tm > svg:not(.tks)) { --tg-p: 15px; }
+.tks { width: 17px; height: 10.4px; margin-left: 4px; vertical-align: -1px; } .tm > svg:not(.tks) { width: 12px; height: 12px; margin-right: 3px; vertical-align: -2px; }
+.tks.read, .msg.tmsg .tks.read { color: var(--tick); }
+.rx { position: absolute; bottom: -17px; left: 10px; display: flex; align-items: center; gap: 4px; min-height: 0; height: 24px; padding: 0 7px; border-radius: var(--radius-full); background: light-dark(#fff, #2a2b2b); color: light-dark(var(--muted), rgb(255 255 255 / .7)); box-shadow: 0 0 0 1px light-dark(rgb(0 0 0 / .1), #000), 0 1px 2px rgb(0 0 0 / .12); font-size: 14px; line-height: 1; letter-spacing: 1px; white-space: nowrap; }
+.rx:hover { background: light-dark(#f5f5f7, #353636); } .rx .num { font-size: 12px; letter-spacing: 0; } .rx::after { content: ""; position: absolute; inset: -6px -8px -10px; }
+.msg.tmsg:has(.rx) { margin-bottom: 19px; }
+/* Kutipan pesan yang dibalas */
+.qt { --bar: light-dark(color-mix(in srgb, var(--c) 80%, #000), color-mix(in srgb, var(--c) 75%, #fff)); position: relative; overflow: hidden; display: flex; align-items: stretch; gap: 8px; width: 100%; min-width: 0; min-height: 0; margin: 2px 0 5px; padding: 5px 8px 5px 12px; border-radius: var(--radius-sm); background: var(--fill); color: inherit; font-size: 13px; font-weight: 400; line-height: 18px; letter-spacing: 0; text-align: left; justify-content: space-between; }
+.qt::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--bar); }
+button.qt:hover { background: var(--fill-h); } button.qt:active { transform: none; }
+.qt-t { min-width: 0; display: grid; } .qt b { font-weight: 600; color: light-dark(color-mix(in srgb, var(--c) 72%, #000), color-mix(in srgb, var(--c) 70%, #fff)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qt-t > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; white-space: normal; opacity: .85; } .qt-t svg { width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; }
+.qt img { flex: none; width: 40px; height: 40px; object-fit: cover; border-radius: var(--radius-xs); }
+.msg.user .qt { background: light-dark(rgb(255 255 255 / .18), rgb(255 255 255 / .08)); } .msg.user .qt b { color: light-dark(#fff, color-mix(in srgb, var(--c) 70%, #fff)); } .msg.user .qt { --bar: light-dark(rgb(255 255 255 / .85), color-mix(in srgb, var(--c) 75%, #fff)); }
+.msg.tmsg.pic .qt { width: 0; min-width: 100%; margin: 0 0 4px; border-radius: max(0px, var(--radius-xl) - 4px); }
+.rbar { display: flex; align-items: center; gap: 8px; margin-top: 8px; } .rbar .qt { flex: 1; margin: 0; background: light-dark(rgb(255 255 255 / .7), rgb(255 255 255 / .07)); } .rbar .ib { width: 44px; min-height: 44px; }
+/* Pesan tersemat di atas ruang */
+.pinb { display: flex; align-items: center; justify-content: flex-start; gap: 10px; flex: none; min-height: 40px; margin-bottom: 6px; padding: 0 14px; border-radius: var(--radius-md); background: light-dark(rgb(255 255 255 / .8), #1a1a1a); color: var(--ink); font-size: 14px; font-weight: 400; text-align: left; box-shadow: 0 1px .5px rgb(0 0 0 / .08); }
+@media (max-width: 860px) { .pinb { margin: 6px 0; min-height: 44px; } }
+.pinb:hover { background: light-dark(#fff, #222); } .pinb:active { transform: none; } .pinb svg { flex: none; width: 17px; height: 17px; color: var(--muted); }
+.pinb-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pinb b { font-weight: 600; margin-right: 4px; }
+/* Info pesan dan daftar reaksi */
+dialog.mdlg { width: min(400px, 100vw - 32px); max-height: min(76vh, 620px); padding: 0; border: 0; border-radius: var(--radius-xl); background: var(--pop); color: var(--ink); box-shadow: 0 18px 50px -12px rgb(0 0 0 / .4), 0 0 0 1px var(--line); overflow-y: auto; }
+dialog.mdlg::backdrop { background: rgb(0 0 0 / .32); } dialog.mdlg[open] { animation: rooms .16s ease-out; }
+.mdlg-in { padding: 12px 12px 16px 20px; } .mdlg header { display: flex; align-items: center; justify-content: space-between; } .mdlg h2 { margin: 0; font-size: 17px; } .mdlg header .ib { width: 44px; min-height: 44px; }
+.mdlg h3 { display: flex; align-items: center; gap: 8px; margin: 14px 0 4px; font-size: 14px; } .mdlg h3 .tks { margin: 0; color: var(--muted); } .mdlg h3 .tks.read { color: light-dark(#0a84ff, #53bdeb); } .mdlg p { margin: 4px 0; }
+.mdlg ul { margin: 0; padding: 0; list-style: none; } .mdlg li { display: flex; align-items: center; gap: 12px; min-height: 48px; padding-right: 8px; } .mdlg li > span:nth-child(2) { flex: 1; min-width: 0; } .mdlg li .av { --s: 32px; } .mdlg li time { font-size: 13px; } .rx-e { font-size: 24px; width: 32px; text-align: center; }
 .gone { color: light-dark(var(--muted), rgb(255 255 255 / .6)); } .msg.user .gone { color: light-dark(rgb(255 255 255 / .85), rgb(255 255 255 / .6)); }
 .msg.tmsg .txt a { color: inherit; text-decoration: underline; text-underline-offset: from-font; }
 .msg-sub { font-size: 13px; } .msg.assistant .msg-sub { color: var(--muted); } .msg-err { color: var(--warn); }

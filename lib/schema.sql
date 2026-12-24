@@ -451,6 +451,9 @@ CREATE TABLE IF NOT EXISTS team_messages (
   body TEXT NOT NULL CHECK (length(body) <= 4000),
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   recalled_at TEXT, -- ditarik pengirimnya: isi sudah dikosongkan dan gambarnya dilepas (recallMessage)
+  reply_to INTEGER REFERENCES team_messages(id) ON DELETE SET NULL, -- pesan yang dibalas, di ruang yang sama
+  pinned_at TEXT, -- disematkan di atas ruang
+  rev INTEGER NOT NULL DEFAULT 0, -- naik setiap pesan lama berubah (ditarik, reaksi, sematan), supaya layar yang terbuka ikut berubah
   CHECK ((scope = 'project') = (project_id IS NOT NULL))
 );
 CREATE INDEX IF NOT EXISTS team_messages_room ON team_messages(scope, project_id, id);
@@ -484,6 +487,26 @@ CREATE TABLE IF NOT EXISTS team_reads (
   last_id INTEGER NOT NULL,
   PRIMARY KEY (user_id, room)
 );
+
+-- Kapan satu pesan dibaca satu orang, untuk Info pesan. Sudah atau belumnya ditentukan team_reads.last_id: pesan yang dibaca
+-- sebelum tabel ini ada tidak punya baris, jadi jamnya tidak diketahui.
+CREATE TABLE IF NOT EXISTS team_seen (
+  message_id INTEGER NOT NULL REFERENCES team_messages(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  read_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (message_id, user_id)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS team_seen_user_idx ON team_seen(user_id);
+
+-- Reaksi emoji, satu per orang per pesan.
+CREATE TABLE IF NOT EXISTS team_reactions (
+  message_id INTEGER NOT NULL REFERENCES team_messages(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  emoji TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (message_id, user_id)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS team_reactions_user_idx ON team_reactions(user_id);
 
 -- Perangkat yang menerima notifikasi chat (Web Push, lib/push.ts). id = sha256 dari endpoint: satu perangkat satu baris,
 -- milik akun yang terakhir masuk di perangkat itu.

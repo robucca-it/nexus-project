@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { MAX_TEAM_MESSAGE, listRooms, openRoom, roomMessages } from "@/lib/teamChat";
+import { MAX_TEAM_MESSAGE, listRooms, openRoom, roomMessages, roomState } from "@/lib/teamChat";
 import type { SearchParams } from "@/lib/ui/Flash";
 import { ChatRoom } from "@/lib/ui/ChatRoom";
 import { TeamChat } from "@/lib/ui/TeamChat";
@@ -36,7 +36,7 @@ export default async function ChatPage({ searchParams }: { searchParams: SearchP
   );
   return (
     <ChatRoom title={t("Chat tim", "Team chat")} label={t(room.label)} pick={t("Ganti ruang", "Switch room")} list={list} unreadRoom={room.key} back={{ href: "/", label: "Dashboard" }}>
-      <TeamChat key={room.key} room={room.key} roomLabel={t(room.label)} initial={messages} maxChars={MAX_TEAM_MESSAGE} canAttach={objectStore() !== null} />
+      <TeamChat key={room.key} room={room.key} roomLabel={t(room.label)} initial={messages} state={roomState(conn, user.id, room)} maxChars={MAX_TEAM_MESSAGE} canAttach={objectStore() !== null} />
     </ChatRoom>
   );
 }
