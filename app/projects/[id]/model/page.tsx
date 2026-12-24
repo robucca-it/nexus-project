@@ -124,7 +124,7 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
       </div>
       <Model3dForm action={generate3d} projectId={p.id} genOn={genOn} images={images} variants={mediaModel("tripo-i23d")?.variants ?? []} disabled={over} maxPrompt={TRIPO_MAX_PROMPT} maxBytes={MAX_FILE_BYTES} sent={jobs[0]?.id ?? 0}
         upload={store
-          ? <FileUpload projectId={p.id} maxBytes={MAX_FILE_BYTES} latestId={models[0]?.id ?? 0} model label={t("Unggah model (.glb)", "Upload model (.glb)")} accept=".glb,model/gltf-binary" hint="" icon={genOn} />
+          ? <FileUpload projectId={p.id} maxBytes={MAX_FILE_BYTES} latestId={models[0]?.id ?? 0} model label={t("Unggah model (.glb)", "Upload model (.glb)")} accept=".glb,model/gltf-binary" hint="" />
           : <span className="muted">{isSuperAdmin(user) ? t("Penyimpanan belum aktif (lihat README).", "Storage is not enabled (see README).") : t("Penyimpanan belum aktif. Hubungi admin.", "Storage is not enabled. Contact an admin.")}</span>} />
     </ChatRoom>
   );
