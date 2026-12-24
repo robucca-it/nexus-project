@@ -301,6 +301,7 @@ Batas yang diketahui:
 - `lib/moodboard.ts`, `app/projects/[id]/moodboard`: moodboard WP Build (gambar = berkas proyek bertanda `board`, catatan dan tautan, arah konsep dari AI).
 - `lib/drawings.ts`, `app/projects/[id]/gambar`, `app/review/gambar`: review gambar kerja WP Build (versi = berkas proyek bertanda `drawing_id`, catatan, keputusan tim atau klien lewat link bertoken).
 - `lib/model3d.ts`, `app/projects/[id]/model`, `lib/ui/ModelViewer.tsx`, `lib/ui/modelScene3d.ts`: model 3D WP Build (penampil GLB di browser, ringkasan model dari bagian JSON berkas, konteks untuk Asisten AI).
+- `lib/ui/ParticleRing.tsx`, `lib/ui/particleRing3d.ts`: cincin partikel 3D di halaman Model 3D yang belum punya model. Diam bila pengguna meminta gerak dikurangi; kembali ke ikon kubus bila WebGL tidak tersedia.
 - `lib/tour.ts`, `app/projects/[id]/tur`, `app/review/tur`, `lib/ui/PanoViewer.tsx`, `lib/ui/panoScene3d.ts`: tur 360 WP Build (panorama = berkas proyek bertanda `pano`, penampil di browser, link klien bertoken).
 - `lib/decks.ts`, `app/projects/[id]/presentasi`, `lib/ui/SlideView.tsx`, `lib/ui/DeckPlayer.tsx`: presentasi proyek (slide 16:9, mode tayang, cetak PDF, kerangka dari AI lewat `draftDeck()` di `lib/ai.ts`).
 - `lib/media.ts`, `lib/mediaProvider.ts`, `app/projects/[id]/generate`, `lib/ui/MediaForm.tsx`, `scripts/media-check.ts`: generate gambar (job di tabel `media_jobs`, adaptor Google Gemini, pagu media, hasil disimpan sebagai berkas proyek).
