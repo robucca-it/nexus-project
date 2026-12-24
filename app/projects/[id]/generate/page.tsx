@@ -14,6 +14,7 @@ import { Bubble, ChatDay } from "@/lib/ui/Bubble";
 import { ChatRoom } from "@/lib/ui/ChatRoom";
 import { BrandTag } from "@/lib/ui/BrandTag";
 import { Icon } from "@/lib/ui/Icon";
+import { ParticleRing } from "@/lib/ui/ParticleRing";
 import { ScrollEnd } from "@/lib/ui/ScrollEnd";
 import { Submit } from "@/lib/ui/Submit";
 import { cancel, generate, pollMedia } from "./actions";
@@ -60,7 +61,7 @@ export default async function GeneratePage({ params, searchParams }: { params: P
             <>
               {feed.length === 0 && (
                 <div className="empty room-empty">
-                  <Icon name="sparkle" />
+                  <ParticleRing fallback={<Icon name="sparkle" />} />
                   <b>{t("Belum ada hasil", "No results yet")}</b>
                   <span className="muted">{t("Tulis deskripsi gambar di bawah.", "Describe an image below.")}</span>
                 </div>
