@@ -43,7 +43,7 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
   const picked = typeof sp.f === "string" ? Number(sp.f) : 0;
   const current = models.find((m) => m.id === picked) ?? models[0];
 
-  // Generate 3D (Tripo): butuh storage dan kunci Tripo. Job aktif tampil sebagai kotak tunggu di panggung,
+  // Generate 3D (Tripo): butuh storage dan kunci Tripo. Job aktif tampil sebagai bola tunggu di panggung,
   // kecuali pengguna sedang memilih model tertentu lewat tab.
   const provider = mediaProvider();
   const genOn = store !== null && modelOn(provider);
@@ -81,7 +81,7 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
       )}>
       <div className="vc-stage">
         {waiting ? (
-          <div className="room-empty vc-wait"><GenLoading ratio="1:1" label={t("Membuat model 3D…", "Generating 3D model…")} /></div>
+          <div className="room-empty vc-wait"><GenLoading label="Cooking" /></div>
         ) : current && store ? (
           <ModelViewer key={current.id} src={`/files/${current.id}`} name={current.name} bytes={current.size_bytes} auto={current.size_bytes <= AUTOLOAD_BYTES} />
         ) : (

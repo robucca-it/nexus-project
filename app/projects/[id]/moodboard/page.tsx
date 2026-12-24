@@ -33,7 +33,7 @@ import { m } from "@/lib/i18n";
 
 // Rasio yang didukung Nano Banana 3 (lib/media.ts); Seedream tanpa 4:5 (jatuh ke 9:16). Diabaikan bila memakai gambar acuan.
 // Contoh arahan yang "diketik" bergantian di kotak tulis saat generate aktif.
-const WAIT: Record<string, string> = { queued: m("Dalam antrean…", "Queued…"), running: m("Sedang dibuat…", "Generating…"), saving: m("Menyimpan…", "Saving…") };
+const WAIT: Record<string, string> = { queued: m("Dalam antrean…", "Queued…"), running: m("Cooking", "Cooking"), saving: m("Menyimpan…", "Saving…") };
 const PROMPT_EXAMPLES = [
   m("Fasad villa tropis dua lantai, atap landai, kayu dan batu alam…", "Two-storey tropical villa facade, sloped roof, wood and natural stone…"),
   m("Ruang tamu minimalis gaya Jepang, cahaya pagi, lantai kayu terang…", "Minimalist Japanese-style living room, morning light, light wood floor…"),
@@ -77,7 +77,7 @@ async function Entry({ e, projectId, me }: { e: FeedEntry; projectId: number; me
         ? <Bubble {...ai} media={<ImagePreview id={e.fileId} alt={e.request ?? t("Gambar konsep AI", "AI concept image")} className="msg-img" />} action={<DelFile id={e.fileId} name={`Gambar AI ${e.id}`} />} />
         : e.status === "failed"
           ? <Bubble {...ai} text={<span className="msg-err">{t("Gagal: ", "Failed: ")}{e.error ? t(e.error) : t("tanpa keterangan", "no details")}</span>} />
-          : <Bubble {...ai} time={null} media={<GenLoading ratio={e.ratio} label={t(WAIT[e.status] ?? WAIT.running)} />} />}
+          : <Bubble {...ai} time={null} media={<GenLoading label={t(WAIT[e.status] ?? WAIT.running)} />} />}
     </>
   );
 }
