@@ -77,7 +77,7 @@ async function Entry({ e, projectId, me }: { e: FeedEntry; projectId: number; me
         ? <Bubble {...ai} media={<ImagePreview id={e.fileId} alt={e.request ?? t("Gambar konsep AI", "AI concept image")} className="msg-img" />} action={<DelFile id={e.fileId} name={`Gambar AI ${e.id}`} />} />
         : e.status === "failed"
           ? <Bubble {...ai} text={<span className="msg-err">{t("Gagal: ", "Failed: ")}{e.error ? t(e.error) : t("tanpa keterangan", "no details")}</span>} />
-          : <Bubble {...ai} time={null} media={<GenLoading ratio={e.ratio} label={t(WAIT[e.status] ?? WAIT.running)} />} />}
+          : <Bubble {...ai} time={null} media={<GenLoading label={t(WAIT[e.status] ?? WAIT.running)} />} />}
     </>
   );
 }

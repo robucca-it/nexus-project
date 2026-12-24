@@ -95,7 +95,7 @@ async function Job({ j, projectId, me }: { j: MediaJob; projectId: number; me: n
           : <Bubble {...ai} media={<video className="msg-vid" src={`/files/${j.file_id}`} controls preload="metadata" playsInline />} text={<a href={`/files/${j.file_id}`}>{t("Unduh", "Download")}</a>} />
       ) : wait ? (
         <Bubble {...ai} time={null} media={
-          <GenLoading ratio={j.params.ratio} label={t(wait)}>
+          <GenLoading label={t(wait)}>
             {(j.status === "queued" || j.status === "running") && (
               <form action={cancel}>
                 <input type="hidden" name="project_id" value={projectId} /><input type="hidden" name="id" value={j.id} />
