@@ -1000,6 +1000,18 @@ button.imgp.msg-img { min-width: 120px; min-height: 80px; } /* selama gambar dim
 .icsel.on { background: var(--accent); color: var(--on-accent); } .icsel.on:hover { background: var(--accent-h); }
 .psel.psel-ic svg, .icsel svg { width: 18px; height: 18px; pointer-events: none; }
 .psel.psel-ic select, .icsel select, .icsel input { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; max-width: none; min-height: 0; padding: 0; opacity: 0; cursor: pointer; box-shadow: none; }
+/* Semua pilihan kotak tulis dalam satu tombol "+" (ToolMenu): daftar terbuka ke atas, tombol asli unggahan disembunyikan */
+.tmenu { position: relative; flex: none; } .tmenu:has(.tm-l:not([hidden])) { z-index: 5; }
+.chat-form .tm-b:focus { outline: none; box-shadow: none; } .chat-form .tm-b:focus-visible { box-shadow: inset 0 0 0 2px var(--link); }
+.tm-b svg { transition: transform .16s ease-out; } .tm-b[aria-expanded=true] svg { transform: rotate(45deg); }
+.tm-l { position: absolute; left: 0; bottom: calc(100% + 8px); width: min(280px, 100vw - 40px); padding: 6px; border-radius: var(--radius-lg); background: var(--pop); box-shadow: 0 16px 40px -10px light-dark(rgb(0 0 0 / .3), #000), 0 0 0 1px var(--line); animation: rooms .14s ease-out; transform-origin: 0 100%; }
+.tm-l[hidden] { display: none; }
+.chat-form .tm-row { position: relative; display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; min-height: 44px; margin: 0; padding: 0 12px; border: 0; border-radius: max(0px, var(--radius-lg) - 6px); background: none; box-shadow: none; color: var(--ink); font-size: 15px; font-weight: 500; text-align: left; white-space: nowrap; cursor: pointer; }
+.chat-form .tm-row:hover { background: var(--fill); } .chat-form .tm-row:active { background: var(--fill-h); } .chat-form .tm-row:is(:focus-visible, :has(:focus-visible)) { box-shadow: inset 0 0 0 2px var(--link); }
+.tm-row svg { width: 18px; height: 18px; flex: none; } .tm-row > span { flex: none; }
+.tm-row > .tm-v { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; color: var(--muted); font-size: 13px; font-weight: 400; }
+.tm-row select { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; max-width: none; min-height: 0; padding: 0; opacity: 0; cursor: pointer; }
+.tm-src { display: contents; } .tm-src label { display: none; }
 /* Lampiran gambar di kotak tulis Moodboard (BoardAttach): tombol ikon + kartu kecil sebelum dikirim */
 .batt { display: contents; }
 .batt-btn input[type=file] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
