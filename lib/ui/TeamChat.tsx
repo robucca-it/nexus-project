@@ -7,6 +7,7 @@ import { Icon } from "./Icon";
 import type { TeamImage, TeamMessage, Unread } from "../teamChat";
 import { useUnread } from "./ChatUnread";
 import { ImagePreview } from "./ImagePreview";
+import { MsgMenu, useHold, type MsgAction } from "./MsgMenu";
 import { useT } from "./Lang";
 import { CHAT_IMAGE_TYPES, useChatImages } from "./useChatImages";
 
@@ -40,7 +41,7 @@ export function TeamChat({ room, roomLabel, initial, maxChars, canAttach }: { ro
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [picked, setPicked] = useState(0); // pesan yang terakhir disentuh: di HP tombol tariknya baru tampil di sini
+  const [menu, setMenu] = useState<{ id: number; anchor: HTMLElement; touch: boolean } | null>(null);
   const [recalling, setRecalling] = useState(0);
   const pics = useChatImages(room);
   const { setRooms } = useUnread();
@@ -57,7 +58,6 @@ export function TeamChat({ room, roomLabel, initial, maxChars, canAttach }: { ro
       const add = incoming.filter((m) => !seen.has(m.id));
       return add.length ? [...cur, ...add].sort((a, b) => a.id - b.id) : cur;
     });
-    lastId.current = Math.max(lastId.current, ...incoming.map((m) => m.id));
   }, []);
 
   // Pesan yang ditarik (oleh siapa pun) langsung hilang isinya dari layar yang sudah menampilkannya.
@@ -97,6 +97,8 @@ export function TeamChat({ room, roomLabel, initial, maxChars, canAttach }: { ro
         if (r.ok && !stop) {
           const j = (await r.json()) as { messages: TeamMessage[]; recalled: number[]; unread: Unread };
           merge(j.messages);
+          // Hanya maju lewat polling: id pesan sendiri bisa melompati pesan rekan yang belum sempat diambil.
+          lastId.current = Math.max(lastId.current, ...j.messages.map((m) => m.id));
           drop(j.recalled);
           setRooms(j.unread);
         }
@@ -160,12 +162,31 @@ export function TeamChat({ room, roomLabel, initial, maxChars, canAttach }: { ro
     }
   };
 
+  const copy = async (body: string) => {
+    try {
+      await navigator.clipboard.writeText(body);
+    } catch {
+      setError(t("Pesan gagal disalin. Silakan coba lagi.", "The message could not be copied. Please try again."));
+    }
+  };
+
+  // Kosong = pesannya tidak punya menu (sudah ditarik, atau gambar tanpa teks dari orang lain).
+  const actionsFor = (m: TeamMessage): MsgAction[] => m.recalled || recalling === m.id ? [] : [
+    ...(m.body ? [{ label: t("Salin", "Copy"), run: () => void copy(m.body) }] : []),
+    ...(m.mine ? [{ label: t("Tarik pesan", "Unsend"), run: () => void recall(m.id), split: m.body !== "" }] : []),
+  ];
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const openMenu = (anchor: HTMLElement, touch: boolean) => setMenu({ id: Number(anchor.id.slice("pesan-".length)), anchor, touch });
+  const hold = useHold((msg) => openMenu(msg, true));
+  const picked = menu && messages.find((m) => m.id === menu.id);
+  const actions = picked ? actionsFor(picked) : [];
+
   let prev: TeamMessage | null = null;
   return (
     <div className="chat">
       <div className="chat-log" ref={log} role="log" aria-live="polite" aria-label={t(`Pesan di ${roomLabel}`, `Messages in ${roomLabel}`)}
-        onClick={(e) => setPicked(Number((e.target as Element).closest(".msg")?.id.slice("pesan-".length)) || 0)}
-        onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}>
+        {...hold}
+        onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; closeMenu(); }}>
         {messages.length === 0 ? <div className="empty muted">{t("Belum ada pesan.", "No messages yet.")}</div> : messages.map((m) => {
           const newDay = m.day !== prev?.day;
           // Seperti aplikasi pesan: pesan berurutan dari orang yang sama digabung; nama hanya di pesan pertama, foto dan ekor di pesan terakhir.
@@ -176,15 +197,17 @@ export function TeamChat({ room, roomLabel, initial, maxChars, canAttach }: { ro
             <Bubble key={m.id} id={`pesan-${m.id}`} name={m.author ?? t("Akun dihapus", "Deleted account")} photo={m.photo} mine={m.mine} first={first}
               media={m.images.length > 0 && <Pictures images={m.images} />} time={m.time} dateTime={`${m.day}T${m.time}`}
               text={m.recalled ? <i className="gone">{m.mine ? t("Anda menarik pesan ini", "You unsent this message") : t("Pesan ini ditarik", "This message was unsent")}</i> : m.body}
-              action={m.mine && !m.recalled && (
-                <button type="button" className={picked === m.id || recalling === m.id ? "ib recall on" : "ib recall"} disabled={recalling === m.id} aria-busy={recalling === m.id || undefined}
-                  onClick={() => void recall(m.id)} aria-label={t(`Tarik pesan pukul ${m.time.replace(":", ".")}`, `Unsend message from ${m.time}`)} title={t("Tarik pesan", "Unsend")}>
-                  {recalling === m.id ? <span className="spin" aria-hidden="true" /> : <Icon name="undo" />}
+              busy={recalling === m.id}
+              action={actionsFor(m).length > 0 && (
+                <button type="button" className={menu?.id === m.id ? "msg-more on" : "msg-more"} aria-haspopup="menu" aria-expanded={menu?.id === m.id}
+                  onClick={(e) => openMenu(e.currentTarget.parentElement!, false)} aria-label={t(`Pilihan pesan pukul ${m.time.replace(":", ".")}`, `Options for message from ${m.time}`)}>
+                  <Icon name="chevron" />
                 </button>
               )} />,
           ];
         })}
       </div>
+      {menu && actions.length > 0 && <MsgMenu anchor={menu.anchor} touch={menu.touch} label={t("Pilihan pesan", "Message options")} actions={actions} onClose={closeMenu} />}
       {(error ?? pics.problem) && <div className="alert err" role="alert">{t(error ?? pics.problem ?? "")}</div>}
       {pics.items.length > 0 && (
         <ul className="tc-pics" aria-label={t("Gambar yang akan dikirim", "Images to send")}>
