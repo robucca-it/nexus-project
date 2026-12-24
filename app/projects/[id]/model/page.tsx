@@ -10,6 +10,7 @@ import { Flash, type SearchParams } from "@/lib/ui/Flash";
 import { FileUpload } from "@/lib/ui/FileUpload";
 import { Icon } from "@/lib/ui/Icon";
 import { ModelViewer } from "@/lib/ui/ModelViewer";
+import { ParticleRing } from "@/lib/ui/ParticleRing";
 import { ChatRoom } from "@/lib/ui/ChatRoom";
 import { Submit } from "@/lib/ui/Submit";
 import { deleteFile } from "../../../files/actions";
@@ -85,7 +86,7 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
           <ModelViewer key={current.id} src={`/files/${current.id}`} name={current.name} bytes={current.size_bytes} auto={current.size_bytes <= AUTOLOAD_BYTES} />
         ) : (
           <div className="empty room-empty">
-            <Icon name="cube" />
+            <ParticleRing fallback={<Icon name="cube" />} />
             <b>{t("Belum ada model", "No models yet")}</b>
             <span className="muted">{t("Unggah file .glb. Untuk SketchUp, ekspor ke GLB terlebih dahulu.", "Upload a .glb file. From SketchUp, export to GLB first.")}</span>
           </div>
