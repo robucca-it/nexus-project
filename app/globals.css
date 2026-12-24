@@ -1017,8 +1017,11 @@ a.btn.icx:hover .icx-t, a.btn.icx:focus-visible .icx-t { max-width: 220px; opaci
 .vc-stage > .room-empty { margin: auto; }
 /* Cincin partikel di keadaan kosong Model 3D, Tur 360, Moodboard, dan Pembuatan media (lib/ui/ParticleRing.tsx); mengisi seluruh area. Kanvas di luar alur supaya ukurannya mengikuti kotak */
 .ring3d { position: relative; flex: 1; min-height: 0; }
-.ring3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pinch-zoom; color: var(--ink); opacity: 0; transition: opacity .8s ease-out; }
-.ring3d canvas.on { opacity: 1; }
+.ring3d canvas, .orb3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pinch-zoom; color: var(--ink); opacity: 0; transition: opacity .8s ease-out; }
+.ring3d canvas.on, .orb3d canvas.on { opacity: 1; }
+/* Kotak tunggu ada di dalam percakapan: usapan ke atas dan bawah tetap menggulir halaman. */
+.orb3d { position: absolute; inset: 0; }
+.orb3d canvas { touch-action: pan-y pinch-zoom; }
 .vc-stage .m3d, .vc-stage .pano { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .vc-stage .m3d-stage, .vc-stage .pano-stage { flex: 1; min-height: 200px; aspect-ratio: auto; max-height: none; }
 .vc-stage .pano-stage:fullscreen { min-height: 0; }
@@ -1067,7 +1070,7 @@ dialog.lb .lb-body .spin { width: 28px; height: 28px; color: #fff; }
 dialog.lb iframe { display: block; width: min(96vw, 1000px); height: calc(96vh - 70px); border: 0; border-radius: var(--radius-lg); background: #fff; }
 dialog.lb .lb-note { max-width: min(420px, 88vw); margin: 0; padding: 20px 24px; border-radius: var(--radius-xl); color: var(--ink); background: var(--pop); font-size: 16px; text-align: center; }
 
-/* Kotak tunggu generate: titik halftone berwarna yang berkilau bergeser. */
+/* Kotak tunggu generate: bola partikel 3D (.orb3d); .gload-dots hanya cadangan tanpa WebGL. */
 .gload { position: relative; max-width: min(100%, calc(100vw - 96px)); border-radius: var(--radius-xl); overflow: hidden; background: light-dark(#ececf0, #111); isolation: isolate; }
 .gload-dots { position: absolute; inset: -35%; transform: rotate(-16deg); filter: blur(.25px) saturate(1.25); background: linear-gradient(115deg, #ff5f9e, #6ee7a0 30%, #6d7bff 55%, #ff5f9e 80%, #6ee7a0); background-size: 300% 300%;
   -webkit-mask-image: radial-gradient(circle, #000 1.3px, transparent 1.9px), radial-gradient(ellipse 48% 48% at 50% 50%, #000 0%, rgba(0,0,0,.6) 45%, transparent 78%);
