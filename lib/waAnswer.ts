@@ -9,6 +9,7 @@ import { busyChats, chatContext, saveReply, startTurn, undoTurn } from "./assist
 import { findLinkCode, groupChat, linkByCode, setGroupChat, setWaChat, toWhatsApp, userForJid, waBaseUrl } from "./whatsapp.ts";
 import type { DB } from "./db.ts";
 import { pick } from "./i18n.ts";
+import { hideCodes } from "./projectNames.ts";
 import { chatPdfs } from "./pdfDocs.ts";
 import { pdfFile, type PdfFile } from "./pdfFile.ts";
 import { todayWIB } from "./util.ts";
@@ -109,7 +110,7 @@ export async function answerWhatsApp(conn: DB, msg: { jid: string; alt: string |
     const pdfs = chatPdfs(conn, turn.chatId).filter((x) => x.message_id === turn.messageId).length;
     const chatUrl = `${base ?? ""}/asisten?c=${turn.chatId}`;
     const link = `${pdfs > 0 ? `\n\nPDF juga tersedia di web: ${chatUrl}` : ""}${cards.n > 0 ? `\n\nKartu persetujuan tersedia di web: ${chatUrl}` : ""}`;
-    return { text: toWhatsApp(`${note}${r.text}${link}`, base), files };
+    return { text: toWhatsApp(`${note}${hideCodes(conn, user.agency === "ALL" ? null : user.agency, r.text)}${link}`, base), files };
   } catch (e) {
     undoTurn(conn, turn);
     if (!(e instanceof AiError)) console.error("[wa]", e);

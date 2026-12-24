@@ -107,7 +107,7 @@ test("CSV aman untuk Excel", () => {
   assert.ok(csv.startsWith("\uFEFFTanggal,"));
   const lines = csv.trim().split("\r\n");
   assert.equal(lines.length, 3);
-  assert.match(lines[1], /^2026-12-01,WPB,Pengisian kas,,Top up,,500000,,,Dio$/); // urut tanggal naik
+  assert.match(lines[1], /^2026-12-01,WP Build,Pengisian kas,,Top up,,500000,,,Dio$/); // urut tanggal naik
   assert.ok(lines[2].includes(`"'=HYPERLINK(""x"")"`));
   assert.ok(lines[2].includes(`"a, b"`));
 });

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import { pick } from "../lib/i18n.ts";
 import assert from "./assertId.ts";
 import { openDb, createProject, type DB } from "../lib/db.ts";
-import { codeMatches, deleteProject, deleteSummary, mayDeleteProject } from "../lib/projectDelete.ts";
+import { nameMatches, deleteProject, deleteSummary, mayDeleteProject } from "../lib/projectDelete.ts";
 import { mediaUsage } from "../lib/media.ts";
 import { StoreError, type ObjectStore } from "../lib/storage.ts";
 import { todayWIB } from "../lib/util.ts";
@@ -62,11 +62,12 @@ function seed() {
   return { db, id, code, other, f, job };
 }
 
-test("hanya admin yang boleh; kode harus diketik persis (tanpa peka huruf/spasi tepi)", () => {
+test("hanya admin yang boleh; nama proyek harus diketik (tanpa peka huruf besar, spasi, tanda baca)", () => {
   assert.equal(mayDeleteProject({ role: "admin" }), true);
   assert.equal(mayDeleteProject({ role: "staff" }), false);
-  assert.equal(codeMatches(" wpb-2026-001 ", "WPB-2026-001"), true);
-  for (const bad of ["WPB-2026-002", "WPB-2026-00", "", null, undefined, 1]) assert.equal(codeMatches(bad, "WPB-2026-001"), false);
+  assert.equal(nameMatches(" rumah pak budi tahap 2 ", "Rumah Pak Budi – Tahap 2"), true);
+  for (const bad of ["Rumah Pak Budi", "Rumah Pak Budi Tahap 3", "", " ", "–", null, undefined, 1]) assert.equal(nameMatches(bad, "Rumah Pak Budi – Tahap 2"), false);
+  assert.equal(nameMatches("!!!", "???"), false, "judul tanpa huruf dibandingkan apa adanya");
 });
 
 test("ringkasan menyebut data yang ikut terhapus", () => {
@@ -78,9 +79,9 @@ test("ringkasan menyebut data yang ikut terhapus", () => {
   assert.equal(s["laporan"], undefined, "jenis kosong tidak ditampilkan");
 });
 
-test("kode salah: tidak ada yang berubah", async () => {
-  const { db, id, f } = seed();
-  const r = await deleteProject(db, f.store, id, "WPB-2026-002");
+test("nama salah: tidak ada yang berubah", async () => {
+  const { db, id, code, f } = seed();
+  const r = await deleteProject(db, f.store, id, code);
   assert.equal(r.ok, false);
   assert.equal(count(db, "SELECT COUNT(*) FROM projects WHERE id=?", id), 1);
   assert.equal(count(db, "SELECT revoked FROM review_links WHERE token='tok1'"), 0);
@@ -91,8 +92,8 @@ test("hapus: proyek, turunan, dan objek bucket hilang; proyek lain, klien, lead,
   const { db, id, code, other, f } = seed();
   const month = todayWIB().slice(0, 7);
   const before = mediaUsage(db, month);
-  const r = await deleteProject(db, f.store, id, code);
-  assert.deepEqual(r, { ok: true, code });
+  const r = await deleteProject(db, f.store, id, "Kafe");
+  assert.deepEqual(r, { ok: true, code, title: "Kafe" });
   assert.equal(count(db, "SELECT COUNT(*) FROM projects WHERE id=?", id), 0);
   for (const t of ["tasks", "files", "content_items", "review_links", "drawings", "tour_shares", "rab_sections", "purchases", "moodboard_notes", "decks", "assistant_chats", "media_jobs"])
     assert.equal(count(db, `SELECT COUNT(*) FROM ${t} WHERE project_id=?`, id), 0, t);
@@ -109,20 +110,20 @@ test("hapus: proyek, turunan, dan objek bucket hilang; proyek lain, klien, lead,
 });
 
 test("biaya dari dua proyek yang dihapus di bulan yang sama dijumlahkan", async () => {
-  const { db, id, code, other, f } = seed();
+  const { db, id, other, f } = seed();
   const month = todayWIB().slice(0, 7);
   const total = mediaUsage(db, month).spentUsd;
-  await deleteProject(db, f.store, id, code);
+  await deleteProject(db, f.store, id, "Kafe");
   const otherCode = db.prepare("SELECT code FROM projects WHERE id=?").pluck().get(other) as string;
-  assert.deepEqual(await deleteProject(db, f.store, other, otherCode), { ok: true, code: otherCode });
+  assert.deepEqual(await deleteProject(db, f.store, other, "Rumah"), { ok: true, code: otherCode, title: "Rumah" });
   assert.ok(Math.abs(mediaUsage(db, month).spentUsd - total) < 1e-9);
   assert.equal(count(db, "SELECT jobs FROM media_spend_carry WHERE month=? AND kind='image'", month), 2);
 });
 
 test("generate yang masih berjalan menahan penghapusan", async () => {
-  const { db, id, code, f, job } = seed();
+  const { db, id, f, job } = seed();
   job(id, "running", 0.2);
-  const r = await deleteProject(db, f.store, id, code);
+  const r = await deleteProject(db, f.store, id, "Kafe");
   assert.equal(r.ok, false);
   assert.match((r as { error: string }).error, /pembuatan media/);
   assert.equal(count(db, "SELECT COUNT(*) FROM projects WHERE id=?", id), 1);
@@ -130,23 +131,23 @@ test("generate yang masih berjalan menahan penghapusan", async () => {
 });
 
 test("storage tidak aktif: proyek berberkas ditolak, proyek tanpa berkas tetap bisa dihapus", async () => {
-  const { db, id, code } = seed();
-  assert.equal((await deleteProject(db, null, id, code)).ok, false);
+  const { db, id } = seed();
+  assert.equal((await deleteProject(db, null, id, "Kafe")).ok, false);
   assert.equal(count(db, "SELECT COUNT(*) FROM projects WHERE id=?", id), 1);
   db.prepare("DELETE FROM files WHERE project_id=?").run(id);
-  assert.equal((await deleteProject(db, null, id, code)).ok, true);
+  assert.equal((await deleteProject(db, null, id, "Kafe")).ok, true);
 });
 
 test("storage putus di tengah: link klien sudah dicabut, sisa berkas tetap tercatat, ulangi berhasil", async () => {
   const { db, id, code, f } = seed();
   f.s.downAfter = 1;
-  await assert.rejects(deleteProject(db, f.store, id, code), StoreError);
+  await assert.rejects(deleteProject(db, f.store, id, "Kafe"), StoreError);
   assert.equal(count(db, "SELECT COUNT(*) FROM projects WHERE id=?", id), 1);
   assert.equal(count(db, "SELECT COUNT(*) FROM review_links WHERE project_id=? AND revoked=0", id), 0);
   assert.equal(count(db, "SELECT COUNT(*) FROM drawings WHERE share_token IS NOT NULL"), 0);
   assert.equal(count(db, "SELECT COUNT(*) FROM tour_shares"), 0);
   assert.equal(count(db, "SELECT COUNT(*) FROM files WHERE project_id=?", id), 1, "berkas yang objeknya belum terhapus tetap tercatat");
   f.s.downAfter = Infinity;
-  assert.deepEqual(await deleteProject(db, f.store, id, code), { ok: true, code });
+  assert.deepEqual(await deleteProject(db, f.store, id, "Kafe"), { ok: true, code, title: "Kafe" });
   assert.deepEqual([...f.objects], ["projects/2/c"]);
 });

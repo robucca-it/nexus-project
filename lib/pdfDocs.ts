@@ -152,9 +152,9 @@ export function createPdf(conn: DB, u: PdfUser, chat: PdfChat, raw: Record<strin
   const code = line(raw.kode_proyek, 40);
   const ag = u.agency === "ALL" ? null : u.agency;
   const p = (code
-    ? conn.prepare("SELECT code, title, agency FROM projects WHERE code=? COLLATE NOCASE AND (? IS NULL OR agency=?)").get(code, ag, ag)
-    : chat.kind === "proyek" ? conn.prepare("SELECT code, title, agency FROM projects WHERE id=? AND (? IS NULL OR agency=?)").get(chat.projectId, ag, ag) : undefined) as
-    { code: string; title: string; agency: Agency } | undefined;
+    ? conn.prepare("SELECT title, agency FROM projects WHERE code=? COLLATE NOCASE AND (? IS NULL OR agency=?)").get(code, ag, ag)
+    : chat.kind === "proyek" ? conn.prepare("SELECT title, agency FROM projects WHERE id=? AND (? IS NULL OR agency=?)").get(chat.projectId, ag, ag) : undefined) as
+    { title: string; agency: Agency } | undefined;
   if (code && !p) return no("Proyek tidak ditemukan atau tidak bisa diakses pengguna ini.");
   const bound = chatAgency(conn, chat);
   const div = p?.agency ?? bound ?? (line(raw.divisi, 3).toUpperCase() || ag || "");
@@ -162,7 +162,7 @@ export function createPdf(conn: DB, u: PdfUser, chat: PdfChat, raw: Record<strin
   if (bound && bound !== div) return no(OTHER_DIVISION);
   const c = checkPdf(raw, today);
   if (!c.ok) return c;
-  c.spec.project = p ? `${p.code} · ${p.title}` : null;
+  c.spec.project = p?.title ?? null;
   const title = `${c.spec.title}${c.spec.to ? ` - ${c.spec.to}` : ""}`.slice(0, 160);
   const id = Number(conn.prepare("INSERT INTO assistant_docs (chat_id, message_id, agency, title, spec, created_by) VALUES (?, ?, ?, ?, ?, ?)")
     .run(chat.chatId, chat.messageId, div, title, JSON.stringify(c.spec), u.id).lastInsertRowid);

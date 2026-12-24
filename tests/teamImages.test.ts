@@ -116,8 +116,8 @@ test("gambar chat: hapus proyek ikut menghapus gambar ruang proyek itu dari peny
   s.db.prepare("UPDATE team_images SET message_id=? WHERE id=?").run(mid, sent);
   assert.equal(imageFor(s.db, s.wira, sent), null, "ruangnya sudah ditutup");
   await uploaded(s, s.wira, "all");
-  assert.equal((await deleteProject(s.db, null, s.project.id, s.project.code)).ok, false, "tanpa penyimpanan, proyek tidak dihapus");
-  assert.ok((await deleteProject(s.db, s.store, s.project.id, s.project.code)).ok);
+  assert.equal((await deleteProject(s.db, null, s.project.id, "Kafe")).ok, false, "tanpa penyimpanan, proyek tidak dihapus");
+  assert.ok((await deleteProject(s.db, s.store, s.project.id, "Kafe")).ok);
   assert.equal(s.objects.size, 2, "gambar ruang lain tetap ada");
   assert.equal(s.db.prepare("SELECT COUNT(*) FROM team_images").pluck().get(), 1);
 });

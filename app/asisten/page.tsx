@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { aiStatus } from "@/lib/ai";
 import { MAX_CHAT_MESSAGES, MAX_MESSAGE_CHARS, canUseScope, chatContext, chatMessages, getChat, listChats, scopeFromParams, scopeHref, type Scope } from "@/lib/assistant";
 import { listBrands } from "@/lib/brands";
+import { projectLabel } from "@/lib/projectNames";
 import { scopeOf } from "@/lib/access";
 import { db } from "@/lib/db";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
@@ -65,11 +66,11 @@ export default async function AssistantPage({ searchParams }: { searchParams: Se
 
   const ag = scopeOf(user);
   const projects = conn
-    .prepare("SELECT id, code, title FROM projects WHERE (? IS NULL OR agency=?) ORDER BY id DESC LIMIT 200")
-    .all(ag, ag) as { id: number; code: string; title: string }[];
+    .prepare("SELECT p.id, p.title, c.name AS client FROM projects p JOIN clients c ON c.id=p.client_id WHERE (? IS NULL OR p.agency=?) ORDER BY p.id DESC LIMIT 200")
+    .all(ag, ag) as { id: number; title: string; client: string }[];
   const brands = listBrands(conn, user);
   const scopeKey = scope.kind === "proyek" ? `proyek:${scope.projectId}` : scope.kind === "brand" ? `brand:${scope.brandId}` : "umum";
-  const project = scope.kind === "proyek" ? projects.find((p) => p.id === scope.projectId) ?? (conn.prepare("SELECT id, code, title FROM projects WHERE id=?").get(scope.projectId) as { id: number; code: string; title: string } | undefined) : undefined;
+  const project = scope.kind === "proyek" ? projects.find((p) => p.id === scope.projectId) ?? (conn.prepare("SELECT id, title FROM projects WHERE id=?").get(scope.projectId) as { id: number; title: string } | undefined) : undefined;
   const brand = ctx?.brand ?? null;
 
   const list = (
@@ -86,11 +87,11 @@ export default async function AssistantPage({ searchParams }: { searchParams: Se
     </ul>
   );
   const note = scope.kind === "umum" ? <>{t("Umum", "General")} · {t("Hanya Anda yang dapat melihat", "Visible only to you")}</>
-    : <>{project && <><Link href={`/projects/${project.id}`}>{project.code} · {project.title}</Link> · </>}<BrandNote brand={brand} /></>;
+    : <>{project && <><Link href={`/projects/${project.id}`}>{project.title}</Link> · </>}<BrandNote brand={brand} /></>;
   // Konteks dipilih sebelum percakapan dimulai; sesudahnya tetap.
   const contexts = [
     { value: "umum", label: t("Umum (privat)", "General (private)"), href: "/asisten?ke=umum" },
-    ...projects.map((p) => ({ value: `proyek:${p.id}`, label: `${p.code} · ${p.title}`, href: `/asisten?ke=proyek:${p.id}`, group: t("Proyek", "Projects") })),
+    ...projects.map((p) => ({ value: `proyek:${p.id}`, label: projectLabel(p), href: `/asisten?ke=proyek:${p.id}`, group: t("Proyek", "Projects") })),
     ...brands.map((b) => ({ value: `brand:${b.id}`, label: b.name, href: `/asisten?ke=brand:${b.id}`, group: t("Brand", "Brands") })),
   ];
   const pickContext = (icon: boolean) => <ProjectSelect current={scopeKey} options={contexts} icon={icon} label={t("Konteks percakapan", "Conversation context")} />;

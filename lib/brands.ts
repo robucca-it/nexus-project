@@ -192,11 +192,11 @@ export function setProjectBrand(conn: DB, u: Actor, projectId: number, brandId: 
   return { ok: true, id: projectId };
 }
 
-export type BrandProject = { id: number; code: string; title: string; status: string };
+export type BrandProject = { id: number; code: string; title: string; status: string; client: string };
 
 export function brandProjects(conn: DB, u: Actor, brandId: number): BrandProject[] {
   if (!brandFor(conn, u, brandId)) return [];
-  return conn.prepare("SELECT id, code, title, status FROM projects WHERE brand_id=? ORDER BY id DESC LIMIT 200").all(brandId) as BrandProject[];
+  return conn.prepare("SELECT p.id, p.code, p.title, p.status, c.name AS client FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.brand_id=? ORDER BY p.id DESC LIMIT 200").all(brandId) as BrandProject[];
 }
 
 // ---------------------------------------------------------------- kartu dan versi
@@ -623,7 +623,7 @@ export function linkableProjects(conn: DB, u: Actor, brandId: number): BrandProj
   const b = brandFor(conn, u, brandId);
   if (!b || b.archived_at) return [];
   return conn
-    .prepare("SELECT id, code, title, status FROM projects WHERE agency=? AND brand_id IS NULL ORDER BY id DESC LIMIT 300")
+    .prepare("SELECT p.id, p.code, p.title, p.status, c.name AS client FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.agency=? AND p.brand_id IS NULL ORDER BY p.id DESC LIMIT 300")
     .all(b.agency) as BrandProject[];
 }
 

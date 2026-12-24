@@ -5,6 +5,7 @@ import type { DB } from "./db.ts";
 import { avatarUrl } from "./avatars.ts";
 import { AGENCIES, PROJECT_KINDS, PROJECT_STATUSES, TASK_STATUSES, type Agency } from "./config.ts";
 import { m, pick } from "./i18n.ts";
+import { hideCodes } from "./projectNames.ts";
 import type { ChatTurn } from "./ai.ts";
 import { brandContext, brandProjects, type BrandContext } from "./brands.ts";
 
@@ -52,17 +53,17 @@ const VISIBLE = `
   WHERE ((c.project_id IS NULL AND c.brand_id IS NULL AND c.created_by=@uid)
       OR (p.id IS NOT NULL AND (@ag IS NULL OR p.agency=@ag))
       OR (b.id IS NOT NULL AND (@ag IS NULL OR b.agency=@ag)))`;
-const COLS = `c.id, c.title, u.name AS creator, c.created_at, c.project_id, c.brand_id, p.code, p.title AS project_title, b.name AS brand_name,
+const COLS = `c.id, c.title, u.name AS creator, c.created_at, c.project_id, c.brand_id, p.title AS project_title, b.name AS brand_name,
   (SELECT COUNT(*) FROM assistant_messages m WHERE m.chat_id=c.id) AS messages,
   COALESCE((SELECT MAX(m.created_at) FROM assistant_messages m WHERE m.chat_id=c.id), c.created_at) AS last_at`;
-type Row = Omit<Chat, "scope" | "label"> & { project_id: number | null; brand_id: number | null; code: string | null; project_title: string | null; brand_name: string | null };
+type Row = Omit<Chat, "scope" | "label"> & { project_id: number | null; brand_id: number | null; project_title: string | null; brand_name: string | null };
 
 const params = (u: Viewer) => ({ uid: u.id, ag: u.agency === "ALL" ? null : u.agency });
 
 function toChat(r: Row): Chat {
   const scope: Scope = r.project_id ? { kind: "proyek", projectId: r.project_id } : r.brand_id ? { kind: "brand", brandId: r.brand_id } : { kind: "umum" };
-  const label = r.project_id ? `${r.code} · ${r.project_title}` : r.brand_id ? `Brand ${r.brand_name}` : m("Umum", "General");
-  const { project_id: _p, brand_id: _b, code: _c, project_title: _t, brand_name: _n, ...rest } = r;
+  const label = r.project_id ? r.project_title! : r.brand_id ? `Brand ${r.brand_name}` : m("Umum", "General");
+  const { project_id: _p, brand_id: _b, project_title: _t, brand_name: _n, ...rest } = r;
   return { ...rest, scope, label };
 }
 
@@ -99,7 +100,8 @@ export function chatMessages(conn: DB, u: Viewer, chatId: number): ChatMessage[]
        FROM assistant_messages m LEFT JOIN users u ON u.id=m.user_id WHERE m.chat_id=? ORDER BY m.id`,
     )
     .all(chatId) as (Omit<ChatMessage, "photo"> & { avatar: string | null })[];
-  return rows.map(({ avatar, ...r }) => ({ ...r, photo: avatarUrl(r.authorId, avatar) }));
+  const ag = u.agency === "ALL" ? null : u.agency;
+  return rows.map(({ avatar, ...r }) => ({ ...r, body: r.role === "assistant" ? hideCodes(conn, ag, r.body) : r.body, photo: avatarUrl(r.authorId, avatar) }));
 }
 
 export type Turn = { chatId: number; messageId: number; createdChat: boolean; turns: ChatTurn[]; scope: Scope };

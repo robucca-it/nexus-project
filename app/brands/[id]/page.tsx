@@ -27,6 +27,7 @@ import { DocCards } from "../DocCards";
 import { EntryTag, FORM_SOURCES } from "../ui";
 import { archiveBrandAction, setProjectBrandAction, updateBrandAction } from "../actions";
 import { getT } from "@/lib/i18nServer";
+import { projectLabel } from "@/lib/projectNames";
 
 const categoryLabel = (k: string) => BRAND_CATEGORIES[k]?.label ?? k;
 
@@ -196,7 +197,7 @@ async function Projects({ user, brandId, active, projects }: { user: Actor; bran
           <label htmlFor="l-p" className="sr">{t("Proyek", "Project")}</label>
           <select id="l-p" name="project_id" required defaultValue="">
             <option value="" disabled>{t("Pilih proyek", "Select a project")}</option>
-            {options.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.title}</option>)}
+            {options.map((p) => <option key={p.id} value={p.id}>{projectLabel(p)}</option>)}
           </select>
           <Submit className="small" pendingText={t("Menghubungkan…", "Linking…")}>{t("Hubungkan", "Link")}</Submit>
         </form>
@@ -207,7 +208,7 @@ async function Projects({ user, brandId, active, projects }: { user: Actor; bran
           <tbody>
             {projects.map((p) => (
               <tr key={p.id}>
-                <td className="m-pri"><Link href={`/projects/${p.id}`}><b>{p.title}</b></Link> <span className="muted num">{p.code}</span></td>
+                <td className="m-pri"><Link href={`/projects/${p.id}`}><b>{p.title}</b></Link> <span className="muted">{p.client}</span></td>
                 <td data-l="Status" className="nl"><StatusTag status={p.status} label={t(isKey(PROJECT_STATUSES, p.status) ? PROJECT_STATUSES[p.status] : p.status)} /></td>
                 <td>
                   <form action={setProjectBrandAction}>

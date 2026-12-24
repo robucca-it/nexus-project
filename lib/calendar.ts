@@ -8,7 +8,7 @@ import { m } from "./i18n.ts";
 export type CalKind = "task" | "content" | "deadline" | "todo";
 export type CalItem = {
   date: string; kind: CalKind; title: string;
-  /** Keterangan pendek: kode proyek, platform, atau PIC. */
+  /** Keterangan pendek: nama proyek, platform, atau PIC. */
   sub: string;
   href: string;
   /** Sudah beres (tugas selesai, konten terbit, proyek selesai, to-do dicentang). */
@@ -63,14 +63,14 @@ export function monthItems(conn: DB, me: { id: number; scope: string | null }, m
 
   const tasks = conn
     .prepare(
-      `SELECT t.title, t.due_date, t.status, p.id AS pid, p.code, u.name AS assignee
+      `SELECT t.title, t.due_date, t.status, p.id AS pid, p.title AS project, u.name AS assignee
        FROM tasks t JOIN projects p ON p.id=t.project_id LEFT JOIN users u ON u.id=t.assignee_id
        WHERE t.due_date >= ? AND t.due_date < ? AND ${LIVE} AND (? IS NULL OR p.agency=?) AND (? = 0 OR t.assignee_id=?)`,
     )
-    .all(from, to, me.scope, me.scope, mine ? 1 : 0, me.id) as { title: string; due_date: string; status: string; pid: number; code: string; assignee: string | null }[];
+    .all(from, to, me.scope, me.scope, mine ? 1 : 0, me.id) as { title: string; due_date: string; status: string; pid: number; project: string; assignee: string | null }[];
   for (const t of tasks) {
     const done = t.status === "selesai";
-    items.push({ date: t.due_date, kind: "task", title: t.title, sub: t.assignee ? `${t.code} · ${t.assignee}` : t.code, href: `/projects/${t.pid}`, done, late: !done && t.due_date < today });
+    items.push({ date: t.due_date, kind: "task", title: t.title, sub: t.assignee ? `${t.project} · ${t.assignee}` : t.project, href: `/projects/${t.pid}`, done, late: !done && t.due_date < today });
   }
 
   const todos = conn
@@ -84,26 +84,26 @@ export function monthItems(conn: DB, me: { id: number; scope: string | null }, m
   if (!mine) {
     const content = conn
       .prepare(
-        `SELECT c.idea, c.publish_date, c.platform, c.status, p.id AS pid, p.code
+        `SELECT c.idea, c.publish_date, c.platform, c.status, p.id AS pid, p.title AS project
          FROM content_items c JOIN projects p ON p.id=c.project_id
          WHERE c.publish_date >= ? AND c.publish_date < ? AND ${LIVE} AND (? IS NULL OR p.agency=?)`,
       )
-      .all(from, to, me.scope, me.scope) as { idea: string; publish_date: string; platform: string; status: string; pid: number; code: string }[];
+      .all(from, to, me.scope, me.scope) as { idea: string; publish_date: string; platform: string; status: string; pid: number; project: string }[];
     for (const c of content) {
       const done = c.status === "terbit";
-      items.push({ date: c.publish_date, kind: "content", title: c.idea, sub: `${c.code} · ${c.platform}`, href: `/projects/${c.pid}/konten?m=${month}`, done, late: !done && c.publish_date < today });
+      items.push({ date: c.publish_date, kind: "content", title: c.idea, sub: `${c.project} · ${c.platform}`, href: `/projects/${c.pid}/konten?m=${month}`, done, late: !done && c.publish_date < today });
     }
 
     const projects = conn
       .prepare(
-        `SELECT p.id, p.code, p.title, p.due_date, p.status, c.name AS client
+        `SELECT p.id, p.title, p.due_date, p.status, c.name AS client
          FROM projects p JOIN clients c ON c.id=p.client_id
          WHERE p.due_date >= ? AND p.due_date < ? AND ${LIVE} AND (? IS NULL OR p.agency=?)`,
       )
-      .all(from, to, me.scope, me.scope) as { id: number; code: string; title: string; due_date: string; status: string; client: string }[];
+      .all(from, to, me.scope, me.scope) as { id: number; title: string; due_date: string; status: string; client: string }[];
     for (const p of projects) {
       const done = p.status === "selesai";
-      items.push({ date: p.due_date, kind: "deadline", title: p.title, sub: m(`Tenggat proyek · ${p.code} · ${p.client}`, `Project due date · ${p.code} · ${p.client}`), href: `/projects/${p.id}`, done, late: !done && p.due_date < today });
+      items.push({ date: p.due_date, kind: "deadline", title: p.title, sub: m(`Tenggat proyek · ${p.client}`, `Project due date · ${p.client}`), href: `/projects/${p.id}`, done, late: !done && p.due_date < today });
     }
   }
 

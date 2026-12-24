@@ -131,7 +131,7 @@ test("WhatsApp: file PDF giliran itu saja, dengan hak akses pengguna", async () 
   const { chat: c, turn } = chat(ana);
   assert.ok(createPdf(db, ana, c, { judul: "Penawaran", kepada: "A/B: Kafe", isi }, TODAY).ok);
   const files = await turnPdfs(db, ana, turn);
-  assert.deepEqual(files.map((f) => f.name), ["NRT Penawaran - A B Kafe 2026-12-22.pdf"]);
+  assert.deepEqual(files.map((f) => f.name), ["Studio Narta Penawaran - A B Kafe 2026-12-22.pdf"]);
   assert.equal(files[0].body.subarray(0, 5).toString(), "%PDF-");
   assert.equal((await turnPdfs(db, budi, turn)).length, 0);
   assert.equal((await turnPdfs(db, ana, { ...turn, messageId: turn.messageId + 1 })).length, 0);

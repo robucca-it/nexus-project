@@ -290,6 +290,7 @@ Batas yang diketahui:
 
 - `lib/config.ts`: semua daftar status (placeholder sampai dokumen konteks diterima).
 - `lib/db.ts`, `lib/schema.sql`: database dan pembuatan kode proyek.
+- `lib/projectNames.ts`: kode proyek (NRT-…/WPB-…) tidak pernah ditampilkan. Tampilkan nama proyek (`projectLabel` untuk pilihan); teks tersimpan atau buatan AI lewat `hideCodes`.
 - `lib/ai.ts`: semua panggilan AI (output terstruktur, log ke `ai_logs`).
 - `lib/calendar.ts`, `app/kalender`: kalender gabungan per bulan (tenggat tugas, konten terbit, tenggat proyek, to-do pribadi), dibatasi per divisi.
 - `lib/todos.ts`: to-do pribadi di halaman Tugas saya; hanya pemiliknya yang bisa melihat.

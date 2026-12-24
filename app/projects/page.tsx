@@ -91,7 +91,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
                   <tr key={p.id}>
                     <td className="pri">
                       <Link href={`/projects/${p.id}`}>{p.title}</Link>
-                      <div className="row muted" style={{ gap: 8, fontWeight: 400, marginTop: 2 }}><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{t(PROJECT_KINDS[p.kind])}</span></div>
+                      <div className="row muted" style={{ gap: 8, fontWeight: 400, marginTop: 2 }}><AgencyTag agency={p.agency} /><span>{t(PROJECT_KINDS[p.kind])}</span></div>
                     </td>
                     <td data-l={t("Klien", "Client")} className="nl">{p.client}</td>
                     <td data-l="Status" className="nl st"><StatusTag status={p.status} label={t(PROJECT_STATUSES[p.status] ?? p.status)} /></td>

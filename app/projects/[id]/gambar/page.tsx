@@ -44,7 +44,7 @@ export default async function DrawingsPage({ params, searchParams }: { params: P
   return (
     <>
       <PageHeader back={{ href: `/projects/${p.id}`, label: p.title }} title={t("Tinjauan gambar", "Drawing review")}
-        sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>}>
+        sub={<><AgencyTag agency={p.agency} /><span>{p.client}</span></>}>
       </PageHeader>
       {!known && alert}
       {!storageOn && <div className="panel"><p className="muted" style={{ margin: 0 }}>{isSuperAdmin(user)

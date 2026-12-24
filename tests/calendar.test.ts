@@ -65,10 +65,10 @@ test("monthItems: gabungan empat sumber, batas bulan, selesai dan terlambat", ()
     ["25", "content", "Promo Natal", true, false],
     ["31", "deadline", "Kafe Baru", false, false],
   ]);
-  assert.equal(all[0].sub, `${nrt.code} · Ana`);
+  assert.equal(all[0].sub, "SMM Kopi Senja · Ana");
   assert.equal(all[0].href, `/projects/${nrt.id}`);
   assert.equal(all[1].href, `/projects/${nrt.id}/konten?m=2026-12`);
-  assert.equal(all[3].sub, wpb.code, "tugas tanpa PIC hanya menampilkan kode proyek");
+  assert.equal(all[3].sub, "Kafe Baru", "tugas tanpa PIC hanya menampilkan nama proyek");
   assert.equal(all[2].href, "/tasks#todo");
   // To-do orang lain tidak pernah ikut, juga untuk pengguna dengan akses semua divisi.
   assert.ok(!all.some((i) => i.title === "Milik Ana"));

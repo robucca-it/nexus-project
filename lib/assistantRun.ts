@@ -10,6 +10,7 @@ import {
   summarizeRevisions,
 } from "./ai.ts";
 import { checkAction, claimAction, finishAction, getAction, type ActionRow } from "./assistantActions.ts";
+import { hideCodes } from "./projectNames.ts";
 import { projectContext } from "./assistant.ts";
 import { brandContext } from "./brands.ts";
 import { insertPurchaseDraft, insertRabDraft } from "./budget.ts";
@@ -60,7 +61,7 @@ async function execute(conn: DB, u: Who, a: ActionRow): Promise<Done> {
         .all(p.id, period) as { publish_date: string; platform: string; idea: string; status: string }[];
       const r = await draftReport(
         {
-          code: p.code, title: p.title, clientName: p.client, period,
+          title: p.title, clientName: p.client, period,
           doneTasks: tasks.filter((t) => t.status === "selesai").map((t) => t.title),
           openTasks: tasks.filter((t) => t.status !== "selesai").map((t) => t.title),
           content: content.map((c) => `${c.publish_date} ${c.platform} [${c.status}] ${c.idea}`),
@@ -176,7 +177,7 @@ async function execute(conn: DB, u: Who, a: ActionRow): Promise<Done> {
     case "deck": {
       const context = projectContext(conn, p.id);
       if (!context) return { ok: false, error: m("Proyek tidak ditemukan.", "Project not found.") };
-      const d = await draftDeck(context, brand, u.id);
+      const d = await draftDeck(hideCodes(conn, p.agency, context), brand, u.id);
       const r = insertDeckDraft(conn, p.id, u.id, d);
       if (!r.ok) return { ok: false, error: r.error };
       return { ok: true, message: m(`Draf ${r.slides} slide selesai. Periksa setiap slide sebelum dipresentasikan.`, `Draft of ${r.slides} ${plural(r.slides, "slide")} is ready. Review each slide before presenting.`), href: `${base}/presentasi/${r.id}` };

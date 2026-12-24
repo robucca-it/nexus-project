@@ -23,6 +23,7 @@ import { deleteSummary, mayDeleteProject } from "@/lib/projectDelete";
 import { brandOptionsFor } from "@/lib/brands";
 import { setProjectBrandAction } from "../../brands/actions";
 import { getT } from "@/lib/i18nServer";
+import { hideCodes } from "@/lib/projectNames";
 
 type Project = {
   id: number; code: string; agency: string; title: string; kind: keyof typeof PROJECT_KINDS; status: string;
@@ -70,7 +71,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   return (
     <>
       <PageHeader back={{ href: "/projects", label: t("Proyek", "Project") }} title={p.title}
-        sub={<><AgencyTag agency={p.agency} /><span className="num">{p.code}</span><span>{p.client}</span></>} />
+        sub={<><AgencyTag agency={p.agency} /><span>{p.client}</span></>} />
       <Flash searchParams={searchParams} />
 
       {/* Pintu ke semua fitur proyek ini. Sengaja berupa kartu berketerangan, bukan tombol kecil di kepala halaman: fitur per divisi harus terlihat tanpa dicari. */}
@@ -223,7 +224,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           <form key={r.id} action={saveReport} style={{ marginTop: 12 }}>
             <input type="hidden" name="id" value={r.id} />
             <label htmlFor={`rp${r.id}`}>{t("Periode ", "Period ")}{r.period}</label>
-            <textarea id={`rp${r.id}`} name="body" defaultValue={r.body} rows={14} />
+            <textarea id={`rp${r.id}`} name="body" defaultValue={hideCodes(conn, p.agency, r.body)} rows={14} />
             <div className="actions"><Submit className="small ghost" pendingText={t("Menyimpan…", "Saving…")}>{t("Simpan laporan", "Save report")}</Submit></div>
           </form>
         ))}
@@ -234,11 +235,10 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           <summary><Icon name="chevron" />{t("Hapus proyek", "Delete project")}<span className="muted">{t("Khusus admin", "Admins only")}</span></summary>
           <form className="disc-b" action={deleteProjectAction}>
             <input type="hidden" name="id" value={p.id} />
-            <p>{t("Proyek ", "Project ")}<b className="num">{p.code}</b>{t(" beserta seluruh isinya akan dihapus permanen", " and all of its contents will be permanently deleted")}{toDelete.length > 0 ? <>: {toDelete.map((r) => `${r.n} ${t(r.label)}`).join(", ")}</> : null}{t(", termasuk file dan tautan klien.", ", including files and client links.")}</p>
+            <p>{t("Proyek ", "Project ")}<b>{p.title}</b>{t(" beserta seluruh isinya akan dihapus permanen", " and all of its contents will be permanently deleted")}{toDelete.length > 0 ? <>: {toDelete.map((r) => `${r.n} ${t(r.label)}`).join(", ")}</> : null}{t(", termasuk file dan tautan klien.", ", including files and client links.")}</p>
             <p className="muted">{t("Jika proyek hanya dihentikan, ubah statusnya menjadi ", "If the project is only being stopped, change its status to ")}<b>{t("Batal", "Cancelled")}</b>{t(" atau ", " or ")}<b>{t("Ditahan", "On hold")}</b>{t(" saja.", " instead.")}</p>
-            <label htmlFor="f-del">{t("Ketik ", "Type ")}<b className="num">{p.code}</b>{t(" buat konfirmasi", " to confirm")}</label>
-            <input id="f-del" name="confirm_code" required autoComplete="off" spellCheck={false} placeholder={p.code}
-              pattern={`\\s*${p.code}\\s*`} title={t(`Ketik ${p.code}`, `Type ${p.code}`)} style={{ maxWidth: 260 }} />
+            <label htmlFor="f-del">{t("Ketik nama proyek untuk konfirmasi: ", "Type the project name to confirm: ")}<b>{p.title}</b></label>
+            <input id="f-del" name="confirm_name" required autoComplete="off" spellCheck={false} style={{ maxWidth: 420 }} />
             <div className="actions"><Submit className="danger" pendingText={t("Menghapus…", "Deleting…")}><Icon name="trash" />{t("Hapus proyek permanen", "Permanently delete project")}</Submit></div>
           </form>
         </details>

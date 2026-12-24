@@ -10,6 +10,7 @@
 // Tidak ada jenis hapus dan tidak ada yang mengirim apa pun ke klien. Modul ini tanpa AI dan tanpa Next.js.
 import type { DB } from "./db.ts";
 import { m } from "./i18n.ts";
+import { hideCodes } from "./projectNames.ts";
 import { AGENCIES, CONTENT_STATUSES, LEAD_STATUSES, PROJECT_STATUSES, PURCHASE_STATUSES, TASK_STATUSES, isKey, type Agency } from "./config.ts";
 import { isIsoDate, todayWIB } from "./util.ts";
 import { fmtQty, fmtRp, lineTotal, parsePrice, parseQty, savePurchase } from "./budget.ts";
@@ -130,7 +131,7 @@ export const CHANGES: Record<string, Spec> = {
         ok: true,
         p: {
           agency: p.agency, ownerOnly: false, targetId: null, projectId: p.id, payload, before: null,
-          summary: m(`Tambah tugas di ${p.code}: ${title}`, `Add task to ${p.code}: ${title}`),
+          summary: m(`Tambah tugas di ${p.title}: ${title}`, `Add task to ${p.title}: ${title}`),
           detail: [`${L.title}: ${title}`, `${L.due}: ${show(payload.due_date)}`, `${L.pic}: ${pic.v ? pic.name : "-"}`, `Status: ${TASK_STATUSES[st]}`],
         },
       };
@@ -152,8 +153,8 @@ export const CHANGES: Record<string, Spec> = {
     prepare(conn, u, _chat, raw) {
       const id = typeof raw.tugas_id === "number" && Number.isSafeInteger(raw.tugas_id) ? raw.tugas_id : 0;
       const t = conn
-        .prepare("SELECT t.id, t.title, t.status, t.due_date, t.assignee_id, p.id AS pid, p.code, p.agency FROM tasks t JOIN projects p ON p.id=t.project_id WHERE t.id=?")
-        .get(id) as { id: number; title: string; status: string; due_date: string | null; assignee_id: number | null; pid: number; code: string; agency: Agency } | undefined;
+        .prepare("SELECT t.id, t.title, t.status, t.due_date, t.assignee_id, p.id AS pid, p.title AS project, p.agency FROM tasks t JOIN projects p ON p.id=t.project_id WHERE t.id=?")
+        .get(id) as { id: number; title: string; status: string; due_date: string | null; assignee_id: number | null; pid: number; project: string; agency: Agency } | undefined;
       if (!t || !canSee(u, t.agency)) return { ok: false, error: "Tugas tidak ditemukan. Pakai daftar_tugas untuk melihat id-nya." };
       const payload: Vals = {};
       const detail: string[] = [];
@@ -173,7 +174,7 @@ export const CHANGES: Record<string, Spec> = {
       if (!detail.length) return { ok: false, error: "Tidak ada yang berubah dari data sekarang." };
       const before: Vals = {};
       for (const k of Object.keys(payload)) before[k] = t[k as keyof typeof t] as string | number | null;
-      return { ok: true, p: { agency: t.agency, ownerOnly: false, targetId: t.id, projectId: t.pid, payload, before, summary: m(`Ubah tugas ${t.code}: ${t.title}`, `Edit task in ${t.code}: ${t.title}`), detail } };
+      return { ok: true, p: { agency: t.agency, ownerOnly: false, targetId: t.id, projectId: t.pid, payload, before, summary: m(`Ubah tugas ${t.project}: ${t.title}`, `Edit task in ${t.project}: ${t.title}`), detail } };
     },
     apply(conn, c) {
       const v = c.payload;
@@ -217,7 +218,7 @@ export const CHANGES: Record<string, Spec> = {
       if (!detail.length) return { ok: false, error: "Tidak ada yang berubah dari data sekarang." };
       const before: Vals = {};
       for (const k of Object.keys(payload)) before[k] = p[k as keyof Proj] as string | number | null;
-      return { ok: true, p: { agency: p.agency, ownerOnly: false, targetId: p.id, projectId: p.id, payload, before, summary: m(`Ubah proyek ${p.code}: ${p.title}`, `Edit project ${p.code}: ${p.title}`), detail } };
+      return { ok: true, p: { agency: p.agency, ownerOnly: false, targetId: p.id, projectId: p.id, payload, before, summary: m(`Ubah proyek ${p.title}`, `Edit project ${p.title}`), detail } };
     },
     apply(conn, c) {
       setColumns(conn, "projects", c.target_id!, c.payload, ["title", "status", "start_date", "due_date", "scope"]);
@@ -292,8 +293,8 @@ export function createChange(
   return { ok: true, id, summary: p.summary, approver: p.ownerOnly ? "pengguna sendiri" : `admin ${AGENCIES[p.agency!]} atau super admin` };
 }
 
-type Raw = Omit<ChangeRow, "payload" | "before"> & { payload: string; before: string | null };
-const parse = (r: Raw): ChangeRow => {
+type Raw = Omit<ChangeRow, "payload" | "before"> & { payload: string; before: string | null; creator_agency: Agency | "ALL" | null };
+const parse = (conn: DB, { creator_agency, ...r }: Raw): ChangeRow => {
   const j = (t: string | null): Vals | null => {
     if (!t) return null;
     try {
@@ -302,20 +303,23 @@ const parse = (r: Raw): ChangeRow => {
       return null;
     }
   };
-  return { ...r, payload: j(r.payload) ?? {}, before: j(r.before) };
+  // Usulan lama menyimpan kode proyek. Usulan pribadi tidak punya divisi, jadi ikut divisi pembuatnya.
+  const scope = r.agency ?? (creator_agency === "ALL" ? null : (creator_agency ?? ""));
+  const clean = (v: string) => hideCodes(conn, scope, v);
+  return { ...r, summary: clean(r.summary), detail: clean(r.detail), reason: r.reason && clean(r.reason), result: r.result && clean(r.result), payload: j(r.payload) ?? {}, before: j(r.before) };
 };
 const SELECT = `SELECT c.id, c.chat_id, c.message_id, c.agency, c.owner_only, c.kind, c.target_id, c.project_id, c.payload, c.before, c.summary, c.detail, c.reason,
-  c.status, c.result, c.href, c.created_by, cu.name AS creator, c.decided_by, du.name AS decider, c.created_at, c.decided_at
+  c.status, c.result, c.href, c.created_by, cu.name AS creator, cu.agency AS creator_agency, c.decided_by, du.name AS decider, c.created_at, c.decided_at
   FROM assistant_changes c LEFT JOIN users cu ON cu.id=c.created_by LEFT JOIN users du ON du.id=c.decided_by`;
 
 export function getChange(conn: DB, id: number): ChangeRow | null {
   const r = conn.prepare(`${SELECT} WHERE c.id=?`).get(id) as Raw | undefined;
-  return r ? parse(r) : null;
+  return r ? parse(conn, r) : null;
 }
 
 /** Usulan satu percakapan (pemanggil sudah memastikan percakapan boleh dilihat). */
 export function chatChanges(conn: DB, chatId: number): ChangeRow[] {
-  return (conn.prepare(`${SELECT} WHERE c.chat_id=? ORDER BY c.id`).all(chatId) as Raw[]).map(parse);
+  return (conn.prepare(`${SELECT} WHERE c.chat_id=? ORDER BY c.id`).all(chatId) as Raw[]).map((r) => parse(conn, r));
 }
 
 /** Boleh memutuskan (setujui/tolak)? Admin divisi usulan itu atau super admin; to-do: pemiliknya. */
@@ -331,11 +335,11 @@ export function maySee(u: ChangeUser, c: Pick<ChangeRow, "owner_only" | "agency"
 
 /** Antrean untuk yang boleh memutuskan (tanpa to-do orang lain). */
 export function pendingFor(conn: DB, u: ChangeUser, limit = 100): ChangeRow[] {
-  if (u.role !== "admin") return (conn.prepare(`${SELECT} WHERE c.status='menunggu' AND c.owner_only=1 AND c.created_by=? ORDER BY c.id LIMIT ?`).all(u.id, limit) as Raw[]).map(parse);
+  if (u.role !== "admin") return (conn.prepare(`${SELECT} WHERE c.status='menunggu' AND c.owner_only=1 AND c.created_by=? ORDER BY c.id LIMIT ?`).all(u.id, limit) as Raw[]).map((r) => parse(conn, r));
   const ag = scopeOf(u);
   return (conn
     .prepare(`${SELECT} WHERE c.status='menunggu' AND ((c.owner_only=0 AND (? IS NULL OR c.agency=?)) OR (c.owner_only=1 AND c.created_by=?)) ORDER BY c.id LIMIT ?`)
-    .all(ag, ag, u.id, limit) as Raw[]).map(parse);
+    .all(ag, ag, u.id, limit) as Raw[]).map((r) => parse(conn, r));
 }
 
 export function pendingCount(conn: DB, u: ChangeUser): number {
@@ -355,12 +359,12 @@ export function recentFor(conn: DB, u: ChangeUser, limit = 30): ChangeRow[] {
       `${SELECT} WHERE c.status!='menunggu' AND (c.created_by=? OR (? = 1 AND c.owner_only=0 AND (? IS NULL OR c.agency=?)))
        ORDER BY COALESCE(c.decided_at, c.created_at) DESC, c.id DESC LIMIT ?`,
     )
-    .all(u.id, admin, ag, ag, limit) as Raw[]).map(parse);
+    .all(u.id, admin, ag, ag, limit) as Raw[]).map((r) => parse(conn, r));
 }
 
 /** Usulan sendiri yang masih menunggu (untuk staf di halaman Persetujuan). */
 export function myPending(conn: DB, u: ChangeUser, limit = 50): ChangeRow[] {
-  return (conn.prepare(`${SELECT} WHERE c.status='menunggu' AND c.created_by=? ORDER BY c.id LIMIT ?`).all(u.id, limit) as Raw[]).map(parse);
+  return (conn.prepare(`${SELECT} WHERE c.status='menunggu' AND c.created_by=? ORDER BY c.id LIMIT ?`).all(u.id, limit) as Raw[]).map((r) => parse(conn, r));
 }
 
 // ---------------------------------------------------------------- keputusan
@@ -448,14 +452,14 @@ const LEAD_FIELDS: [key: string, col: keyof Lead, label: string, max: number][] 
 ];
 const cut = (t: string | null, n = 120) => (t && t.length > n ? `${t.slice(0, n)}…` : show(t));
 
-type Content = { id: number; pid: number; code: string; agency: Agency; publish_date: string; idea: string; caption: string | null; status: string };
+type Content = { id: number; pid: number; project: string; agency: Agency; publish_date: string; idea: string; caption: string | null; status: string };
 /** Status konten yang boleh diusulkan. "disetujui" dan "revisi" adalah keputusan klien lewat link review. */
 const CONTENT_SETTABLE = ["ide", "draf", "review_klien", "terbit"] as const;
 
-type Buy = { id: number; pid: number; code: string; agency: Agency; item: string; spec: string | null; unit: string | null; qty_milli: number | null; unit_price: number | null; vendor: string | null; needed_by: string | null; status: string; pic_id: number | null };
+type Buy = { id: number; pid: number; project: string; agency: Agency; item: string; spec: string | null; unit: string | null; qty_milli: number | null; unit_price: number | null; vendor: string | null; needed_by: string | null; status: string; pic_id: number | null };
 function buyFor(conn: DB, id: number): Buy | null {
   return (conn
-    .prepare("SELECT b.id, p.id AS pid, p.code, p.agency, b.item, b.spec, b.unit, b.qty_milli, b.unit_price, b.vendor, b.needed_by, b.status, b.pic_id FROM purchases b JOIN projects p ON p.id=b.project_id WHERE b.id=?")
+    .prepare("SELECT b.id, p.id AS pid, p.title AS project, p.agency, b.item, b.spec, b.unit, b.qty_milli, b.unit_price, b.vendor, b.needed_by, b.status, b.pic_id FROM purchases b JOIN projects p ON p.id=b.project_id WHERE b.id=?")
     .get(id) as Buy | undefined) ?? null;
 }
 const milliText = (q: number | null) => (q === null ? "" : String(q / 1000));
@@ -532,7 +536,7 @@ function MORE_CHANGES(): Record<string, Spec> {
       prepare(conn, u, _chat, raw) {
         const id = typeof raw.konten_id === "number" && Number.isSafeInteger(raw.konten_id) ? raw.konten_id : 0;
         const k = conn
-          .prepare("SELECT c.id, p.id AS pid, p.code, p.agency, c.publish_date, c.idea, c.caption, c.status FROM content_items c JOIN projects p ON p.id=c.project_id WHERE c.id=?")
+          .prepare("SELECT c.id, p.id AS pid, p.title AS project, p.agency, c.publish_date, c.idea, c.caption, c.status FROM content_items c JOIN projects p ON p.id=c.project_id WHERE c.id=?")
           .get(id) as Content | undefined;
         if (!k || !canSee(u, k.agency)) return { ok: false, error: "Konten tidak ditemukan. Pakai daftar_konten untuk melihat id-nya." };
         const payload: Vals = {};
@@ -554,7 +558,7 @@ function MORE_CHANGES(): Record<string, Spec> {
         if (!detail.length) return { ok: false, error: "Tidak ada yang berubah dari data sekarang." };
         const before: Vals = {};
         for (const key of Object.keys(payload)) before[key] = k[key as keyof Content] as string | number | null;
-        return { ok: true, p: { agency: k.agency, ownerOnly: false, targetId: k.id, projectId: k.pid, payload, before, summary: m(`Ubah konten ${k.code} ${k.publish_date}: ${cut(k.idea, 60)}`, `Edit content ${k.code} ${k.publish_date}: ${cut(k.idea, 60)}`), detail } };
+        return { ok: true, p: { agency: k.agency, ownerOnly: false, targetId: k.id, projectId: k.pid, payload, before, summary: m(`Ubah konten ${k.project} ${k.publish_date}: ${cut(k.idea, 60)}`, `Edit content ${k.project} ${k.publish_date}: ${cut(k.idea, 60)}`), detail } };
       },
       apply(conn, c) {
         setColumns(conn, "content_items", c.target_id!, c.payload, ["publish_date", "idea", "caption", "status"]);
@@ -571,7 +575,7 @@ function MORE_CHANGES(): Record<string, Spec> {
         const p = projectFor(conn, u, chat, s(raw.kode_proyek, 40));
         if (!p) return { ok: false, error: "Proyek tidak ditemukan atau tidak bisa diakses pengguna ini. Isi kode_proyek." };
         if (p.agency !== "WPB") return { ok: false, error: "Pembelian hanya untuk proyek WP Build." };
-        return purchasePrep(conn, p.id, p.code, p.agency, null, raw);
+        return purchasePrep(conn, p.id, p.title, p.agency, null, raw);
       },
       apply: (conn, c) => purchaseApply(conn, c),
     },
@@ -585,7 +589,7 @@ function MORE_CHANGES(): Record<string, Spec> {
         const id = typeof raw.pembelian_id === "number" && Number.isSafeInteger(raw.pembelian_id) ? raw.pembelian_id : 0;
         const b = buyFor(conn, id);
         if (!b || !canSee(u, b.agency)) return { ok: false, error: "Pembelian tidak ditemukan. Pakai anggaran_proyek untuk melihat id-nya." };
-        return purchasePrep(conn, b.pid, b.code, b.agency, b, raw);
+        return purchasePrep(conn, b.pid, b.project, b.agency, b, raw);
       },
       apply: (conn, c) => purchaseApply(conn, c),
     },
@@ -676,7 +680,7 @@ function MORE_CHANGES(): Record<string, Spec> {
         const err = dryRun(conn, () => createPetty(conn, div, input, u.id));
         if (err) return { ok: false, error: err };
         const payload: Vals = { agency: div, kind, date, amount, description, category, project_id: p?.id ?? null };
-        const detail = [`${PETTY_KINDS[kind as keyof typeof PETTY_KINDS]} ${fmtRp(Number(amount))}`, `${L.date}: ${date}`, `${L.purpose}: ${description}`, ...(category ? [`${L.category}: ${categoryNamer(conn)(category)}`] : []), ...(p ? [`${L.project}: ${p.code}`] : []), `${L.division}: ${AGENCIES[div]}`];
+        const detail = [`${PETTY_KINDS[kind as keyof typeof PETTY_KINDS]} ${fmtRp(Number(amount))}`, `${L.date}: ${date}`, `${L.purpose}: ${description}`, ...(category ? [`${L.category}: ${categoryNamer(conn)(category)}`] : []), ...(p ? [`${L.project}: ${p.title}`] : []), `${L.division}: ${AGENCIES[div]}`];
         return { ok: true, p: { agency: div, ownerOnly: false, targetId: null, projectId: p?.id ?? null, payload, before: null, summary: m(`Kas kecil ${AGENCIES[div]}: ${description}`, `Petty cash, ${AGENCIES[div]}: ${description}`), detail } };
       },
       apply(conn, c, approverId) {
@@ -717,7 +721,7 @@ function dryRun(conn: DB, fn: () => { ok: boolean; error?: string }): string | n
   return err;
 }
 
-function purchasePrep(conn: DB, projectId: number, code: string, agency: Agency, cur: Buy | null, raw: Record<string, unknown>): Prep {
+function purchasePrep(conn: DB, projectId: number, project: string, agency: Agency, cur: Buy | null, raw: Record<string, unknown>): Prep {
   const payload: Vals = {};
   const detail: string[] = [];
   const item = s(raw.barang, 200);
@@ -756,7 +760,7 @@ function purchasePrep(conn: DB, projectId: number, code: string, agency: Agency,
   }
   return {
     ok: true,
-    p: { agency, ownerOnly: false, targetId: cur?.id ?? null, projectId, payload, before, summary: cur ? m(`Ubah pembelian ${code}: ${cur.item}`, `Edit purchase in ${code}: ${cur.item}`) : m(`Tambah pembelian ${code}: ${item}`, `Add purchase to ${code}: ${item}`), detail },
+    p: { agency, ownerOnly: false, targetId: cur?.id ?? null, projectId, payload, before, summary: cur ? m(`Ubah pembelian ${project}: ${cur.item}`, `Edit purchase in ${project}: ${cur.item}`) : m(`Tambah pembelian ${project}: ${item}`, `Add purchase to ${project}: ${item}`), detail },
   };
 }
 

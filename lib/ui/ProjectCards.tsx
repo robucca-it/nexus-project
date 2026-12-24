@@ -21,7 +21,7 @@ export function ProjectCards({ t, rows, today, mayDelete, empty }: { t: T; rows:
               <CardMenu id={p.id} title={p.title} mayDelete={mayDelete} />
             </div>
             <Link className="pcard-t" href={`/projects/${p.id}`}>{p.title}</Link>
-            <p className="pcard-c">{p.client} · <span className="num">{p.code}</span></p>
+            <p className="pcard-c">{p.client}</p>
             <p className="pcard-n"><span>{t("Tugas", "Tasks")}: {p.tasks}</span><span className="ok">{t("Selesai", "Completed")}: {p.done}</span></p>
           </li>
         );

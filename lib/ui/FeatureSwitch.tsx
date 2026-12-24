@@ -5,6 +5,7 @@ import { currentUser } from "../auth";
 import { canAccess } from "../access";
 import { AGENCIES, AGENCY_CODES, isKey } from "../config";
 import { findFeature } from "../features";
+import { projectLabel } from "../projectNames";
 import { switchableProjects } from "../workspace";
 import { ProjectSelect, type ProjectOption } from "./ProjectSelect";
 import { getT } from "../i18nServer";
@@ -26,8 +27,8 @@ async function projectOptions(agency: string, slug: string): Promise<(ProjectOpt
     const list = switchableProjects(db(), a);
     const general = t("ruang umum", "general workspace");
     const opts = list.map((p) => ({
-      value: `${a}:${p.id}`, href: `${base}?p=${p.id}`, group, title: p.title, sub: p.general ? general : p.code,
-      label: p.general ? `${p.title} (${general})` : `${p.title} · ${p.code}`,
+      value: `${a}:${p.id}`, href: `${base}?p=${p.id}`, group, title: p.title, sub: p.general ? general : p.client,
+      label: p.general ? `${p.title} (${general})` : projectLabel(p),
     }));
     const title = t(`Umum ${AGENCIES[a]}`, `${AGENCIES[a]} General`);
     if (!list.some((p) => p.general)) opts.unshift({ value: `${a}:umum`, href: `${base}?p=umum`, group, title, sub: general, label: `${title} (${general})` });

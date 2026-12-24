@@ -31,7 +31,7 @@ export default async function RabPrintPage({ params }: { params: Promise<{ id: s
       <article className="panel sheet">
         <header className="sheet-h">
           <h2>{t("Rencana Anggaran Biaya", "Bill of Quantities")}</h2>
-          <p><b>{p.title}</b><br />{p.client} · <span className="num">{p.code}</span> · {t.date(todayWIB(), true)}</p>
+          <p><b>{p.title}</b><br />{p.client} · {t.date(todayWIB(), true)}</p>
         </header>
         {rab.sections.length === 0 ? <p className="muted">{t("RAB masih kosong.", "The BOQ is empty.")}</p> : (
           <table className="sheet-t">

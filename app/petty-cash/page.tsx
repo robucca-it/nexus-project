@@ -63,7 +63,7 @@ export default async function PettyCashPage({ searchParams }: { searchParams: Se
         <div className={`kpi${sum.balance < 0 ? " warn" : ""}`} style={C(sum.balance < 0 ? "var(--warn)" : "var(--t-green)")}>
           <span className="kpi-l"><Icon name="wallet" />{t("Saldo kas", "Cash balance")}</span>
           <b className="kpi-v money">{fmtRp(sum.balance)}</b>
-          <span className="kpi-s">{agency === null && sum.byAgency.length > 1 ? sum.byAgency.map((b) => `${b.agency} ${fmtRp(b.balance)}`).join(" · ") : month === thisMonth ? t("Sampai hari ini", "As of today") : t(`Akhir ${t.month(month)}`, `End of ${t.month(month)}`)}</span>
+          <span className="kpi-s">{agency === null && sum.byAgency.length > 1 ? sum.byAgency.map((b) => `${AGENCIES[b.agency]} ${fmtRp(b.balance)}`).join(" · ") : month === thisMonth ? t("Sampai hari ini", "As of today") : t(`Akhir ${t.month(month)}`, `End of ${t.month(month)}`)}</span>
         </div>
         <div className="kpi" style={C("var(--t-red)")}>
           <span className="kpi-l"><Icon name="receipt" />{t("Pengeluaran", "Expenses")}</span>
@@ -117,7 +117,7 @@ export default async function PettyCashPage({ searchParams }: { searchParams: Se
                     </div>
                   </td>
                   <td data-l={t("Kategori", "Category")} className={r.category ? "nl" : "nil"}>{r.category ? t(categoryLabel(r.category)) : "-"}</td>
-                  <td data-l={t("Proyek", "Project")} className={r.project_id ? "nl" : "nil"}>{r.project_id ? <Link href={`/projects/${r.project_id}`}>{r.project_code}</Link> : "-"}</td>
+                  <td data-l={t("Proyek", "Project")} className={r.project_id ? "nl" : "nil"}>{r.project_id ? <Link href={`/projects/${r.project_id}`}>{r.project_title}</Link> : "-"}</td>
                   <td data-l={t("Dicatat oleh", "Recorded by")}>{r.creator ?? "-"}</td>
                   <td data-l={t("Masuk", "Cash in")} className={`r num nl amt in${r.kind === "isi" ? "" : " nil"}`}>{r.kind === "isi" ? fmtRp(r.amount) : "-"}</td>
                   <td data-l={t("Keluar", "Cash out")} className={`r num nl amt out${r.kind === "keluar" ? "" : " nil"}`}>{r.kind === "keluar" ? fmtRp(r.amount) : "-"}</td>
