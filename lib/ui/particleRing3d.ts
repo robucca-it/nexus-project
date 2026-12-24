@@ -17,9 +17,10 @@ const START_AT = 12;
 
 const vertexShader = /* glsl */ `
 uniform float uTime, uSize, uForce;
-uniform vec2 uPointer;
+uniform vec2 uPointer, uTone;
 attribute vec4 aSeed;
 varying float vAlpha;
+varying vec3 vColor;
 const float PI = 3.14159265;
 
 vec3 hash(ivec3 p) {
@@ -39,6 +40,18 @@ float noise(vec3 p) {
     mix(mix(G(0,0,1), G(1,0,1), u.x), mix(G(0,1,1), G(1,1,1), u.x), u.y), u.z) * 1.4;
 }
 vec3 noise3(vec3 p) { return vec3(noise(p), noise(p + 31.4), noise(p + 67.9)); }
+
+// Warna OKLCH ke sRGB: semua rona tampak sama terang, tidak seperti HSV yang kuningnya menyilaukan.
+vec3 oklch(float light, float chroma, float hue) {
+  float a = chroma * cos(hue), b = chroma * sin(hue);
+  vec3 k = vec3(light + 0.3963378 * a + 0.2158038 * b, light - 0.1055613 * a - 0.0638542 * b, light - 0.0894842 * a - 1.2914855 * b);
+  k = k * k * k;
+  vec3 rgb = clamp(vec3(
+    4.0767417 * k.x - 3.3077116 * k.y + 0.2309699 * k.z,
+    -1.2684380 * k.x + 2.6097574 * k.y - 0.3413194 * k.z,
+    -0.0041961 * k.x - 0.7034186 * k.y + 1.7076147 * k.z), 0.0, 1.0);
+  return mix(12.92 * rgb, 1.055 * pow(rgb, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, rgb));
+}
 
 void main() {
   float t = uTime;
@@ -84,19 +97,21 @@ void main() {
   gl_Position = projectionMatrix * view;
   float near = clamp((-view.z - 3.3) / 2.4, 0.0, 1.0);
   gl_PointSize = uSize * mix(1.35, 0.8, near) * (0.75 + 0.5 * aSeed.z);
-  vAlpha = mix(0.4, 0.26, loose) * mix(1.0, 0.45, near) * (1.0 + 0.7 * push);
+  vAlpha = mix(0.56, 0.38, loose) * mix(1.0, 0.5, near) * (1.0 + 0.7 * push);
+  // Pelangi: satu putaran spektrum di sepanjang cincin, mengalir pelan dan bergeser di dekat kursor.
+  vColor = oklch(uTone.x, uTone.y, a - t * 0.6 + sin(b) * 0.35 + push * 0.9);
   // Memudar di tepi kanvas supaya titik yang terdorong keluar tidak terpotong lurus.
   vec2 rim = abs(gl_Position.xy / gl_Position.w);
   vAlpha *= 1.0 - smoothstep(0.84, 1.0, max(rim.x, rim.y));
 }`;
 
 const fragmentShader = /* glsl */ `
-uniform vec3 uInk;
 varying float vAlpha;
+varying vec3 vColor;
 void main() {
   float d = length(gl_PointCoord - 0.5);
   float alpha = vAlpha * (1.0 - smoothstep(0.3, 0.5, d));
-  gl_FragColor = vec4(uInk, alpha);
+  gl_FragColor = vec4(vColor, alpha);
 }`;
 
 /** Pasang animasi di kanvas. Melempar galat bila WebGL tidak tersedia. Mengembalikan fungsi pembersih. */
@@ -111,7 +126,7 @@ export function mountParticleRing(canvas: HTMLCanvasElement): () => void {
   // Three.js menentukan jumlah titik dari "position"; posisi sebenarnya dihitung di shader.
   geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(MAX_POINTS * 3), 3));
   geometry.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 4));
-  const uniforms = { uTime: { value: 0 }, uSize: { value: 1 }, uInk: { value: new THREE.Vector3() }, uPointer: { value: new THREE.Vector2() }, uForce: { value: 0 } };
+  const uniforms = { uTime: { value: 0 }, uSize: { value: 1 }, uTone: { value: new THREE.Vector2() }, uPointer: { value: new THREE.Vector2() }, uForce: { value: 0 } };
   const material = new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms, transparent: true, depthTest: false, depthWrite: false });
   const ring = new THREE.Points(geometry, material);
   ring.frustumCulled = false;
@@ -158,10 +173,11 @@ export function mountParticleRing(canvas: HTMLCanvasElement): () => void {
     if (calm.matches) draw();
     else frame = requestAnimationFrame(tick);
   };
-  // Warna titik mengikuti warna teks kanvas (var(--ink)), jadi terbaca di mode terang dan gelap.
+  // Terang dan kepekatan warna mengikuti tema: teks terang (var(--ink)) berarti latar gelap.
   const paint = () => {
     const [r = 0, g = 0, b = 0] = (getComputedStyle(canvas).color.match(/[\d.]+/g) ?? []).map(Number);
-    uniforms.uInk.value.set(r / 255, g / 255, b / 255);
+    if (r + g + b > 382) uniforms.uTone.value.set(0.81, 0.19);
+    else uniforms.uTone.value.set(0.6, 0.2);
     draw();
   };
   const resize = () => {
