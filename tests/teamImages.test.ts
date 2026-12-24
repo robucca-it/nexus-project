@@ -8,7 +8,7 @@ import { createProject, openDb, type DB } from "../lib/db.ts";
 import { MAX_IMAGES_PER_MESSAGE, MAX_PUT_BYTES } from "../lib/config.ts";
 import { deleteProject } from "../lib/projectDelete.ts";
 import { StoreError, type ObjectStore } from "../lib/storage.ts";
-import { openRoom, roomMessages, sendTeamMessage } from "../lib/teamChat.ts";
+import { openRoom, recallMessage, roomMessages, sendTeamMessage } from "../lib/teamChat.ts";
 import { beginImage, checkImages, imageFor, removeTeamImage, sweepUnsentImages } from "../lib/teamImages.ts";
 
 function fakeStore() {
@@ -122,6 +122,29 @@ test("gambar chat: hapus proyek ikut menghapus gambar ruang proyek itu dari peny
   assert.equal(s.db.prepare("SELECT COUNT(*) FROM team_images").pluck().get(), 1);
 });
 
+test("gambar chat: pesan ditarik, gambarnya langsung tertutup lalu objeknya dihapus walau penyimpanan sempat mati", async () => {
+  const s = seed();
+  const room = openRoom(s.wira, "WPB")!;
+  const [id, other] = [await uploaded(s, s.wira, "WPB"), await uploaded(s, s.wira, "WPB")];
+  const sent = sendTeamMessage(s.db, s.wira.id, room, "denah", [id]);
+  const keep = sendTeamMessage(s.db, s.wira.id, room, "", [other]);
+  assert.ok(sent.ok && keep.ok);
+  assert.equal(recallMessage(s.db, s.budi, sent.message.id), null);
+  assert.ok(imageFor(s.db, s.budi, id), "gagal ditarik orang lain: gambarnya tidak tersentuh");
+
+  assert.equal(recallMessage(s.db, s.wira, sent.message.id)?.images, 1);
+  assert.deepEqual([imageFor(s.db, s.wira, id), imageFor(s.db, s.budi, id)], [null, null]);
+  assert.deepEqual(roomMessages(s.db, s.budi.id, room).map((x) => x.images.length), [0, 1]);
+  assert.equal((await checkImages(s.db, s.store, s.wira.id, room, [id])).ok, false, "tidak bisa dikirim lagi");
+
+  s.state.down = true;
+  assert.equal(await sweepUnsentImages(s.db, s.store), 0);
+  s.state.down = false;
+  assert.equal(await sweepUnsentImages(s.db, s.store), 1, "dicoba lagi di sapuan berikutnya");
+  assert.equal(s.objects.size, 2, "yang tersisa hanya gambar pesan lain");
+  assert.ok(imageFor(s.db, s.budi, other));
+});
+
 test("migrasi: tabel pesan lama dilonggarkan tanpa kehilangan isi", () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "narta-")), "lama.db");
   const old = new Database(file);
@@ -142,7 +165,7 @@ test("migrasi: tabel pesan lama dilonggarkan tanpa kehilangan isi", () => {
   old.close();
   openDb(file).close();
   const db = openDb(file); // kedua kali: tidak ada yang berubah
-  assert.deepEqual(db.prepare("SELECT id, body FROM team_messages").all(), [{ id: 7, body: "halo lama" }]);
+  assert.deepEqual(db.prepare("SELECT id, body, recalled_at FROM team_messages").all(), [{ id: 7, body: "halo lama", recalled_at: null }]);
   db.prepare("INSERT INTO team_messages (scope, body) VALUES ('all','')").run();
   assert.throws(() => db.prepare("INSERT INTO team_messages (scope, body) VALUES ('all',?)").run("x".repeat(4001)));
   assert.equal(db.prepare("SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='team_messages_room'").pluck().get(), 1);

@@ -916,6 +916,13 @@ details.item .body.ai-vis { padding-top: 0; }
 .msg-act { align-self: center; opacity: 0; transition: opacity .15s var(--ease); } .msg.tmsg.user .msg-act { order: -1; }
 .msg:hover .msg-act, .msg-act:focus-within { opacity: 1; }
 @media (hover: none) { .msg-act { opacity: 1; } }
+/* Tarik pesan: melayang di sisi kiri bubble sendiri supaya lebar bubble tidak berubah. Di HP tampil setelah pesannya disentuh. */
+.msg.tmsg.user { position: relative; }
+.recall { position: absolute; right: 100%; inset-block: 0; margin-block: auto; height: 34px; opacity: 0; transition: opacity .15s var(--ease); }
+.msg:hover > .recall, .recall:focus-visible, .recall.on { opacity: 1; }
+@media (max-width: 860px) { button.ib.recall { width: 44px; height: 44px; } }
+@media (hover: none) { .recall:not(.on) { opacity: 0; pointer-events: none; } }
+.gone { color: light-dark(var(--muted), rgb(255 255 255 / .6)); } .msg.user .gone { color: light-dark(rgb(255 255 255 / .85), rgb(255 255 255 / .6)); }
 .msg.tmsg .txt a { color: inherit; text-decoration: underline; text-underline-offset: from-font; }
 .msg-sub { font-size: 13px; } .msg.assistant .msg-sub { color: var(--muted); } .msg-err { color: var(--warn); }
 /* --iw = lebar media paling besar. Bukan persen: bubble akan dihitung dari ukuran asli gambar dan menjadi lebih lebar dari gambarnya. */

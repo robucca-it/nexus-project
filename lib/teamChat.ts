@@ -14,7 +14,7 @@ const PAGE = 100;
 /** Sama dengan kolom scope di team_messages dan team_images. */
 export type RoomKey = "all" | "NRT" | "WPB";
 export type Room = { key: RoomKey; label: string; sub: string };
-export type TeamMessage = { id: number; authorId: number | null; author: string | null; photo: string | null; mine: boolean; body: string; images: TeamImage[]; day: string; time: string };
+export type TeamMessage = { id: number; authorId: number | null; author: string | null; photo: string | null; mine: boolean; body: string; images: TeamImage[]; recalled: boolean; day: string; time: string };
 /** Gambar dalam pesan. thumb = ada versi kecilnya; width/height NULL bila browser pengirim tidak bisa membacanya. */
 export type TeamImage = { id: number; name: string; width: number | null; height: number | null; thumb: boolean };
 export type RoomSummary = Room & { lastAt: string | null };
@@ -36,13 +36,13 @@ export function openRoom(u: Viewer, key: unknown): Room | null {
   return ROOMS.find((r) => r.key === key && sees(u, r.key)) ?? null;
 }
 
-const MSG_SQL = `SELECT m.id, m.user_id, u.name AS author, u.avatar, m.body,
+const MSG_SQL = `SELECT m.id, m.user_id, u.name AS author, u.avatar, m.body, m.recalled_at IS NOT NULL AS recalled,
     strftime('%Y-%m-%d', m.created_at, '+7 hours') AS day, strftime('%H:%M', m.created_at, '+7 hours') AS time
   FROM team_messages m LEFT JOIN users u ON u.id=m.user_id
   WHERE m.scope=? AND m.project_id IS NULL`;
 
-type Row = { id: number; user_id: number | null; author: string | null; avatar: string | null; body: string; day: string; time: string };
-const shape = (me: number) => (r: Row): TeamMessage => ({ id: r.id, authorId: r.user_id, author: r.author, photo: avatarUrl(r.user_id, r.avatar), mine: r.user_id === me, body: r.body, images: [], day: r.day, time: r.time });
+type Row = { id: number; user_id: number | null; author: string | null; avatar: string | null; body: string; recalled: number; day: string; time: string };
+const shape = (me: number) => (r: Row): TeamMessage => ({ id: r.id, authorId: r.user_id, author: r.author, photo: avatarUrl(r.user_id, r.avatar), mine: r.user_id === me, body: r.body, images: [], recalled: r.recalled === 1, day: r.day, time: r.time });
 
 function withImages(conn: DB, messages: TeamMessage[]): TeamMessage[] {
   if (messages.length === 0) return messages;
@@ -94,6 +94,27 @@ export function sendTeamMessage(conn: DB, me: number, room: Room, raw: unknown, 
   }
 }
 
+/**
+ * Tarik pesan sendiri untuk semua orang. Barisnya tetap ada (tampil sebagai "ditarik"), tetapi isinya langsung dikosongkan
+ * dan gambarnya dilepas: tidak bisa dibuka atau dikirim lagi, dan bertanggal lampau supaya sweepUnsentImages membuang
+ * objeknya di sapuan berikutnya. null = tidak ada, bukan miliknya, atau ruangnya tertutup baginya. Aman diulang.
+ */
+export function recallMessage(conn: DB, u: Who, id: number): { message: TeamMessage; images: number } | null {
+  return conn.transaction(() => {
+    const scope = conn.prepare("SELECT scope FROM team_messages WHERE id=? AND user_id=? AND project_id IS NULL").pluck().get(id, u.id);
+    const room = openRoom(u, scope);
+    if (!room) return null;
+    conn.prepare("UPDATE team_messages SET body='', recalled_at=datetime('now') WHERE id=? AND recalled_at IS NULL").run(id);
+    const images = conn.prepare("UPDATE team_images SET message_id=NULL, created_at=datetime('now','-2 days') WHERE message_id=?").run(id).changes;
+    return { message: teamMessage(conn, u.id, room, id)!, images };
+  }).immediate();
+}
+
+/** Id pesan yang sudah ditarik di ruang ini sejak pesan `from`: layar yang telanjur menampilkan isinya harus menghapusnya. */
+export function recalledSince(conn: DB, room: Room, from: number): number[] {
+  return conn.prepare("SELECT id FROM team_messages WHERE scope=? AND project_id IS NULL AND id >= ? AND recalled_at IS NOT NULL ORDER BY id").pluck().all(room.key, from) as number[];
+}
+
 /** Tandai sudah dibaca sampai pesan `lastId` (tidak pernah mundur). */
 export function markRead(conn: DB, userId: number, room: RoomKey, lastId: number): void {
   if (!(lastId > 0)) return;
@@ -102,14 +123,14 @@ export function markRead(conn: DB, userId: number, room: RoomKey, lastId: number
     .run(userId, room, lastId);
 }
 
-// Pesan yang belum dibaca orang ini di ruang yang boleh ia lihat. Pesan sendiri tidak dihitung; akun baru
+// Pesan yang belum dibaca orang ini di ruang yang boleh ia lihat. Pesan sendiri dan yang sudah ditarik tidak dihitung; akun baru
 // tidak mewarisi riwayat sebelum akunnya dibuat sebagai "belum dibaca".
 const UNREAD_SQL = `SELECT m.scope, COUNT(*) AS n
   FROM team_messages m
   JOIN users me ON me.id = ?
   LEFT JOIN team_reads r ON r.user_id = me.id AND r.room = m.scope
   WHERE m.scope IN ('all','NRT','WPB') AND (m.scope = 'all' OR me.agency IN ('ALL', m.scope))
-    AND (m.user_id IS NULL OR m.user_id != me.id)
+    AND m.recalled_at IS NULL AND (m.user_id IS NULL OR m.user_id != me.id)
     AND (CASE WHEN r.last_id IS NULL THEN m.created_at >= me.created_at ELSE m.id > r.last_id END)
   GROUP BY m.scope`;
 

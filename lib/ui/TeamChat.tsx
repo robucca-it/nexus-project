@@ -40,11 +40,14 @@ export function TeamChat({ room, roomLabel, initial, maxChars, canAttach }: { ro
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [picked, setPicked] = useState(0); // pesan yang terakhir disentuh: di HP tombol tariknya baru tampil di sini
+  const [recalling, setRecalling] = useState(0);
   const pics = useChatImages(room);
   const { setRooms } = useUnread();
   const log = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const lastId = useRef(initial.length ? initial[initial.length - 1].id : 0);
+  const firstId = useRef(initial[0]?.id ?? 0); // 0 = ruangnya masih kosong saat dibuka
   const stick = useRef(true); // ikut turun hanya bila pembaca memang di dasar log
 
   const merge = useCallback((incoming: TeamMessage[]) => {
@@ -55,6 +58,13 @@ export function TeamChat({ room, roomLabel, initial, maxChars, canAttach }: { ro
       return add.length ? [...cur, ...add].sort((a, b) => a.id - b.id) : cur;
     });
     lastId.current = Math.max(lastId.current, ...incoming.map((m) => m.id));
+  }, []);
+
+  // Pesan yang ditarik (oleh siapa pun) langsung hilang isinya dari layar yang sudah menampilkannya.
+  const drop = useCallback((ids: number[]) => {
+    const gone = new Set(ids);
+    setMessages((cur) => cur.some((m) => !m.recalled && gone.has(m.id))
+      ? cur.map((m) => (gone.has(m.id) ? { ...m, body: "", images: [], recalled: true } : m)) : cur);
   }, []);
 
   useLayoutEffect(() => autoGrow(box.current), [text]);
@@ -83,10 +93,11 @@ export function TeamChat({ room, roomLabel, initial, maxChars, canAttach }: { ro
       try {
         // Hanya ditandai sudah dibaca bila tab ini memang sedang dilihat.
         const seen = document.visibilityState === "visible" ? (document.hasFocus() && Date.now() - active < IDLE ? "&seen=1&here=1" : "&seen=1") : "";
-        const r = await fetch(`/chat/pesan?r=${encodeURIComponent(room)}&after=${lastId.current}${seen}`, { cache: "no-store" });
+        const r = await fetch(`/chat/pesan?r=${encodeURIComponent(room)}&after=${lastId.current}&from=${firstId.current}${seen}`, { cache: "no-store" });
         if (r.ok && !stop) {
-          const j = (await r.json()) as { messages: TeamMessage[]; unread: Unread };
+          const j = (await r.json()) as { messages: TeamMessage[]; recalled: number[]; unread: Unread };
           merge(j.messages);
+          drop(j.recalled);
           setRooms(j.unread);
         }
       } catch {
@@ -104,7 +115,7 @@ export function TeamChat({ room, roomLabel, initial, maxChars, canAttach }: { ro
       document.removeEventListener("visibilitychange", wake);
       for (const e of ACTIVITY) removeEventListener(e, touch);
     };
-  }, [room, merge, setRooms]);
+  }, [room, merge, drop, setRooms]);
 
   // Gambar yang gagal harus dilepas dulu, supaya tidak hilang diam-diam dari pesan.
   const ready = !sending && !pics.busy && !pics.items.some((i) => i.state === "gagal") && (text.trim() !== "" || pics.items.length > 0);
@@ -130,10 +141,30 @@ export function TeamChat({ room, roomLabel, initial, maxChars, canAttach }: { ro
     }
   };
 
+  const recall = async (id: number) => {
+    if (!window.confirm(t("Tarik pesan ini? Isi dan gambarnya dihapus untuk semua anggota ruang dan tidak dapat dikembalikan.", "Unsend this message? Its text and images are deleted for everyone in the room and cannot be restored."))) return;
+    setRecalling(id);
+    setError(null);
+    try {
+      const r = await fetch(`/chat/pesan?id=${id}`, { method: "DELETE" });
+      if (!r.ok) {
+        const j = (await r.json().catch(() => null)) as { error?: string } | null;
+        setError(j?.error ?? t("Pesan gagal ditarik. Silakan coba lagi.", "The message could not be unsent. Please try again."));
+        return;
+      }
+      drop([id]);
+    } catch {
+      setError(t("Tidak dapat terhubung ke server. Coba lagi beberapa saat lagi.", "Could not connect to the server. Try again shortly."));
+    } finally {
+      setRecalling(0);
+    }
+  };
+
   let prev: TeamMessage | null = null;
   return (
     <div className="chat">
       <div className="chat-log" ref={log} role="log" aria-live="polite" aria-label={t(`Pesan di ${roomLabel}`, `Messages in ${roomLabel}`)}
+        onClick={(e) => setPicked(Number((e.target as Element).closest(".msg")?.id.slice("pesan-".length)) || 0)}
         onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}>
         {messages.length === 0 ? <div className="empty muted">{t("Belum ada pesan.", "No messages yet.")}</div> : messages.map((m) => {
           const newDay = m.day !== prev?.day;
@@ -142,8 +173,15 @@ export function TeamChat({ room, roomLabel, initial, maxChars, canAttach }: { ro
           prev = m;
           return [
             newDay ? <ChatDay key={`d${m.day}`}>{t.day(m.day)}</ChatDay> : null,
-            <Bubble key={m.id} name={m.author ?? t("Akun dihapus", "Deleted account")} photo={m.photo} mine={m.mine} first={first}
-              media={m.images.length > 0 && <Pictures images={m.images} />} text={m.body} time={m.time} dateTime={`${m.day}T${m.time}`} />,
+            <Bubble key={m.id} id={`pesan-${m.id}`} name={m.author ?? t("Akun dihapus", "Deleted account")} photo={m.photo} mine={m.mine} first={first}
+              media={m.images.length > 0 && <Pictures images={m.images} />} time={m.time} dateTime={`${m.day}T${m.time}`}
+              text={m.recalled ? <i className="gone">{m.mine ? t("Anda menarik pesan ini", "You unsent this message") : t("Pesan ini ditarik", "This message was unsent")}</i> : m.body}
+              action={m.mine && !m.recalled && (
+                <button type="button" className={picked === m.id || recalling === m.id ? "ib recall on" : "ib recall"} disabled={recalling === m.id} aria-busy={recalling === m.id || undefined}
+                  onClick={() => void recall(m.id)} aria-label={t(`Tarik pesan pukul ${m.time.replace(":", ".")}`, `Unsend message from ${m.time}`)} title={t("Tarik pesan", "Unsend")}>
+                  {recalling === m.id ? <span className="spin" aria-hidden="true" /> : <Icon name="undo" />}
+                </button>
+              )} />,
           ];
         })}
       </div>
