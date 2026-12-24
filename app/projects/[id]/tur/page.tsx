@@ -8,6 +8,7 @@ import { MAX_PANO_BYTES, tourScenes, tourShare } from "@/lib/tour";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
 import { FileUpload } from "@/lib/ui/FileUpload";
 import { Icon } from "@/lib/ui/Icon";
+import { ParticleRing } from "@/lib/ui/ParticleRing";
 import { ChatRoom } from "@/lib/ui/ChatRoom";
 import { PanoViewer } from "@/lib/ui/PanoViewer";
 import { Submit } from "@/lib/ui/Submit";
@@ -52,7 +53,7 @@ export default async function TourPage({ params, searchParams }: { params: Promi
           <PanoViewer scenes={scenes.map((s) => ({ id: s.id, title: s.title, src: `/files/${s.id}` }))} />
         ) : (
           <div className="empty room-empty">
-            <Icon name="pano" />
+            <ParticleRing fallback={<Icon name="pano" />} />
             <b>{t("Belum ada panorama", "No panoramas yet")}</b>
             <span className="muted">{t("Foto 360° dengan rasio 2:1, maksimal ", "360° photos with a 2:1 ratio, up to ")}{t.bytes(MAX_PANO_BYTES)}{t(". Satu file per ruang.", ". One file per room.")}</span>
           </div>

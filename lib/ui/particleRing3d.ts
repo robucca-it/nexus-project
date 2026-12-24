@@ -1,4 +1,4 @@
-// Cincin partikel 3D untuk keadaan kosong halaman Model 3D: ribuan titik di permukaan pita yang
+// Cincin partikel 3D untuk halaman fitur yang masih kosong: ribuan titik di permukaan pita yang
 // meliuk, kadang rapat berlipat seperti kain, kadang menyebar jadi debu. Semua gerak dihitung di
 // vertex shader, jadi CPU hanya mengirim waktu. Dimuat dinamis seperti modelScene3d.ts.
 import * as THREE from "three";

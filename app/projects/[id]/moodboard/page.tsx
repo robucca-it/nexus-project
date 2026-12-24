@@ -11,6 +11,7 @@ import { objectStore } from "@/lib/storage";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
 import { FileUpload } from "@/lib/ui/FileUpload";
 import { Icon } from "@/lib/ui/Icon";
+import { ParticleRing } from "@/lib/ui/ParticleRing";
 import { MediaPoller } from "@/lib/ui/MediaForm";
 import { Bubble, ChatDay } from "@/lib/ui/Bubble";
 import { ChatRoom } from "@/lib/ui/ChatRoom";
@@ -106,7 +107,7 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
         <div className="chat-log">
           {feed.length === 0 && (
             <div className="empty room-empty">
-              <Icon name="photo" />
+              <ParticleRing fallback={<Icon name="photo" />} />
               <b>{t("Moodboard masih kosong", "The moodboard is empty")}</b>
               <span className="muted">{genOn && usage ? t("Unggah gambar atau tulis arahan untuk membuat gambar konsep.", "Upload an image or write a direction to generate a concept image.") : t("Tulis catatan, tempel tautan, atau unggah gambar.", "Write a note, paste a link, or upload an image.")}</span>
             </div>
