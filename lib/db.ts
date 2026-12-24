@@ -59,6 +59,8 @@ const ADDED_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["media_jobs", "retried_at", "TEXT"],
   // Rekening & kontak yang dipakai invoice ini (lib/invoices.ts). NULL hanya selama divisinya belum punya profil.
   ["invoices", "profile_id", "INTEGER REFERENCES invoice_profiles(id)"],
+  // Waktu pesan chat tim ditarik pengirimnya (lib/teamChat.ts `recallMessage`).
+  ["team_messages", "recalled_at", "TEXT"],
 ];
 
 function migrate(conn: DB) {

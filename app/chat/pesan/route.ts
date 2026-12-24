@@ -3,15 +3,17 @@ import { z } from "zod";
 import { currentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { notifyChat, setHere } from "@/lib/push";
-import { markRead, openRoom, roomMessages, sendTeamMessage, teamMessage, unreadByRoom } from "@/lib/teamChat";
-import { checkImages } from "@/lib/teamImages";
+import { markRead, openRoom, recalledSince, recallMessage, roomMessages, sendTeamMessage, teamMessage, unreadByRoom } from "@/lib/teamChat";
+import { checkImages, sweepUnsentImages } from "@/lib/teamImages";
 import { objectStore, StoreError } from "@/lib/storage";
 import { m } from "@/lib/i18n";
 
-// GET  ?r=<ruang>&after=<id>[&seen=1] -> { messages, unread }  pesan baru sejak id itu + jumlah belum dibaca per ruang.
+// GET  ?r=<ruang>&after=<id>&from=<id>[&seen=1] -> { messages, recalled, unread }  pesan baru sesudah `after`, id pesan yang
+//      sudah ditarik mulai dari `from` (pesan pertama di layar), dan jumlah belum dibaca per ruang.
 //      seen=1: ruangnya sedang tampil di layar, jadi semuanya ditandai sudah dibaca. Tab di latar belakang tidak mengirimnya.
 //      here=1: orangnya juga sedang aktif di ruang itu, jadi HP-nya tidak perlu berbunyi.
 // POST { r, text, images }            -> { message }           kirim pesan; images = id dari POST /chat/gambar
+// DELETE ?id=<pesan>                  -> { message }           tarik pesan sendiri untuk semua orang
 const fail = (status: number, error: string) => Response.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
 
 export async function GET(req: Request) {
@@ -22,11 +24,12 @@ export async function GET(req: Request) {
   const room = openRoom(user, url.searchParams.get("r"));
   if (!room) return fail(404, m("Percakapan tidak ditemukan.", "Conversation not found."));
   const since = Number(url.searchParams.get("after"));
-  if (!Number.isSafeInteger(since) || since < 0) return fail(400, m("Permintaan tidak valid.", "Invalid request."));
+  const from = Number(url.searchParams.get("from"));
+  if (![since, from].every((n) => Number.isSafeInteger(n) && n >= 0)) return fail(400, m("Permintaan tidak valid.", "Invalid request."));
   const messages = roomMessages(conn, user.id, room, since);
   if (url.searchParams.has("seen")) markRead(conn, user.id, room.key, messages.at(-1)?.id ?? since);
   if (url.searchParams.has("here")) setHere(user.id, room.key);
-  return Response.json({ messages, unread: unreadByRoom(conn, user) }, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ messages, recalled: recalledSince(conn, room, from), unread: unreadByRoom(conn, user) }, { headers: { "Cache-Control": "no-store" } });
 }
 
 const Input = z.object({ r: z.string().max(20), text: z.string().max(20_000), images: z.array(z.number().int().positive()).max(100).default([]) });
@@ -58,5 +61,18 @@ export async function POST(req: Request) {
   const r = sendTeamMessage(conn, user.id, room, text, images);
   if (!r.ok) return fail(400, r.error);
   after(() => notifyChat(conn, room, r.message)); // setelah jawaban terkirim: pengirim tidak menunggu layanan notifikasi
+  return Response.json({ message: r.message }, { headers: { "Cache-Control": "no-store" } });
+}
+
+export async function DELETE(req: Request) {
+  const user = await currentUser();
+  if (!user) return fail(401, m("Sesi Anda telah berakhir. Muat ulang halaman, lalu masuk kembali.", "Your session has expired. Reload the page and sign in again."));
+  if ((req.headers.get("sec-fetch-site") ?? "same-origin") !== "same-origin") return fail(403, m("Permintaan ditolak.", "Request denied."));
+  const id = Number(new URL(req.url).searchParams.get("id"));
+  const conn = db();
+  const r = Number.isSafeInteger(id) ? recallMessage(conn, user, id) : null;
+  if (!r) return fail(404, m("Pesan tidak ditemukan.", "Message not found."));
+  const store = r.images > 0 ? objectStore() : null;
+  if (store) after(() => sweepUnsentImages(conn, store).catch((e) => console.error("[chat] sapuan gagal:", e))); // gagal = dicoba lagi di sapuan berikutnya
   return Response.json({ message: r.message }, { headers: { "Cache-Control": "no-store" } });
 }

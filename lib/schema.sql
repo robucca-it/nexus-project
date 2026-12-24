@@ -450,6 +450,7 @@ CREATE TABLE IF NOT EXISTS team_messages (
   user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
   body TEXT NOT NULL CHECK (length(body) <= 4000),
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  recalled_at TEXT, -- ditarik pengirimnya: isi sudah dikosongkan dan gambarnya dilepas (recallMessage)
   CHECK ((scope = 'project') = (project_id IS NOT NULL))
 );
 CREATE INDEX IF NOT EXISTS team_messages_room ON team_messages(scope, project_id, id);
