@@ -1015,9 +1015,9 @@ a.btn.icx:hover .icx-t, a.btn.icx:focus-visible .icx-t { max-width: 220px; opaci
 /* Model 3D dan Tur 360: penampil mengisi kartu, kotak kontrol di bawah */
 .vc-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .vc-stage > .room-empty { margin: auto; }
-/* Cincin partikel di keadaan kosong Model 3D, Tur 360, Moodboard, dan Pembuatan media (lib/ui/ParticleRing.tsx); tinggi dipesan sejak awal supaya teks tidak bergeser */
-.ring3d { display: grid; place-items: center; width: clamp(150px, 34dvh, 320px); aspect-ratio: 1; }
-.ring3d canvas { display: block; width: 100%; height: 100%; color: var(--ink); opacity: 0; transition: opacity .8s ease-out; }
+/* Cincin partikel di keadaan kosong Model 3D, Tur 360, Moodboard, dan Pembuatan media (lib/ui/ParticleRing.tsx); mengisi seluruh area. Kanvas di luar alur supaya ukurannya mengikuti kotak */
+.ring3d { position: relative; flex: 1; min-height: 0; }
+.ring3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pinch-zoom; color: var(--ink); opacity: 0; transition: opacity .8s ease-out; }
 .ring3d canvas.on { opacity: 1; }
 .vc-stage .m3d, .vc-stage .pano { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .vc-stage .m3d-stage, .vc-stage .pano-stage { flex: 1; min-height: 200px; aspect-ratio: auto; max-height: none; }

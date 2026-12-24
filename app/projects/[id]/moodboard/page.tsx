@@ -106,11 +106,8 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
       <div className="chat">
         <div className="chat-log">
           {feed.length === 0 && (
-            <div className="empty room-empty">
-              <ParticleRing fallback={<Icon name="photo" />} />
-              <b>{t("Moodboard masih kosong", "The moodboard is empty")}</b>
-              <span className="muted">{genOn && usage ? t("Unggah gambar atau tulis arahan untuk membuat gambar konsep.", "Upload an image or write a direction to generate a concept image.") : t("Tulis catatan, tempel tautan, atau unggah gambar.", "Write a note, paste a link, or upload an image.")}</span>
-            </div>
+            <ParticleRing icon="photo" title={t("Moodboard masih kosong", "The moodboard is empty")}
+              text={genOn && usage ? t("Unggah gambar atau tulis arahan untuk membuat gambar konsep.", "Upload an image or write a direction to generate a concept image.") : t("Tulis catatan, tempel tautan, atau unggah gambar.", "Write a note, paste a link, or upload an image.")} />
           )}
           {feed.map((e, i) => (
             <Fragment key={`${e.t}${e.id}`}>

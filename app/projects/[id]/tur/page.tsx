@@ -52,11 +52,8 @@ export default async function TourPage({ params, searchParams }: { params: Promi
         {scenes.length > 0 && storageOn ? (
           <PanoViewer scenes={scenes.map((s) => ({ id: s.id, title: s.title, src: `/files/${s.id}` }))} />
         ) : (
-          <div className="empty room-empty">
-            <ParticleRing fallback={<Icon name="pano" />} />
-            <b>{t("Belum ada panorama", "No panoramas yet")}</b>
-            <span className="muted">{t("Foto 360° dengan rasio 2:1, maksimal ", "360° photos with a 2:1 ratio, up to ")}{t.bytes(MAX_PANO_BYTES)}{t(". Satu file per ruang.", ". One file per room.")}</span>
-          </div>
+          <ParticleRing icon="pano" title={t("Belum ada panorama", "No panoramas yet")}
+            text={t(`Foto 360° dengan rasio 2:1, maksimal ${t.bytes(MAX_PANO_BYTES)}. Satu file per ruang.`, `360° photos with a 2:1 ratio, up to ${t.bytes(MAX_PANO_BYTES)}. One file per room.`)} />
         )}
       </div>
       <div className="vc-box">
