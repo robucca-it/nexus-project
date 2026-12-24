@@ -1584,9 +1584,12 @@ dialog.mside { display: none; }
   .chat-bar { flex: none; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
   .chat-name { min-width: 0; text-align: center; } .chat-name > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chat-name > b { font-size: 17px; font-weight: 600; letter-spacing: -.02em; } .chat-name > span { font-size: 12px; line-height: 1.3; }
-  .chat-back, .rooms-b.ic { position: relative; display: grid; place-items: center; width: 44px; height: 44px; margin: 0; padding: 0; border-radius: var(--radius-md); background: var(--panel); color: var(--ink); box-shadow: var(--shadow); }
+  .chat-back, .rooms-b.ic { position: relative; display: grid; place-items: center; width: 44px; height: 44px; margin: 0; padding: 0; border-radius: var(--radius-md); color: var(--ink); }
+  /* Semua tombol di bilah HP hanya ikon, tanpa latar (permintaan Hans); area sentuh tetap 44px. */
+  .chat-back, .rooms-b.ic, .chat-bar .chat-acts :is(.act, a.btn.icx, .psel-ic) { background: none; box-shadow: none; }
+  .chat-bar :is(.chat-back, .rooms-b.ic, .act, a.btn.icx, .psel-ic):active { opacity: .5; }
   .chat-back svg, .rooms-b.ic svg { width: 22px; height: 22px; color: inherit; transform: none; }
-  .rooms-b.ic .badge { position: absolute; top: -4px; right: -4px; }
+  .rooms-b.ic .badge { position: absolute; top: 0; right: 0; }
   .rooms-b.ic + dialog.rooms { transform-origin: 100% 0; }
   .team > .chat-main { padding: 0; overflow: hidden; border-color: transparent; border-radius: var(--radius-none); background: none; box-shadow: none; } /* tanpa kartu dan tanpa blur: latar halaman langsung terlihat, gulir tetap ringan */
   .team .chat-main > .ph2 { display: none; }
