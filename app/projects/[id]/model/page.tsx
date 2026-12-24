@@ -81,7 +81,7 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
       )}>
       <div className="vc-stage">
         {waiting ? (
-          <div className="room-empty vc-wait"><GenLoading label={t("Membuat model 3D…", "Generating 3D model…")} /></div>
+          <div className="room-empty vc-wait"><GenLoading label="Cooking" /></div>
         ) : current && store ? (
           <ModelViewer key={current.id} src={`/files/${current.id}`} name={current.name} bytes={current.size_bytes} auto={current.size_bytes <= AUTOLOAD_BYTES} />
         ) : (

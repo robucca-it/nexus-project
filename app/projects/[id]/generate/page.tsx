@@ -23,7 +23,7 @@ import { GenLoading } from "@/lib/ui/GenLoading";
 import { getT } from "@/lib/i18nServer";
 import { m } from "@/lib/i18n";
 
-const WAIT: Partial<Record<MediaJob["status"], string>> = { queued: m("Dalam antrean…", "Queued…"), running: m("Sedang dibuat…", "Generating…"), saving: m("Menyimpan…", "Saving…") };
+const WAIT: Partial<Record<MediaJob["status"], string>> = { queued: m("Dalam antrean…", "Queued…"), running: m("Cooking", "Cooking"), saving: m("Menyimpan…", "Saving…") };
 
 export default async function GeneratePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
   const t = await getT();
