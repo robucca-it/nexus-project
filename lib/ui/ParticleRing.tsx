@@ -1,9 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Icon, type IconName } from "./Icon";
 
-/** Cincin partikel 3D bergerak, murni hiasan. `fallback` tampil bila WebGL tidak tersedia atau skrip gagal dimuat. */
-export function ParticleRing({ fallback }: { fallback: ReactNode }) {
+/**
+ * Cincin partikel 3D yang mengisi area halaman fitur yang masih kosong dan bereaksi ke kursor.
+ * `title` dan `text` dibacakan pembaca layar; keduanya baru tampil, bersama `icon`, bila WebGL
+ * tidak tersedia atau skrip gagal dimuat. Induknya harus flex kolom.
+ */
+export function ParticleRing({ icon, title, text }: { icon: IconName; title: string; text: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [state, setState] = useState<"loading" | "on" | "failed">("loading");
 
@@ -29,10 +34,18 @@ export function ParticleRing({ fallback }: { fallback: ReactNode }) {
     };
   }, []);
 
-  if (state === "failed") return fallback;
+  if (state === "failed") {
+    return (
+      <div className="empty room-empty">
+        <Icon name={icon} />
+        <b>{title}</b>
+        <span className="muted">{text}</span>
+      </div>
+    );
+  }
   return (
-    <div className="ring3d" aria-hidden="true">
-      <canvas ref={canvas} className={state === "on" ? "on" : undefined} />
+    <div className="ring3d">
+      <canvas ref={canvas} className={state === "on" ? "on" : undefined} role="img" aria-label={`${title}. ${text}`} />
     </div>
   );
 }

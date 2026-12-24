@@ -85,11 +85,8 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
         ) : current && store ? (
           <ModelViewer key={current.id} src={`/files/${current.id}`} name={current.name} bytes={current.size_bytes} auto={current.size_bytes <= AUTOLOAD_BYTES} />
         ) : (
-          <div className="empty room-empty">
-            <ParticleRing fallback={<Icon name="cube" />} />
-            <b>{t("Belum ada model", "No models yet")}</b>
-            <span className="muted">{t("Unggah file .glb. Untuk SketchUp, ekspor ke GLB terlebih dahulu.", "Upload a .glb file. From SketchUp, export to GLB first.")}</span>
-          </div>
+          <ParticleRing icon="cube" title={t("Belum ada model", "No models yet")}
+            text={t("Unggah file .glb. Untuk SketchUp, ekspor ke GLB terlebih dahulu.", "Upload a .glb file. From SketchUp, export to GLB first.")} />
         )}
       </div>
       <div className="vc-box">
