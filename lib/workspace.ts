@@ -45,14 +45,14 @@ export function ensureGeneralProject(conn: DB, agency: Agency, userId: number | 
   }).immediate();
 }
 
-export type SwitchProject = { id: number; code: string; title: string; general: boolean };
+export type SwitchProject = { id: number; client: string; title: string; general: boolean };
 
 /** Proyek divisi untuk pemilih di halaman fitur: ruang umum dulu, lalu yang masih berjalan, terbaru di atas. */
 export function switchableProjects(conn: DB, agency: Agency): SwitchProject[] {
   const general = findGeneralProject(conn, agency);
   const rows = conn
-    .prepare("SELECT id, code, title FROM projects WHERE agency=? ORDER BY status IN ('selesai','batal'), id DESC LIMIT 300")
-    .all(agency) as { id: number; code: string; title: string }[];
+    .prepare("SELECT p.id, p.title, c.name AS client FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.agency=? ORDER BY p.status IN ('selesai','batal'), p.id DESC LIMIT 300")
+    .all(agency) as { id: number; title: string; client: string }[];
   return rows.map((r) => ({ ...r, general: r.id === general })).sort((a, b) => Number(b.general) - Number(a.general));
 }
 

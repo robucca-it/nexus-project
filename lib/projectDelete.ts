@@ -49,22 +49,25 @@ export function deleteSummary(conn: DB, projectId: number): DeleteSummary {
   return COUNTS.map(([label, sql]) => ({ label, n: conn.prepare(sql).pluck().get({ id: projectId }) as number })).filter((r) => r.n > 0);
 }
 
-/** Kode yang diketik dibandingkan tanpa peka huruf besar/kecil dan spasi di tepi. */
-export function codeMatches(typed: unknown, code: string): boolean {
-  return typeof typed === "string" && typed.trim().toUpperCase() === code.toUpperCase();
+/** Hanya huruf dan angka yang dibandingkan: tanda baca di judul (–, “ ”, ·) sulit diketik di HP. */
+const plain = (s: string) => s.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "") || s.trim();
+
+/** Nama proyek yang diketik cocok dengan judulnya, tanpa peka huruf besar/kecil, spasi, dan tanda baca. */
+export function nameMatches(typed: unknown, title: string): boolean {
+  return typeof typed === "string" && typed.trim() !== "" && plain(typed) === plain(title);
 }
 
-export type DeleteResult = { ok: true; code: string } | { ok: false; error: string };
+export type DeleteResult = { ok: true; code: string; title: string } | { ok: false; error: string };
 
 /**
  * Hapus proyek. Pemanggil sudah memastikan user berwenang. `store` null = penyimpanan berkas tidak
  * aktif; proyek tanpa berkas tetap bisa dihapus. Melempar StoreError bila bucket tidak bisa
  * dihubungi saat menghapus berkas (link publik sudah dicabut; aman diulang).
  */
-export async function deleteProject(conn: DB, store: ObjectStore | null, projectId: number, typedCode: unknown): Promise<DeleteResult> {
-  const p = conn.prepare("SELECT code FROM projects WHERE id=?").get(projectId) as { code: string } | undefined;
+export async function deleteProject(conn: DB, store: ObjectStore | null, projectId: number, typedName: unknown): Promise<DeleteResult> {
+  const p = conn.prepare("SELECT code, title FROM projects WHERE id=?").get(projectId) as { code: string; title: string } | undefined;
   if (!p) return { ok: false, error: m("Proyek tidak ditemukan.", "Project not found.") };
-  if (!codeMatches(typedCode, p.code)) return { ok: false, error: m(`Kode tidak cocok dengan ${p.code}. Proyek tidak dihapus.`, `The code does not match ${p.code}. The project was not deleted.`) };
+  if (!nameMatches(typedName, p.title)) return { ok: false, error: m("Nama yang diketik tidak cocok dengan nama proyek. Proyek tidak dihapus.", "The name you typed does not match the project name. The project was not deleted.") };
   // Job yang masih berjalan akan menyimpan hasilnya ke proyek ini; tunggu atau batalkan dulu.
   const activeJobs = () => conn.prepare(`SELECT COUNT(*) FROM media_jobs WHERE project_id=? AND status IN ${ACTIVE}`).pluck().get(projectId) as number;
   const busy = (n: number): DeleteResult => ({ ok: false, error: m(`Masih ada ${n} pembuatan media yang berjalan. Tunggu atau batalkan terlebih dahulu, lalu hapus kembali.`, `Media generation is still running (${n}). Wait for it to finish or cancel it, then delete again.`) });
@@ -98,6 +101,6 @@ export async function deleteProject(conn: DB, store: ObjectStore | null, project
     conn.prepare("UPDATE leads SET project_id=NULL WHERE project_id=?").run(projectId);
     conn.prepare("DELETE FROM team_reads WHERE room=?").run(`p${projectId}`);
     conn.prepare("DELETE FROM projects WHERE id=?").run(projectId);
-    return { ok: true, code: p.code };
+    return { ok: true, code: p.code, title: p.title };
   }).immediate();
 }

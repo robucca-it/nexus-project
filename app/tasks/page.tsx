@@ -45,7 +45,7 @@ export default async function MyTasks({ searchParams }: { searchParams: SearchPa
                   <tr key={item.id}>
                     <td data-l={t("Tenggat", "Due date")} className={`num${over ? " overdue" : ""}`}>{t.date(item.due_date)}{over ? t(" · terlambat", " · overdue") : ""}</td>
                     <td className="pri">{item.title}</td>
-                    <td data-l={t("Proyek", "Project")} className="nl"><span className="row" style={{ gap: 8 }}><AgencyTag agency={item.agency} /> <Link href={`/projects/${item.pid}`}>{item.code}</Link></span></td>
+                    <td data-l={t("Proyek", "Project")} className="nl"><span className="row" style={{ gap: 8 }}><AgencyTag agency={item.agency} /> <Link href={`/projects/${item.pid}`}>{item.project}</Link></span></td>
                     <td>
                       <form action={updateTask} key={item.status} className="row" style={{ flexWrap: "nowrap" }}>
                         <input type="hidden" name="id" value={item.id} />

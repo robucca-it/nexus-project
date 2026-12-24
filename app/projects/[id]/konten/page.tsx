@@ -108,7 +108,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
 
   return (
     <>
-      <PageHeader wide back={{ href: `/projects/${p.id}`, label: p.title }} title={t("Perencanaan konten", "Content planning")} sub={<><span className="num">{p.code}</span><span>{p.client}</span><BrandTag user={user} projectId={p.id} /></>}>
+      <PageHeader wide back={{ href: `/projects/${p.id}`, label: p.title }} title={t("Perencanaan konten", "Content planning")} sub={<><span>{p.client}</span><BrandTag user={user} projectId={p.id} /></>}>
         <FeatureSwitch agency={p.agency} slug="konten" projectId={p.id} />
       </PageHeader>
       <Flash searchParams={searchParams} />

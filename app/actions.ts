@@ -241,7 +241,7 @@ export async function updateProject(fd: FormData) {
 }
 
 /**
- * Hapus proyek permanen. Hanya admin divisi proyek itu (atau super admin), dan hanya bila kode
+ * Hapus proyek permanen. Hanya admin divisi proyek itu (atau super admin), dan hanya bila nama
  * proyek diketik ulang. Detail urutan dan pengamannya di lib/projectDelete.ts.
  */
 export async function deleteProjectAction(fd: FormData) {
@@ -253,7 +253,7 @@ export async function deleteProjectAction(fd: FormData) {
   if (!mayDeleteProject(user)) fail(back, m("Hanya admin yang dapat menghapus proyek.", "Only admins can delete projects."));
   let r;
   try {
-    r = await deleteProject(conn, objectStore(), id!, fd.get("confirm_code"));
+    r = await deleteProject(conn, objectStore(), id!, fd.get("confirm_name"));
   } catch (e) {
     if (!(e instanceof StoreError)) throw e;
     console.error("[hapus proyek]", e);
@@ -262,7 +262,7 @@ export async function deleteProjectAction(fd: FormData) {
   if (!r.ok) fail(back, r.error);
   console.info(`[hapus proyek] ${r.code} (id ${id}) dihapus oleh user ${user.id} (${user.email})`);
   revalidatePath("/", "layout");
-  redirect(`/projects?ok=${encodeURIComponent(m(`Proyek ${r.code} telah dihapus.`, `Project ${r.code} deleted.`))}`);
+  redirect(`/projects?ok=${encodeURIComponent(m(`Proyek ${r.title} telah dihapus.`, `Project ${r.title} deleted.`))}`);
 }
 
 // ---------- Tugas ----------

@@ -1,7 +1,8 @@
 // Berkas PDF jadi (isi dan nama), dipakai rute unduh dan balasan WhatsApp. Aksesnya diperiksa di sini.
 import type { DB } from "./db.ts";
 import { canAccess } from "./access.ts";
-import type { Agency } from "./config.ts";
+import { AGENCIES, type Agency } from "./config.ts";
+import { hideCodes } from "./projectNames.ts";
 import { getInvoice, getProfile } from "./invoices.ts";
 import { getPdf, type PdfRow } from "./pdfDocs.ts";
 import { invoicePdf, specPdf } from "./pdfRender.ts";
@@ -24,7 +25,7 @@ export async function invoiceFile(conn: DB, u: PdfUser, id: number): Promise<Pdf
 /** Dokumen buatan Sora; aksesnya mengikuti percakapannya. */
 export async function docFile(conn: DB, u: PdfUser, id: number): Promise<PdfFile | null> {
   const d = getPdf(conn, u, id);
-  return d && { name: fileName(`${d.agency} ${d.title} ${d.spec.date}`), body: await specPdf(d.agency, d.spec, getProfile(conn, d.agency)) };
+  return d && { name: fileName(`${AGENCIES[d.agency]} ${d.title} ${d.spec.date}`), body: await specPdf(d.agency, { ...d.spec, project: d.spec.project && hideCodes(conn, d.agency, d.spec.project) }, getProfile(conn, d.agency)) };
 }
 
 export const pdfFile = (conn: DB, u: PdfUser, r: PdfRow) => (r.invoice_id ? invoiceFile(conn, u, r.invoice_id) : docFile(conn, u, r.id));

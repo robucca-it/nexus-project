@@ -88,7 +88,7 @@ test("akses: chat proyek per divisi, chat umum privat, chat brand per divisi bra
   assert.deepEqual(ids(S), [pc.chatId, bc.chatId].sort(), "super admin pun tidak melihat chat umum orang lain");
   assert.equal(getChat(db, A, gc.chatId)?.label, "Umum");
   assert.equal(getChat(db, A, bc.chatId)?.label, "Brand Robucca");
-  assert.equal(getChat(db, A, pc.chatId)?.label, `${p1.code} · SMM Kopi Senja`);
+  assert.equal(getChat(db, A, pc.chatId)?.label, "SMM Kopi Senja");
 
   // Divisi lain: tidak bisa membaca, melanjutkan, atau menghapus.
   assert.deepEqual(chatMessages(db, W, pc.chatId), []);
@@ -171,7 +171,7 @@ test("migrasi: DB lama (project_id wajib) dibangun ulang tanpa kehilangan chat d
   assert.equal(cols.find((x) => x.name === "project_id")?.notnull, 0);
   assert.equal(db.pragma("foreign_keys", { simple: true }), 1, "foreign_keys menyala lagi");
   const A = { id: u, agency: "NRT" as const };
-  assert.deepEqual(listChats(db, A).map((x) => [x.id, x.title, x.messages, x.label]), [[7, "Chat lama", 2, "NRT-2026-001 · Lama"]]);
+  assert.deepEqual(listChats(db, A).map((x) => [x.id, x.title, x.messages, x.label]), [[7, "Chat lama", 2, "Lama"]]);
   assert.deepEqual(chatMessages(db, A, 7).map((m) => m.body), ["Halo", "Hai"]);
   // FK ke tabel baru tetap jalan: hapus proyek menghapus chat dan pesannya.
   db.prepare("DELETE FROM projects WHERE id=?").run(p);

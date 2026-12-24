@@ -1,3 +1,4 @@
+import { AGENCIES, isKey } from "../config";
 import { getT } from "../i18nServer";
 
 export type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -17,5 +18,5 @@ export async function Flash({ searchParams, errorsOnly = false }: { searchParams
 }
 
 export function AgencyTag({ agency }: { agency: string | null }) {
-  return <span className={`tag ${agency ?? ""}`}>{agency ?? "?"}</span>;
+  return <span className={`tag ${agency ?? ""}`}>{isKey(AGENCIES, agency) ? AGENCIES[agency] : "?"}</span>;
 }

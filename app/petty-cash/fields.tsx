@@ -10,7 +10,7 @@ export type ProjectOpt = { id: number; label: string };
 /** Proyek divisi ini untuk pilihan "Proyek" (opsional), terbaru dulu. */
 export function projectOptions(conn: DB, agency: Agency | null): (ProjectOpt & { agency: Agency })[] {
   return conn
-    .prepare("SELECT id, agency, code || ' · ' || title AS label FROM projects WHERE (? IS NULL OR agency=?) ORDER BY code DESC LIMIT 300")
+    .prepare("SELECT p.id, p.agency, p.title || ' · ' || c.name AS label FROM projects p JOIN clients c ON c.id=p.client_id WHERE (? IS NULL OR p.agency=?) ORDER BY p.code DESC LIMIT 300")
     .all(agency, agency) as (ProjectOpt & { agency: Agency })[];
 }
 

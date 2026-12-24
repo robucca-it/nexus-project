@@ -4,7 +4,7 @@
 // tidak pernah disimpan, jadi tidak bisa melenceng dari isinya.
 import { randomBytes } from "node:crypto";
 import type { DB } from "./db.ts";
-import type { Agency } from "./config.ts";
+import { AGENCIES, type Agency } from "./config.ts";
 import { MAX_UNIT_PRICE, parsePrice } from "./budget.ts";
 import { isIsoDate, todayWIB } from "./util.ts";
 import { m, pick } from "./i18n.ts";
@@ -245,7 +245,7 @@ function cell(v: string | number | null): string {
 export function pettyCsv(rows: PettyEntry[], categoryName: (code: string) => string): string {
   const head = ["Tanggal", "Divisi", "Jenis", "Kategori", "Keperluan", "Proyek", "Masuk", "Keluar", "Catatan", "Dicatat oleh"];
   const lines = [...rows].reverse().map((r) => [
-    r.entry_date, r.agency, pick(PETTY_KINDS[r.kind], "id"), r.category && pick(categoryName(r.category), "id"), r.description, r.project_code,
+    r.entry_date, AGENCIES[r.agency], pick(PETTY_KINDS[r.kind], "id"), r.category && pick(categoryName(r.category), "id"), r.description, r.project_title,
     r.kind === "isi" ? r.amount : null, r.kind === "keluar" ? r.amount : null, r.note, r.creator,
   ].map(cell).join(","));
   return "\uFEFF" + [head.join(","), ...lines].join("\r\n") + "\r\n";

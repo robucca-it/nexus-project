@@ -29,7 +29,7 @@ function seed() {
 test("checkAction: akses divisi, jenis per divisi, isian wajib", () => {
   const { db, A, W, n1, w1, item } = seed();
   assert.match((checkAction(db, A, "rab", w1.id, {}) as { error: string }).error, /tidak ditemukan/, "proyek divisi lain disembunyikan");
-  assert.match((checkAction(db, A, "rab", n1.id, {}) as { error: string }).error, /tidak tersedia untuk proyek divisi NRT/);
+  assert.match((checkAction(db, A, "rab", n1.id, {}) as { error: string }).error, /tidak tersedia untuk proyek divisi Studio Narta/);
   assert.match((checkAction(db, A, "hapus_semua", n1.id, {}) as { error: string }).error, /Jenis draf tidak dikenal/);
   assert.match((checkAction(db, A, "tugas", n1.id, {}) as { error: string }).error, /Lingkup pekerjaan proyek .* belum diisi/);
   assert.equal(checkAction(db, W, "rab", w1.id, { brief: "dibuang" }).ok, true);

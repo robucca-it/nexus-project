@@ -7,7 +7,8 @@
 // Modul ini tanpa AI dan tanpa Next.js supaya bisa diuji langsung.
 import type { DB } from "./db.ts";
 import { m, plural } from "./i18n.ts";
-import type { Agency } from "./config.ts";
+import { AGENCIES, type Agency } from "./config.ts";
+import { hideCodes } from "./projectNames.ts";
 
 export type ActionKind =
   | "tugas" | "laporan" | "strategi_konten" | "rencana_konten" | "paket_konten" | "ringkas_revisi" | "rab" | "pembelian" | "konsep" | "deck" | "media";
@@ -68,14 +69,14 @@ export function actionProject(conn: DB, u: Who, projectId: number): { id: number
  */
 export function checkAction(
   conn: DB, u: Who, kind: unknown, projectId: number, raw: Record<string, unknown>,
-): { ok: true; kind: ActionKind; input: ActionInput; summary: string; code: string } | { ok: false; error: string } {
+): { ok: true; kind: ActionKind; input: ActionInput; summary: string; code: string; title: string } | { ok: false; error: string } {
   if (typeof kind !== "string" || !(kind in ACTIONS)) return { ok: false, error: `Jenis draf tidak dikenal. Pilihan: ${ACTION_KINDS.join(", ")}.` };
   const k = kind as ActionKind;
   const p = actionProject(conn, u, projectId);
   if (!p) return { ok: false, error: m("Proyek tidak ditemukan atau tidak dapat diakses pengguna ini.", "The project was not found or this user cannot access it.") };
-  if (!ACTIONS[k].agencies.includes(p.agency)) return { ok: false, error: m(`${ACTIONS[k].label} tidak tersedia untuk proyek divisi ${p.agency}.`, `${ACTIONS[k].label} is not available for ${p.agency} projects.`) };
+  if (!ACTIONS[k].agencies.includes(p.agency)) return { ok: false, error: m(`${ACTIONS[k].label} tidak tersedia untuk proyek divisi ${AGENCIES[p.agency]}.`, `${ACTIONS[k].label} is not available for ${AGENCIES[p.agency]} projects.`) };
   const needScope = k === "tugas" || k === "rab" || k === "pembelian" || k === "konsep" || k === "deck";
-  if (needScope && (!p.scope || p.scope.length < 20)) return { ok: false, error: m(`Lingkup pekerjaan proyek ${p.code} belum diisi (minimal 20 karakter). Minta tim melengkapinya di halaman proyek.`, `The scope of work for ${p.code} has not been filled in (at least 20 characters). Ask the team to complete it on the project page.`) };
+  if (needScope && (!p.scope || p.scope.length < 20)) return { ok: false, error: m(`Lingkup pekerjaan proyek ${p.title} belum diisi (minimal 20 karakter). Minta tim melengkapinya di halaman proyek.`, `The scope of work for ${p.title} has not been filled in (at least 20 characters). Ask the team to complete it on the project page.`) };
   const input: ActionInput = {};
   let detail = "";
   switch (k) {
@@ -139,13 +140,13 @@ export function checkAction(
       break;
     }
   }
-  return { ok: true, kind: k, input, summary: `${ACTIONS[k].label}${detail}`, code: p.code };
+  return { ok: true, kind: k, input, summary: `${ACTIONS[k].label}${detail}`, code: p.code, title: p.title };
 }
 
 /** Simpan kartu "menunggu". Isian sudah lolos checkAction. */
 export function createAction(
   conn: DB, u: Who, o: { chatId: number; messageId: number; projectId: number; kind: unknown; raw: Record<string, unknown> },
-): { ok: true; id: number; summary: string; code: string } | { ok: false; error: string } {
+): { ok: true; id: number; summary: string; code: string; title: string } | { ok: false; error: string } {
   const n = conn.prepare("SELECT COUNT(*) FROM assistant_actions WHERE message_id=?").pluck().get(o.messageId) as number;
   if (n >= MAX_ACTIONS_PER_TURN) return { ok: false, error: `Maksimal ${MAX_ACTIONS_PER_TURN} kartu draf per pertanyaan.` };
   const c = checkAction(conn, u, o.kind, o.projectId, o.raw);
@@ -153,32 +154,33 @@ export function createAction(
   const id = Number(
     conn
       .prepare("INSERT INTO assistant_actions (chat_id, message_id, project_id, kind, input, summary, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)")
-      .run(o.chatId, o.messageId, o.projectId, c.kind, JSON.stringify(c.input), `${c.summary} · ${c.code}`, u.id).lastInsertRowid,
+      .run(o.chatId, o.messageId, o.projectId, c.kind, JSON.stringify(c.input), `${c.summary} · ${c.title}`, u.id).lastInsertRowid,
   );
-  return { ok: true, id, summary: c.summary, code: c.code };
+  return { ok: true, id, summary: c.summary, code: c.code, title: c.title };
 }
 
-type RawRow = Omit<ActionRow, "input"> & { input: string };
-const parse = (r: RawRow): ActionRow => {
+type RawRow = Omit<ActionRow, "input"> & { input: string; agency: string };
+const parse = (conn: DB, { agency, ...r }: RawRow): ActionRow => {
   let input: ActionInput = {};
   try {
     input = JSON.parse(r.input) as ActionInput;
   } catch {
     // isian rusak: biarkan kosong, checkAction akan menolaknya saat dijalankan
   }
-  return { ...r, input };
+  const clean = (v: string) => hideCodes(conn, agency, v); // kartu lama menyimpan kode proyek
+  return { ...r, input, summary: clean(r.summary), result: r.result && clean(r.result) };
 };
-const SELECT = `SELECT a.id, a.chat_id, a.message_id, a.project_id, a.kind, a.input, a.summary, a.status, a.result, a.href, u.name AS run_by_name, p.code
+const SELECT = `SELECT a.id, a.chat_id, a.message_id, a.project_id, a.kind, a.input, a.summary, a.status, a.result, a.href, u.name AS run_by_name, p.code, p.agency
   FROM assistant_actions a JOIN projects p ON p.id=a.project_id LEFT JOIN users u ON u.id=a.run_by`;
 
 /** Kartu satu percakapan (pemanggil sudah memastikan percakapan boleh dilihat). */
 export function chatActions(conn: DB, chatId: number): ActionRow[] {
-  return (conn.prepare(`${SELECT} WHERE a.chat_id=? ORDER BY a.id`).all(chatId) as RawRow[]).map(parse);
+  return (conn.prepare(`${SELECT} WHERE a.chat_id=? ORDER BY a.id`).all(chatId) as RawRow[]).map((r) => parse(conn, r));
 }
 
 export function getAction(conn: DB, id: number): ActionRow | null {
   const r = conn.prepare(`${SELECT} WHERE a.id=?`).get(id) as RawRow | undefined;
-  return r ? parse(r) : null;
+  return r ? parse(conn, r) : null;
 }
 
 /**
