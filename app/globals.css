@@ -983,7 +983,7 @@ button.imgp.msg-img { min-width: 120px; min-height: 80px; } /* selama gambar dim
 /* Kotak tulis dengan beberapa pilihan: tombol ikon di kiri; kolom teks dan tombol kirim turun bersama bila barisnya tidak cukup */
 .team .chat-form.bar { display: flex; flex-wrap: wrap; align-items: flex-end; flex: none; }
 .chat-say { display: flex; flex: 1 1 206px; min-width: 0; align-items: flex-end; gap: 10px; }
-.chat-say textarea { flex: 1 1 0; width: 0; min-width: 0; } .chat-say textarea::placeholder { white-space: nowrap; }
+.chat-say textarea { flex: 1 1 0; width: 0; min-width: 0; } /* contoh yang panjang memudar sebelum tepi kanan */ .chat-say textarea::placeholder { white-space: nowrap; overflow: hidden; mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
 .chat-say button { flex: none; }
 .chat-form button[aria-busy=true] svg { display: none; }
 .chat-form.bar :is(.icsel, .upl .btn.ic) { width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; border-radius: var(--radius-md); background: var(--fill); color: var(--ink); }
