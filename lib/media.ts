@@ -46,6 +46,8 @@ export type MediaModel = {
   source: boolean;
   /** Rasio yang ditawarkan; null = mengikuti gambar acuan. */
   ratios: readonly string[] | null;
+  /** Rasio yang boleh diminta saat mengubah gambar; tanpa permintaan, hasil mengikuti gambar acuan. */
+  reframe?: readonly string[];
   /** Durasi video (detik) yang ditawarkan. */
   durations: readonly number[] | null;
   /** Bisa membuat suara (video). */
@@ -76,9 +78,9 @@ const HF_RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4"] as const;
  */
 export const MEDIA_MODELS: readonly MediaModel[] = [
   { key: "nb3", name: "Nano Banana 3", label: m("Gambar dari teks (Nano Banana 3)", "Image from text (Nano Banana 3)"), kind: "image", endpoint: "gemini-nano-banana-3", source: false, ratios: RATIOS, durations: null, audio: false, note: m("Satu gambar 1K dari deskripsi, melalui Google Gemini.", "One 1K image from a description, via Google Gemini.") },
-  { key: "nb3-edit", name: "Nano Banana 3", label: m("Ubah gambar (Nano Banana 3)", "Edit image (Nano Banana 3)"), kind: "image", endpoint: "gemini-nano-banana-3", source: true, ratios: null, durations: null, audio: false, note: m("Mengubah satu gambar dari Berkas proyek sesuai instruksi; rasio mengikuti gambar asal.", "Edits one image from the project Files as instructed; keeps the original ratio.") },
+  { key: "nb3-edit", name: "Nano Banana 3", label: m("Ubah gambar (Nano Banana 3)", "Edit image (Nano Banana 3)"), kind: "image", endpoint: "gemini-nano-banana-3", source: true, ratios: null, reframe: RATIOS, durations: null, audio: false, note: m("Mengubah satu gambar dari Berkas proyek sesuai instruksi; rasio mengikuti gambar asal.", "Edits one image from the project Files as instructed; keeps the original ratio.") },
   { key: "sdr5", name: "Seedream 5.0 Pro", label: m("Gambar dari teks (Seedream 5.0 Pro)", "Image from text (Seedream 5.0 Pro)"), kind: "image", endpoint: "bytedance/seedream/v5.0/pro/text-to-image", source: false, ratios: HF_RATIOS, durations: null, audio: false, note: m("Satu gambar 1.5K melalui Higgsfield.", "One 1.5K image via Higgsfield.") },
-  { key: "sdr5-edit", name: "Seedream 5.0 Pro", label: m("Ubah gambar (Seedream 5.0 Pro)", "Edit image (Seedream 5.0 Pro)"), kind: "image", endpoint: "bytedance/seedream/v5.0/pro/edit", source: true, ratios: null, durations: null, audio: false, note: m("Mengubah satu gambar dari Berkas proyek melalui Higgsfield; rasio mengikuti gambar asal.", "Edits one image from the project Files via Higgsfield; keeps the original ratio.") },
+  { key: "sdr5-edit", name: "Seedream 5.0 Pro", label: m("Ubah gambar (Seedream 5.0 Pro)", "Edit image (Seedream 5.0 Pro)"), kind: "image", endpoint: "bytedance/seedream/v5.0/pro/edit", source: true, ratios: null, reframe: HF_RATIOS, durations: null, audio: false, note: m("Mengubah satu gambar dari Berkas proyek melalui Higgsfield; rasio mengikuti gambar asal.", "Edits one image from the project Files via Higgsfield; keeps the original ratio.") },
   { key: "hsd25-t2v", name: "Seedance 2.5", label: m("Video dari teks (Seedance 2.5)", "Video from text (Seedance 2.5)"), kind: "video", endpoint: "bytedance/seedance-2.5/text-to-video", source: false, ratios: HF_RATIOS, durations: [5, 10], audio: true, note: m("Video 720p melalui Higgsfield.", "720p video via Higgsfield.") },
   { key: "hsd25-i2v", name: "Seedance 2.5", label: m("Video dari gambar (Seedance 2.5)", "Video from image (Seedance 2.5)"), kind: "video", endpoint: "bytedance/seedance-2.5/image-to-video", source: true, ratios: null, durations: I2V_DURATIONS, audio: true, note: m("Menganimasikan satu gambar dari Berkas proyek, 720p melalui Higgsfield.", "Animates one image from the project Files, 720p via Higgsfield.") },
   // Model 3D (GLB) dari satu gambar lewat Tripo; ditawarkan di halaman Model 3D, bukan di Generate.
@@ -138,11 +140,11 @@ export function inputFor(row: MediaModel, prompt: string, p: MediaParams, source
     case "nb3":
       return { prompt, aspectRatio: p.ratio, imageSize: "1K" };
     case "nb3-edit":
-      return { prompt, imageSize: "1K", sourceUrl };
+      return { prompt, ...(p.ratio ? { aspectRatio: p.ratio } : {}), imageSize: "1K", sourceUrl };
     case "sdr5":
       return { prompt, resolution: "1.5k", aspect_ratio: p.ratio };
     case "sdr5-edit":
-      return { prompt, image_urls: [sourceUrl], resolution: "1.5k", aspect_ratio: "auto" };
+      return { prompt, image_urls: [sourceUrl], resolution: "1.5k", aspect_ratio: p.ratio ?? "auto" };
     case "hsd25-t2v":
       return { prompt, duration: p.duration, resolution: "720p", aspect_ratio: p.ratio, output_format: "mp4", generate_audio: Boolean(p.audio) };
     case "hsd25-i2v":
@@ -208,7 +210,7 @@ export function mediaUsage(conn: DB, month = todayWIB().slice(0, 7)): MediaUsage
 // ---- Job
 
 export type MediaJob = {
-  id: number; kind: MediaKind; model: string; prompt: string; params: MediaParams; status: "queued" | "running" | "saving" | "done" | "failed" | "cancelled";
+  id: number; kind: MediaKind; model: string; prompt: string; /** Teks yang ditulis pengguna, bila promptnya disusun AI. */ request: string | null; params: MediaParams; status: "queued" | "running" | "saving" | "done" | "failed" | "cancelled";
   est_usd: number; file_id: number | null; file_name: string | null; file_mime: string | null; source_name: string | null; error: string | null; user_id: number | null; user: string | null; photo: string | null; created_on: string; created_time: string; finished_time: string | null;
 };
 
@@ -225,7 +227,7 @@ const parseParams = (raw: string): MediaParams => {
 export function listJobs(conn: DB, projectId: number, limit = 40, kinds: readonly MediaKind[] = ["image", "video"]): MediaJob[] {
   const rows = conn
     .prepare(
-      `SELECT j.id, j.kind, j.model, j.prompt, j.params, j.status, j.est_usd, f.id AS file_id, f.name AS file_name, f.mime AS file_mime, s.name AS source_name, j.error, j.user_id, u.name AS user, u.avatar,
+      `SELECT j.id, j.kind, j.model, j.prompt, j.request, j.params, j.status, j.est_usd, f.id AS file_id, f.name AS file_name, f.mime AS file_mime, s.name AS source_name, j.error, j.user_id, u.name AS user, u.avatar,
               date(j.created_at, '+7 hours') AS created_on, strftime('%H:%M', j.created_at, '+7 hours') AS created_time, strftime('%H:%M', j.finished_at, '+7 hours') AS finished_time
        FROM media_jobs j LEFT JOIN users u ON u.id=j.user_id
        LEFT JOIN files f ON f.id=j.file_id AND f.status='ready'
@@ -271,7 +273,7 @@ export async function createJob(
   if (row.ratios) {
     if (!p.ratio || !row.ratios.includes(p.ratio)) return fail(m("Pilih rasio yang tersedia.", "Select an available aspect ratio."));
     params.ratio = p.ratio;
-  }
+  } else if (p.ratio && row.reframe?.includes(p.ratio)) params.ratio = p.ratio;
   if (row.durations) {
     if (!p.duration || !row.durations.includes(p.duration)) return fail(m("Pilih durasi yang tersedia.", "Select an available duration."));
     params.duration = p.duration;
@@ -320,7 +322,7 @@ export async function createJob(
       if (all >= MAX_ACTIVE_TOTAL) return fail(m("Antrean sedang penuh. Coba lagi dalam beberapa menit.", "The queue is full. Try again in a few minutes."));
       const info = conn
         .prepare("INSERT INTO media_jobs (project_id, user_id, kind, model, prompt, params, source_file_id, est_usd, board, content_id, request) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-        .run(p.projectId, p.userId, row.kind, row.key, prompt, JSON.stringify(params), sourceId, est, p.board && row.kind === "image" ? 1 : 0, p.contentId ?? null, p.request?.trim().slice(0, 1000) || null);
+        .run(p.projectId, p.userId, row.kind, row.key, prompt, JSON.stringify(params), sourceId, est, p.board && row.kind === "image" ? 1 : 0, p.contentId ?? null, p.request?.trim().slice(0, MAX_PROMPT) || null);
       return { ok: true, id: Number(info.lastInsertRowid) };
     })
     .immediate();
