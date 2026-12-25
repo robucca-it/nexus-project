@@ -5,7 +5,7 @@ import { canAccess } from "@/lib/access";
 import { MAX_FILE_BYTES } from "@/lib/config";
 import { db } from "@/lib/db";
 import { boardFeed, boardImages, type FeedEntry } from "@/lib/moodboard";
-import { imageOn, mediaUsage } from "@/lib/media";
+import { defaultModel, imageOn, mediaUsage } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { objectStore } from "@/lib/storage";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
@@ -21,7 +21,7 @@ import { Submit } from "@/lib/ui/Submit";
 import { AskAssistant } from "@/lib/ui/AskAssistant";
 import { ProjectRooms } from "@/lib/ui/FeatureSwitch";
 import { deleteFile } from "../../../files/actions";
-import { pollMedia } from "../generate/actions";
+import { editMarked, pollMedia } from "../generate/actions";
 import { removeNote, sendBoard } from "./actions";
 import { ImagePreview } from "@/lib/ui/ImagePreview";
 import { GenLoading } from "@/lib/ui/GenLoading";
@@ -31,7 +31,8 @@ import { TypingTextarea } from "@/lib/ui/TypingTextarea";
 import { getT } from "@/lib/i18nServer";
 import { m } from "@/lib/i18n";
 
-// Rasio yang didukung Nano Banana 3 (lib/media.ts); Seedream tanpa 4:5 (jatuh ke 9:16). Diabaikan bila memakai gambar acuan.
+// Rasio yang didukung Nano Banana 3 (lib/media.ts); Seedream tanpa 4:5 (jatuh ke 9:16). Diabaikan bila melampirkan gambar acuan.
+// "Otomatis": mengikuti gambar yang diubah, atau 16:9 untuk gambar baru.
 // Contoh arahan yang "diketik" bergantian di kotak tulis saat generate aktif.
 const WAIT: Record<string, string> = { queued: m("Dalam antrean…", "Queued…"), running: m("Cooking", "Cooking"), saving: m("Menyimpan…", "Saving…") };
 const PROMPT_EXAMPLES = [
@@ -40,7 +41,7 @@ const PROMPT_EXAMPLES = [
   m("Kafe industrial dengan bata ekspos, lampu gantung, dan banyak tanaman…", "Industrial café with exposed brick, pendant lights, and lots of plants…"),
   m("Kamar tidur hangat bernuansa alami, tekstur linen, jendela besar…", "Warm bedroom in earthy tones, linen textures, large windows…"),
 ];
-const RATIOS = ["16:9", "4:3", "1:1", "3:4", "4:5", "9:16"];
+const RATIOS = [{ value: "auto", label: m("Otomatis", "Automatic") }, "16:9", "4:3", "1:1", "3:4", "4:5", "9:16"];
 
 async function DelFile({ id, name }: { id: number; name: string }) {
   const t = await getT();
@@ -52,8 +53,9 @@ async function DelFile({ id, name }: { id: number; name: string }) {
   );
 }
 
-async function Entry({ e, projectId, me }: { e: FeedEntry; projectId: number; me: number }) {
+async function Entry({ e, projectId, me, canMark }: { e: FeedEntry; projectId: number; me: number; canMark: boolean }) {
   const t = await getT();
+  const mark = canMark ? { projectId, board: true, action: editMarked } : undefined;
   const by = { name: e.author ?? t("Akun dihapus", "Deleted account"), photo: e.photo, mine: e.authorId === me, time: e.time, dateTime: `${e.day}T${e.time}` };
   if (e.t === "note") {
     return (
@@ -67,14 +69,14 @@ async function Entry({ e, projectId, me }: { e: FeedEntry; projectId: number; me
         } />
     );
   }
-  if (e.t === "image") return <Bubble {...by} media={<ImagePreview id={e.id} alt={e.name} className="msg-img" />} action={<DelFile id={e.id} name={e.name} />} />;
+  if (e.t === "image") return <Bubble {...by} media={<ImagePreview id={e.id} alt={e.name} className="msg-img" mark={e.editable ? mark : undefined} />} action={<DelFile id={e.id} name={e.name} />} />;
   const ai = { name: "AI", ai: true, time: e.finishedTime };
   return (
     <>
-      <Bubble {...by} media={e.sourceId !== null && <ImagePreview id={e.sourceId} alt={e.source ?? t("Gambar acuan", "Reference image")} className="msg-img src" />}
-        text={<>{e.request ?? t("Buat gambar konsep dari lingkup dan catatan.", "Generate a concept image from the scope and notes.")}{e.source && e.sourceId === null ? <span className="msg-sub">{t(" · acuan: ", " · reference: ")}{e.source}</span> : null}</>} />
+      <Bubble {...by} media={e.sourceId !== null && <ImagePreview id={e.sourceId} alt={e.source ?? t("Gambar acuan", "Reference image")} className="msg-img src" mark={mark} />}
+        text={<>{e.request ?? t("Buat gambar konsep dari lingkup dan catatan.", "Generate a concept image from the scope and notes.")}{e.source && e.sourceId === null ? <span className="msg-sub">{t(" · acuan: ", " · reference: ")}{e.source}</span> : null}{e.marked ? <span className="msg-sub">{"\n"}{t("bagian yang ditandai", "marked area")}</span> : null}</>} />
       {e.status === "done" && e.fileId !== null
-        ? <Bubble {...ai} media={<ImagePreview id={e.fileId} alt={e.request ?? t("Gambar konsep AI", "AI concept image")} className="msg-img" />} action={<DelFile id={e.fileId} name={`Gambar AI ${e.id}`} />} />
+        ? <Bubble {...ai} media={<ImagePreview id={e.fileId} alt={e.request ?? t("Gambar konsep AI", "AI concept image")} className="msg-img" mark={mark} />} action={<DelFile id={e.fileId} name={`Gambar AI ${e.id}`} />} />
         : e.status === "failed"
           ? <Bubble {...ai} text={<span className="msg-err">{t("Gagal: ", "Failed: ")}{e.error ? t(e.error) : t("tanpa keterangan", "no details")}</span>} />
           : <Bubble {...ai} time={null} media={<GenLoading label={t(WAIT[e.status] ?? WAIT.running)} />} />}
@@ -97,6 +99,7 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
   const storageOn = objectStore() !== null;
   const genOn = storageOn && imageOn(mediaProvider());
   const usage = genOn ? mediaUsage(conn) : null;
+  const canMark = usage !== null && !usage.over && defaultModel(mediaProvider(), "image", true) !== undefined;
   const active = feed.filter((e) => e.t === "gen" && (e.status === "queued" || e.status === "running" || e.status === "saving")).length;
 
   return (
@@ -112,7 +115,7 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
           {feed.map((e, i) => (
             <Fragment key={`${e.t}${e.id}`}>
               {e.day !== feed[i - 1]?.day && <ChatDay>{t.day(e.day)}</ChatDay>}
-              <Entry e={e} projectId={p.id} me={user.id} />
+              <Entry e={e} projectId={p.id} me={user.id} canMark={canMark} />
             </Fragment>
           ))}
           {genOn && <MediaPoller projectId={p.id} active={active} poll={pollMedia} />}
@@ -126,7 +129,7 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
           {storageOn && !(genOn && usage) && (
             <FileUpload projectId={p.id} maxBytes={MAX_FILE_BYTES} latestId={images[0]?.id ?? 0} board label={t("Unggah gambar", "Upload image")} accept="image/jpeg,image/png,image/webp,image/gif" hint="" icon />
           )}
-          {genOn && usage && <IconSelect name="ratio" options={RATIOS} defaultValue="16:9" icon="ratio" label={t("Rasio gambar", "Image aspect ratio")} />}
+          {genOn && usage && <IconSelect name="ratio" options={RATIOS} defaultValue="auto" icon="ratio" label={t("Rasio gambar", "Image aspect ratio")} />}
           <div className="chat-say">
             <TypingTextarea name="text" rows={1} maxLength={4000} aria-label={t("Tulis catatan atau arahan gambar", "Write a note or image direction")}
               placeholder={genOn && usage ? t("Tulis arahan gambar konsep…", "Write a concept image direction…") : t("Tulis catatan atau tempel tautan…", "Write a note or paste a link…")}

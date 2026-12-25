@@ -14,6 +14,8 @@ import { join } from "node:path";
 import { avatarUrl } from "./avatars.ts";
 import { MAX_FILE_BYTES } from "./config.ts";
 import { getSetting, setSetting, type DB } from "./db.ts";
+import { applyMarked, prepareMarked } from "./markImage.ts";
+import { parseMark, type Mark } from "./markShape.ts";
 import { MediaError, MediaRetry, TOO_LARGE, type ImageInput, type MediaProvider } from "./mediaProvider.ts";
 import type { ObjectStore } from "./storage.ts";
 import { todayWIB } from "./util.ts";
@@ -122,7 +124,27 @@ export function defaultModel(provider: Pick<MediaProvider, "has"> | null, kind: 
 export const sourcePair = (row: MediaModel): string | null =>
   row.source ? null : OFFERED_MODELS.find((x) => x.source && x.kind === row.kind && x.name === row.name)?.key ?? null;
 
-export type MediaParams = { ratio?: string; duration?: number; audio?: boolean; variant?: string };
+export type MediaParams = { ratio?: string; duration?: number; audio?: boolean; variant?: string; /** Hanya area bertanda yang diubah. */ marked?: true };
+
+/** Model pengolah gambar untuk mengubah satu gambar: model yang membuat gambar itu, atau bawaan bila tidak tersedia. */
+export function editModelFor(conn: DB, provider: Pick<MediaProvider, "has"> | null, projectId: number, fileId: number): string | undefined {
+  const made = mediaModel(conn.prepare("SELECT model FROM media_jobs WHERE file_id=? AND project_id=? AND kind='image'").pluck().get(fileId, projectId));
+  const key = made && !made.retired ? (made.source ? made.key : sourcePair(made)) : null;
+  return key && availableModels(provider).some((row) => row.key === key) ? key : defaultModel(provider, "image", true);
+}
+
+/** Pembungkus permintaan untuk area bertanda; teks pengguna disalin apa adanya. */
+export const markedPrompt = (request: string): string => `The first image is the original. The second image is the same picture with one area covered in translucent magenta paint; the paint only shows WHERE to edit.
+Edit the first image. Apply the request below only inside the painted area:
+"""
+${request}
+"""
+Anything you add must look like it was made together with the original: same medium and technique (painting, photo, illustration, print), same brushwork or grain, same level of detail, sharpness, palette, light direction and perspective. It must not look like a pasted sticker or a photo cut-out.
+Size it so the whole object, including its shadow, fits inside the painted area with a small margin; do not let it be cropped.
+Keep everything outside that area exactly as it is: same framing, position, scale, colors, lighting and text. Keep the background inside the area unchanged around the edit. Never draw the magenta paint. Return the full picture.`;
+
+/** Gambar yang lebih besar dari ini tidak dimuat ke memori server untuk ditandai. */
+const MAX_MARK_BYTES = 40 * 1024 * 1024;
 
 /** Rasio yang dikirim: yang diminta bila model menerimanya, kalau tidak vertikal 9:16 (format Reels/TikTok); null bila model mengikuti gambar acuan. */
 export function fitRatio(key: string | undefined, asked: string | null | undefined): string | null {
@@ -135,16 +157,16 @@ export function fitRatio(key: string | undefined, asked: string | null | undefin
  * Masukan untuk penyedia. `sourceUrl` = URL unduh sementara gambar acuan di storage proyek. Untuk
  * Higgsfield, ini persis badan JSON yang dikirim (nama parameter dari halaman API model).
  */
-export function inputFor(row: MediaModel, prompt: string, p: MediaParams, sourceUrl: string | null): ImageInput | Record<string, unknown> {
+export function inputFor(row: MediaModel, prompt: string, p: MediaParams, sourceUrl: string | null, markedUrl: string | null = null): ImageInput | Record<string, unknown> {
   switch (row.key) {
     case "nb3":
       return { prompt, aspectRatio: p.ratio, imageSize: "1K" };
     case "nb3-edit":
-      return { prompt, ...(p.ratio ? { aspectRatio: p.ratio } : {}), imageSize: "1K", sourceUrl };
+      return { prompt, ...(p.ratio ? { aspectRatio: p.ratio } : {}), imageSize: "1K", sourceUrl, ...(markedUrl ? { markedUrl } : {}) };
     case "sdr5":
       return { prompt, resolution: "1.5k", aspect_ratio: p.ratio };
     case "sdr5-edit":
-      return { prompt, image_urls: [sourceUrl], resolution: "1.5k", aspect_ratio: p.ratio ?? "auto" };
+      return { prompt, image_urls: markedUrl ? [sourceUrl, markedUrl] : [sourceUrl], resolution: "1.5k", aspect_ratio: p.ratio ?? "auto" };
     case "hsd25-t2v":
       return { prompt, duration: p.duration, resolution: "720p", aspect_ratio: p.ratio, output_format: "mp4", generate_audio: Boolean(p.audio) };
     case "hsd25-i2v":
@@ -261,7 +283,7 @@ export async function createJob(
   conn: DB,
   store: ObjectStore,
   provider: MediaProvider,
-  p: { projectId: number; userId: number; model: unknown; prompt: string | null; ratio?: string | null; duration?: number | null; audio?: boolean; variant?: string | null; sourceFileId?: number | null; board?: boolean; contentId?: number | null; request?: string | null },
+  p: { projectId: number; userId: number; model: unknown; prompt: string | null; ratio?: string | null; duration?: number | null; audio?: boolean; variant?: string | null; sourceFileId?: number | null; board?: boolean; contentId?: number | null; request?: string | null; /** Area yang diubah di gambar acuan. */ mark?: Mark | null },
 ): Promise<{ ok: true; id: number; estUsd: number } | Fail> {
   const row = mediaModel(p.model);
   if (!row || row.retired) return fail(m("Pilih jenis yang tersedia.", "Select an available type."));
@@ -288,21 +310,44 @@ export async function createJob(
 
   let sourceId: number | null = null;
   let sourceUrl: string | null = null;
+  let markSource: { key: string; size: number } | null = null;
+  if (p.mark && (row.kind !== "image" || !row.source || !row.reframe)) return fail(m("Jenis ini tidak dapat mengubah bagian yang ditandai.", "This type cannot edit a marked area."));
   if (row.source) {
     const src = p.sourceFileId
-      ? (conn.prepare("SELECT id, object_key FROM files WHERE id=? AND project_id=? AND status='ready' AND mime IN ('image/jpeg','image/png','image/webp')").get(p.sourceFileId, p.projectId) as { id: number; object_key: string } | undefined)
+      ? (conn.prepare("SELECT id, object_key, size_bytes FROM files WHERE id=? AND project_id=? AND status='ready' AND mime IN ('image/jpeg','image/png','image/webp')").get(p.sourceFileId, p.projectId) as { id: number; object_key: string; size_bytes: number } | undefined)
       : undefined;
     if (!src) return fail(m("Pilih gambar acuan terlebih dahulu (JPG, PNG, atau WebP).", "Select a reference image first (JPG, PNG, or WebP)."));
     sourceId = src.id;
     // Adaptor mengambil gambar acuan lewat URL sementara; satu jam cukup.
-    sourceUrl = await store.presignGet(src.object_key, 3600);
+    if (p.mark) markSource = { key: src.object_key, size: src.size_bytes };
+    else sourceUrl = await store.presignGet(src.object_key, 3600);
   }
 
   // Pemeriksaan murah dulu, supaya pagu yang sudah habis tidak memicu panggilan ke penyedia.
   const pre = mediaUsage(conn);
   if (pre.over) return fail(m(`Batas anggaran media bulan ini (${usd(pre.budgetUsd, conn)}) telah tercapai.`, `This month's media budget limit (${usd(pre.budgetUsd, conn)}) has been reached.`));
 
-  const input = inputFor(row, prompt, params, sourceUrl);
+  let sent = params;
+  let markedUrl: string | null = null;
+  if (p.mark && markSource) {
+    if (markSource.size > MAX_MARK_BYTES) return fail(m("Ukuran gambar terlalu besar untuk ditandai (maksimal 40 MB).", "The image is too large to mark (maximum 40 MB)."));
+    const original = await store.get(markSource.key);
+    if (!original) return fail(m("File gambar tidak ditemukan di penyimpanan.", "The image file was not found in storage."));
+    let ready;
+    try {
+      ready = await prepareMarked(original, p.mark, row.reframe!);
+    } catch (e) {
+      if (e instanceof MediaError) return fail(e.message);
+      throw e;
+    }
+    sourceUrl = await tempImage(conn, store, p.projectId, p.userId, ready.base);
+    markedUrl = await tempImage(conn, store, p.projectId, p.userId, ready.marked);
+    sent = { ratio: ready.ratio };
+    delete params.ratio;
+    params.marked = true;
+  }
+
+  const input = inputFor(row, p.mark ? markedPrompt(prompt) : prompt, sent, sourceUrl, markedUrl);
   let est: number;
   try {
     est = await provider.estimate(row.endpoint, input);
@@ -321,8 +366,8 @@ export async function createJob(
       const all = conn.prepare(`SELECT COUNT(*) FROM media_jobs WHERE status IN ${ACTIVE}`).pluck().get() as number;
       if (all >= MAX_ACTIVE_TOTAL) return fail(m("Antrean sedang penuh. Coba lagi dalam beberapa menit.", "The queue is full. Try again in a few minutes."));
       const info = conn
-        .prepare("INSERT INTO media_jobs (project_id, user_id, kind, model, prompt, params, source_file_id, est_usd, board, content_id, request) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-        .run(p.projectId, p.userId, row.kind, row.key, prompt, JSON.stringify(params), sourceId, est, p.board && row.kind === "image" ? 1 : 0, p.contentId ?? null, p.request?.trim().slice(0, MAX_PROMPT) || null);
+        .prepare("INSERT INTO media_jobs (project_id, user_id, kind, model, prompt, params, source_file_id, est_usd, board, content_id, request, mark) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+        .run(p.projectId, p.userId, row.kind, row.key, prompt, JSON.stringify(params), sourceId, est, p.board && row.kind === "image" ? 1 : 0, p.contentId ?? null, p.request?.trim().slice(0, MAX_PROMPT) || null, p.mark ? JSON.stringify(p.mark) : null);
       return { ok: true, id: Number(info.lastInsertRowid) };
     })
     .immediate();
@@ -338,6 +383,18 @@ export async function createJob(
     return fail(msg);
   }
   return { ok: true, id: reserved.id, estUsd: est };
+}
+
+/**
+ * Gambar sementara untuk penyedia (URL satu jam). Barisnya sengaja dibiarkan 'pending': tidak tampil di mana pun,
+ * dan sweepStaleUploads (lib/files.ts) menghapus objeknya setelah sehari.
+ */
+async function tempImage(conn: DB, store: ObjectStore, projectId: number, userId: number, bytes: Uint8Array): Promise<string> {
+  const key = `projects/${projectId}/${randomBytes(16).toString("hex")}`;
+  const name = "penanda sementara.jpg", mime = "image/jpeg";
+  conn.prepare("INSERT INTO files (project_id, name, object_key, mime, size_bytes, uploaded_by) VALUES (?,?,?,?,?,?)").run(projectId, name, key, mime, bytes.byteLength, userId);
+  await store.put(key, bytes, { mime, filename: name });
+  return store.presignGet(key, 3600);
 }
 
 const SAVE_FAILED = m("Hasil gagal diambil. Biaya mungkin tetap dikenakan.", "The result could not be retrieved. You may still be charged.");
@@ -384,7 +441,18 @@ export function sniffMedia(b: Uint8Array): { mime: string; ext: string } | null 
   return null;
 }
 
-type JobRow = { id: number; project_id: number; user_id: number | null; kind: MediaKind; status: string; request_id: string | null; status_url: string | null; response_url: string | null; file_id: number | null; attempts: number; board: number };
+type JobRow = { id: number; project_id: number; user_id: number | null; kind: MediaKind; status: string; request_id: string | null; status_url: string | null; response_url: string | null; file_id: number | null; attempts: number; board: number; model: string; source_file_id: number | null; mark: string | null };
+
+/** Hasil model untuk job bertanda: hanya area tandanya yang ditempel ke gambar asal. */
+async function mergeMarked(conn: DB, store: ObjectStore, j: JobRow, result: Uint8Array): Promise<Uint8Array> {
+  const mark = parseMark(j.mark);
+  const ratios = mediaModel(j.model)?.reframe;
+  const key = j.source_file_id === null ? undefined : (conn.prepare("SELECT object_key FROM files WHERE id=? AND status='ready'").pluck().get(j.source_file_id) as string | undefined);
+  const original = key ? await store.get(key) : null;
+  // Tanpa gambar asal, bagian di luar tanda tidak bisa dijamin sama: jangan simpan hasil mentahnya.
+  if (!mark || !ratios || !original) throw new MediaError(m("Gambar asal sudah dihapus, sehingga hasilnya tidak dapat ditempel. Biaya mungkin tetap dikenakan.", "The original image was deleted, so the result could not be merged. You may still be charged."));
+  return applyMarked(original, result, mark, ratios);
+}
 
 /**
  * Majukan satu job: tanya status ke penyedia, dan bila selesai unduh hasilnya lalu simpan sebagai
@@ -393,7 +461,7 @@ type JobRow = { id: number; project_id: number; user_id: number | null; kind: Me
  * tidak ada objek tanpa catatan bila proses berhenti di tengah.
  */
 export async function syncJob(conn: DB, store: ObjectStore, provider: MediaProvider, id: number): Promise<void> {
-  const j = conn.prepare(`SELECT id, project_id, user_id, kind, status, request_id, status_url, response_url, file_id, attempts, board FROM media_jobs WHERE id=? AND status IN ${ACTIVE}`).get(id) as JobRow | undefined;
+  const j = conn.prepare(`SELECT id, project_id, user_id, kind, status, request_id, status_url, response_url, file_id, attempts, board, model, source_file_id, mark FROM media_jobs WHERE id=? AND status IN ${ACTIVE}`).get(id) as JobRow | undefined;
   if (!j) return;
   if (conn.prepare(`SELECT 1 FROM media_jobs WHERE id=? AND COALESCE(retried_at, created_at) < datetime('now','-${STALE_HOURS} hours')`).get(id)) {
     return finish(conn, id, "failed", m("Permintaan tidak selesai dalam satu hari. Biaya mungkin tetap dikenakan; periksa dasbor penyedia.", "The request did not finish within a day. You may still be charged; check the provider dashboard."));
@@ -446,8 +514,9 @@ export async function syncJob(conn: DB, store: ObjectStore, provider: MediaProvi
       }
       got = { file: tmp, size, head: head.subarray(0, Math.min(size, head.length)) };
     } else {
-      const d = await provider.download(url, MAX_RESULT_BYTES);
-      got = { bytes: d.bytes, size: d.bytes.byteLength };
+      const { bytes: raw } = await provider.download(url, MAX_RESULT_BYTES);
+      const bytes = j.mark ? await mergeMarked(conn, store, j, raw) : raw;
+      got = { bytes, size: bytes.byteLength };
     }
     const type = sniffMedia("file" in got ? got.head : got.bytes);
     if (!type || !type.mime.startsWith(`${j.kind}/`)) throw new MediaError(m("Format file hasil dari penyedia tidak didukung.", "The provider returned an unsupported file format."));
