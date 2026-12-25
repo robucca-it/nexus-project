@@ -211,3 +211,13 @@ export function previewKind(mime: string): "image" | "video" | "file" {
   if (/^video\/(mp4|webm)$/.test(mime)) return "video";
   return "file";
 }
+
+/**
+ * Lampiran kotak tulis (Moodboard, Pembuatan media, Model 3D) yang belum terkirim: file proyek biasa milik
+ * pengunggahnya, belum ditandai moodboard dan belum dipakai fitur lain. Parameter: user_id, sesudah parameter kueri pemanggil.
+ */
+export const PENDING_ATTACH = `(board=0 AND uploaded_by=? AND content_id IS NULL AND drawing_id IS NULL AND pano=0
+  AND NOT EXISTS (SELECT 1 FROM media_jobs j WHERE j.source_file_id=files.id OR j.file_id=files.id))`;
+
+export const isPendingAttach = (conn: DB, id: number, projectId: number, userId: number): boolean =>
+  Boolean(conn.prepare(`SELECT 1 FROM files WHERE id=? AND project_id=? AND ${PENDING_ATTACH}`).get(id, projectId, userId));

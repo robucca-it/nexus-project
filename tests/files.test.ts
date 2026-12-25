@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { openDb, createProject, type DB } from "../lib/db.ts";
 import { canTouch } from "../lib/access.ts";
 import { MAX_FILE_BYTES } from "../lib/config.ts";
-import { attachmentsFor, beginUpload, cleanFileName, cleanMime, finishUpload, listFiles, previewKind, readyFile, removeFile, reviewFile, sweepStaleUploads } from "../lib/files.ts";
+import { attachmentsFor, beginUpload, cleanFileName, cleanMime, finishUpload, isPendingAttach, listFiles, previewKind, readyFile, removeFile, reviewFile, sweepStaleUploads } from "../lib/files.ts";
 import { contentDisposition, createStore, storeConfigFromEnv, StoreError, type ObjectStore } from "../lib/storage.ts";
 import { fmtBytes } from "../lib/util.ts";
 
@@ -244,6 +244,18 @@ test("hapus berkas: objek dulu, baris tetap ada bila storage gagal", async () =>
   assert.equal(statusOf(db, r.id), undefined);
   assert.ok(!objects.has(key));
   assert.equal(await removeFile(db, store, r.id), false);
+});
+
+test("lampiran kotak tulis hanya bisa dilepas pengunggahnya, selama belum dipakai", async () => {
+  const { db, nrt, wpb, user } = seed();
+  const { store } = fakeStore();
+  const r = await beginUpload(db, store, { projectId: nrt, userId: user, name: "a.png", mime: "image/png", size: 10 });
+  assert.ok(r.ok);
+  assert.equal(isPendingAttach(db, r.id, nrt, user), true, "berlaku untuk kedua divisi");
+  assert.equal(isPendingAttach(db, r.id, wpb, user), false, "proyek lain");
+  assert.equal(isPendingAttach(db, r.id, nrt, user + 1), false, "orang lain");
+  db.prepare("INSERT INTO media_jobs (project_id, user_id, kind, model, prompt, source_file_id, est_usd) VALUES (?,?,'image','sdr5-edit','x',?,0)").run(nrt, user, r.id);
+  assert.equal(isPendingAttach(db, r.id, nrt, user), false, "sudah jadi acuan satu permintaan");
 });
 
 test("unggahan yang tidak selesai dibersihkan setelah sehari", async () => {

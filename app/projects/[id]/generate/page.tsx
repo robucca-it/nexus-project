@@ -3,8 +3,9 @@ import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { isSuperAdmin, requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
+import { MAX_FILE_BYTES } from "@/lib/config";
 import { db } from "@/lib/db";
-import { activeJobs, availableModels, imageOn, listJobs, MAX_PROMPT, mediaModel, mediaUsage, sourceImages, syncJobs, type MediaJob } from "@/lib/media";
+import { activeJobs, availableModels, imageOn, listJobs, MAX_PROMPT, mediaModel, mediaUsage, sourceImages, sourcePair, syncJobs, type MediaJob } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { objectStore } from "@/lib/storage";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
@@ -60,7 +61,7 @@ export default async function GeneratePage({ params, searchParams }: { params: P
             <>
               {feed.length === 0 && (
                 <ParticleRing icon="sparkle" title={t("Belum ada hasil", "No results yet")}
-                  text={t("Tulis deskripsi gambar di bawah.", "Describe an image below.")} />
+                  text={t("Tulis deskripsi atau unggah gambar di bawah.", "Write a description or upload an image below.")} />
               )}
               {feed.map((j, i) => (
                 <Fragment key={j.id}>
@@ -74,7 +75,10 @@ export default async function GeneratePage({ params, searchParams }: { params: P
           <ScrollEnd n={jobs.length} />
         </div>
         {on && usage.over && <div className="alert err">{t("Batas anggaran bulan ini telah tercapai.", "This month's budget limit has been reached.")}</div>}
-        {on && <MediaForm action={generate} projectId={p.id} models={availableModels(provider).flatMap(({ key, label, kind, source, ratios, durations, audio, note }) => (kind === "model" ? [] : [{ key, label, kind, source, ratios, durations, audio, note }]))} images={sourceImages(conn, p.id)} maxPrompt={MAX_PROMPT} disabled={usage.over} />}
+        {on && <MediaForm action={generate} projectId={p.id} models={availableModels(provider).flatMap((row) => {
+          const { key, label, kind, source, ratios, durations, audio, note } = row;
+          return kind === "model" ? [] : [{ key, label, kind, source, pair: sourcePair(row), ratios, durations, audio, note }];
+        })} images={sourceImages(conn, p.id)} maxBytes={MAX_FILE_BYTES} sent={jobs[0]?.id ?? 0} maxPrompt={MAX_PROMPT} disabled={usage.over} />}
       </div>
     </ChatRoom>
   );

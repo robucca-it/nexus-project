@@ -11,7 +11,7 @@ import { brandContext } from "@/lib/brands";
 import { createJob, defaultModel, fitRatio, mediaUsage } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { objectStore, StoreError } from "@/lib/storage";
-import { removeFile } from "@/lib/files";
+import { PENDING_ATTACH } from "@/lib/files";
 import { intOrNull, str } from "@/lib/util";
 import { m } from "@/lib/i18n";
 
@@ -57,28 +57,6 @@ export async function sendBoard(fd: FormData) {
   const r = addBoardNote(db(), p.id, userId, n);
   if (!r.ok) back(path, "err", r.error);
   redirect(path);
-}
-
-// Lampiran kotak tulis yang belum terkirim: berkas proyek biasa milik pengunggahnya, belum ditandai
-// moodboard dan belum dipakai fitur lain. Parameter: (…, user_id) sesudah parameter kueri pemanggil.
-const PENDING_ATTACH = `(board=0 AND uploaded_by=? AND content_id IS NULL AND drawing_id IS NULL AND pano=0
-  AND NOT EXISTS (SELECT 1 FROM media_jobs j WHERE j.source_file_id=files.id OR j.file_id=files.id))`;
-
-/** Lampiran dilepas dari kotak tulis sebelum dikirim: berkasnya dihapus supaya tidak menumpuk di Berkas. */
-export async function discardAttachment(projectId: unknown, fileId: unknown): Promise<{ ok: boolean }> {
-  const fd = new FormData();
-  fd.set("project_id", String(projectId));
-  const { user, p } = await gate(fd);
-  const store = objectStore();
-  const id = typeof fileId === "number" && Number.isSafeInteger(fileId) ? fileId : 0;
-  if (!store || !db().prepare(`SELECT 1 FROM files WHERE id=? AND project_id=? AND ${PENDING_ATTACH}`).get(id, p.id, user.id)) return { ok: false };
-  try {
-    return { ok: await removeFile(db(), store, id) };
-  } catch (e) {
-    if (!(e instanceof StoreError)) throw e;
-    console.error("[moodboard lampiran]", e);
-    return { ok: false };
-  }
 }
 
 async function generateConcept(fd: FormData) {

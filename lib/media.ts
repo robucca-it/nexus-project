@@ -116,6 +116,10 @@ export function defaultModel(provider: Pick<MediaProvider, "has"> | null, kind: 
   return order.find((k) => ok.has(k));
 }
 
+/** Model yang mengolah gambar acuan, pasangan dari model teks yang sama (mis. nb3 -> nb3-edit). null = sudah memakai acuan, atau tidak punya pasangan. */
+export const sourcePair = (row: MediaModel): string | null =>
+  row.source ? null : OFFERED_MODELS.find((x) => x.source && x.kind === row.kind && x.name === row.name)?.key ?? null;
+
 export type MediaParams = { ratio?: string; duration?: number; audio?: boolean; variant?: string };
 
 /** Rasio yang dikirim: yang diminta bila model menerimanya, kalau tidak vertikal 9:16 (format Reels/TikTok); null bila model mengikuti gambar acuan. */
