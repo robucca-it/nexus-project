@@ -5,7 +5,7 @@ import { isSuperAdmin, requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { MAX_FILE_BYTES } from "@/lib/config";
 import { db } from "@/lib/db";
-import { activeJobs, availableModels, imageOn, listJobs, MAX_PROMPT, mediaModel, mediaUsage, sourceImages, sourcePair, syncJobs, type MediaJob } from "@/lib/media";
+import { activeJobs, availableModels, defaultModel, imageOn, listJobs, MAX_PROMPT, mediaModel, mediaUsage, sourceImages, sourcePair, syncJobs, type MediaJob } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { objectStore } from "@/lib/storage";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
@@ -17,7 +17,7 @@ import { BrandTag } from "@/lib/ui/BrandTag";
 import { ParticleRing } from "@/lib/ui/ParticleRing";
 import { ScrollEnd } from "@/lib/ui/ScrollEnd";
 import { Submit } from "@/lib/ui/Submit";
-import { cancel, generate, pollMedia } from "./actions";
+import { cancel, editMarked, generate, pollMedia } from "./actions";
 import { ProjectRooms } from "@/lib/ui/FeatureSwitch";
 import { ImagePreview } from "@/lib/ui/ImagePreview";
 import { GenLoading } from "@/lib/ui/GenLoading";
@@ -46,6 +46,7 @@ export default async function GeneratePage({ params, searchParams }: { params: P
 
   const title = t("Pembuatan media", "Media generation");
   const feed = [...jobs].reverse();
+  const canMark = on && !usage.over && defaultModel(provider, "image", true) !== undefined;
   return (
     <ChatRoom title={title} feature={title} label={p.title} pick={t("Ganti proyek", "Switch project")} icon="projects" list={<ProjectRooms agency={p.agency} slug="generate" projectId={p.id} />}
       note={<BrandTag user={user} projectId={p.id} />} back={{ href: `/projects/${p.id}`, label: p.title }} alerts={<Flash searchParams={searchParams} errorsOnly />}>
@@ -66,7 +67,7 @@ export default async function GeneratePage({ params, searchParams }: { params: P
               {feed.map((j, i) => (
                 <Fragment key={j.id}>
                   {j.created_on !== feed[i - 1]?.created_on && <ChatDay>{t.day(j.created_on)}</ChatDay>}
-                  <Job j={j} projectId={p.id} me={user.id} />
+                  <Job j={j} projectId={p.id} me={user.id} canMark={canMark} />
                 </Fragment>
               ))}
               <MediaPoller projectId={p.id} active={active} poll={pollMedia} />
@@ -84,9 +85,9 @@ export default async function GeneratePage({ params, searchParams }: { params: P
   );
 }
 
-async function Job({ j, projectId, me }: { j: MediaJob; projectId: number; me: number }) {
+async function Job({ j, projectId, me, canMark }: { j: MediaJob; projectId: number; me: number; canMark: boolean }) {
   const t = await getT();
-  const meta = [j.params.ratio, j.params.duration ? t(`${j.params.duration} detik`, `${j.params.duration} seconds`) : null, j.params.audio ? t("dengan suara", "with audio") : null, j.source_name ? t(`acuan: ${j.source_name}`, `reference: ${j.source_name}`) : null].filter(Boolean).join(" · ");
+  const meta = [j.params.marked ? t("bagian yang ditandai", "marked area") : null, j.params.ratio, j.params.duration ? t(`${j.params.duration} detik`, `${j.params.duration} seconds`) : null, j.params.audio ? t("dengan suara", "with audio") : null, j.source_name ? t(`acuan: ${j.source_name}`, `reference: ${j.source_name}`) : null].filter(Boolean).join(" · ");
   const wait = WAIT[j.status];
   const asked = j.request ?? j.prompt;
   const ai = { name: mediaModel(j.model)?.name ?? j.model, ai: true, time: j.finished_time };
@@ -96,7 +97,7 @@ async function Job({ j, projectId, me }: { j: MediaJob; projectId: number; me: n
         text={<>{asked}{meta && <span className="msg-sub">{"\n"}{meta}</span>}</>} />
       {j.file_id !== null ? (
         j.kind === "image"
-          ? <Bubble {...ai} media={<ImagePreview id={j.file_id} alt={t(`Hasil: ${asked.slice(0, 80)}`, `Result: ${asked.slice(0, 80)}`)} className="msg-img" />} />
+          ? <Bubble {...ai} media={<ImagePreview id={j.file_id} alt={t(`Hasil: ${asked.slice(0, 80)}`, `Result: ${asked.slice(0, 80)}`)} className="msg-img" mark={canMark ? { projectId, action: editMarked } : undefined} />} />
           : <Bubble {...ai} media={<video className="msg-vid" src={`/files/${j.file_id}`} controls preload="metadata" playsInline />} text={<a href={`/files/${j.file_id}`}>{t("Unduh", "Download")}</a>} />
       ) : wait ? (
         <Bubble {...ai} time={null} media={

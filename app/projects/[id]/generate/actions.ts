@@ -6,8 +6,9 @@ import { requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
 import { AiError, aiStatus, readMediaContext } from "@/lib/ai";
-import { availableModels, cancelJob, createJob, MAX_PROMPT, mediaModel, mediaUsage, sourcePair, syncJobs } from "@/lib/media";
+import { availableModels, cancelJob, createJob, editModelFor, MAX_PROMPT, mediaModel, mediaUsage, sourcePair, syncJobs } from "@/lib/media";
 import { applyContext, autoRatio, historyText, mediaHistory, needsContext, type Resolved } from "@/lib/mediaContext";
+import { parseMark } from "@/lib/markShape";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { objectStore, StoreError } from "@/lib/storage";
 import { intOrNull, str } from "@/lib/util";
@@ -80,6 +81,38 @@ export async function generate(fd: FormData) {
   }
   if (!r.ok) back(g.path, "err", r.error);
   back(g.path, "ok", m(`Permintaan terkirim (estimasi ${rp(r.estUsd, getKurs(db()))}).`, `Request submitted (estimated ${rp(r.estUsd, getKurs(db()))}).`));
+}
+
+export type EditMarkedInput = { projectId: number; fileId: number; text: string; mark: string; board: boolean };
+
+/**
+ * Ubah hanya bagian yang ditandai di satu gambar (tombol "Tandai bagian" di pratinjau, juga dari Moodboard).
+ * Kesalahan dikembalikan, bukan dialihkan, supaya tanda dan tulisannya tidak hilang.
+ */
+export async function editMarked(p: EditMarkedInput): Promise<{ ok: true } | { ok: false; error: string }> {
+  const no = (error: string) => ({ ok: false as const, error });
+  const g = await gate(Number.isSafeInteger(p?.projectId) ? p.projectId : null);
+  const store = objectStore();
+  const provider = mediaProvider();
+  if (!store || !provider) return no(m("Fitur pembuatan media belum aktif.", "Media generation is not enabled."));
+  const mark = parseMark(p.mark);
+  if (!mark) return no(m("Tandai bagian yang ingin diubah terlebih dahulu.", "Mark the part you want to change first."));
+  if (typeof p.text !== "string" || !Number.isSafeInteger(p.fileId)) return no(m("Permintaan tidak valid.", "Invalid request."));
+  const conn = db();
+  // Moodboard hanya ada di WP Build.
+  const board = p.board === true && conn.prepare("SELECT agency FROM projects WHERE id=?").pluck().get(g.projectId) === "WPB";
+  try {
+    const r = await createJob(conn, store, provider, {
+      projectId: g.projectId, userId: g.userId, board, mark, sourceFileId: p.fileId,
+      model: editModelFor(conn, provider, g.projectId, p.fileId), prompt: p.text.replace(/\r\n?/g, "\n").trim(), request: p.text,
+    });
+    if (!r.ok) return no(r.error);
+    return { ok: true };
+  } catch (e) {
+    if (!(e instanceof StoreError)) throw e;
+    console.error("[media tanda]", e);
+    return no(m("Penyimpanan sedang mengalami gangguan. Coba lagi nanti.", "Storage is temporarily unavailable. Try again later."));
+  }
 }
 
 export async function cancel(fd: FormData) {
