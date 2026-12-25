@@ -6,9 +6,10 @@ import { requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
 import { addBoardNote, boardBrief, deleteBoardNote, MAX_BRIEF_NOTES, noteFromText } from "@/lib/moodboard";
-import { AiError, writeMediaPrompt } from "@/lib/ai";
+import { AiError, readMediaContext, writeMediaPrompt } from "@/lib/ai";
 import { brandContext } from "@/lib/brands";
-import { createJob, defaultModel, fitRatio, mediaUsage } from "@/lib/media";
+import { createJob, defaultModel, fitRatio, mediaModel, mediaUsage } from "@/lib/media";
+import { applyContext, historyText, mediaHistory, needsContext } from "@/lib/mediaContext";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { objectStore, StoreError } from "@/lib/storage";
 import { PENDING_ATTACH } from "@/lib/files";
@@ -47,7 +48,8 @@ export async function removeNote(fd: FormData) {
 /**
  * Gambar konsep dari catatan moodboard: Claude menyusun prompt dari scope + catatan terpilih (+ Brand
  * Memory resmi bila proyeknya punya brand), lalu dikirim ke penyedia gambar lewat jalur Generate biasa (pagu,
- * batas aktif, simpan ke Berkas). Hasilnya otomatis tampil di Gambar referensi.
+ * batas aktif, simpan ke Berkas). Hasilnya otomatis tampil di Gambar referensi. Permintaan lanjutan tanpa
+ * lampiran ("dindingnya lebih gelap") mengubah gambar AI sebelumnya di moodboard ini (lib/mediaContext.ts).
  */
 export async function sendBoard(fd: FormData) {
   if (fd.get("do") === "gambar") return generateConcept(fd);
@@ -80,29 +82,37 @@ async function generateConcept(fd: FormData) {
   if (sourceFileId && !conn.prepare(`SELECT 1 FROM files WHERE id=? AND project_id=? AND status='ready' AND (board=1 OR ${PENDING_ATTACH})`).get(sourceFileId, p.id, user.id)) back(path, "err", m("Gambar lampiran tidak ditemukan. Lampirkan kembali.", "The attached image was not found. Attach it again."));
   const brand = p.brand_id ? brandContext(conn, user, p.brand_id) : null;
 
-  let prompt: string;
+  const purpose = "gambar konsep desain untuk moodboard tim (bahan diskusi, bukan gambar kerja). Gaya visualisasi arsitektur/interior yang realistis.";
+  const picked = str(fd, "ratio", 10);
+  const asked = picked === "auto" ? null : picked;
+  const model = defaultModel(provider, "image", sourceFileId !== null);
+  let ask: { model: string | undefined; prompt: string; ratio: string | null; sourceFileId: number | null } | null = null;
   try {
-    prompt = (await writeMediaPrompt({
-      kind: "image",
-      purpose: "gambar konsep desain untuk moodboard tim (bahan diskusi, bukan gambar kerja). Gaya visualisasi arsitektur/interior yang realistis.",
-      context: brief.text,
-      brand: brand?.text ?? null,
-      instruction: request,
-      edit: sourceFileId !== null,
-    }, user.id)).prompt;
+    const history = request ? mediaHistory(conn, p.id, user.id, { board: true }) : [];
+    const row = mediaModel(model);
+    if (request && needsContext(row, history)) {
+      const plan = await readMediaContext({ kind: "image", history: historyText(history), request, project: { purpose, context: brief.text, brand: brand?.text ?? null } }, user.id);
+      // Gambar baru tanpa prompt: disusun seperti permintaan pertama, di bawah.
+      if (plan.action === "ubah" || plan.prompt?.trim()) {
+        const c = applyContext(history, row, plan, { text: request, ratio: asked });
+        if (!c.ok) back(path, "err", c.error);
+        ask = { ...c, ratio: c.sourceFileId === null ? fitRatio(c.model, c.ratio) : c.ratio };
+      }
+    }
+    ask ??= {
+      model, sourceFileId, ratio: fitRatio(model, asked ?? "16:9"),
+      prompt: (await writeMediaPrompt({ kind: "image", purpose, context: brief.text, brand: brand?.text ?? null, instruction: request, edit: sourceFileId !== null }, user.id)).prompt,
+    };
   } catch (e) {
     if (e instanceof AiError) back(path, "err", e.message);
     throw e;
   }
 
-  const model = defaultModel(provider, "image", sourceFileId !== null);
   let r;
   try {
     r = await createJob(conn, store, provider, {
-      projectId: p.id, userId: user.id, board: true, prompt, request,
-      model,
-      ratio: fitRatio(model, str(fd, "ratio", 10)),
-      sourceFileId,
+      projectId: p.id, userId: user.id, board: true, request,
+      model: ask.model, prompt: ask.prompt, ratio: ask.ratio, sourceFileId: ask.sourceFileId,
     });
   } catch (e) {
     if (!(e instanceof StoreError)) throw e;
