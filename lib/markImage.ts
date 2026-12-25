@@ -1,19 +1,22 @@
 // Mengubah hanya bagian gambar yang ditandai. Model gambar (Seedream, Nano Banana) tidak menerima mask, jadi:
 //   1. `prepareMarked`: model menerima gambar asli dan salinannya yang diberi cat di area tanda.
-//   2. `applyMarked`: dari hasil model, hanya area tanda yang diambil lalu ditempel ke gambar asli.
+//   2. `applyMarked`: dari hasil model, hanya perubahan di area tanda yang diambil lalu ditempel ke gambar asli.
 // Langkah kedua yang menjamin objek lain tidak berubah, apa pun yang digambar model di luar tanda.
-import sharp from "sharp";
+import sharp, { type Sharp } from "sharp";
 import { m } from "./i18n.ts";
+import { planBlend } from "./markBlend.ts";
 import { markSvg, MARK_SCALE, type Mark } from "./markShape.ts";
 import { MediaError } from "./mediaProvider.ts";
 
 /** Sisi terpanjang gambar yang dikirim ke model. */
 const SEND_SIDE = 2048;
 /** Sisi terpanjang hasil; gambar asal yang lebih besar dikecilkan (memori server 1 GB). */
-const OUT_SIDE = 3000;
+const OUT_SIDE = 2560;
 const MAX_PIXELS = 60_000_000;
 /** Beda proporsi hasil terhadap yang diminta yang masih dianggap sejajar dengan gambar asli. */
 const MAX_SKEW = 0.05;
+/** Sisi terpanjang saat mencari bagian yang berubah. */
+const PLAN_SIDE = 768;
 const PAINT = "#ff00ff";
 
 export type Frame = { ratio: string; width: number; height: number; left: number; top: number };
@@ -81,22 +84,67 @@ async function alphaOf(mark: Mark, width: number, height: number): Promise<Buffe
   return gray;
 }
 
-/** Tempel area tanda dari hasil model ke gambar asli. Tepinya dihaluskan ke arah dalam, jadi di luar tanda tidak tersentuh. */
+/** Kotak terkecil yang memuat semua nilai bukan nol, dengan satu piksel cadangan untuk pembesaran. */
+function boxOf(matte: Uint8Array, w: number, h: number): { left: number; top: number; right: number; bottom: number } {
+  let left = w, top = h, right = 0, bottom = 0;
+  for (let i = 0; i < matte.length; i++) if (matte[i]) {
+    const x = i % w, y = (i - x) / w;
+    left = Math.min(left, x); right = Math.max(right, x + 1); top = Math.min(top, y); bottom = Math.max(bottom, y + 1);
+  }
+  return right === 0 ? { left: 0, top: 0, right: 1, bottom: 1 } : { left: Math.max(0, left - 1), top: Math.max(0, top - 1), right: Math.min(w, right + 1), bottom: Math.min(h, bottom + 1) };
+}
+
+/**
+ * Tempel perubahan dari hasil model ke gambar asli: warnanya disamakan dulu dengan sekitarnya, dan hanya objek yang
+ * berubah yang diambil (lib/markBlend.ts). Di luar tanda piksel tetap asli, kecuali bila objek barunya sedikit
+ * lebih besar dari tandanya.
+ */
 export const applyMarked = (original: Uint8Array, result: Uint8Array, mark: Mark, ratios: readonly string[]) => queued(() => apply(original, result, mark, ratios));
 
 async function apply(original: Uint8Array, result: Uint8Array, mark: Mark, ratios: readonly string[]): Promise<Uint8Array> {
   const o = await sized(original, OUT_SIDE);
-  const f = frameFor(o.width, o.height, ratios);
+  const { width, height } = o;
+  const f = frameFor(width, height, ratios);
   const got = await open(result).metadata();
   const [gw, gh] = [got.autoOrient?.width ?? got.width, got.autoOrient?.height ?? got.height];
   if (Math.abs((gw * f.height) / (gh * f.width) - 1) > MAX_SKEW) {
     throw new MediaError(m("Hasil model tidak sejajar dengan gambar asli, sehingga tidak dapat ditempel. Biaya mungkin tetap dikenakan; coba lagi.", "The model's result does not line up with the original image, so it could not be merged. You may still be charged; try again."));
   }
-  const patch = await open(result).removeAlpha().toColourspace("srgb").resize(f.width, f.height, { fit: "fill" }).png({ compressionLevel: 1 }).toBuffer();
-  const alpha = await alphaOf(mark, o.width, o.height);
-  const overlay = await sharp(patch).extract({ left: f.left, top: f.top, width: o.width, height: o.height })
-    .joinChannel(alpha, { raw: { width: o.width, height: o.height, channels: 1 } }).png({ compressionLevel: 1 }).toBuffer();
-  const out = sharp(o.data).composite([{ input: overlay }]);
+  const framed = await open(result).removeAlpha().toColourspace("srgb").resize(f.width, f.height, { fit: "fill" }).png({ compressionLevel: 1 }).toBuffer();
+  const scale = Math.min(1, PLAN_SIDE / Math.max(width, height));
+  const [w, h] = [Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale))];
+  const small = (img: Sharp) => img.toColourspace("srgb").resize(w, h, { fit: "fill" }).raw().toBuffer();
+  const plan = planBlend(
+    await small(sharp(o.data).flatten({ background: "#fff" })),
+    await small(sharp(await sharp(framed).extract({ left: f.left, top: f.top, width, height }).png({ compressionLevel: 1 }).toBuffer())),
+    await sharp(Buffer.from(markSvg(mark, w, h, "#fff", "#000"))).removeAlpha().extractChannel(0).raw().toBuffer(), w, h,
+  );
+
+  // Ukuran penuh hanya untuk kotak yang ditempel, supaya hemat memori.
+  const part = boxOf(plan.matte, w, h);
+  const left = Math.floor((part.left * width) / w), top = Math.floor((part.top * height) / h);
+  const area = { left, top, width: Math.min(width, Math.ceil((part.right * width) / w)) - left, height: Math.min(height, Math.ceil((part.bottom * height) / h)) - top };
+  const patch = await sharp(framed).extract({ ...area, left: f.left + left, top: f.top + top }).removeAlpha().raw().toBuffer();
+  const full = (data: Uint8Array, channels: 1 | 3) => sharp(data, { raw: { width: w, height: h, channels } }).resize(width, height, { fit: "fill", kernel: "linear" }).extract(area);
+  const drift = await full(plan.drift, 3).raw().toBuffer();
+  const matte = await full(plan.matte, 1).extractChannel(0).raw().toBuffer();
+  const strict = plan.spills ? null : await alphaOf(mark, width, height);
+
+  const { hasAlpha } = await sharp(o.data).metadata();
+  const base = sharp(o.data).toColourspace("srgb");
+  const { data: out, info } = await (hasAlpha ? base.ensureAlpha() : base).raw().toBuffer({ resolveWithObject: true });
+  const ch = info.channels;
+  for (let y = 0; y < area.height; y++) for (let x = 0; x < area.width; x++) {
+    const i = y * area.width + x, at = (y + top) * width + x + left;
+    const a = (strict ? Math.min(matte[i], strict[at]) : matte[i]) / 255;
+    if (a === 0) continue;
+    for (let c = 0; c < 3; c++) {
+      const k = at * ch + c, v = patch[i * 3 + c] - (drift[i * 3 + c] - 128);
+      out[k] = Math.max(0, Math.min(255, Math.round(out[k] + (v - out[k]) * a)));
+    }
+    if (ch === 4) out[at * 4 + 3] = Math.max(out[at * 4 + 3], Math.round(a * 255));
+  }
+  const img = sharp(out, { raw: { width, height, channels: ch } });
   const jpeg = (await sharp(original).metadata()).format === "jpeg";
-  return jpeg ? out.jpeg({ quality: 95, chromaSubsampling: "4:4:4" }).toBuffer() : out.png().toBuffer();
+  return jpeg ? img.jpeg({ quality: 95, chromaSubsampling: "4:4:4" }).toBuffer() : img.png().toBuffer();
 }
