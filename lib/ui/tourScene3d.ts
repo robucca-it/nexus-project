@@ -581,9 +581,48 @@ export function createTour(ctx: Ctx): Tour {
     }
   };
 
+  // Model berpondasi atau rumah panggung: lantainya jauh di atas dasar model, jadi dari tanah di luar
+  // tidak bisa dinaiki (lebih tinggi dari lompatan). Untuk model seperti itu titik mulai dipindah ke
+  // lantai di dalam model, sedekat mungkin dengan sisi depan. Dihitung sekali.
+  let home: THREE.Vector3 | null | undefined;
+  const N3 = new THREE.Matrix3();
+  const findHome = (): THREE.Vector3 | null => {
+    if (!cols.length) return null;
+    const N = 7, top = box.max.y + s;
+    const floors: { x: number; y: number; z: number }[] = [];
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      const x = box.min.x + (size.x * (i + 0.5)) / N, z = box.min.z + (size.z * (j + 0.5)) / N;
+      const all = cast(A.set(x, top, z), DOWN, top - ground + s, true); // dari atas ke bawah
+      // Lantai terendah di kolom ini: menghadap ke atas dan punya ruang kepala di atasnya.
+      for (let k = all.length - 1; k >= 0; k--) {
+        const h = all[k];
+        if (!h.face || B.copy(h.face.normal).applyNormalMatrix(N3.getNormalMatrix(h.object.matrixWorld)).y <= 0.7) continue;
+        if ((k > 0 ? all[k - 1].point.y : Infinity) - h.point.y < 1.9 * s) continue;
+        floors.push({ x, y: h.point.y, z });
+        break;
+      }
+    }
+    if (floors.length < 5) return null;
+    const median = floors.map((f) => f.y).sort((p, q) => p - q)[floors.length >> 1];
+    if (median - ground <= 0.75 * s) return null; // lantai terjangkau dari tanah: mulai di luar seperti biasa
+    const cx = (box.min.x + box.max.x) / 2;
+    const near = floors.filter((f) => Math.abs(f.y - median) <= setup.step).sort((p, q) => Math.hypot(p.x - cx, p.z - box.max.z) - Math.hypot(q.x - cx, q.z - box.max.z));
+    for (const f of near) {
+      let clear = true;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        C.set(dx, 0, dz);
+        if (cast(B.set(f.x, f.y + knee, f.z), C, 0.5 * s).length || cast(B.set(f.x, f.y + 1.05 * s, f.z), C, 0.5 * s).length) clear = false;
+      }
+      if (clear) return new THREE.Vector3(f.x, f.y, f.z);
+    }
+    return null;
+  };
+
   const spawn = () => {
+    if (home === undefined) home = findHome();
     pos.set(setup.start[0], ground, setup.start[2]);
     pos.y = floorNow = viewY = floorAt(pos.x, ground + 2.2 * s - setup.step, pos.z);
+    if (home) { pos.copy(home); floorNow = viewY = pos.y; }
     facing = yaw = setup.yaw;
     pitch = -0.18;
     vy = 0; grounded = true; sit = null; gait = "idle";
