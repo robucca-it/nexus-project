@@ -11,8 +11,8 @@ import { MeshBVH, acceleratedRaycast } from "three-mesh-bvh";
 import { createAvatar, type Avatar } from "./avatar3d";
 import { clampPitch, walkSetup, EYE_M, type WalkSetup } from "./walk3d";
 import {
-  BODY, VIEWS, boomLength, clamp, doorAxes, ease, facingOf, fall, isDoorName, isLeafName, isLeafShape, isSlidingName,
-  moveDir, poseFor, swingSign, turnToward, type DoorAxes, type Gait, type View,
+  BODY, VIEWS, boomLength, clamp, doorAxes, ease, facingOf, fall, isDoorName, isFixedName, isLeafName, isLeafShape, isSlidingName,
+  isWindowName, moveDir, poseFor, swingSign, turnToward, type Gait, type View,
 } from "./tour3d";
 
 export type Move = "fwd" | "back" | "left" | "right";
@@ -47,10 +47,16 @@ const OPEN_ANGLE = Math.PI * 0.48;
 const MAX_DOORS = 300;
 const SKY = { zenith: 0x4f8fd8, horizon: 0xdfeaf5, ground: 0xb9bdb2 };
 
+// Satu daun pintu. `parts` = daun beserta bagian yang menempel padanya (gagang, kaca); daun-daun pintu
+// ganda punya `group` yang sama dan dibuka bersama.
 type Door = {
-  node: THREE.Object3D; base: THREE.Matrix4; world: THREE.Matrix4; parentInv: THREE.Matrix4;
-  axes: DoorAxes; slide: boolean; hinge: THREE.Vector3; free: THREE.Vector3; center: THREE.Vector3; reach: number;
+  parts: { node: THREE.Object3D; world: THREE.Matrix4; parentInv: THREE.Matrix4 }[];
+  group: number; slide: boolean; hinge: THREE.Vector3; free: THREE.Vector3; center: THREE.Vector3; reach: number;
   sign: 1 | -1; k: number; goal: 0 | 1; cols: THREE.Mesh[];
+};
+type Leaf = {
+  node: THREE.Object3D; inv: THREE.Matrix4; local: THREE.Box3; up: number; wide: number; thin: number; scale: number[];
+  hinge: THREE.Vector3; free: THREE.Vector3; center: THREE.Vector3; area: number;
 };
 type Seat = { x: number; y: number; z: number };
 
@@ -129,7 +135,7 @@ export function createTour(ctx: Ctx): Tour {
   let frame = 0, last = 0, hot = 0, scanT = 0, floorNow = 0, viewY = 0;
   const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
   const DOWN = new THREE.Vector3(0, -1, 0);
-  const M1 = new THREE.Matrix4(), M2 = new THREE.Matrix4();
+  const M1 = new THREE.Matrix4(), M2 = new THREE.Matrix4(), M3 = new THREE.Matrix4();
 
   // Matahari: bayangan diam bila seluruh model muat di peta bayangan, selain itu mengikuti avatar.
   const sunDir = new THREE.Vector3(0.45, 0.82, 0.35).normalize();
@@ -211,48 +217,114 @@ export function createTour(ctx: Ctx): Tour {
   function findDoors() {
     const bySrc = new Map<THREE.Object3D, THREE.Mesh>(cols.map((c) => [c.userData.src as THREE.Object3D, c]));
     const label = (o: THREE.Object3D) => String((o.userData as { name?: unknown }).name ?? o.name ?? "");
-    const visit = (o: THREE.Object3D) => {
-      if (doors.length >= MAX_DOORS) return;
-      const name = label(o);
-      if (o !== model && isDoorName(name)) {
-        let leaf: THREE.Object3D | null = null;
-        o.traverse((d) => { if (!leaf && d !== o && isLeafName(label(d))) leaf = d; });
-        addDoor(leaf ?? o, isSlidingName(name), bySrc);
-        return;
+    const claimed = new Set<THREE.Object3D>();
+    let groups = 0;
+    // Kotak semua mesh di bawah `node`, diukur di ruang lokal `inv`.
+    const boxIn = (node: THREE.Object3D, inv: THREE.Matrix4, out: THREE.Box3) => {
+      const part = new THREE.Box3(), m4 = new THREE.Matrix4();
+      out.makeEmpty();
+      node.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh || !m.geometry?.attributes.position) return;
+        if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+        out.union(part.copy(m.geometry.boundingBox!).applyMatrix4(m4.multiplyMatrices(inv, m.matrixWorld)));
+      });
+      return out;
+    };
+    // Ukuran satu calon daun; null bila bentuknya bukan daun pintu.
+    const measure = (node: THREE.Object3D): Leaf | null => {
+      if (!node.parent || claimed.has(node)) return null;
+      const inv = new THREE.Matrix4().copy(node.matrixWorld).invert();
+      const local = boxIn(node, inv, new THREE.Box3());
+      if (local.isEmpty()) return null;
+      const up = A.set(0, 1, 0).transformDirection(inv).toArray();
+      const scale = B.setFromMatrixScale(node.matrixWorld).toArray();
+      const axes = doorAxes({ min: local.min.toArray(), max: local.max.toArray() }, up, scale);
+      const dim = (i: number) => (local.max.getComponent(i) - local.min.getComponent(i)) * scale[i];
+      if (!isLeafShape(dim(axes.wide), dim(axes.up), dim(axes.thin), s)) return null;
+      return {
+        node, inv, local, up: axes.up, wide: axes.wide, thin: axes.thin, scale,
+        hinge: new THREE.Vector3(...axes.hinge).applyMatrix4(node.matrixWorld), free: new THREE.Vector3(...axes.free).applyMatrix4(node.matrixWorld),
+        center: local.getCenter(new THREE.Vector3()).applyMatrix4(node.matrixWorld), area: dim(axes.wide) * dim(axes.up),
+      };
+    };
+    const register = (leaf: Leaf, slide: boolean): Door | null => {
+      if (claimed.has(leaf.node) || doors.length >= MAX_DOORS) return null;
+      const nodes = [leaf.node];
+      // Saudara yang menempel pada daun (gagang, kaca, bagian mesh berbahan lain) ikut bergerak. Kusen tidak.
+      const sibs = leaf.node.parent!.children;
+      if (sibs.length <= 400) {
+        const b = new THREE.Box3();
+        const tol = (axis: number, m: number) => (m * s) / (leaf.scale[axis] || 1);
+        for (const sib of sibs) {
+          if (sib === leaf.node || claimed.has(sib) || isFixedName(label(sib)) || boxIn(sib, leaf.inv, b).isEmpty()) continue;
+          let fits = true;
+          for (const [axis, m] of [[leaf.wide, 0.03], [leaf.up, 0.03], [leaf.thin, 0.12]] as const) {
+            if (b.min.getComponent(axis) < leaf.local.min.getComponent(axis) - tol(axis, m) || b.max.getComponent(axis) > leaf.local.max.getComponent(axis) + tol(axis, m)) fits = false;
+          }
+          if (fits) nodes.push(sib);
+        }
       }
-      for (const child of o.children) visit(child);
+      const mine: THREE.Mesh[] = [];
+      const parts = nodes.map((node) => {
+        claimed.add(node);
+        node.traverse((o) => { const c = bySrc.get(o); if (c) mine.push(c); });
+        node.matrixAutoUpdate = false;
+        node.updateMatrix();
+        return { node, world: node.matrixWorld.clone(), parentInv: node.parent!.matrixWorld.clone().invert() };
+      });
+      const door: Door = {
+        parts, group: ++groups, slide, hinge: leaf.hinge, free: leaf.free, center: leaf.center,
+        reach: leaf.hinge.distanceTo(leaf.free) / 2 + 1.2 * s, sign: 1, k: 0, goal: 0, cols: mine,
+      };
+      doors.push(door);
+      return door;
+    };
+    // Satu komponen bernama pintu: bisa satu daun, pintu ganda, atau grup yang berisi beberapa pintu.
+    const doorAt = (o: THREE.Object3D): number => {
+      const inner = () => { let n = 0; for (const c of [...o.children]) n += visit(c); return n; };
+      let cands: Leaf[] = [];
+      o.traverse((d) => {
+        if (d === o || !isLeafName(label(d)) || isWindowName(label(d))) return;
+        const leaf = measure(d);
+        if (leaf) cands.push(leaf);
+      });
+      if (!cands.length) {
+        const kids = o.children.filter((c) => isDoorName(label(c))).length;
+        const self = measure(o);
+        if (kids >= 2 || (kids === 1 && !self)) { const n = inner(); if (n) return n; }
+        const slabs = o.children.map(measure).filter((l): l is Leaf => !!l);
+        cands = slabs.length >= 2 ? slabs : self ? [self] : slabs;
+      }
+      if (!cands.length) return inner();
+      const slide = isSlidingName(label(o));
+      const made: Door[] = [];
+      for (const leaf of cands.sort((p, q) => q.area - p.area)) {
+        const d = register(leaf, slide || isSlidingName(label(leaf.node)));
+        if (d) made.push(d);
+      }
+      // Daun yang ujungnya bertemu adalah pintu ganda: dibuka bersama, engsel di ujung luar.
+      const tol = 0.1 * s;
+      for (let i = 0; i < made.length; i++) for (let j = 0; j < made.length; j++) {
+        if (i === j) continue;
+        const p = made[i], q = made[j];
+        const hingeMeets = Math.min(p.hinge.distanceTo(q.hinge), p.hinge.distanceTo(q.free)) <= tol;
+        const freeMeets = Math.min(p.free.distanceTo(q.hinge), p.free.distanceTo(q.free)) <= tol;
+        if (!hingeMeets && !freeMeets) continue;
+        const g = Math.min(p.group, q.group);
+        for (const d of made) if (d.group === p.group || d.group === q.group) d.group = g;
+        if (hingeMeets && !freeMeets) { const t = p.hinge; p.hinge = p.free; p.free = t; }
+      }
+      return made.length;
+    };
+    const visit = (o: THREE.Object3D): number => {
+      if (doors.length >= MAX_DOORS || claimed.has(o)) return 0;
+      if (o !== model && isDoorName(label(o))) return doorAt(o);
+      let n = 0;
+      for (const c of [...o.children]) n += visit(c);
+      return n;
     };
     visit(model);
-  }
-  function addDoor(node: THREE.Object3D, slide: boolean, bySrc: Map<THREE.Object3D, THREE.Mesh>) {
-    if (!node.parent) return;
-    const inv = M1.copy(node.matrixWorld).invert();
-    const local = new THREE.Box3(), part = new THREE.Box3();
-    const mine: THREE.Mesh[] = [];
-    node.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (!m.isMesh || !m.geometry?.attributes.position) return;
-      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
-      local.union(part.copy(m.geometry.boundingBox!).applyMatrix4(M2.multiplyMatrices(inv, m.matrixWorld)));
-      const c = bySrc.get(m);
-      if (c) mine.push(c);
-    });
-    if (local.isEmpty()) return;
-    const up = A.set(0, 1, 0).transformDirection(inv).toArray();
-    const scale = B.setFromMatrixScale(node.matrixWorld).toArray();
-    const axes = doorAxes({ min: local.min.toArray(), max: local.max.toArray() }, up, scale);
-    const hinge = new THREE.Vector3(...axes.hinge).applyMatrix4(node.matrixWorld);
-    const free = new THREE.Vector3(...axes.free).applyMatrix4(node.matrixWorld);
-    const center = local.getCenter(new THREE.Vector3()).applyMatrix4(node.matrixWorld);
-    const dim = (i: number) => (local.max.getComponent(i) - local.min.getComponent(i)) * scale[i];
-    if (!isLeafShape(dim(axes.wide), dim(axes.up), dim(axes.thin), s)) return;
-    const width = hinge.distanceTo(free);
-    node.matrixAutoUpdate = false;
-    node.updateMatrix();
-    doors.push({
-      node, base: node.matrix.clone(), world: node.matrixWorld.clone(), parentInv: node.parent.matrixWorld.clone().invert(),
-      axes, slide, hinge, free, center, reach: width / 2 + 1.2 * s, sign: 1, k: 0, goal: 0, cols: mine,
-    });
   }
   // Putar (atau geser) pintu di ruang dunia supaya skala dan cerminan komponen tidak merusak ayunannya.
   function poseDoor(d: Door) {
@@ -263,10 +335,11 @@ export function createTour(ctx: Ctx): Tour {
       M1.multiply(M2.makeRotationY(d.sign * OPEN_ANGLE * k));
       M1.multiply(M2.makeTranslation(-d.hinge.x, 0, -d.hinge.z));
     }
-    M1.multiply(d.world);
-    d.node.matrix.multiplyMatrices(d.parentInv, M1);
-    d.node.matrixWorldNeedsUpdate = true;
-    d.node.updateMatrixWorld(true);
+    for (const part of d.parts) {
+      part.node.matrix.multiplyMatrices(part.parentInv, M3.multiplyMatrices(M1, part.world));
+      part.node.matrixWorldNeedsUpdate = true;
+      part.node.updateMatrixWorld(true);
+    }
     for (const c of d.cols) syncCollider(c);
   }
 
@@ -326,8 +399,15 @@ export function createTour(ctx: Ctx): Tour {
         const dist = Math.hypot(d.center.x - pos.x, d.center.z - pos.z);
         if (dist < d.reach && dist < best && Math.abs(d.center.y - (pos.y + s)) < 2.2 * s) { best = dist; near = d; }
       }
-      if (near) next = near.goal ? "close" : "open";
-      else if ((seat = findSeat())) next = "sit";
+      // Pintu di samping tidak mengalahkan dudukan yang tepat di depan avatar.
+      if (near) {
+        const d: Door = near;
+        const dx = d.center.x - pos.x, dz = d.center.z - pos.z, len = Math.hypot(dx, dz);
+        const ahead = len < 1e-6 || (-Math.sin(facing) * dx - Math.cos(facing) * dz) / len > 0.5;
+        if (!ahead && (seat = findSeat())) near = null;
+      }
+      if (near) next = (near as Door).goal ? "close" : "open";
+      else if (seat || (seat = findSeat())) next = "sit";
     }
     if (next !== prompt) { prompt = next; emit(); }
   };
@@ -528,9 +608,12 @@ export function createTour(ctx: Ctx): Tour {
     if (!on) return;
     if (sit) { if (sit.k >= 1) sit.goal = 0; }
     else if (near) {
-      const d = near;
-      if (d.k === 0) d.sign = swingSign([d.hinge.x, d.hinge.z], [d.free.x, d.free.z], [pos.x, pos.z]);
-      d.goal = d.goal ? 0 : 1;
+      const goal = near.goal ? 0 : 1;
+      for (const d of doors) {
+        if (d.group !== near.group) continue;
+        if (d.k === 0) d.sign = swingSign([d.hinge.x, d.hinge.z], [d.free.x, d.free.z], [pos.x, pos.z]);
+        d.goal = goal;
+      }
     } else if (seat && grounded) {
       sit = { from: pos.clone(), to: new THREE.Vector3(seat.x, pos.y, seat.z), f0: facing, h: seat.y - pos.y, k: 0, goal: 1 };
     }

@@ -67,6 +67,11 @@ export const isDoorName = (name: string) => DOOR.test(name) && !NOT_LEAF.test(na
 /** Anak di dalam komponen pintu yang merupakan daunnya (bila kusen dan daun dipisah). */
 export const isLeafName = (name: string) => LEAF.test(name) && !NOT_LEAF.test(name);
 export const isSlidingName = (name: string) => SLIDING.test(name);
+// Bagian yang tetap diam saat daun dibuka walau letaknya menempel pada daun, dan daun jendela di samping pintu.
+const FIXED = /(^|[^a-z])(frame|kusen|wall|dinding|tembok|sekat|partition|beam|balok|lintel|ambang|threshold|sill|header|opening|bukaan|lubang|hole|mat|keset|stopper)([^a-z]|$)/i;
+const WINDOW = /(^|[^a-z])(windows?|jendela)([^a-z]|$)/i;
+export const isFixedName = (name: string) => FIXED.test(name);
+export const isWindowName = (name: string) => WINDOW.test(name) && !DOOR.test(name);
 
 export type DoorAxes = {
   /** Indeks sumbu lokal: tegak, lebar daun, tebal daun. */

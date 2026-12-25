@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  angleDelta, turnToward, moveDir, facingOf, fall, boomLength, isDoorName, isLeafName, isSlidingName,
+  angleDelta, turnToward, moveDir, facingOf, fall, boomLength, isDoorName, isLeafName, isSlidingName, isFixedName, isWindowName,
   doorAxes, isLeafShape, swingSign, ease, poseFor, mixPose, BODY, VIEWS,
 } from "../lib/ui/tour3d.ts";
 import { forward } from "../lib/ui/walk3d.ts";
@@ -168,4 +168,11 @@ test("campuran pose bergerak lurus antara dua pose", () => {
 
 test("urutan pandangan: orang ketiga, orang pertama, tampak atas", () => {
   assert.deepEqual(VIEWS, ["third", "first", "top"]);
+});
+
+test("bagian yang diam dan daun jendela tidak ikut berayun bersama daun pintu", () => {
+  for (const n of ["Kusen kanan", "Door frame", "Ambang", "Threshold", "Dinding", "Keset"]) assert.equal(isFixedName(n), true, n);
+  for (const n of ["Gagang luar", "Handle", "Kaca", "Mesh#7", "Daun"]) assert.equal(isFixedName(n), false, n);
+  for (const n of ["Daun jendela", "Window leaf", "Jendela samping"]) assert.equal(isWindowName(n), true, n);
+  for (const n of ["Daun pintu", "Pintu jendela", "Daun", "Outdoor"]) assert.equal(isWindowName(n), false, n);
 });
