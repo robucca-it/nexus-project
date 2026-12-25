@@ -57,6 +57,8 @@ const ADDED_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["media_jobs", "request", "TEXT"],
   // Waktu hasil yang gagal disimpan diambil ulang (lib/media.ts `retrySave`); batas "sehari" dihitung dari sini.
   ["media_jobs", "retried_at", "TEXT"],
+  // Area yang ditandai di gambar acuan (lib/markShape.ts, JSON); hanya area itu yang berubah di hasilnya.
+  ["media_jobs", "mark", "TEXT"],
   // Rekening & kontak yang dipakai invoice ini (lib/invoices.ts). NULL hanya selama divisinya belum punya profil.
   ["invoices", "profile_id", "INTEGER REFERENCES invoice_profiles(id)"],
   // Waktu pesan chat tim ditarik pengirimnya (lib/teamChat.ts `recallMessage`).

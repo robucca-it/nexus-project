@@ -17,20 +17,22 @@ export type HistoryEntry = {
   fileId: number | null;
   /** Permintaan yang gambarnya diolah oleh permintaan ini. */
   fromId: number | null;
+  /** Hanya area yang ditandai pengguna di gambar itu yang diubah. */
+  marked: boolean;
 };
 
 /** Permintaan gambar dan video terakhir di ruang satu proyek, terlama dulu. `board`: hanya yang tampil di Moodboard. */
 export function mediaHistory(conn: DB, projectId: number, userId: number, { board = false, limit = HISTORY_LIMIT }: { board?: boolean; limit?: number } = {}): HistoryEntry[] {
   const rows = conn
     .prepare(
-      `SELECT j.id, j.kind, COALESCE(j.request, j.prompt) AS text, j.status, json_extract(j.params, '$.ratio') AS ratio, j.user_id IS ? AS mine,
+      `SELECT j.id, j.kind, COALESCE(j.request, j.prompt) AS text, j.status, json_extract(j.params, '$.ratio') AS ratio, j.user_id IS ? AS mine, j.mark IS NOT NULL AS marked,
               strftime('%Y-%m-%d %H:%M', j.created_at, '+7 hours') AS at, f.id AS fileId,
               (SELECT MAX(s.id) FROM media_jobs s WHERE s.file_id=j.source_file_id AND s.project_id=j.project_id) AS fromId
        FROM media_jobs j LEFT JOIN files f ON f.id=j.file_id AND f.status='ready' AND f.mime IN ('image/jpeg','image/png','image/webp')
        WHERE j.project_id=? AND j.kind IN ('image','video') AND (? = 0 OR j.board=1) ORDER BY j.id DESC LIMIT ?`,
     )
-    .all(userId, projectId, board ? 1 : 0, limit) as (Omit<HistoryEntry, "mine"> & { mine: number })[];
-  return rows.reverse().map((r) => ({ ...r, mine: r.mine === 1 }));
+    .all(userId, projectId, board ? 1 : 0, limit) as (Omit<HistoryEntry, "mine" | "marked"> & { mine: number; marked: number })[];
+  return rows.reverse().map((r) => ({ ...r, mine: r.mine === 1, marked: r.marked === 1 }));
 }
 
 const running = (h: HistoryEntry): boolean => h.status === "queued" || h.status === "running" || h.status === "saving";
@@ -48,7 +50,7 @@ export function historyText(history: readonly HistoryEntry[]): string {
   return history
     .map((h) => {
       const text = h.text.replace(/\s+/g, " ").trim();
-      const info = [h.at, h.kind === "video" ? "video" : "gambar", h.ratio, h.fromId === null ? null : `mengolah gambar nomor ${h.fromId}`, h.mine ? "pengirim yang sama" : "anggota tim lain", stateOf(h)].filter(Boolean).join(", ");
+      const info = [h.at, h.kind === "video" ? "video" : "gambar", h.ratio, h.fromId === null ? null : `mengolah gambar nomor ${h.fromId}`, h.marked ? "hanya bagian yang ditandai pengguna" : null, h.mine ? "pengirim yang sama" : "anggota tim lain", stateOf(h)].filter(Boolean).join(", ");
       return `Nomor ${h.id} (${info}): ${text.length > HISTORY_TEXT ? `${text.slice(0, HISTORY_TEXT)}…` : text}`;
     })
     .join("\n");

@@ -1078,6 +1078,19 @@ dialog.lb[open] { display: flex; flex-direction: column; align-items: center; ga
 dialog.lb img { display: block; width: 96vw; height: calc(96vh - 70px); object-fit: contain; }
 dialog.lb .lb-bar { display: flex; gap: 10px; }
 dialog.lb .lb-bar .ghost { background: #48484c; color: #fff; } /* latarnya selalu gelap, juga di mode terang */
+/* Tandai bagian (lib/ui/MarkEditor.tsx): gambar sebesar mungkin di atas alat kuas dan kotak tulis. --ar = lebar/tinggi gambar. */
+dialog.lb .mk { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 96vw; }
+dialog.lb .mk-stage { position: relative; width: min(100%, calc((96dvh - 176px) * var(--ar))); aspect-ratio: var(--ar); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+dialog.lb .mk-stage img { width: 100%; height: 100%; pointer-events: none; }
+dialog.lb .mk-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+.mk-hint { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); max-width: calc(100% - 24px); margin: 0; padding: 6px 12px; border-radius: var(--radius-sm); background: rgba(0, 0, 0, .72); color: #fff; font-size: 14px; text-align: center; pointer-events: none; }
+.mk-tools, .mk-say { display: flex; align-items: center; gap: 8px; width: min(100%, 640px); }
+.mk-tools button, .mk-tools button:hover { width: 44px; min-height: 44px; padding: 0; flex: none; border-radius: var(--radius-md); background: #48484c; color: #fff; }
+.mk-tools svg { width: 20px; height: 20px; }
+.mk-tools input { flex: 1; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; box-shadow: none; accent-color: #fff; }
+.mk-say textarea { flex: 1; min-width: 0; min-height: 44px; max-height: 88px; resize: none; }
+.mk-say button { flex: none; }
+dialog.lb .mk .alert { width: min(100%, 640px); margin: 0; }
 /* Bukti kas kecil (lib/ui/ReceiptPreview.tsx): foto atau PDF, dengan tanda memuat dan catatan bila tidak bisa ditampilkan. */
 dialog.lb .lb-body { display: grid; place-items: center; }
 dialog.lb .lb-body > * { grid-area: 1 / 1; }
