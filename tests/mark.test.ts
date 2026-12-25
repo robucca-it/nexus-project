@@ -87,6 +87,78 @@ test("ubah bagian: hasil model ditempel pada posisi yang sama dengan gambar asli
   assert.ok(sum / a.data.length < 1, `selisih rata-rata ${sum / a.data.length}`);
 });
 
+/** Kanvas berbintik seperti kertas, dengan kotak-kotak berwarna di atasnya. `shift` = geseran warna model. */
+async function canvas(boxes: [x: number, y: number, w: number, h: number, color: string][], { shift = 0, seed = 1, background = "#9fc1cc" } = {}) {
+  const drawn = await raw(await sharp({ create: { width: 600, height: 600, channels: 3, background } })
+    .composite(await Promise.all(boxes.map(async ([left, top, w, h, color]) => ({ input: await flat(w, h, color), left, top })))).png().toBuffer());
+  let s = seed;
+  const d = drawn.data.map((v, i) => { if (i % 3 === 0) s = (s * 1103515245 + 12345) & 0x7fffffff; return Math.max(0, Math.min(255, v + shift + (s % 9) - 4)); });
+  return sharp(Buffer.from(d), { raw: { width: 600, height: 600, channels: 3 } }).png().toBuffer();
+}
+/** Selisih rata-rata bertanda di satu kotak: menangkap tambalan, mengabaikan bintik. */
+function shiftIn(a: Buffer, b: Buffer, x: number, y: number, w: number, h: number) {
+  let sum = 0;
+  for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) for (let c = 0; c < 3; c++) sum += b[(j * 600 + i) * 3 + c] - a[(j * 600 + i) * 3 + c];
+  return sum / (w * h * 3);
+}
+const at600 = (d: Buffer, x: number, y: number) => [...d.subarray((y * 600 + x) * 3, (y * 600 + x) * 3 + 3)];
+const close = (got: number[], want: number[], by: number, msg: string) => assert.ok(got.every((v, i) => Math.abs(v - want[i]) <= by), `${msg}: ${got} bukan ${want}`);
+// Sapuan mendatar x 180-420, y 240-360.
+const SWEEP: Mark = [{ w: 2000, p: [4000, 5000, 6000, 5000] }];
+
+test("ubah bagian: geseran warna model tidak meninggalkan tambalan di latar", async () => {
+  const before = await canvas([]);
+  const after = await canvas([[270, 270, 60, 60, "#8a1010"]], { shift: -12, seed: 5 });
+  const [a, b] = [await raw(before), await raw(await applyMarked(before, after, SWEEP, RATIOS))];
+  for (const [x, y] of [[200, 280], [380, 280], [290, 245], [290, 345]]) assert.ok(Math.abs(shiftIn(a.data, b.data, x, y, 20, 12)) < 1.5, `latar di ${x},${y} bergeser ${shiftIn(a.data, b.data, x, y, 20, 12)}`);
+  close(at600(b.data, 300, 300), [0x8a, 0x10, 0x10], 8, "objek baru ada, warnanya ikut dikoreksi");
+});
+
+test("ubah bagian: objek yang sedikit keluar dari tanda tetap utuh, objek lain tidak tersentuh", async () => {
+  const tree: [number, number, number, number, string] = [450, 200, 60, 200, "#1e4020"];
+  const before = await canvas([tree]);
+  // Objek baru 35 px melewati tepi bawah tanda; model juga mengubah warna pohon di dekatnya.
+  const after = await canvas([[270, 290, 60, 105, "#8a1010"], [450, 200, 60, 200, "#c0a020"]], { shift: -10, seed: 5 });
+  const [a, b] = [await raw(before), await raw(await applyMarked(before, after, SWEEP, RATIOS))];
+  close(at600(b.data, 300, 385), [0x8a, 0x10, 0x10], 10, "bagian yang keluar dari tanda");
+  for (let y = 200; y < 400; y += 3) for (let x = 450; x < 510; x += 3) assert.deepEqual(at600(b.data, x, y), at600(a.data, x, y));
+  for (const [x, y] of [[20, 20], [300, 200], [300, 470], [150, 300]]) assert.deepEqual(at600(b.data, x, y), at600(a.data, x, y));
+});
+
+test("ubah bagian: model yang mengecat ulang sekitarnya tetap dibatasi tanda", async () => {
+  const before = await canvas([]);
+  const after = await canvas([], { background: "#b04030", seed: 5 });
+  // Dinding di sekitar tanda ikut dicat, sisanya sama.
+  const wall = await sharp(before).composite([{ input: await sharp(after).extract({ left: 60, top: 60, width: 480, height: 480 }).png().toBuffer(), left: 60, top: 60 }]).png().toBuffer();
+  for (const result of [after, wall]) {
+    const [a, b] = [await raw(before), await raw(await applyMarked(before, result, SWEEP, RATIOS))];
+    close(at600(b.data, 300, 300), [0xb0, 0x40, 0x30], 8, "di dalam tanda");
+    for (const [x, y] of [[300, 236], [300, 364], [174, 300], [426, 300], [300, 380]]) assert.deepEqual(at600(b.data, x, y), at600(a.data, x, y));
+  }
+});
+
+test("ubah bagian: perubahan nada warna yang halus tetap diterapkan", async () => {
+  const before = await canvas([]);
+  // Seluruh gambar bergeser -8; di area tanda model menggelapkan 20 lagi sesuai permintaan.
+  const drifted = await canvas([], { shift: -8, seed: 5 });
+  const darker = await canvas([], { shift: -28, seed: 6 });
+  const result = await sharp(drifted).composite([{ input: await sharp(darker).extract({ left: 170, top: 230, width: 260, height: 140 }).png().toBuffer(), left: 170, top: 230 }]).png().toBuffer();
+  const [a, b] = [await raw(before), await raw(await applyMarked(before, result, SWEEP, RATIOS))];
+  const got = shiftIn(a.data, b.data, 270, 285, 60, 30);
+  assert.ok(got < -14 && got > -26, `digelapkan ${got}`);
+});
+
+test("ubah bagian: gambar abu-abu dan transparan", async () => {
+  const gray = await sharp(await canvas([])).greyscale().png().toBuffer();
+  const after = await canvas([[270, 270, 60, 60, "#8a1010"]], { seed: 5, background: "#bbbbbb" });
+  close(at600((await raw(await applyMarked(gray, after, SWEEP, RATIOS))).data, 300, 300), [0x8a, 0x10, 0x10], 10, "objek di gambar abu-abu");
+  const clear = await sharp({ create: { width: 600, height: 600, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).png().toBuffer();
+  const out = await sharp(await applyMarked(clear, await canvas([[270, 270, 60, 60, "#8a1010"]], { background: "#ffffff" }), SWEEP, RATIOS)).raw().toBuffer({ resolveWithObject: true });
+  assert.equal(out.info.channels, 4);
+  assert.equal(out.data[(300 * 600 + 300) * 4 + 3], 255, "objek baru tidak tembus pandang");
+  assert.equal(out.data[(50 * 600 + 50) * 4 + 3], 0, "di luar tanda tetap transparan");
+});
+
 test("ubah bagian: format asli diikuti, foto berorientasi EXIF tegak, hasil yang tidak sejajar ditolak", async () => {
   const jpg = await photo(400, 300).jpeg().withMetadata({ orientation: 6 }).toBuffer();
   const out = await applyMarked(jpg, await flat(768, 1024, "#ff0000"), DOT, RATIOS);

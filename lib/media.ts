@@ -139,7 +139,9 @@ Edit the first image. Apply the request below only inside the painted area:
 """
 ${request}
 """
-Keep everything outside that area exactly as it is: same framing, position, scale, colors, lighting and text. Blend the edit naturally into its surroundings. Never draw the magenta paint. Return the full picture.`;
+Anything you add must look like it was made together with the original: same medium and technique (painting, photo, illustration, print), same brushwork or grain, same level of detail, sharpness, palette, light direction and perspective. It must not look like a pasted sticker or a photo cut-out.
+Size it so the whole object, including its shadow, fits inside the painted area with a small margin; do not let it be cropped.
+Keep everything outside that area exactly as it is: same framing, position, scale, colors, lighting and text. Keep the background inside the area unchanged around the edit. Never draw the magenta paint. Return the full picture.`;
 
 /** Gambar yang lebih besar dari ini tidak dimuat ke memori server untuk ditandai. */
 const MAX_MARK_BYTES = 40 * 1024 * 1024;
