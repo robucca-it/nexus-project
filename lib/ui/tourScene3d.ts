@@ -451,10 +451,12 @@ export function createTour(ctx: Ctx): Tour {
     if (sit) {
       // Duduk: geser ke dudukan sambil berbalik; mendorong arah = berdiri.
       if (sit.goal && sit.k >= 1 && move.mag > 0.3) sit.goal = 0;
+      const k0 = ease(sit.k);
       sit.k = clamp(sit.k + (sit.goal ? dt : -dt) / 0.45, 0, 1);
       const k = ease(sit.k);
       pos.lerpVectors(sit.from, sit.to, k);
       facing = sit.f0 + Math.PI * k;
+      if (view === "first") yaw += Math.PI * (k - k0); // kamera ikut berbalik bersama badan
       gait = "sit";
       if (sit.k > 0 && sit.k < 1) busy = true;
       if (!sit.goal && sit.k <= 0) { facing = sit.f0; sit = null; gait = "idle"; busy = true; }
@@ -638,7 +640,7 @@ export function createTour(ctx: Ctx): Tour {
     camera.updateProjectionMatrix();
     renderer.clippingPlanes = v === "top" ? [clip] : [];
     clip.constant = pos.y + 2.05 * s;
-    if (v === "first") { yaw = sit ? yaw : facing; pitch = 0; }
+    if (v === "first") { yaw = facing; pitch = 0; }
     if (v === "third") pitch = -0.18;
     emit();
     wake();
@@ -648,6 +650,14 @@ export function createTour(ctx: Ctx): Tour {
     if (sit) { if (sit.k >= 1) sit.goal = 0; }
     else if (near) {
       const goal = near.goal ? 0 : 1;
+      const group = near.group;
+      // Pintu tidak ditutup selagi avatar berdiri di jalur daunnya, supaya tidak terjepit di dalam daun.
+      const inWay = (d: Door) => {
+        const vx = d.free.x - d.hinge.x, vz = d.free.z - d.hinge.z;
+        const t = clamp(((pos.x - d.hinge.x) * vx + (pos.z - d.hinge.z) * vz) / (vx * vx + vz * vz || 1), 0, 1);
+        return Math.hypot(pos.x - d.hinge.x - vx * t, pos.z - d.hinge.z - vz * t) < setup.radius;
+      };
+      if (!goal && doors.some((d) => d.group === group && inWay(d))) return;
       for (const d of doors) {
         if (d.group !== near.group) continue;
         if (d.k === 0) d.sign = swingSign([d.hinge.x, d.hinge.z], [d.free.x, d.free.z], [pos.x, pos.z]);
