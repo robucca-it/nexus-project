@@ -1,4 +1,4 @@
-// Ingatan ruang Pembuatan media: permintaan lanjutan ("tulisannya lebih kecil") diterapkan ke gambar
+// Ingatan ruang Pembuatan media dan Moodboard: permintaan lanjutan ("tulisannya lebih kecil") diterapkan ke gambar
 // yang sudah ada di ruang itu. Model gambar hanya menerima satu prompt, jadi Claude (lib/ai.ts
 // `readMediaContext`) membaca riwayat dan memutuskan: ubah gambar yang mana, atau buat baru. Modul ini
 // menyiapkan riwayatnya dan memeriksa keputusan itu. Tidak bergantung pada Next.js supaya bisa diuji langsung.
@@ -19,17 +19,17 @@ export type HistoryEntry = {
   fromId: number | null;
 };
 
-/** Permintaan gambar dan video terakhir di ruang satu proyek, terlama dulu. */
-export function mediaHistory(conn: DB, projectId: number, userId: number, limit = HISTORY_LIMIT): HistoryEntry[] {
+/** Permintaan gambar dan video terakhir di ruang satu proyek, terlama dulu. `board`: hanya yang tampil di Moodboard. */
+export function mediaHistory(conn: DB, projectId: number, userId: number, { board = false, limit = HISTORY_LIMIT }: { board?: boolean; limit?: number } = {}): HistoryEntry[] {
   const rows = conn
     .prepare(
       `SELECT j.id, j.kind, COALESCE(j.request, j.prompt) AS text, j.status, json_extract(j.params, '$.ratio') AS ratio, j.user_id IS ? AS mine,
               strftime('%Y-%m-%d %H:%M', j.created_at, '+7 hours') AS at, f.id AS fileId,
               (SELECT MAX(s.id) FROM media_jobs s WHERE s.file_id=j.source_file_id AND s.project_id=j.project_id) AS fromId
        FROM media_jobs j LEFT JOIN files f ON f.id=j.file_id AND f.status='ready' AND f.mime IN ('image/jpeg','image/png','image/webp')
-       WHERE j.project_id=? AND j.kind IN ('image','video') ORDER BY j.id DESC LIMIT ?`,
+       WHERE j.project_id=? AND j.kind IN ('image','video') AND (? = 0 OR j.board=1) ORDER BY j.id DESC LIMIT ?`,
     )
-    .all(userId, projectId, limit) as (Omit<HistoryEntry, "mine"> & { mine: number })[];
+    .all(userId, projectId, board ? 1 : 0, limit) as (Omit<HistoryEntry, "mine"> & { mine: number })[];
   return rows.reverse().map((r) => ({ ...r, mine: r.mine === 1 }));
 }
 

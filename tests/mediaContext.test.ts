@@ -45,6 +45,17 @@ test("mediaContext: riwayat hanya dari ruang ini, terlama dulu, dengan status ga
   assert.ok(historyText(mediaHistory(db, p1, hans)).length < HISTORY_LIMIT * 800, "permintaan panjang dipotong");
 });
 
+test("mediaContext: Moodboard hanya membaca permintaan gambarnya sendiri", () => {
+  const { db, hans, p1, file, job } = seed();
+  const f = file();
+  const a = job({ prompt: "Tropical villa facade", request: "Fasad villa", file: f });
+  db.prepare("UPDATE media_jobs SET board=1 WHERE id=?").run(a);
+  job({ prompt: "poster promo dari Pembuatan media", file: file() });
+  const h = mediaHistory(db, p1, hans, { board: true });
+  assert.deepEqual(h.map((x) => [x.id, x.fileId, x.text]), [[a, f, "Fasad villa"]]);
+  assert.equal(mediaHistory(db, p1, hans).length, 2, "Pembuatan media menampilkan keduanya");
+});
+
 test("mediaContext: hanya jenis teks di ruang yang sudah berisi yang dibaca bersama riwayat", () => {
   const { db, hans, p1, file, job } = seed();
   assert.equal(needsContext(mediaModel("sdr5"), []), false, "permintaan pertama dikirim apa adanya");

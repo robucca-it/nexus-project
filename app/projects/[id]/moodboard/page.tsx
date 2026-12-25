@@ -31,7 +31,8 @@ import { TypingTextarea } from "@/lib/ui/TypingTextarea";
 import { getT } from "@/lib/i18nServer";
 import { m } from "@/lib/i18n";
 
-// Rasio yang didukung Nano Banana 3 (lib/media.ts); Seedream tanpa 4:5 (jatuh ke 9:16). Diabaikan bila memakai gambar acuan.
+// Rasio yang didukung Nano Banana 3 (lib/media.ts); Seedream tanpa 4:5 (jatuh ke 9:16). Diabaikan bila melampirkan gambar acuan.
+// "Otomatis": mengikuti gambar yang diubah, atau 16:9 untuk gambar baru.
 // Contoh arahan yang "diketik" bergantian di kotak tulis saat generate aktif.
 const WAIT: Record<string, string> = { queued: m("Dalam antrean…", "Queued…"), running: m("Cooking", "Cooking"), saving: m("Menyimpan…", "Saving…") };
 const PROMPT_EXAMPLES = [
@@ -40,7 +41,7 @@ const PROMPT_EXAMPLES = [
   m("Kafe industrial dengan bata ekspos, lampu gantung, dan banyak tanaman…", "Industrial café with exposed brick, pendant lights, and lots of plants…"),
   m("Kamar tidur hangat bernuansa alami, tekstur linen, jendela besar…", "Warm bedroom in earthy tones, linen textures, large windows…"),
 ];
-const RATIOS = ["16:9", "4:3", "1:1", "3:4", "4:5", "9:16"];
+const RATIOS = [{ value: "auto", label: m("Otomatis", "Automatic") }, "16:9", "4:3", "1:1", "3:4", "4:5", "9:16"];
 
 async function DelFile({ id, name }: { id: number; name: string }) {
   const t = await getT();
@@ -126,7 +127,7 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
           {storageOn && !(genOn && usage) && (
             <FileUpload projectId={p.id} maxBytes={MAX_FILE_BYTES} latestId={images[0]?.id ?? 0} board label={t("Unggah gambar", "Upload image")} accept="image/jpeg,image/png,image/webp,image/gif" hint="" icon />
           )}
-          {genOn && usage && <IconSelect name="ratio" options={RATIOS} defaultValue="16:9" icon="ratio" label={t("Rasio gambar", "Image aspect ratio")} />}
+          {genOn && usage && <IconSelect name="ratio" options={RATIOS} defaultValue="auto" icon="ratio" label={t("Rasio gambar", "Image aspect ratio")} />}
           <div className="chat-say">
             <TypingTextarea name="text" rows={1} maxLength={4000} aria-label={t("Tulis catatan atau arahan gambar", "Write a note or image direction")}
               placeholder={genOn && usage ? t("Tulis arahan gambar konsep…", "Write a concept image direction…") : t("Tulis catatan atau tempel tautan…", "Write a note or paste a link…")}
