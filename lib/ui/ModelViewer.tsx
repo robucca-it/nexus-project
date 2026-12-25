@@ -69,8 +69,12 @@ export function ModelViewer({ src, name, bytes, auto }: { src: string; name: str
   const enter = async () => {
     if (!handle.current || tour !== "off") return;
     setTour("starting");
-    await handle.current.tour(true);
-    setTour("on");
+    try {
+      await handle.current.tour(true);
+      setTour("on");
+    } catch {
+      setTour("off"); // gagal menyiapkan tur: tombol tidak boleh macet di "Menyiapkan tur"
+    }
   };
   const leave = useCallback(() => {
     if (document.fullscreenElement) void document.exitFullscreen();

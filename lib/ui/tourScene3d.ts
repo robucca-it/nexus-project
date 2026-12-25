@@ -103,7 +103,8 @@ export function createTour(ctx: Ctx): Tour {
   const collide = ctx.triangles <= (coarse ? 1_500_000 : 3_000_000);
   const shadows = ctx.triangles <= (coarse ? 300_000 : 2_500_000);
 
-  let on = false, dead = false, ready = false;
+  let on = false, dead = false, ready = false, want = false;
+  let building: Promise<void> | null = null;
   let avatar: Avatar | null = null;
   let dome: THREE.Mesh | null = null, plain: THREE.Mesh | null = null;
   const cols: THREE.Mesh[] = [];
@@ -351,6 +352,8 @@ export function createTour(ctx: Ctx): Tour {
       const want = boomLength(boomWant, h ? h.distance : null, 0.3 * s, 0.05 * s);
       boom = want < boom ? want : boom + (want - boom) * Math.min(1, dt * 5);
       len = boom;
+      // Saat menengadah kamera turun: lengan dipendekkan supaya kamera tetap di atas bidang tanah.
+      if (dir.y > 1e-6) len = Math.max(Math.min(len, (target.y - ground - 0.15 * s) / dir.y), 0.05 * s);
     }
     camera.position.copy(target).addScaledVector(dir, -len);
     camera.rotation.set(p, yaw, 0, "YXZ");
@@ -379,7 +382,15 @@ export function createTour(ctx: Ctx): Tour {
       let walked = 0;
       if (move.mag > 0) {
         const speed = setup.speed * (running ? 2.4 : keys ? 1 : Math.max(0.35, move.mag / 0.92)) * dt;
-        walked = slide(move.dx * speed, 0) + slide(0, move.dz * speed);
+        // Langkah panjang (lari di perangkat lambat) dipotong supaya sinar di depan badan tidak menjangkau
+        // dua anak tangga sekaligus; kaki mengikuti lantai di tiap potongan.
+        const n = clamp(Math.ceil(speed / (0.08 * s)), 1, 6);
+        for (let i = 0; i < n; i++) {
+          walked += slide((move.dx * speed) / n, 0) + slide(0, (move.dz * speed) / n);
+          if (!grounded || i === n - 1) continue;
+          const f = floorAt(pos.x, pos.y, pos.z);
+          if (f >= pos.y - setup.step * 1.2) pos.y = f;
+        }
         facing = turnToward(facing, facingOf(move.dx, move.dz), dt * 11);
         busy = true;
       }
@@ -502,7 +513,7 @@ export function createTour(ctx: Ctx): Tour {
 
   const FOV: Record<View, number> = { third: 56, first: 66, top: 46 };
   const setView = (v: View) => {
-    if (!VIEWS.includes(v) || v === view) return;
+    if (!on || !VIEWS.includes(v) || v === view) return;
     view = v;
     camera.fov = FOV[v];
     camera.updateProjectionMatrix();
@@ -645,6 +656,7 @@ export function createTour(ctx: Ctx): Tour {
   window.addEventListener("blur", onBlur);
 
   const stop = () => {
+    want = false; // membatalkan start() yang masih menyiapkan tabrakan
     if (!on) return;
     on = false;
     if (frame) cancelAnimationFrame(frame);
@@ -672,8 +684,9 @@ export function createTour(ctx: Ctx): Tour {
     get on() { return on; },
     async start() {
       if (on || dead) return;
-      if (!ready) await build();
-      if (dead || on) return;
+      want = true;
+      if (!ready) await (building ??= build());
+      if (dead || on || !want) return;
       on = true;
       if (!avatar) avatar = createAvatar(s);
       if (!dome) dome = skyDome(sunDir);
@@ -705,10 +718,12 @@ export function createTour(ctx: Ctx): Tour {
     },
     stop,
     press(move, down) {
+      if (!on) return;
       if (down) held.add(move); else held.delete(move);
       wake();
     },
     stick(x, y) {
+      if (!on) return;
       stickX = clamp(x, -1, 1);
       stickY = clamp(y, -1, 1);
       wake();

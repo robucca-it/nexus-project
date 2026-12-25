@@ -99,15 +99,20 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
     draw();
   };
   const setTour = async (on: boolean) => {
-    if (!tour || on === tour.on) return;
+    if (!tour || (on && tour.on)) return;
     if (on) {
       controls.enabled = false;
-      await tour.start();
-      if (dead || !tour.on) controls.enabled = true;
+      try {
+        await tour.start();
+      } finally {
+        if (dead || !tour.on) controls.enabled = true;
+      }
     } else {
+      // Juga saat tur masih disiapkan: stop() membatalkan start() yang belum selesai.
+      const was = tour.on;
       tour.stop();
       controls.enabled = true;
-      reset();
+      if (was) reset();
     }
   };
   controls.addEventListener("change", draw);
