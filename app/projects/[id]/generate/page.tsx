@@ -88,14 +88,15 @@ async function Job({ j, projectId, me }: { j: MediaJob; projectId: number; me: n
   const t = await getT();
   const meta = [j.params.ratio, j.params.duration ? t(`${j.params.duration} detik`, `${j.params.duration} seconds`) : null, j.params.audio ? t("dengan suara", "with audio") : null, j.source_name ? t(`acuan: ${j.source_name}`, `reference: ${j.source_name}`) : null].filter(Boolean).join(" · ");
   const wait = WAIT[j.status];
+  const asked = j.request ?? j.prompt;
   const ai = { name: mediaModel(j.model)?.name ?? j.model, ai: true, time: j.finished_time };
   return (
     <>
       <Bubble id={`g${j.id}`} name={j.user ?? t("Akun dihapus", "Deleted account")} photo={j.photo} mine={j.user_id === me} time={j.created_time} dateTime={`${j.created_on}T${j.created_time}`}
-        text={<>{j.prompt}{meta && <span className="msg-sub">{"\n"}{meta}</span>}</>} />
+        text={<>{asked}{meta && <span className="msg-sub">{"\n"}{meta}</span>}</>} />
       {j.file_id !== null ? (
         j.kind === "image"
-          ? <Bubble {...ai} media={<ImagePreview id={j.file_id} alt={t(`Hasil: ${j.prompt.slice(0, 80)}`, `Result: ${j.prompt.slice(0, 80)}`)} className="msg-img" />} />
+          ? <Bubble {...ai} media={<ImagePreview id={j.file_id} alt={t(`Hasil: ${asked.slice(0, 80)}`, `Result: ${asked.slice(0, 80)}`)} className="msg-img" />} />
           : <Bubble {...ai} media={<video className="msg-vid" src={`/files/${j.file_id}`} controls preload="metadata" playsInline />} text={<a href={`/files/${j.file_id}`}>{t("Unduh", "Download")}</a>} />
       ) : wait ? (
         <Bubble {...ai} time={null} media={

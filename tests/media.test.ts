@@ -95,15 +95,16 @@ test("media: masukan diperiksa per model sebelum penyedia dihubungi", async () =
 
   const r = await createJob(db, store, provider, { ...base, model: "nb3-edit", prompt: "dinding bata ekspos", ratio: "1:1", sourceFileId: img });
   assert.ok(r.ok);
-  assert.deepEqual(inputs[0], { prompt: "dinding bata ekspos", imageSize: "1K", sourceUrl: "https://bucket.test/projects/1/fasadpng?exp=3600" }, "rasio diabaikan untuk model yang mengikuti gambar");
+  assert.deepEqual(inputs[0], { prompt: "dinding bata ekspos", aspectRatio: "1:1", imageSize: "1K", sourceUrl: "https://bucket.test/projects/1/fasadpng?exp=3600" }, "ubah gambar menerima rasio bila diminta");
   assert.deepEqual(calls, ["estimate", "submit gemini-nano-banana-3"]);
-  assert.deepEqual(listJobs(db, p1).map((j) => [j.kind, j.status, j.params, j.source_name, j.user]), [["image", "queued", {}, "fasad.png", "Wira"]]);
+  assert.deepEqual(listJobs(db, p1).map((j) => [j.kind, j.status, j.params, j.source_name, j.user]), [["image", "queued", { ratio: "1:1" }, "fasad.png", "Wira"]]);
   assert.deepEqual(listJobs(db, p2), [], "job tidak terlihat dari proyek lain");
   assert.deepEqual(inputFor(mediaModel("nb3")!, "a", { ratio: "16:9" }, null), { prompt: "a", aspectRatio: "16:9", imageSize: "1K" });
   assert.deepEqual(inputFor(mediaModel("nb3-edit")!, "a", {}, "https://x/acuan.png"), { prompt: "a", imageSize: "1K", sourceUrl: "https://x/acuan.png" });
   assert.throws(() => inputFor(mediaModel("kling26-t2v")!, "a", {}, null), MediaError);
   assert.deepEqual(inputFor(mediaModel("sdr5")!, "a", { ratio: "16:9" }, null), { prompt: "a", resolution: "1.5k", aspect_ratio: "16:9" });
   assert.deepEqual(inputFor(mediaModel("sdr5-edit")!, "a", {}, "https://x/a.png"), { prompt: "a", image_urls: ["https://x/a.png"], resolution: "1.5k", aspect_ratio: "auto" });
+  assert.deepEqual(inputFor(mediaModel("sdr5-edit")!, "a", { ratio: "16:9" }, "https://x/a.png"), { prompt: "a", image_urls: ["https://x/a.png"], resolution: "1.5k", aspect_ratio: "16:9" });
   assert.deepEqual(inputFor(mediaModel("hsd25-t2v")!, "a", { ratio: "9:16", duration: 5 }, null), { prompt: "a", duration: 5, resolution: "720p", aspect_ratio: "9:16", output_format: "mp4", generate_audio: false });
   assert.deepEqual(inputFor(mediaModel("hsd25-i2v")!, "a", { duration: 10, audio: true }, "https://x/a.png"), { prompt: "a", image_url: "https://x/a.png", duration: 10, resolution: "720p", output_format: "mp4", generate_audio: true });
   assert.equal(new Set(MEDIA_MODELS.map((m) => m.key)).size, MEDIA_MODELS.length);

@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
-import { cancelJob, createJob, mediaModel, syncJobs } from "@/lib/media";
+import { AiError, aiStatus, readMediaContext } from "@/lib/ai";
+import { availableModels, cancelJob, createJob, MAX_PROMPT, mediaModel, mediaUsage, sourcePair, syncJobs } from "@/lib/media";
+import { applyContext, autoRatio, historyText, mediaHistory, needsContext, type Resolved } from "@/lib/mediaContext";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { objectStore, StoreError } from "@/lib/storage";
 import { intOrNull, str } from "@/lib/util";
@@ -32,17 +34,44 @@ export async function generate(fd: FormData) {
   if (!store || !provider) back(g.path, "err", m("Fitur pembuatan media belum aktif.", "Media generation is not enabled."));
   // Model 3D dibuat dari halaman Model 3D, bukan dari Generate.
   if (mediaModel(fd.get("model"))?.kind === "model") back(g.path, "err", m("Pilih jenis yang tersedia.", "Select an available type."));
+  const conn = db();
+  const row = mediaModel(fd.get("model"));
+  const text = (str(fd, "prompt", 4000) ?? "").replace(/\r\n?/g, "\n").trim();
+  const picked = str(fd, "ratio", 10);
+  const ratio = picked === "auto" ? null : picked;
+  let ask: Extract<Resolved, { ok: true }> = { ok: true, model: row?.key ?? "", prompt: text, ratio: autoRatio(row, ratio), sourceFileId: intOrNull(fd, "source_file_id"), request: null };
+
+  // Permintaan teks di ruang yang sudah berisi: baca riwayatnya dulu, supaya lanjutan mengubah gambar yang
+  // dimaksud. Masukan yang pasti ditolak createJob (terlalu pendek/panjang, anggaran habis) tidak perlu dibaca AI.
+  // Tanpa kunci Claude, ruang ini tetap jalan seperti semula: teks dikirim apa adanya.
+  const history = mediaHistory(conn, g.projectId, g.userId);
+  const pair = row ? sourcePair(row) : null;
+  if (needsContext(row, history) && aiStatus().keySet && availableModels(provider).some((x) => x.key === pair) && text.length >= 3 && text.length <= MAX_PROMPT && !mediaUsage(conn).over) {
+    let plan;
+    try {
+      plan = await readMediaContext({ kind: row.kind === "video" ? "video" : "image", history: historyText(history), request: text }, g.userId);
+    } catch (e) {
+      // Tidak diteruskan tanpa konteks: hasilnya bisa tidak berhubungan dan tetap ditagih.
+      if (e instanceof AiError) back(g.path, "err", e.message);
+      throw e;
+    }
+    const c = applyContext(history, row, plan, { text, ratio });
+    if (!c.ok) back(g.path, "err", c.error);
+    ask = c;
+  }
+
   let r;
   try {
-    r = await createJob(db(), store, provider, {
+    r = await createJob(conn, store, provider, {
       projectId: g.projectId,
       userId: g.userId,
-      model: fd.get("model"),
-      prompt: str(fd, "prompt", 4000),
-      ratio: str(fd, "ratio", 10),
+      model: ask.model,
+      prompt: ask.prompt,
+      request: ask.request,
+      ratio: ask.ratio,
       duration: intOrNull(fd, "duration"),
       audio: fd.get("audio") === "1",
-      sourceFileId: intOrNull(fd, "source_file_id"),
+      sourceFileId: ask.sourceFileId,
     });
   } catch (e) {
     if (!(e instanceof StoreError)) throw e;

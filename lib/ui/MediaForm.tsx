@@ -66,7 +66,7 @@ export function MediaForm({ action, projectId, models, images, maxBytes, sent, m
           placeholder={images.length ? t("Pilih gambar", "Select an image") : t("Belum ada gambar di Berkas", "No images in Files yet")}
           options={images.map((f) => ({ value: String(f.id), label: f.name }))} />
       )}
-      {m.ratios && <IconSelect name="ratio" defaultValue={m.ratios[0]} icon="ratio" label={t("Rasio", "Aspect ratio")} options={[...m.ratios]} />}
+      {m.ratios && <IconSelect name="ratio" defaultValue="auto" icon="ratio" label={t("Rasio", "Aspect ratio")} options={[{ value: "auto", label: t("Otomatis", "Automatic") }, ...m.ratios]} />}
       {m.durations && <IconSelect name="duration" defaultValue={String(m.durations.includes(5) ? 5 : m.durations[0])} icon="clock" label={t("Durasi", "Duration")}
         options={m.durations.map((d) => ({ value: String(d), label: t(`${d} detik`, `${d} seconds`) }))} />}
       {m.audio && (
