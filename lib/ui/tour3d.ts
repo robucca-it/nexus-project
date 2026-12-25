@@ -43,7 +43,9 @@ export const facingOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 export function fall(y: number, vy: number, floor: number, dt: number, g: number): { y: number; vy: number; grounded: boolean } {
   const nvy = vy - g * dt;
   const ny = y + nvy * dt;
-  return ny <= floor ? { y: floor, vy: 0, grounded: true } : { y: ny, vy: nvy, grounded: false };
+  // Hanya mendarat saat sedang turun: lompatan yang baru dimulai (kaki masih di lantai, atau bingkai
+  // pertama ber-dt 0 setelah putaran gambar tidur) tidak boleh langsung dibatalkan.
+  return ny <= floor && nvy <= 0 ? { y: floor, vy: 0, grounded: true } : { y: ny, vy: nvy, grounded: false };
 }
 
 /**

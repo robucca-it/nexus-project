@@ -51,6 +51,13 @@ test("jatuh berhenti tepat di lantai, lompat naik lalu turun", () => {
   assert.ok(s.grounded && top > 0.4 && top < 0.6, `puncak ${top}`);
 });
 
+test("lompat tidak dibatalkan di bingkai pertama (dt 0) atau saat lantai menanjak", () => {
+  // Bingkai pertama setelah putaran gambar tidur punya dt 0: kaki masih di lantai tetapi sedang naik.
+  assert.deepEqual(fall(0, 4, 0, 0, 15), { y: 0, vy: 4, grounded: false });
+  // Lari di tanjakan: lantai sudah lebih tinggi dari kaki, lompatan tetap berjalan.
+  assert.equal(fall(0, 4, 0.05, 1 / 60, 15).grounded, false);
+});
+
 test("lengan kamera memendek di depan dinding tetapi tidak di bawah batas", () => {
   assert.equal(boomLength(3.4, null, 0.2, 0.3), 3.4);
   near(boomLength(3.4, 2, 0.2, 0.3), 1.8);

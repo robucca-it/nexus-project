@@ -306,7 +306,11 @@ export function createTour(ctx: Ctx): Tour {
       const h = cast(from, DOWN, 0.85 * s)[0];
       if (!h) continue;
       const height = h.point.y - pos.y;
-      if (height >= 0.25 * s && height <= 0.7 * s && normalY(h) > 0.75) return { x: h.point.x - fx * 0.1 * s, y: h.point.y, z: h.point.z - fz * 0.1 * s };
+      if (height < 0.25 * s || height > 0.7 * s || normalY(h) <= 0.75) continue;
+      const found = { x: h.point.x - fx * 0.1 * s, y: h.point.y, z: h.point.z - fz * 0.1 * s };
+      // Jalur dari badan ke dudukan harus kosong: dudukan di balik dinding atau sandaran tidak dihitung.
+      if (cast(B.set(pos.x, found.y + 0.25 * s, pos.z), C.set(fx, 0, fz), (reach - 0.02) * s).length > 0) continue;
+      return found;
     }
     return null;
   };
@@ -480,6 +484,7 @@ export function createTour(ctx: Ctx): Tour {
       sun.color.set(0xffffff);
       sun.position.copy(saved.sunPos);
       sun.target.position.set(0, 0, 0);
+      sun.target.updateMatrixWorld(); // tanpa ini arah cahaya mode orbit tetap menunjuk ke tengah model
       scene.remove(sun.target);
       scene.environmentIntensity = saved.env;
     }
@@ -535,12 +540,15 @@ export function createTour(ctx: Ctx): Tour {
     const from = ray.ray.origin.clone(), dir = ray.ray.direction.clone();
     const limit = view === "top" ? clip.constant : Infinity;
     let to: THREE.Vector3 | null = null;
+    let seen = false;
     for (const h of cast(from, dir, span * 20, true)) {
       if (h.point.y > limit) continue; // bagian yang terpotong di tampak atas tidak terlihat, jadi dilewati
-      if (normalY(h) > 0.7) to = h.point.clone();
+      seen = true;
+      // Hanya permukaan datar yang dilihat dari atas. Dinding, kaca, dan plafon diabaikan, tidak ditembus.
+      if (dir.y < 0 && normalY(h) > 0.7) to = h.point.clone();
       break;
     }
-    if (!to && dir.y < -0.01) {
+    if (!seen && dir.y < -0.01) {
       const t = (ground - from.y) / dir.y;
       if (t > 0 && t < span * 20) to = from.addScaledVector(dir, t);
     }
@@ -603,16 +611,25 @@ export function createTour(ctx: Ctx): Tour {
     zoom(Math.exp(clamp(e.deltaY, -120, 120) * 0.0016));
   };
   const onKey = (e: KeyboardEvent) => {
-    if (!on || isEditable(e.target) || e.altKey || e.metaKey || e.ctrlKey) return;
-    const down = e.type === "keydown";
-    if (e.key === "Shift") { shift = down; wake(); return; }
+    if (!on) return;
     const move = KEYS[e.code];
-    if (move) {
-      e.preventDefault();
-      if (down) held.add(move); else held.delete(move);
+    // Melepas tombol selalu dihitung, juga saat fokus di kotak teks atau Ctrl ditahan, supaya avatar tidak terus berjalan.
+    if (e.type !== "keydown") {
+      if (e.key === "Shift") shift = false;
+      else if (move) held.delete(move);
+      else return;
       return wake();
     }
-    if (!down || e.repeat) return;
+    // macOS tidak mengirim keyup untuk tombol lain selama Cmd ditahan.
+    if (e.metaKey) held.clear();
+    if (isEditable(e.target) || e.altKey || e.metaKey || e.ctrlKey) return;
+    if (e.key === "Shift") { shift = true; wake(); return; }
+    if (move) {
+      e.preventDefault();
+      held.add(move);
+      return wake();
+    }
+    if (e.repeat) return;
     if (e.code === "Space" || e.code === "Enter") { if (isButton(e.target)) return; e.preventDefault(); return e.code === "Space" ? jump() : act(); }
     if (e.code === "KeyE" || e.code === "KeyF") return act();
     if (e.code === "KeyV" || e.code === "KeyC") return setView(VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]);
