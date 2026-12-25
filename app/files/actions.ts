@@ -7,7 +7,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { canTouch } from "@/lib/access";
 import { db } from "@/lib/db";
-import { beginUpload, finishUpload, removeFile, sweepStaleUploads } from "@/lib/files";
+import { beginUpload, finishUpload, isPendingAttach, removeFile, sweepStaleUploads } from "@/lib/files";
 import { ensureModelInfo, isGlbName } from "@/lib/model3d";
 import { objectStore, StoreError, type PutTarget } from "@/lib/storage";
 import { intOrNull } from "@/lib/util";
@@ -78,6 +78,20 @@ export async function confirmUpload(fileId: unknown): Promise<{ ok: true } | Fai
     return r;
   } catch (e) {
     return storeFailure(e);
+  }
+}
+
+/** Lampiran dilepas dari kotak tulis sebelum dikirim: filenya dihapus supaya tidak menumpuk di Berkas. */
+export async function discardAttachment(projectId: unknown, fileId: unknown): Promise<{ ok: boolean }> {
+  const user = await requireUser();
+  const store = objectStore();
+  const pid = idOf(projectId);
+  const id = idOf(fileId);
+  if (!store || !id || !pid || !canTouch(db(), user, "project", pid) || !isPendingAttach(db(), id, pid, user.id)) return { ok: false };
+  try {
+    return { ok: await removeFile(db(), store, id) };
+  } catch (e) {
+    return { ok: storeFailure(e).ok };
   }
 }
 

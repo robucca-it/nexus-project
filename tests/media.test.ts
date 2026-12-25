@@ -3,7 +3,7 @@ import assert from "./assertId.ts";
 import { openDb, createProject } from "../lib/db.ts";
 import {
   cancelJob, createJob, DEFAULT_MEDIA_BUDGET_USD, inputFor, listJobs, MAX_ACTIVE_PER_USER, MAX_JOB_USD, MEDIA_MODELS, mediaModel, OFFERED_MODELS, mediaUsage, setMediaBudget,
-  sniffMedia, sourceImages, syncJob, syncJobs, availableModels, defaultModel, fitRatio, videoOn,
+  sniffMedia, sourceImages, syncJob, syncJobs, sourcePair, availableModels, defaultModel, fitRatio, videoOn,
 } from "../lib/media.ts";
 import { createGeminiProvider, geminiConfigFromEnv, MediaError, MediaRetry, type MediaProvider, type RemoteState } from "../lib/mediaProvider.ts";
 import type { ObjectStore } from "../lib/storage.ts";
@@ -80,6 +80,9 @@ test("media: masukan diperiksa per model sebelum penyedia dihubungi", async () =
   assert.equal(defaultModel(only("bytedance/"), "image", true), "sdr5-edit", "tanpa Gemini jatuh ke Seedream");
   assert.equal(defaultModel(only("gemini"), "video", false), undefined);
   assert.equal(defaultModel(provider, "video", true), "hsd25-i2v");
+  assert.deepEqual(availableModels(provider).filter((row) => row.kind !== "model").map((row) => [row.key, sourcePair(row)]),
+    [["nb3", "nb3-edit"], ["nb3-edit", null], ["sdr5", "sdr5-edit"], ["sdr5-edit", null], ["hsd25-t2v", "hsd25-i2v"], ["hsd25-i2v", null]],
+    "unggah gambar memindahkan jenis teks ke pasangannya dari model yang sama");
   assert.equal(fitRatio("nb3", "4:5"), "4:5");
   assert.equal(fitRatio("sdr5", "4:5"), "9:16", "Seedream tanpa 4:5 jatuh ke vertikal");
   assert.equal(fitRatio("hsd25-t2v", "4:3"), "4:3");

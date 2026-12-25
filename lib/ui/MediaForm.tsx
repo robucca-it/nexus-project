@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { BoardAttach } from "./BoardAttach";
 import { Icon } from "./Icon";
 import { Submit } from "./Submit";
 import { IconSelect } from "./IconSelect";
@@ -9,7 +10,7 @@ import { TypingTextarea } from "./TypingTextarea";
 import { useT } from "./Lang";
 import { m } from "../i18n";
 
-export type MediaModelView = { key: string; label: string; kind: "image" | "video"; source: boolean; ratios: readonly string[] | null; durations: readonly number[] | null; audio: boolean; note: string };
+export type MediaModelView = { key: string; label: string; kind: "image" | "video"; source: boolean; pair: string | null; ratios: readonly string[] | null; durations: readonly number[] | null; audio: boolean; note: string };
 
 const EXAMPLES = {
   image: [
@@ -29,24 +30,40 @@ const EXAMPLES = {
 
 // Kotak tulis Pembuatan media (sama dengan ruang chat lain): pilihan jadi tombol ikon, kolom
 // mengikuti jenis yang dipilih. Server tetap memeriksa semuanya.
-export function MediaForm({ action, projectId, models, images, maxPrompt, disabled }: {
-  action: (fd: FormData) => void | Promise<void>; projectId: number; models: MediaModelView[]; images: { id: number; name: string }[]; maxPrompt: number; disabled?: boolean;
+// Gambar acuan: diunggah lewat tombol unggah (BoardAttach) atau dipilih dari gambar proyek. Begitu ada unggahan,
+// jenis teks berpindah ke pasangannya yang mengolah gambar (`pair`) dan kembali saat lampiran dilepas atau terkirim.
+export function MediaForm({ action, projectId, models, images, maxBytes, sent, maxPrompt, disabled }: {
+  action: (fd: FormData) => void | Promise<void>; projectId: number; models: MediaModelView[]; images: { id: number; name: string }[]; maxBytes: number; sent: number; maxPrompt: number; disabled?: boolean;
 }) {
   const t = useT();
   const [key, setKey] = useState(models[0].key);
   const [audio, setAudio] = useState(false);
   const m = models.find((x) => x.key === key) ?? models[0];
-  const noSource = m.source && images.length === 0;
+  const [att, setAtt] = useState(false);
+  const [auto, setAuto] = useState(false);
+  const noSource = m.source && !att && images.length === 0;
+  const canAttach = models.some((x) => x.source);
+  function onAttach(has: boolean) {
+    setAtt(has);
+    if (has && !m.source) {
+      setKey(m.pair ?? models.find((x) => x.source)!.key);
+      setAuto(true);
+    } else if (!has && auto) {
+      setKey(models.find((x) => x.pair === key)?.key ?? models[0].key);
+      setAuto(false);
+    }
+  }
   const examples = m.kind === "video" ? EXAMPLES.video : m.source ? EXAMPLES.edit : EXAMPLES.image;
   return (
     <form action={action} className="chat-form bar">
       <input type="hidden" name="project_id" value={projectId} />
-      <IconSelect name="model" defaultValue={key} onChange={setKey} icon={m.kind === "video" ? "video" : "photo"} label="Model"
-        options={models.map((x) => ({ value: x.key, label: t(x.label), group: x.kind === "video" ? "Video" : t("Gambar", "Image") }))} />
+      <IconSelect key={String(att)} name="model" defaultValue={key} onChange={setKey} icon={m.kind === "video" ? "video" : "photo"} label="Model"
+        options={models.filter((x) => !att || x.source).map((x) => ({ value: x.key, label: t(x.label), group: x.kind === "video" ? "Video" : t("Gambar", "Image") }))} />
+      {canAttach && <BoardAttach projectId={projectId} maxBytes={maxBytes} sent={sent} label={t("Unggah gambar", "Upload image")} onState={(id, busy) => onAttach(busy || id !== null)} />}
       <Fragment key={m.key}>
-      {m.source && (
-        <IconSelect name="source_file_id" required defaultValue="" icon="upload" label={t("Gambar acuan", "Reference image")}
-          placeholder={images.length ? t("Pilih acuan", "Select reference") : t("Belum ada gambar di Berkas", "No images in Files yet")}
+      {m.source && !att && (
+        <IconSelect name="source_file_id" required defaultValue="" icon="projects" label={t("Gambar proyek", "Project image")}
+          placeholder={images.length ? t("Pilih gambar", "Select an image") : t("Belum ada gambar di Berkas", "No images in Files yet")}
           options={images.map((f) => ({ value: String(f.id), label: f.name }))} />
       )}
       {m.ratios && <IconSelect name="ratio" defaultValue={m.ratios[0]} icon="ratio" label={t("Rasio", "Aspect ratio")} options={[...m.ratios]} />}

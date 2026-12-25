@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { requestUpload } from "@/app/files/actions";
-import { discardAttachment } from "@/app/projects/[id]/moodboard/actions";
+import { discardAttachment, requestUpload } from "@/app/files/actions";
 import { Icon, type IconName } from "./Icon";
 import { confirmWithRetry, OFFLINE, putFile, UploadError } from "./uploadClient";
 import { useT } from "./Lang";
@@ -17,7 +16,7 @@ const ACCEPT = "image/jpeg,image/png,image/webp";
  * terasa cepat), tetapi belum tampil di moodboard. Baru ikut terkirim sebagai acuan bersama prompt
  * (`source_file_id`). Satu lampiran; memilih lagi mengganti yang lama. Lampiran yang dilepas dihapus.
  * `sent` = id permintaan gambar terbaru dari server: berubah setelah kirim berhasil, lampiran dikosongkan.
- * Dipakai juga di Model 3D: `onState` memberi tahu id lampiran yang siap (atau null) dan apakah masih diunggah.
+ * Dipakai juga di Model 3D dan Pembuatan media: `onState` memberi tahu id lampiran yang siap (atau null) dan apakah masih diunggah.
  */
 export function BoardAttach({ projectId, maxBytes, sent, icon = "upload", label = m("Lampirkan gambar acuan", "Attach a reference image"), onState }: {
   projectId: number; maxBytes: number; sent: number; icon?: IconName; label?: string; onState?: (id: number | null, busy: boolean) => void;
