@@ -6,7 +6,7 @@
 //   anak -> app: {t:"qr", qr} | {t:"open", me} | {t:"close"} | {t:"logout"} | {t:"msg", id, jid, alt, group, text, photo}
 //                {t:"photo", id, b64} (setelah ack, bila photo) | {t:"sent", id, ok}
 //   app -> anak: {t:"ack", id} | {t:"reply", id, text, files: [{name, b64}]} | {t:"logout"}
-//                {t:"send", id, jid, text, media} (gambar/video yang selesai dibuat, lib/waMedia.ts)
+//                {t:"send", id, jid, text, mention, media} (gambar/video yang selesai dibuat, lib/waMedia.ts)
 // Isi pesan tidak dicatat ke log.
 import { randomUUID } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";

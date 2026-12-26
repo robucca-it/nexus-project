@@ -2,9 +2,10 @@
 // dibuat: pesan orangnya sendiri adalah perintahnya. Jalurnya tetap createJob (lib/media.ts), jadi batas
 // anggaran, batas permintaan aktif, dan penyimpanan ke Berkas proyek sama dengan halaman Pembuatan media.
 //
-// Hasil SELALU dikirim ke chat pribadi peminta, juga bila dimintanya di grup: grup bisa berisi klien, dan hasil
-// AI tidak boleh sampai ke klien sebelum ditinjau. Tujuan dibaca dari wa_links saat mengirim, jadi nomor yang
-// sudah diputus atau orang yang sudah pindah divisi tidak menerima apa pun.
+// Hasil dikirim ke chat tempat ia diminta, termasuk grup (keputusan Hans 2026-12-26), dengan men-tag peminta.
+// Kegagalan dan tautan web hanya ke chat pribadinya: itu urusan internal, sedangkan grup bisa berisi klien.
+// Akun dan nomor diperiksa lagi saat mengirim: nomor yang sudah diputus atau orang yang sudah pindah divisi
+// tidak menerima apa pun, juga di grup.
 // Tidak bergantung pada Next.js supaya bisa diuji langsung.
 import { randomBytes } from "node:crypto";
 import type { ToolDef, ToolResult, ToolUser } from "./assistantTools.ts";
@@ -27,7 +28,7 @@ export const MEDIA_TOOL: ToolDef = {
   name: "buat_media",
   description:
     "Buat gambar atau video SEKARANG, tanpa kartu persetujuan. Biayanya langsung dipotong dari batas anggaran media (gambar ±Rp 1.000, video ±Rp 24.000 per 5 detik), jadi panggil hanya bila pesan terakhir pengguna memang meminta gambar atau video, satu kali per hasil yang diminta (maksimal 3). Bila ada beberapa konsep yang belum dipilih, tanyakan dulu. " +
-    "Hasilnya menyusul sebagai file ke chat pribadi WhatsApp pengguna: jangan bilang sudah jadi. " +
+    "Hasilnya menyusul sebagai file di chat WhatsApp yang sama: jangan bilang sudah jadi. " +
     "Untuk mengubah atau menggerakkan gambar yang sudah dibuat, isi ubah_nomor; untuk mengolah foto kiriman pengguna, isi pakai_foto.",
   input_schema: {
     type: "object",
@@ -117,7 +118,7 @@ export function mediaContext(conn: DB, chatId: number, photo: Photo | null): str
 
 // ---- Membuat
 
-export type MediaTurn = { chatId: number; group: boolean; photo: Photo | null; /** Pesan asli pengguna, tampil di Pembuatan media. */ request: string; /** Diisi nomor media yang berhasil dikirim ke penyedia. */ made: { id: number; kind: "image" | "video" }[] };
+export type MediaTurn = { chatId: number; /** Grup tempat diminta; null = chat pribadi. */ group: string | null; photo: Photo | null; /** Pesan asli pengguna, tampil di Pembuatan media. */ request: string; /** Diisi nomor media yang berhasil dikirim ke penyedia. */ made: { id: number; kind: "image" | "video" }[] };
 const no = (text: string): ToolResult => ({ text: pick(text, "id"), error: true });
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
@@ -175,12 +176,12 @@ export async function makeMedia(conn: DB, deps: { store: ObjectStore | null; pro
       duration: duration as number | null, audio: i.suara === true, sourceFileId, request: turn.request,
     });
     if (!r.ok) return no(r.error);
-    conn.prepare("INSERT INTO wa_media (job_id, user_id, chat_id) VALUES (?, ?, ?)").run(r.id, u.id, turn.chatId);
+    conn.prepare("INSERT INTO wa_media (job_id, user_id, chat_id, group_jid) VALUES (?, ?, ?, ?)").run(r.id, u.id, turn.chatId, turn.group);
     turn.made.push({ id: r.id, kind });
     return {
       text:
-        `${label(kind)} nomor ${r.id} sedang dibuat, tersimpan di Pembuatan media "${project.title}". Setelah selesai dikirim otomatis ${turn.group ? "ke chat PRIBADI pengguna, bukan ke grup ini (supaya ditinjau dulu)" : "di chat ini"}. ` +
-        (turn.group ? "Beri tahu itu dalam satu kalimat, tanpa biaya." : `Estimasi biaya ${rp(r.estUsd, getKurs(conn))}. Beri tahu dalam satu kalimat.`),
+        `${label(kind)} nomor ${r.id} sedang dibuat, tersimpan di Pembuatan media "${project.title}". Setelah selesai dikirim otomatis di ${turn.group ? "grup" : "chat"} ini. ` +
+        (turn.group ? "Beri tahu dalam satu kalimat, tanpa menyebut biaya." : `Estimasi biaya ${rp(r.estUsd, getKurs(conn))}. Beri tahu dalam satu kalimat.`),
       error: false,
     };
   } catch (e) {
@@ -192,12 +193,12 @@ export async function makeMedia(conn: DB, deps: { store: ObjectStore | null; pro
 
 /** Balasan pengganti bila Sora gagal menjawab setelah media terlanjur dikirim ke penyedia (dan ditagih). */
 export const madeReply = (turn: MediaTurn): string =>
-  `${turn.made.map((x) => `${label(x.kind)} nomor ${x.id}`).join(", ")} sedang dibuat. Hasilnya dikirim ${turn.group ? "ke chat pribadi Anda" : "di sini"} setelah selesai.`;
+  `${turn.made.map((x) => `${label(x.kind)} nomor ${x.id}`).join(", ")} sedang dibuat. Hasilnya dikirim di sini setelah selesai.`;
 
 // ---- Mengirim hasil
 
-/** Kirim satu pesan ke satu nomor; false = gagal. Media diambil jembatan langsung dari URL sementara, tidak lewat memori app. */
-export type WaSend = (jid: string, msg: { text: string; media: { kind: "image" | "video"; url: string; mime: string } | null }) => Promise<boolean>;
+/** Kirim satu pesan ke satu nomor atau grup; false = gagal. Media diambil jembatan langsung dari URL sementara, tidak lewat memori app. */
+export type WaSend = (jid: string, msg: { text: string; /** Nomor yang di-tag; teksnya memuat @nomor itu. */ mention: string | null; media: { kind: "image" | "video"; url: string; mime: string } | null }) => Promise<boolean>;
 
 const WAITING = "SELECT job_id FROM wa_media WHERE status='menunggu' ORDER BY job_id LIMIT 8";
 export const hasWaMedia = (conn: DB): boolean => conn.prepare(WAITING).get() !== undefined;
@@ -213,12 +214,12 @@ export async function deliverWaMedia(conn: DB, store: ObjectStore, provider: Med
     if (!send) continue;
     const j = conn
       .prepare(
-        `SELECT j.kind, j.status, j.error, j.project_id, j.request, w.attempts, l.jid, f.object_key, f.mime, (u.agency='ALL' OR u.agency=p.agency) AS allowed
+        `SELECT j.kind, j.status, j.error, j.project_id, j.request, w.attempts, w.group_jid, l.jid, f.object_key, f.mime, (u.agency='ALL' OR u.agency=p.agency) AS allowed
          FROM wa_media w JOIN media_jobs j ON j.id=w.job_id JOIN projects p ON p.id=j.project_id JOIN users u ON u.id=w.user_id
          LEFT JOIN wa_links l ON l.user_id=w.user_id LEFT JOIN files f ON f.id=j.file_id AND f.status='ready' WHERE w.job_id=?`,
       )
       .get(id) as
-      | { kind: "image" | "video"; status: string; error: string | null; project_id: number; request: string | null; attempts: number; jid: string | null; object_key: string | null; mime: string | null; allowed: number }
+      | { kind: "image" | "video"; status: string; error: string | null; project_id: number; request: string | null; attempts: number; group_jid: string | null; jid: string | null; object_key: string | null; mime: string | null; allowed: number }
       | undefined;
     if (!j || ["queued", "running", "saving"].includes(j.status)) continue;
     const end = (status: "terkirim" | "gagal" | "batal") => conn.prepare("UPDATE wa_media SET status=? WHERE job_id=?").run(status, id);
@@ -227,15 +228,17 @@ export async function deliverWaMedia(conn: DB, store: ObjectStore, provider: Med
       continue;
     }
     const name = `${label(j.kind)} nomor ${id}`;
-    let msg: Parameters<WaSend>[1];
-    if (j.status === "failed") msg = { text: `${name} gagal dibuat: ${pick(j.error ?? "", "id") || "penyebab tidak diketahui."}`, media: null };
-    else if (j.status === "cancelled") msg = { text: `${name} dibatalkan.`, media: null };
-    else if (j.attempts >= MAX_SEND_ATTEMPTS) msg = { text: `${name} selesai, tetapi file-nya gagal dikirim ke WhatsApp. Buka di web: ${baseUrl ?? ""}/projects/${j.project_id}/generate#g${id}`, media: null };
+    const note = (t: string) => ({ to: j.jid!, msg: { text: t, mention: null, media: null } });
+    let out: { to: string; msg: Parameters<WaSend>[1] };
+    if (j.status === "failed") out = note(`${name} gagal dibuat: ${pick(j.error ?? "", "id") || "penyebab tidak diketahui."}`);
+    else if (j.status === "cancelled") out = note(`${name} dibatalkan.`);
+    else if (j.attempts >= MAX_SEND_ATTEMPTS) out = note(`${name} selesai, tetapi file-nya gagal dikirim ke WhatsApp. Buka di web: ${baseUrl ?? ""}/projects/${j.project_id}/generate#g${id}`);
     else {
       const asked = (j.request ?? "").replace(/\s+/g, " ").trim();
-      msg = { text: `${name}${asked ? `: ${asked.length > 80 ? `${asked.slice(0, 80)}…` : asked}` : ""}`, media: { kind: j.kind, url: await store.presignGet(j.object_key!, 900), mime: j.mime! } };
+      const caption = `${name}${asked ? `: ${asked.length > 80 ? `${asked.slice(0, 80)}…` : asked}` : ""}`;
+      out = { to: j.group_jid ?? j.jid, msg: { text: j.group_jid ? `@${j.jid.split("@")[0]} ${caption}` : caption, mention: j.group_jid ? j.jid : null, media: { kind: j.kind, url: await store.presignGet(j.object_key!, 900), mime: j.mime! } } };
     }
-    if (await send(j.jid, msg)) end("terkirim");
+    if (await send(out.to, out.msg)) end("terkirim");
     // Setelah file gagal beberapa kali, dikirim tautan; tautannya pun gagal = berhenti mencoba.
     else if (j.attempts >= MAX_SEND_ATTEMPTS * 2) end("gagal");
     else conn.prepare("UPDATE wa_media SET attempts=attempts+1 WHERE job_id=?").run(id);

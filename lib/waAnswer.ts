@@ -3,7 +3,7 @@
 // di-scan dengan nomor pribadi, orang lain tidak menerima balasan otomatis apa pun.
 // Di grup (msg.group terisi) jembatan hanya meneruskan pesan yang men-tag Sora. Hak aksesnya tetap milik penanya, tetapi
 // jawabannya terbaca seluruh grup: percakapannya terpisah dari chat pribadi dan to-do pribadi tidak dibaca.
-// Gambar dan video yang diminta langsung dibuat (lib/waMedia.ts); hasilnya menyusul ke chat pribadi peminta.
+// Gambar dan video yang diminta langsung dibuat (lib/waMedia.ts); hasilnya menyusul di chat yang sama.
 // Kembalian: teks balasan beserta PDF yang dibuat Sora, atau null = jangan balas apa pun. onAccept dipanggil bila pesan akan dilayani.
 import { MAX_TOOL_ROUNDS, TOOLS, runTool } from "./assistantTools.ts";
 import { busyChats, chatContext, saveReply, startTurn, undoTurn } from "./assistant.ts";
@@ -103,7 +103,7 @@ export async function answerWhatsApp(conn: DB, msg: { jid: string; alt: string |
   }
 
   const photo = msg.photo && !gotPhoto ? null : recentPhoto(user.id, group);
-  const media: MediaTurn = { chatId: turn.chatId, group: group !== null, photo, request: text, made: [] };
+  const media: MediaTurn = { chatId: turn.chatId, group, photo, request: text, made: [] };
   const context = `${ctx.context}\n${mediaContext(conn, turn.chatId, photo)}${group ? `\n${GROUP_NOTE}` : ""}`;
 
   // Dimuat saat dipakai: lib/ai.ts khusus server ("server-only"), sedangkan jalur di atas diuji langsung.

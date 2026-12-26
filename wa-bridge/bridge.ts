@@ -40,7 +40,7 @@ type ToApp =
   | { t: "photo"; id: string; b64: string | null }
   | { t: "sent"; id: string; ok: boolean };
 type Reply = { text: string | null; files: { name: string; b64: string }[] };
-type Send = { jid: string; text: string; media: { kind: "image" | "video"; url: string; mime: string } | null };
+type Send = { jid: string; text: string; mention: string | null; media: { kind: "image" | "video"; url: string; mime: string } | null };
 type FromApp = { t: "ack"; id: string } | ({ t: "reply"; id: string } & Reply) | ({ t: "send"; id: string } & Send) | { t: "logout" };
 
 if (!process.send || !AUTH_DIR) {
@@ -147,7 +147,8 @@ async function deliver(id: string, m: Send) {
   let ok = true;
   try {
     const { kind, url, mime } = m.media ?? {};
-    await sock.sendMessage(m.jid, kind === "image" ? { image: { url: url! }, mimetype: mime, caption: m.text } : kind === "video" ? { video: { url: url! }, mimetype: mime, caption: m.text } : { text: m.text });
+    const mentions = m.mention ? [m.mention] : [];
+    await sock.sendMessage(m.jid, kind === "image" ? { image: { url: url! }, mimetype: mime, caption: m.text, mentions } : kind === "video" ? { video: { url: url! }, mimetype: mime, caption: m.text, mentions } : { text: m.text, mentions });
   } catch (e) {
     ok = false;
     console.error("[wa] gagal mengirim media:", e instanceof Error ? e.message : e);

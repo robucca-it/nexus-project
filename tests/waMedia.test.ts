@@ -12,6 +12,7 @@ import { linkByCode, newLinkCode, unlink } from "../lib/whatsapp.ts";
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82, 1, 2, 3, 4]);
 const PN = "6281234567890@s.whatsapp.net";
+const GROUP = "120363000000000001@g.us";
 const BASE = "https://office.example.com";
 
 function seed(o: { agency?: "NRT" | "WPB" | "ALL"; has?: (endpoint: string) => boolean } = {}) {
@@ -34,13 +35,13 @@ function seed(o: { agency?: "NRT" | "WPB" | "ALL"; has?: (endpoint: string) => b
     cancel: async () => true,
     download: async () => ({ bytes: PNG, mime: "image/png" }),
   };
-  const turn = (group = false, photo: MediaTurn["photo"] = null): MediaTurn => {
+  const turn = (group: string | null = null, photo: MediaTurn["photo"] = null): MediaTurn => {
     const t = startTurn(db, { user, scope: { kind: "umum" }, chatId: null, text: "x" });
     assert.ok(t.ok);
     return { chatId: t.chatId, group, photo, request: "buatkan poster kopi", made: [] };
   };
   const make = (t: MediaTurn, input: Record<string, unknown>) => makeMedia(db, { store, provider }, user, t, { prompt: "a poster of iced coffee", media: "gambar", ...input });
-  const out: { jid: string; text: string; media: { kind: string; url: string } | null }[] = [];
+  const out: { jid: string; text: string; mention: string | null; media: { kind: string; url: string } | null }[] = [];
   const send: WaSend = async (jid, m) => { out.push({ jid, ...m }); return true; };
   const tick = (via: WaSend | null = send) => {
     db.prepare("UPDATE media_jobs SET polled_at=datetime('now','-1 minutes')").run();
@@ -73,16 +74,30 @@ test("media WA: gambar langsung dibuat di ruang Umum, dikirim sekali ke chat pem
   assert.match(mediaContext(x.db, t.chatId, null), /selesai, bisa diubah/);
 });
 
-test("media WA: permintaan dari grup dijawab tanpa biaya dan hasilnya ke chat pribadi", async () => {
+test("media WA: hasil dari grup dikirim ke grup dengan tag peminta; kegagalan dan tautan hanya ke chat pribadi", async () => {
   const x = seed();
-  const t = x.turn(true);
+  const t = x.turn(GROUP);
   const r = await x.make(t, {});
-  assert.match(r.text, /chat PRIBADI/);
+  assert.match(r.text, /di grup ini/);
   assert.doesNotMatch(r.text, /Rp/);
-  assert.match(madeReply(t), /Gambar nomor 1 sedang dibuat.*chat pribadi Anda/);
+  assert.match(madeReply(t), /Gambar nomor 1 sedang dibuat.*di sini/);
   x.s.state = { state: "done" };
   await x.tick();
-  assert.deepEqual(x.out.map((m) => m.jid), [PN]);
+  assert.deepEqual(x.out.map((m) => [m.jid, m.text, m.mention]), [[GROUP, "@6281234567890 Gambar nomor 1: buatkan poster kopi", PN]]);
+
+  await x.make(t, {});
+  x.s.state = { state: "failed", error: "Kunci API ditolak." };
+  await x.tick();
+  assert.deepEqual([x.out[1].jid, x.out[1].mention], [PN, null]);
+  x.s.state = { state: "done" };
+  await x.make(t, {});
+  const to: string[] = [];
+  for (let i = 0; i < 4; i++) await x.tick(async (jid, m) => { to.push(jid); return m.media === null; });
+  assert.deepEqual(to, [GROUP, GROUP, GROUP, PN], "file gagal dikirim ke grup: tautan web ke chat pribadi");
+  await x.make({ ...t, made: [] }, {});
+  unlink(x.db, x.user.id);
+  await x.tick();
+  assert.equal(x.status(4), "batal", "nomor diputus: tidak ada yang masuk grup");
 });
 
 test("media WA: ubah gambar hanya dari percakapan yang sama, dan setelah selesai", async () => {
@@ -112,7 +127,7 @@ test("media WA: foto pengguna jadi acuan, diunggah sekali per proyek, dan kedalu
   const photo = rememberPhoto(x.user.id, null, PNG, 1000)!;
   assert.equal(recentPhoto(x.user.id, "g@g.us", 1000), null, "foto chat pribadi tidak terbawa ke grup");
   assert.equal(recentPhoto(x.user.id, null, 1000 + 31 * 60_000), null);
-  const t = x.turn(false, photo);
+  const t = x.turn(null, photo);
   assert.match(mediaContext(x.db, t.chatId, photo), /pakai_foto/);
   for (let i = 0; i < 2; i++) assert.equal((await x.make(t, { pakai_foto: true })).error, false);
   assert.equal(x.objects.size, 1);

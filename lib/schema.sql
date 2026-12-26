@@ -705,12 +705,14 @@ CREATE TABLE IF NOT EXISTS wa_group_chats (
   chat_id INTEGER NOT NULL UNIQUE REFERENCES assistant_chats(id) ON DELETE CASCADE,
   PRIMARY KEY (user_id, group_jid)
 );
--- Gambar/video yang diminta lewat Sora di WhatsApp (lib/waMedia.ts): hasilnya dikirim ke chat pribadi peminta,
+-- Gambar/video yang diminta lewat Sora di WhatsApp (lib/waMedia.ts): hasilnya dikirim ke chat tempat ia diminta
+-- (group_jid; NULL = chat pribadi peminta),
 -- dan chat_id membuat Sora tahu media mana yang dimaksud permintaan lanjutan.
 CREATE TABLE IF NOT EXISTS wa_media (
   job_id INTEGER PRIMARY KEY REFERENCES media_jobs(id) ON DELETE CASCADE,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   chat_id INTEGER REFERENCES assistant_chats(id) ON DELETE SET NULL,
+  group_jid TEXT,
   status TEXT NOT NULL DEFAULT 'menunggu' CHECK (status IN ('menunggu','terkirim','gagal','batal')),
   attempts INTEGER NOT NULL DEFAULT 0
 );
