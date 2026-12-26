@@ -106,8 +106,7 @@ function imageMime(b: Uint8Array): string | null {
 
 type Run = { state: "running"; at: number } | { state: "done"; at: number; bytes: Uint8Array; mime: string } | { state: "failed"; at: number; error: string };
 
-export function createGeminiProvider(cfg: GeminiConfig, fetchFn: typeof fetch = fetch): MediaProvider & { idle(): Promise<void> } {
-  const runs = new Map<string, Run>();
+export function createGeminiProvider(cfg: GeminiConfig, fetchFn: typeof fetch = fetch, runs: Map<string, Run> = new Map()): MediaProvider & { idle(): Promise<void> } {
   const pending = new Set<Promise<void>>();
 
   async function call(url: string, init: RequestInit, timeout: number): Promise<Response> {
@@ -301,6 +300,9 @@ export function createMediaRouter(gemini: MediaProvider | null, higgsfield: Medi
 }
 
 let cached: MediaProvider | null | undefined;
+// Next.js memuat modul ini terpisah untuk halaman dan untuk instrumentation.ts (WhatsApp). Hasil Gemini hanya ada di
+// memori, jadi harus satu Map untuk keduanya: job dari WhatsApp juga dimajukan saat halaman Pembuatan media terbuka.
+const geminiRuns: Map<string, Run> = ((globalThis as { __nartaGeminiRuns?: Map<string, Run> }).__nartaGeminiRuns ??= new Map());
 
 /** Penyedia dari env; null bila GEMINI_API_KEY, HF_CREDENTIALS, dan TRIPO_API_KEY semuanya belum diisi (halaman Generate menampilkan "belum aktif"). */
 export function mediaProvider(): MediaProvider | null {
@@ -308,7 +310,7 @@ export function mediaProvider(): MediaProvider | null {
     const g = geminiConfigFromEnv();
     const h = higgsfieldConfigFromEnv();
     const t = tripoConfigFromEnv();
-    cached = g || h || t ? createMediaRouter(g ? createGeminiProvider(g) : null, h ? createHiggsfieldProvider(h) : null, t ? createTripoProvider(t) : null) : null;
+    cached = g || h || t ? createMediaRouter(g ? createGeminiProvider(g, fetch, geminiRuns) : null, h ? createHiggsfieldProvider(h) : null, t ? createTripoProvider(t) : null) : null;
   }
   return cached;
 }

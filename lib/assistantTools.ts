@@ -440,6 +440,7 @@ function execTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, input: un
       break;
     }
     case "siapkan_draf": {
+      if (chat.whatsapp && i.jenis === "media") return fail("Di WhatsApp, gambar dan video dibuat lewat alat buat_media.");
       const p = target();
       if (!p) return fail("Proyek tidak ditemukan atau tidak bisa diakses pengguna ini. Isi kode_proyek.");
       const r = createAction(conn, u, { chatId: chat.chatId, messageId: chat.messageId, projectId: p.id, kind: i.jenis, raw: i });
