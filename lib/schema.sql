@@ -640,11 +640,24 @@ CREATE TABLE IF NOT EXISTS invoice_photos (
 );
 CREATE INDEX IF NOT EXISTS invoice_photos_file_idx ON invoice_photos(file_id);
 
+-- Divisi yang punya kas kecil (lib/pettyCash.ts). NRT dan WPB = divisi aplikasi (lib/config.ts), selalu ada.
+-- Divisi lain hanya berlaku di kas kecil: tidak punya proyek, invoice, atau anggota sendiri.
+CREATE TABLE IF NOT EXISTS petty_divisions (
+  id INTEGER PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(name) BETWEEN 1 AND 40),
+  updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+INSERT INTO petty_divisions (code, name)
+  SELECT column1, column2 FROM (VALUES ('NRT', 'Studio Narta'), ('WPB', 'WP Build'))
+  WHERE column1 NOT IN (SELECT code FROM petty_divisions);
+
 -- Petty cash per divisi (lib/pettyCash.ts): pengeluaran mendadak dan pengisian ulang kas.
 -- Saldo dihitung dari catatan, tidak disimpan. Catatan tetap ada bila proyeknya dihapus.
 CREATE TABLE IF NOT EXISTS petty_cash (
   id INTEGER PRIMARY KEY,
-  agency TEXT NOT NULL CHECK (agency IN ('NRT','WPB')),
+  agency TEXT NOT NULL REFERENCES petty_divisions(code),
   entry_date TEXT NOT NULL,
   kind TEXT NOT NULL CHECK (kind IN ('keluar','isi')),
   amount INTEGER NOT NULL CHECK (amount > 0),

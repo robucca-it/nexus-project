@@ -4,11 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
-import { AGENCIES, isKey, type Agency } from "@/lib/config";
 import { db } from "@/lib/db";
 import { after } from "next/server";
 import { z } from "zod";
-import { addCategory, createPetty, deleteCategory, getPettyEntry, mayEditCategories, mayEditPetty, renameCategory, updatePetty, type PettyInput } from "@/lib/pettyCash";
+import { addCategory, addDivision, createPetty, deleteCategory, deleteDivision, getPettyEntry, mayEditCategories, mayEditDivisions, mayEditPetty, renameCategory, renameDivision, updatePetty, type PettyInput } from "@/lib/pettyCash";
 import { beginReceipt, deleteEntryWithReceipts, finishReceipt, receiptEntry, removeReceipt, sweepStaleReceipts } from "@/lib/pettyReceipts";
 import { objectStore, StoreError, type PutTarget } from "@/lib/storage";
 import { intOrNull, str } from "@/lib/util";
@@ -36,10 +35,10 @@ const monthOf = (date: string | null) => (date && /^\d{4}-\d{2}/.test(date) ? da
  */
 export async function createPettyEntry(fd: FormData): Promise<{ ok: true; id: number; url: string } | { ok: false; error: string }> {
   const user = await requireUser();
-  const agency = str(fd, "agency", 5);
-  if (!isKey(AGENCIES, agency) || !canAccess(user, agency)) return { ok: false, error: m("Divisi tidak valid.", "Invalid division.") };
+  const agency = str(fd, "agency", 40);
+  if (!agency || !canAccess(user, agency)) return { ok: false, error: m("Divisi tidak valid.", "Invalid division.") };
   const input = inputFrom(fd);
-  const r = createPetty(db(), agency as Agency, input, user.id);
+  const r = createPetty(db(), agency, input, user.id);
   if (!r.ok) return r;
   const msg = input.kind === "isi" ? m("Pengisian kas dicatat.", "Cash top-up recorded.") : m("Pengeluaran dicatat.", "Expense recorded.");
   return { ok: true, id: r.id, url: `/petty-cash?bulan=${monthOf(input.date)}&ok=${encodeURIComponent(msg)}` };
@@ -74,23 +73,36 @@ export async function deletePettyAction(fd: FormData) {
   back(`/petty-cash?bulan=${e.entry_date.slice(0, 7)}`, "ok", m("Transaksi dihapus.", "Transaction deleted."));
 }
 
-// ---------- Kategori ----------
+// ---------- Kategori dan divisi ----------
 
-const CategoryInput = z.discriminatedUnion("op", [
+const NameInput = z.discriminatedUnion("op", [
   z.object({ op: z.literal("add"), name: z.string().max(1000) }),
   z.object({ op: z.literal("rename"), code: z.string().max(60), name: z.string().max(1000) }),
   z.object({ op: z.literal("delete"), code: z.string().max(60) }),
 ]);
-export type CategoryChange = z.infer<typeof CategoryInput>;
+export type NameChange = z.infer<typeof NameInput>;
+export type NameSaved = { ok: true; code: string } | { ok: false; error: string };
 
 /** Tambah, ganti nama, atau hapus kategori. Halaman yang terbuka ikut diperbarui tanpa mengosongkan isian form. */
-export async function savePettyCategory(input: CategoryChange): Promise<{ ok: true; code: string } | { ok: false; error: string }> {
+export async function savePettyCategory(input: NameChange): Promise<NameSaved> {
   const user = await requireUser();
   if (!mayEditCategories(user)) return { ok: false, error: m("Hanya admin yang dapat mengubah kategori.", "Only admins can change categories.") };
-  const p = CategoryInput.safeParse(input);
+  const p = NameInput.safeParse(input);
   if (!p.success) return { ok: false, error: m("Isian kategori tidak valid.", "Invalid category input.") };
   const c = p.data;
   const r = c.op === "add" ? addCategory(db(), c.name, user.id) : c.op === "rename" ? renameCategory(db(), c.code, c.name, user.id) : deleteCategory(db(), c.code, user.id);
+  if (r.ok) revalidatePath("/petty-cash", "layout");
+  return r;
+}
+
+/** Tambah, ganti nama, atau hapus divisi yang hanya ada di kas kecil. */
+export async function savePettyDivision(input: NameChange): Promise<NameSaved> {
+  const user = await requireUser();
+  if (!mayEditDivisions(user)) return { ok: false, error: m("Hanya super admin yang dapat mengubah divisi.", "Only super admins can change divisions.") };
+  const p = NameInput.safeParse(input);
+  if (!p.success) return { ok: false, error: m("Isian divisi tidak valid.", "Invalid division input.") };
+  const c = p.data;
+  const r = c.op === "add" ? addDivision(db(), c.name, user.id) : c.op === "rename" ? renameDivision(db(), c.code, c.name, user.id) : deleteDivision(db(), c.code);
   if (r.ok) revalidatePath("/petty-cash", "layout");
   return r;
 }

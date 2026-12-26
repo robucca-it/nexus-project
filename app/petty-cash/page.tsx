@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { canAccess, scopeOf } from "@/lib/access";
-import { AGENCIES, AGENCY_CODES, isKey } from "@/lib/config";
 import { db } from "@/lib/db";
 import { fmtRp } from "@/lib/budget";
-import { PETTY_KINDS, categoryNamer, isMonth, listPetty, mayEditCategories, mayEditPetty, pettyMonths, summarize } from "@/lib/pettyCash";
+import { MAX_DIVISION_NAME, PETTY_KINDS, categoryNamer, isMonth, listDivisions, listPetty, mayEditCategories, mayEditDivisions, mayEditPetty, pettyMonths, summarize } from "@/lib/pettyCash";
 import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { Empty, PageHeader } from "@/lib/ui/Page";
 import { Icon } from "@/lib/ui/Icon";
 import { NavSelect } from "@/lib/ui/NavSelect";
+import { DivisionField } from "@/lib/ui/PettyCategory";
 import { PettyCreateForm } from "@/lib/ui/PettyReceipts";
 import { ReceiptPreview } from "@/lib/ui/ReceiptPreview";
 import { MAX_RECEIPTS, MAX_RECEIPT_BYTES, RECEIPT_ACCEPT, receiptsFor } from "@/lib/pettyReceipts";
@@ -27,16 +27,19 @@ export default async function PettyCashPage({ searchParams }: { searchParams: Se
   const user = await requireUser();
   const sp = await searchParams;
   const scope = scopeOf(user);
-  const agency = scope ?? (isKey(AGENCIES, sp.agency) ? sp.agency : null);
+  const conn = db();
+  const divisions = listDivisions(conn).filter((d) => canAccess(user, d.code));
+  const divisionName = (code: string) => divisions.find((d) => d.code === code)?.name ?? code;
+  const agency = scope ?? divisions.find((d) => d.code === sp.agency)?.code ?? null;
   const today = todayWIB();
   const thisMonth = today.slice(0, 7);
   const month = isMonth(sp.bulan) && sp.bulan <= thisMonth ? sp.bulan : thisMonth;
-  const conn = db();
   const rows = listPetty(conn, agency, month);
   const sum = summarize(conn, agency, month);
   const categoryLabel = categoryNamer(conn);
   const receipts = receiptsFor(conn, rows.map((r) => r.id));
-  const mine = AGENCY_CODES.filter((a) => canAccess(user, a));
+  // Dua divisi muat di kartu saldo; lebih dari itu dirinci di panel sendiri.
+  const perDivision = agency === null && divisions.length > 2;
   const projects = projectOptions(conn, agency ?? scope);
   const q = (over: Record<string, string | null>) => {
     const p = new URLSearchParams();
@@ -51,9 +54,9 @@ export default async function PettyCashPage({ searchParams }: { searchParams: Se
 
   return (
     <>
-      <PageHeader title={t("Kas kecil", "Petty cash")} icon="wallet" color="#00c7be" sub={[!scope && agency, t.month(month)].filter(Boolean).join(" · ")}>
+      <PageHeader title={t("Kas kecil", "Petty cash")} icon="wallet" color="#00c7be" sub={[!scope && agency && divisionName(agency), t.month(month)].filter(Boolean).join(" · ")}>
         {!scope && <NavSelect icon="filter" active={agency !== null} label={t("Filter divisi", "Filter by division")} value={at({})}
-          options={[{ href: at({ agency: null }), label: t("Semua divisi", "All divisions") }, ...AGENCY_CODES.map((a) => ({ href: at({ agency: a }), label: AGENCIES[a] }))]} />}
+          options={[{ href: at({ agency: null }), label: t("Semua divisi", "All divisions") }, ...divisions.map((d) => ({ href: at({ agency: d.code }), label: d.name }))]} />}
         <NavSelect icon="calendar" active={month !== thisMonth} label={t("Pilih bulan", "Select month")} value={at({})}
           options={months.map((b) => ({ href: at({ bulan: b === thisMonth ? null : b }), label: t.month(b) }))} />
         <a href={`/petty-cash/export${q({ bulan: month })}`} className="icsel" download aria-label={t("Unduh CSV", "Download CSV")} title={t("Unduh CSV", "Download CSV")}><Icon name="download" /></a>
@@ -63,7 +66,7 @@ export default async function PettyCashPage({ searchParams }: { searchParams: Se
         <div className={`kpi${sum.balance < 0 ? " warn" : ""}`} style={C(sum.balance < 0 ? "var(--warn)" : "var(--t-green)")}>
           <span className="kpi-l"><Icon name="wallet" />{t("Saldo kas", "Cash balance")}</span>
           <b className="kpi-v money">{fmtRp(sum.balance)}</b>
-          <span className="kpi-s">{agency === null && sum.byAgency.length > 1 ? sum.byAgency.map((b) => `${AGENCIES[b.agency]} ${fmtRp(b.balance)}`).join(" · ") : month === thisMonth ? t("Sampai hari ini", "As of today") : t(`Akhir ${t.month(month)}`, `End of ${t.month(month)}`)}</span>
+          <span className="kpi-s">{agency === null && !perDivision && sum.byAgency.length > 1 ? sum.byAgency.map((b) => `${divisionName(b.agency)} ${fmtRp(b.balance)}`).join(" · ") : month === thisMonth ? t("Sampai hari ini", "As of today") : t(`Akhir ${t.month(month)}`, `End of ${t.month(month)}`)}</span>
         </div>
         <div className="kpi" style={C("var(--t-red)")}>
           <span className="kpi-l"><Icon name="receipt" />{t("Pengeluaran", "Expenses")}</span>
@@ -82,14 +85,13 @@ export default async function PettyCashPage({ searchParams }: { searchParams: Se
         </div>
       </section>
 
-      {mine.length > 0 && (
+      {divisions.length > 0 && (
         <details className="disc" id="baru" data-drop={t("Bukti pengeluaran baru", "Receipt for a new expense")} open={sp.baru === "1" || (rows.length === 0 && month === thisMonth)}>
           <summary><Icon name="plus" />{t("Catat pengeluaran", "Record an expense")}</summary>
           <PettyCreateForm accept={RECEIPT_ACCEPT} maxBytes={MAX_RECEIPT_BYTES} maxFiles={MAX_RECEIPTS} storage={objectStore() !== null}>
-            {mine.length > 1 ? (
-              <div className="grid3"><div><label htmlFor="pag">{t("Divisi", "Division")}</label>
-                <select id="pag" name="agency" defaultValue={agency ?? mine[0]}>{mine.map((a) => <option key={a} value={a}>{AGENCIES[a]}</option>)}</select></div></div>
-            ) : <input type="hidden" name="agency" value={mine[0]} />}
+            {divisions.length > 1
+              ? <div className="grid3"><DivisionField id="pag" value={agency ?? divisions[0].code} divisions={divisions} editable={mayEditDivisions(user)} maxLength={MAX_DIVISION_NAME} /></div>
+              : <input type="hidden" name="agency" value={divisions[0].code} />}
             <PettyFields conn={conn} e={null} today={today} projects={projects} n="baru" editCategories={mayEditCategories(user)} />
           </PettyCreateForm>
         </details>
@@ -106,7 +108,7 @@ export default async function PettyCashPage({ searchParams }: { searchParams: Se
                   <td className="pri">
                     {mayEditPetty(user, r) ? <Link href={`/petty-cash/${r.id}`}>{r.description}</Link> : r.description}
                     <div className="row muted" style={{ gap: 8, fontWeight: 400, marginTop: 2 }}>
-                      {agency === null && <AgencyTag agency={r.agency} />}
+                      {agency === null && <AgencyTag agency={r.agency} name={divisionName(r.agency)} />}
                       {r.kind === "isi" && <span>{t(PETTY_KINDS.isi)}</span>}
                       {r.note && <span>{r.note}</span>}
                       {(receipts.get(r.id) ?? []).map((b, n, all) => (
@@ -127,6 +129,19 @@ export default async function PettyCashPage({ searchParams }: { searchParams: Se
           </table>
         )}
       </div>
+
+      {perDivision && (
+        <div className="panel">
+          <h2>{t("Saldo per divisi", "Balance by division")}</h2>
+          <table className="rt">
+            <tbody>
+              {divisions.map((d) => (
+                <tr key={d.code}><td className="pri"><Link href={at({ agency: d.code })}>{d.name}</Link></td><td data-l={t("Saldo", "Balance")} className="r num nl amt">{fmtRp(sum.byAgency.find((b) => b.agency === d.code)?.balance ?? 0)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {sum.byCategory.length > 0 && (
         <div className="panel">

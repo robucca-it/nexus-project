@@ -1,5 +1,4 @@
 import type { DB } from "@/lib/db";
-import type { Agency } from "@/lib/config";
 import { MAX_UNIT_PRICE } from "@/lib/budget";
 import { MAX_CATEGORY_NAME, PETTY_KINDS, categoryNamer, listCategories, type PettyEntry } from "@/lib/pettyCash";
 import { CategoryField } from "@/lib/ui/PettyCategory";
@@ -8,10 +7,10 @@ import { getT } from "@/lib/i18nServer";
 export type ProjectOpt = { id: number; label: string };
 
 /** Proyek divisi ini untuk pilihan "Proyek" (opsional), terbaru dulu. */
-export function projectOptions(conn: DB, agency: Agency | null): (ProjectOpt & { agency: Agency })[] {
+export function projectOptions(conn: DB, agency: string | null): ProjectOpt[] {
   return conn
-    .prepare("SELECT p.id, p.agency, p.title || ' · ' || c.name AS label FROM projects p JOIN clients c ON c.id=p.client_id WHERE (? IS NULL OR p.agency=?) ORDER BY p.code DESC LIMIT 300")
-    .all(agency, agency) as (ProjectOpt & { agency: Agency })[];
+    .prepare("SELECT p.id, p.title || ' · ' || c.name AS label FROM projects p JOIN clients c ON c.id=p.client_id WHERE (? IS NULL OR p.agency=?) ORDER BY p.code DESC LIMIT 300")
+    .all(agency, agency) as ProjectOpt[];
 }
 
 /** Isian satu catatan petty cash. Batas di form sama dengan di lib/pettyCash.ts; server tetap memeriksa ulang. */
