@@ -167,10 +167,10 @@ export function listFiles(conn: DB, projectId: number, limit = 200): { rows: Fil
 }
 
 /** Berkas siap unduh beserta agency proyeknya (untuk cek akses di rute unduh). */
-export function readyFile(conn: DB, id: number): { object_key: string; agency: string; mime: string } | undefined {
+export function readyFile(conn: DB, id: number): { object_key: string; agency: string; mime: string; name: string; size_bytes: number } | undefined {
   return conn
-    .prepare("SELECT f.object_key, p.agency, f.mime FROM files f JOIN projects p ON p.id=f.project_id WHERE f.id=? AND f.status='ready'")
-    .get(id) as { object_key: string; agency: string; mime: string } | undefined;
+    .prepare("SELECT f.object_key, p.agency, f.mime, f.name, f.size_bytes FROM files f JOIN projects p ON p.id=f.project_id WHERE f.id=? AND f.status='ready'")
+    .get(id) as { object_key: string; agency: string; mime: string; name: string; size_bytes: number } | undefined;
 }
 
 /** Lampiran siap pakai untuk sekumpulan butir konten satu proyek, dikelompokkan per konten (urut unggah). */

@@ -37,7 +37,7 @@ export function frameFor(width: number, height: number, ratios: readonly string[
 
 // Satu gambar besar butuh ratusan MB memori saat diolah, sedangkan server hanya punya 1 GB: kerjakan bergiliran.
 let turn: Promise<unknown> = Promise.resolve();
-function queued<T>(work: () => Promise<T>): Promise<T> {
+export function queued<T>(work: () => Promise<T>): Promise<T> {
   const mine = turn.then(work, work);
   turn = mine.catch(() => undefined);
   return mine;

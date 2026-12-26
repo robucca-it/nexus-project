@@ -221,7 +221,7 @@ test("konfirmasi unggahan: objek harus ada dan ukurannya cocok", async () => {
   db.prepare("UPDATE files SET created_at='2026-12-14 20:00:00' WHERE id=?").run(a);
   assert.equal(listFiles(db, wpb).rows.find((f) => f.id === a)?.uploaded_on, "2026-12-15");
   assert.equal(listFiles(db, wpb, 1).rows.length, 1);
-  assert.deepEqual(readyFile(db, a), { object_key: keyOf(db, a), agency: "WPB", mime: "image/png" });
+  assert.deepEqual(readyFile(db, a), { object_key: keyOf(db, a), agency: "WPB", mime: "image/png", name: "a.png", size_bytes: 100 });
 });
 
 test("hapus berkas: objek dulu, baris tetap ada bila storage gagal", async () => {

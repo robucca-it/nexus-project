@@ -97,7 +97,7 @@ async function Job({ j, projectId, me, canMark }: { j: MediaJob; projectId: numb
         text={<>{asked}{meta && <span className="msg-sub">{"\n"}{meta}</span>}</>} />
       {j.file_id !== null ? (
         j.kind === "image"
-          ? <Bubble {...ai} media={<ImagePreview id={j.file_id} alt={t(`Hasil: ${asked.slice(0, 80)}`, `Result: ${asked.slice(0, 80)}`)} className="msg-img" mark={canMark ? { projectId, action: editMarked } : undefined} />} />
+          ? <Bubble {...ai} media={<ImagePreview id={j.file_id} alt={t(`Hasil: ${asked.slice(0, 80)}`, `Result: ${asked.slice(0, 80)}`)} className="msg-img" svg mark={canMark ? { projectId, action: editMarked } : undefined} />} />
           : <Bubble {...ai} media={<video className="msg-vid" src={`/files/${j.file_id}`} controls preload="metadata" playsInline />} text={<a href={`/files/${j.file_id}`}>{t("Unduh", "Download")}</a>} />
       ) : wait ? (
         <Bubble {...ai} time={null} media={
