@@ -17,6 +17,6 @@ export async function Flash({ searchParams, errorsOnly = false }: { searchParams
   );
 }
 
-export function AgencyTag({ agency }: { agency: string | null }) {
-  return <span className={`tag ${agency ?? ""}`}>{isKey(AGENCIES, agency) ? AGENCIES[agency] : "?"}</span>;
+export function AgencyTag({ agency, name }: { agency: string | null; name?: string }) {
+  return <span className={`tag ${agency ?? ""}`}>{name ?? (isKey(AGENCIES, agency) ? AGENCIES[agency] : "?")}</span>;
 }

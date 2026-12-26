@@ -4,10 +4,11 @@ import path from "node:path";
 import { test } from "node:test";
 import assert from "./assertId.ts";
 import { openDb, createProject } from "../lib/db.ts";
+import { canAccess } from "../lib/access.ts";
 import { m } from "../lib/i18n.ts";
 import {
-  addCategory, categoryByName, categoryNamer, createPetty, deleteCategory, deletePetty, getPettyEntry, isMonth, listCategories, listPetty,
-  mayEditCategories, mayEditPetty, pettyCsv, pettyMonths, renameCategory, summarize, updatePetty, type PettyInput,
+  addCategory, addDivision, categoryByName, categoryNamer, createPetty, deleteCategory, deleteDivision, deletePetty, divisionNamer, getPettyEntry, isMonth,
+  listCategories, listDivisions, listPetty, mayEditCategories, mayEditDivisions, mayEditPetty, pettyCsv, pettyMonths, renameCategory, renameDivision, summarize, updatePetty, type PettyInput,
 } from "../lib/pettyCash.ts";
 
 const TODAY = "2026-12-21";
@@ -103,7 +104,7 @@ test("CSV aman untuk Excel", () => {
   const { db, u } = seed();
   createPetty(db, "WPB", out({ description: "=HYPERLINK(\"x\")", note: "a, b" }), u, TODAY);
   createPetty(db, "WPB", out({ kind: "isi", amount: "500000", description: "Top up", date: "2026-12-01" }), u, TODAY);
-  const csv = pettyCsv(listPetty(db, "WPB", "2026-12"), categoryNamer(db));
+  const csv = pettyCsv(listPetty(db, "WPB", "2026-12"), categoryNamer(db), divisionNamer(db));
   assert.ok(csv.startsWith("\uFEFFTanggal,"));
   const lines = csv.trim().split("\r\n");
   assert.equal(lines.length, 3);
@@ -136,7 +137,7 @@ test("kategori: ganti nama berlaku di transaksi lama, rekap, dan CSV", () => {
   const name = categoryNamer(db);
   assert.equal(name(listPetty(db, "WPB", "2026-12")[0].category!), "Perlengkapan");
   assert.equal(name(summarize(db, "WPB", "2026-12").byCategory[0].category), "Perlengkapan");
-  assert.match(pettyCsv(listPetty(db, "WPB", "2026-12"), name), /,Perlengkapan,/);
+  assert.match(pettyCsv(listPetty(db, "WPB", "2026-12"), name, divisionNamer(db)), /,Perlengkapan,/);
   // Nama lamanya boleh dipakai kategori lain tanpa tertukar.
   assert.notEqual(code(addCategory(db, "ATK", u)), "ATK");
   assert.equal(name(listPetty(db, "WPB", "2026-12")[0].category!), "Perlengkapan");
@@ -207,4 +208,72 @@ test("pilihan bulan: dari bulan ini mundur sampai catatan pertama divisi itu", (
   assert.equal(all.length, 14);
   assert.deepEqual([all[11], all[12], all[13]], ["2026-01", "2025-12", "2025-11"]);
   assert.equal(pettyMonths(db, null, "2050-01").length, 60);
+});
+
+test("divisi: tambah, catat, ganti nama, dan hapus", () => {
+  const { db, u, nrt } = seed();
+  assert.deepEqual(listDivisions(db).map((d) => d.name), ["Studio Narta", "WP Build"]);
+  const d = code(addDivision(db, "  Divisi   Uji ", u));
+  assert.deepEqual(listDivisions(db).at(-1), { code: d, name: "Divisi Uji", fixed: false });
+  for (const bad of ["DIVISI UJI", "wp build", "  ", "x".repeat(41)]) assert.equal(addDivision(db, bad, u).ok, false, bad);
+
+  assert.ok(createPetty(db, d, out({ kind: "isi", amount: "100000", description: "Isi" }), u, TODAY).ok);
+  assert.ok(createPetty(db, d, out(), u, TODAY).ok);
+  assert.equal(createPetty(db, "d-tidakada", out(), u, TODAY).ok, false);
+  assert.equal(createPetty(db, d, out({ projectId: nrt }), u, TODAY).ok, false, "proyek milik divisi lain");
+  assert.equal(summarize(db, d, "2026-12").balance, 85000);
+  assert.equal(summarize(db, "WPB", "2026-12").count, 0, "tidak tercampur ke divisi lain");
+  assert.equal(listPetty(db, null, "2026-12").length, 2);
+
+  code(renameDivision(db, d, "Divisi Baru", u));
+  assert.match(pettyCsv(listPetty(db, d, "2026-12"), categoryNamer(db), divisionNamer(db)), /,Divisi Baru,/);
+  assert.equal(renameDivision(db, d, "studio narta", u).ok, false);
+  assert.ok(renameDivision(db, d, "divisi baru", u).ok, "ganti huruf besar/kecil namanya sendiri");
+
+  assert.equal(deleteDivision(db, d).ok, false, "masih punya transaksi");
+  for (const e of listPetty(db, d, "2026-12")) deletePetty(db, e.id);
+  code(deleteDivision(db, d));
+  assert.equal(listDivisions(db).length, 2);
+  // Divisi aplikasi tidak bisa diubah dari kas kecil.
+  assert.equal(renameDivision(db, "NRT", "Lain", u).ok, false);
+  assert.equal(deleteDivision(db, "WPB").ok, false);
+});
+
+test("divisi: hanya super admin yang mengelola, anggota divisi lain tidak punya akses", () => {
+  assert.ok(mayEditDivisions({ role: "admin", agency: "ALL" }));
+  assert.ok(!mayEditDivisions({ role: "admin", agency: "NRT" }));
+  assert.ok(!mayEditDivisions({ role: "staff", agency: "ALL" }));
+  assert.ok(!canAccess({ agency: "NRT" }, "d-1"));
+  assert.ok(!mayEditPetty({ id: 5, role: "admin", agency: "NRT" }, { agency: "d-1", created_by: 5 }));
+});
+
+test("divisi: database lama dilonggarkan tanpa kehilangan transaksi dan buktinya", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "petty-"));
+  try {
+    const file = path.join(dir, "t.db");
+    let db = openDb(file);
+    // Keadaan sebelum fitur ini: tanpa petty_divisions, agency dibatasi CHECK.
+    db.pragma("foreign_keys = OFF");
+    const ddl = db.prepare("SELECT sql FROM sqlite_master WHERE name='petty_cash'").pluck().get() as string;
+    db.exec("DROP TABLE petty_cash; DROP TABLE petty_divisions");
+    db.exec(ddl.replace("REFERENCES petty_divisions(code)", "CHECK (agency IN ('NRT','WPB'))"));
+    db.prepare("INSERT INTO petty_cash (id, agency, entry_date, kind, amount, description, category) VALUES (7, 'WPB', '2026-12-01', 'keluar', 5, 'Pulpen', 'ATK')").run();
+    db.prepare("INSERT INTO petty_receipts (entry_id, name, object_key, mime, size_bytes, status) VALUES (7, 'nota.jpg', 'k', 'image/jpeg', 1, 'ready')").run();
+    db.close();
+    for (let i = 0; i < 2; i++) { // menyala dua kali: migrasi hanya berjalan sekali
+      db = openDb(file);
+      assert.equal(getPettyEntry(db, 7)?.description, "Pulpen");
+      assert.equal(db.prepare("SELECT entry_id FROM petty_receipts").pluck().get(), 7);
+      assert.equal(db.pragma("foreign_keys", { simple: true }), 1);
+      assert.deepEqual(db.pragma("foreign_key_check"), []);
+      assert.equal(listDivisions(db).length, 2);
+      assert.equal(db.prepare("SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name IN ('petty_cash_agency_date_idx','petty_cash_project_idx')").pluck().get(), 2);
+      if (i === 0) db.close();
+    }
+    const u = Number(db.prepare("INSERT INTO users (name, email, password_hash, agency, role) VALUES ('A', 'a@test.id', 'x', 'ALL', 'admin')").run().lastInsertRowid);
+    assert.ok(createPetty(db, code(addDivision(db, "Divisi Uji", u)), out(), u, TODAY).ok);
+    db.close();
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -667,7 +667,7 @@ function MORE_CHANGES(): Record<string, Spec> {
         const p = code ? projectFor(conn, u, chat, code) : null;
         if (code && !p) return { ok: false, error: "Proyek tidak ditemukan atau tidak bisa diakses pengguna ini." };
         const div = p?.agency ?? (s(raw.divisi, 3).toUpperCase() || (u.agency === "ALL" ? "" : u.agency));
-        if (!isKey(AGENCIES, div) || !canSee(u, div)) return { ok: false, error: "Isi divisi: NRT atau WPB." };
+        if (!isKey(AGENCIES, div) || !canSee(u, div)) return { ok: false, error: "Isi divisi: NRT atau WPB. Transaksi divisi kas kecil lain hanya bisa dicatat di menu Kas kecil." };
         const kind = s(raw.jenis, 10);
         const amount = rupiah(raw.nominal);
         const description = s(raw.keperluan, 200);

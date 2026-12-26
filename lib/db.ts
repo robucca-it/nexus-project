@@ -88,6 +88,8 @@ function migrate(conn: DB) {
   for (const table of ["media_jobs", "media_spend_carry"]) widenCheck(conn, table, OLD_KIND, NEW_KIND);
   // Pesan chat tim boleh tanpa teks sejak bisa berisi gambar.
   widenCheck(conn, "team_messages", "CHECK (length(body) BETWEEN 1 AND 4000)", "CHECK (length(body) <= 4000)");
+  // Kas kecil boleh untuk divisi di luar NRT/WPB (tabel petty_divisions).
+  widenCheck(conn, "petty_cash", "CHECK (agency IN ('NRT','WPB'))", "REFERENCES petty_divisions(code)");
   conn.exec("CREATE INDEX IF NOT EXISTS team_messages_rev ON team_messages(scope, rev) WHERE rev > 0");
   conn.exec("CREATE INDEX IF NOT EXISTS team_messages_pin ON team_messages(scope, pinned_at) WHERE pinned_at IS NOT NULL");
   conn.exec("CREATE INDEX IF NOT EXISTS team_messages_reply ON team_messages(reply_to) WHERE reply_to IS NOT NULL");

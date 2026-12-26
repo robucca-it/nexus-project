@@ -12,7 +12,7 @@ import type { DB } from "./db.ts";
 import { AGENCIES, LEAD_STATUSES, PURCHASE_STATUSES, type Agency } from "./config.ts";
 import { brandContext, listBrands, saveAiProposals, proposalTargets, BRAND_CATEGORIES } from "./brands.ts";
 import { INVOICE_STATUSES, getInvoice, listInvoices } from "./invoices.ts";
-import { PETTY_KINDS, categoryNamer, listPetty, summarize } from "./pettyCash.ts";
+import { PETTY_KINDS, categoryNamer, divisionNamer, listPetty, summarize } from "./pettyCash.ts";
 import { fmtQty, fmtRp, getRab, listPurchases } from "./budget.ts";
 import { listFiles } from "./files.ts";
 import { fmtBytes } from "./util.ts";
@@ -217,12 +217,13 @@ export function readPetty(conn: DB, u: KnowledgeUser, input: Record<string, unkn
   const s = summarize(conn, ag, month);
   const rows = listPetty(conn, ag, month);
   const catName = categoryNamer(conn);
+  const divName = divisionNamer(conn);
   const head = [
     `Petty cash ${month}: keluar ${fmtRp(s.out)}, isi kas ${fmtRp(s.topup)}, ${s.count} catatan.`,
-    `Saldo sampai akhir ${month}: ${s.byAgency.map((b) => `${AGENCIES[b.agency]} ${fmtRp(b.balance)}`).join(", ") || fmtRp(0)}.`,
+    `Saldo sampai akhir ${month}: ${s.byAgency.map((b) => `${divName(b.agency)} ${fmtRp(b.balance)}`).join(", ") || fmtRp(0)}.`,
     s.byCategory.length ? `Pengeluaran per kategori: ${s.byCategory.map((c) => `${catName(c.category)} ${fmtRp(c.total)}`).join(", ")}.` : "",
   ].filter(Boolean);
-  const list = rows.slice(0, 60).map((e) => `- ${e.entry_date} ${PETTY_KINDS[e.kind]} ${fmtRp(e.amount)} | ${e.description}${e.category ? ` | ${catName(e.category)}` : ""}${e.project_code ? ` | ${e.project_code}` : ""} | ${AGENCIES[e.agency]} | dicatat ${e.creator ?? "-"}`);
+  const list = rows.slice(0, 60).map((e) => `- ${e.entry_date} ${PETTY_KINDS[e.kind]} ${fmtRp(e.amount)} | ${e.description}${e.category ? ` | ${catName(e.category)}` : ""}${e.project_code ? ` | ${e.project_code}` : ""} | ${divName(e.agency)} | dicatat ${e.creator ?? "-"}`);
   return ok(`${head.join("\n")}${list.length ? `\n${list.join("\n")}` : ""}${rows.length > 60 ? `\n(${rows.length - 60} catatan lain tidak dimuat)` : ""}`);
 }
 
