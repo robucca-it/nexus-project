@@ -166,6 +166,11 @@ test("campuran pose bergerak lurus antara dua pose", () => {
   near(mixPose(a, b, 0.5).hips, (a.hips + b.hips) / 2);
 });
 
+test("tangan masuk saku hanya saat diam", () => {
+  assert.equal(poseFor("idle", 0).pocket, 1);
+  for (const g of ["walk", "run", "air", "sit"] as const) assert.equal(poseFor(g, 0.3).pocket, 0);
+});
+
 test("urutan pandangan: orang ketiga, orang pertama, tampak atas", () => {
   assert.deepEqual(VIEWS, ["third", "first", "top"]);
 });
