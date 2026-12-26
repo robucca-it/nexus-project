@@ -197,12 +197,12 @@ test("media WA: siapkan_draf jenis media ditolak; foto tanpa teks dijawab; foto 
   const r = runTool(x.db, x.user, { kind: "umum", chatId: t.chatId, messageId: 1, projectId: null, whatsapp: true }, "siapkan_draf", { jenis: "media", kode_proyek: p.code, media: "gambar", prompt: "a poster of coffee" }, "2026-12-26");
   assert.match(r.text, /buat_media/);
   let fetched = 0;
-  const photo = async () => { fetched++; return PNG; };
-  assert.equal(await answerWhatsApp(x.db, { jid: "6289@s.whatsapp.net", alt: null, text: null, photo }), null);
+  const file = { name: null, kind: "image" as const, fetch: async () => { fetched++; return PNG; } };
+  assert.equal(await answerWhatsApp(x.db, { jid: "6289@s.whatsapp.net", alt: null, text: null, file }), null);
   assert.equal(fetched, 0);
-  assert.match((await answerWhatsApp(x.db, { jid: PN, alt: null, text: null, photo }))!.text, /Foto diterima/);
+  assert.match((await answerWhatsApp(x.db, { jid: PN, alt: null, text: null, file }))!.text, /Foto diterima.*periksa/);
   assert.ok(recentPhoto(x.user.id, null));
-  assert.match((await answerWhatsApp(x.db, { jid: PN, alt: null, text: null, photo: async () => null }))!.text, /tidak dapat dibaca/);
+  assert.match((await answerWhatsApp(x.db, { jid: PN, alt: null, text: null, file: { ...file, fetch: async () => null } }))!.text, /tidak dapat dibaca/);
   await answerWhatsApp(x.db, { jid: PN, alt: null, text: "baru" });
   assert.equal(recentPhoto(x.user.id, null), null);
 });

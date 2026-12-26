@@ -37,8 +37,10 @@ type Props = {
   approve?: (fd: FormData) => Promise<void>;
   reject?: (fd: FormData) => Promise<void>;
   cancelChange?: (fd: FormData) => Promise<void>;
-  /** Hanya di chat umum: lampirkan brief (PDF/gambar) atau tempel chat WA lalu jadikan lead. */
-  lead?: FileLimits;
+  /** Batas lampiran (PDF/gambar) yang dibaca Sora. */
+  limits: FileLimits;
+  /** Hanya di chat umum: jadikan chat WA yang ditempel atau brief terlampir sebuah lead. */
+  lead?: boolean;
 };
 
 // Tautan internal di jawaban (mis. "/leads/12") dibuat bisa diklik. Hanya jalur aplikasi sendiri.
@@ -67,7 +69,7 @@ async function readEvents(res: Response, onEvent: (ev: { t: string; v?: string; 
 
 // Percakapan dengan Asisten. Pesan yang sudah tersimpan datang dari server (props);
 // komponen ini hanya memegang giliran yang sedang berjalan, lalu meminta server memuat ulang.
-export function AssistantChat({ chatId, projectId, brandId, messages, full, maxChars, placeholder, initialText, cards, run, cancel, pdfs, changes, approve, reject, cancelChange, lead }: Props) {
+export function AssistantChat({ chatId, projectId, brandId, messages, full, maxChars, placeholder, initialText, cards, run, cancel, pdfs, changes, approve, reject, cancelChange, limits, lead }: Props) {
   const t = useT();
   const router = useRouter();
   const [text, setText] = useState(initialText ?? "");
@@ -80,8 +82,7 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
   useLayoutEffect(() => autoGrow(box.current), [text]);
 
   function pick(e: React.ChangeEvent<HTMLInputElement>) {
-    if (!lead) return;
-    const r = addFiles(files, Array.from(e.target.files ?? []), lead);
+    const r = addFiles(files, Array.from(e.target.files ?? []), limits);
     e.target.value = "";
     setFiles(r.files);
     setError(r.problem);
@@ -124,18 +125,21 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
 
   async function send() {
     const question = text.trim();
-    if (!question || pending) return;
+    const sent = files;
+    if ((!question && !sent.length) || pending) return;
     setError(null);
-    setPending({ question, answer: "", status: null });
+    const label = sent.length ? t(`Lampiran: ${sent.map((f) => f.name).join(", ")}`, `Attachments: ${sent.map((f) => f.name).join(", ")}`) : null;
+    setPending({ question: [question, label].filter(Boolean).join("\n\n"), answer: "", status: sent.length ? t("Membaca file", "Reading files") : null });
     setText("");
+    setFiles([]);
     let doneChat: number | null = null;
     let failed: string | null = null;
     try {
-      const res = await fetch("/asisten/kirim", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chatId, projectId, brandId, text: question }),
-      });
+      const data = JSON.stringify({ chatId, projectId, brandId, text: question });
+      const fd = new FormData();
+      fd.set("data", data);
+      for (const f of sent) fd.append("files", f, f.name);
+      const res = await fetch("/asisten/kirim", sent.length ? { method: "POST", body: fd } : { method: "POST", headers: { "Content-Type": "application/json" }, body: data });
       if (!res.ok || !res.body) {
         failed = ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? t("Sora tidak dapat dihubungi. Coba lagi beberapa saat lagi.", "Sora is unavailable. Try again shortly.");
       } else {
@@ -155,6 +159,7 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
       // Pesan tidak tersimpan di server: kembalikan ke kolom tulis supaya tidak perlu mengetik ulang.
       setError(failed);
       setText(question);
+      setFiles(sent);
       setPending(null);
       return;
     }
@@ -210,13 +215,11 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
         <p className="muted chat-full">{t("Percakapan ini telah mencapai batas. Lanjutkan di percakapan baru.", "This conversation has reached its limit. Continue in a new one.")}</p>
       ) : (
         <form className="chat-form bar" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-          {lead && files.length > 0 && <PickedFiles files={files} disabled={!!pending} onRemove={(i) => setFiles((xs) => xs.filter((_, k) => k !== i))} />}
-          {lead && (
-            <label className="icsel batt-btn" title={t("Lampirkan brief", "Attach brief")} aria-disabled={!!pending || files.length >= lead.maxFiles}>
-              <Icon name="upload" />
-              <input type="file" multiple accept={lead.accept} onChange={pick} disabled={!!pending || files.length >= lead.maxFiles} aria-label={t("Lampirkan brief", "Attach brief")} />
-            </label>
-          )}
+          {files.length > 0 && <PickedFiles files={files} disabled={!!pending} onRemove={(i) => setFiles((xs) => xs.filter((_, k) => k !== i))} />}
+          <label className="icsel batt-btn" title={t("Lampirkan file (PDF atau gambar)", "Attach files (PDF or images)")} aria-disabled={!!pending || files.length >= limits.maxFiles}>
+            <Icon name="upload" />
+            <input type="file" multiple accept={limits.accept} onChange={pick} disabled={!!pending || files.length >= limits.maxFiles} aria-label={t("Lampirkan file (PDF atau gambar)", "Attach files (PDF or images)")} />
+          </label>
           <div className="chat-say">
             <label className="sr" htmlFor="chat-text">{t("Pesan untuk Sora", "Message Sora")}</label>
             <textarea id="chat-text" ref={box} value={text} onChange={(e) => setText(e.target.value)} rows={1} maxLength={lead ? 20000 : maxChars} disabled={!!pending}
@@ -230,7 +233,7 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
                 <Icon name="leads" /><span className="sl">{t("Buat prospek", "Create lead")}</span>
               </button>
             )}
-            <button disabled={!!pending || !text.trim() || files.length > 0} aria-busy={!!pending || undefined}>
+            <button disabled={!!pending || (!text.trim() && !files.length)} aria-busy={!!pending || undefined}>
               {pending ? <span className="spin" aria-hidden="true" /> : <Icon name="arrowRight" />}<span className="sl">{t("Kirim", "Send")}</span>
             </button>
           </div>

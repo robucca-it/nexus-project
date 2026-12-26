@@ -205,7 +205,7 @@ test("anggaran_proyek dan daftar_berkas: proyek WPB, divisi lain = tidak ditemuk
   assert.equal(runTool(db, A, CH("umum"), "anggaran_proyek", { kode_proyek: w1.code }, TODAY).error, true);
   assert.match(runTool(db, A, CH("umum"), "anggaran_proyek", { kode_proyek: n1.code }, TODAY).text, /hanya ada di proyek WP Build/);
   const f = runTool(db, W, CH("umum"), "daftar_berkas", { kode_proyek: w1.code }, TODAY);
-  assert.ok(f.text.includes("denah.pdf"));
+  assert.match(f.text, /id \d+: denah\.pdf/, "id dipakai baca_berkas");
   assert.equal(runTool(db, A, CH("umum"), "daftar_berkas", { kode_proyek: w1.code }, TODAY).error, true);
   assert.equal(runTool(db, A, CH("umum"), "daftar_berkas", {}, TODAY).error, true, "chat umum tanpa kode");
 });

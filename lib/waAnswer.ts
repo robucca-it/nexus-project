@@ -3,6 +3,7 @@
 // di-scan dengan nomor pribadi, orang lain tidak menerima balasan otomatis apa pun.
 // Di grup (msg.group terisi) jembatan hanya meneruskan pesan yang men-tag Sora. Hak aksesnya tetap milik penanya, tetapi
 // jawabannya terbaca seluruh grup: percakapannya terpisah dari chat pribadi dan to-do pribadi tidak dibaca.
+// PDF dan gambar yang dikirim (atau dibalas) dibaca Sora (lib/chatFiles.ts), mis. untuk diperiksa.
 // Gambar dan video yang diminta langsung dibuat (lib/waMedia.ts); hasilnya menyusul di chat yang sama.
 // Kembalian: teks balasan beserta PDF yang dibuat Sora, atau null = jangan balas apa pun. onAccept dipanggil bila pesan akan dilayani.
 import { MAX_TOOL_ROUNDS, TOOLS, runTool } from "./assistantTools.ts";
@@ -16,10 +17,31 @@ import { pdfFile, type PdfFile } from "./pdfFile.ts";
 import { todayWIB } from "./util.ts";
 import { mediaProvider } from "./mediaProvider.ts";
 import { objectStore } from "./storage.ts";
+import { checkBriefFiles, type BriefFile } from "./briefFiles.ts";
+import { READ_FILE_TOOL, dropFiles, filesNote, holdFiles, readStoredFile, waFiles, withFiles } from "./chatFiles.ts";
 import { forgetPhoto, madeReply, makeMedia, mediaContext, MEDIA_TOOL, recentPhoto, rememberPhoto, type MediaTurn } from "./waMedia.ts";
 
 export type WaReply = { text: string; files: PdfFile[] };
 const say = (text: string): WaReply => ({ text, files: [] });
+
+/** File di pesan yang masuk (atau yang dibalasnya). fetch dipanggil hanya bila pengirimnya dilayani; null = gagal diunduh. */
+export type WaFile = { name: string | null; kind: "image" | "pdf" | "other"; fetch: () => Promise<Uint8Array | null> };
+const EXPORT_HINT = "Sora dapat membaca PDF, JPG, PNG, dan WebP. Simpan file ini sebagai PDF, lalu kirim ulang.";
+
+/** Unduh dan pegang file untuk percakapan ini. note = catatan di pesan pengguna; problem = alasan file tidak bisa dibaca. */
+async function takeFile(f: WaFile, userId: number, group: string | null): Promise<{ note: string; problem: string | null; photo: boolean }> {
+  const what = f.kind === "image" ? "Foto" : "File";
+  const title = f.name ? `${what} "${f.name.replace(/\s+/g, " ").slice(0, 120)}"` : what;
+  const bad = (problem: string, photo = false) => ({ note: `[${title} terlampir, tetapi tidak dapat dibaca Sora. ${problem}]`, problem, photo });
+  if (f.kind === "other") return bad(EXPORT_HINT);
+  const data = await f.fetch();
+  const photo = data !== null && f.kind === "image" && rememberPhoto(userId, group, data) !== null;
+  if (!data) return bad(`${what} tidak dapat dibaca. Kirim ulang sebagai ${f.kind === "image" ? "JPG, PNG, atau WebP" : "PDF"} (maksimal 7 MB).`);
+  const checked = checkBriefFiles([{ name: f.name ?? (f.kind === "image" ? "Foto WhatsApp" : "Dokumen WhatsApp"), data: Buffer.from(data) }]);
+  if (!checked.ok) return bad(pick(checked.error, "id"), photo);
+  holdFiles(waFiles(userId, group), checked.files);
+  return { note: `[${title} terlampir]`, problem: null, photo };
+}
 
 /** PDF yang dibuat di giliran ini. Yang gagal digambar dilewati: tautan web di balasan tetap ada. */
 export async function turnPdfs(conn: DB, user: Parameters<typeof pdfFile>[1], turn: { chatId: number; messageId: number }): Promise<PdfFile[]> {
@@ -42,7 +64,7 @@ const codeTries: Map<string, number[]> = ((globalThis as { __soraWaTries?: Map<s
 const HOUR = 3_600_000;
 const MAX_CODE_TRIES = 5;
 
-export async function answerWhatsApp(conn: DB, msg: { jid: string; alt: string | null; group?: string | null; text: string | null; /** Ambil foto di pesan ini (atau yang dibalas); null = gagal diunduh. */ photo?: () => Promise<Uint8Array | null> }, onAccept: () => void = () => {}): Promise<WaReply | null> {
+export async function answerWhatsApp(conn: DB, msg: { jid: string; alt: string | null; group?: string | null; text: string | null; file?: WaFile }, onAccept: () => void = () => {}): Promise<WaReply | null> {
   const { jid, alt, text } = msg;
   const group = msg.group ?? null;
   const now = Date.now();
@@ -68,23 +90,25 @@ export async function answerWhatsApp(conn: DB, msg: { jid: string; alt: string |
   onAccept();
   const saved = group ? groupChat(conn, user.id, group) : user.chat_id;
   const setChat = (id: number | null) => (group ? setGroupChat(conn, user.id, group, id) : setWaChat(conn, user.id, id));
-  const sent = msg.photo ? await msg.photo() : null;
-  const gotPhoto = sent !== null && rememberPhoto(user.id, group, sent) !== null;
-  if (msg.photo && !text?.trim()) {
-    return say(gotPhoto ? "Foto diterima. Tulis apa yang ingin dibuat dari foto ini, misalnya: jadikan video 5 detik, atau ganti latarnya menjadi pantai." : "Foto tidak dapat dibaca. Kirim ulang sebagai JPG, PNG, atau WebP (maksimal 15 MB).");
+  const fileKey = waFiles(user.id, group);
+  const got = msg.file ? await takeFile(msg.file, user.id, group) : null;
+  if (msg.file && got && !text?.trim()) {
+    if (msg.file.kind === "image") return say(got.photo || !got.problem ? "Foto diterima. Tulis yang ingin dilakukan, misalnya: periksa apakah sudah benar, jadikan video 5 detik, atau ganti latarnya menjadi pantai." : got.problem);
+    return say(got.problem ?? "File diterima. Tulis yang ingin dilakukan, misalnya: periksa apakah sudah benar dan beri saran perbaikan.");
   }
   if (group && text === "") return say("Tulis pertanyaan Anda di pesan yang sama saat men-tag Sora.");
-  if (!text?.trim()) return say("Saat ini Sora hanya dapat membaca pesan teks dan foto.");
+  if (!text?.trim()) return say("Saat ini Sora hanya dapat membaca pesan teks, foto, dan PDF.");
   if (/^\/?(baru|chat baru)$/i.test(text.trim())) {
     setChat(null);
     forgetPhoto(user.id, group);
+    dropFiles(fileKey);
     return say("Percakapan baru dimulai.");
   }
   if (saved !== null && busyChats.has(saved)) return say("Sora masih menjawab pesan sebelumnya. Mohon tunggu sebentar.");
 
   let note = "";
-  // Riwayat hanya teks, jadi foto yang ikut dikirim dicatat di pesannya.
-  const body = msg.photo ? `${text}\n\n[${gotPhoto ? "Foto terlampir" : "Foto terlampir gagal dibaca, perlu dikirim ulang"}]` : text;
+  // Riwayat hanya teks, jadi file yang ikut dikirim dicatat di pesannya.
+  const body = got ? `${text}\n\n${got.note}` : text;
   let turn = startTurn(conn, { user, scope: { kind: "umum" }, chatId: saved, text: body });
   if (!turn.ok && saved !== null) {
     // Chat WA penuh atau dihapus dari web: lanjut di chat baru.
@@ -102,18 +126,20 @@ export async function answerWhatsApp(conn: DB, msg: { jid: string; alt: string |
     return say("Sora gagal menjawab. Silakan coba lagi.");
   }
 
-  const photo = msg.photo && !gotPhoto ? null : recentPhoto(user.id, group);
+  const photo = msg.file?.kind === "image" && !got?.photo ? null : recentPhoto(user.id, group);
+  const turns = withFiles(turn.turns, fileKey, turn.chatId);
+  const read: BriefFile[] = [];
   const media: MediaTurn = { chatId: turn.chatId, group, photo, request: text, made: [] };
-  const context = `${ctx.context}\n${mediaContext(conn, turn.chatId, photo)}${group ? `\n${GROUP_NOTE}` : ""}`;
+  const context = `${ctx.context}\n${mediaContext(conn, turn.chatId, photo)}\n${filesNote(turns)}${group ? `\n${GROUP_NOTE}` : ""}`;
 
   // Dimuat saat dipakai: lib/ai.ts khusus server ("server-only"), sedangkan jalur di atas diuji langsung.
-  const { AiError, streamChat } = await import("./ai.ts");
+  const { AiError, isUnreadable, streamChat } = await import("./ai.ts");
   busyChats.add(turn.chatId);
   try {
     const chat = { kind: ctx.kind, chatId: turn.chatId, messageId: turn.messageId, projectId: null, brandId: null, brandRead: null, whatsapp: true };
     const today = todayWIB();
-    const tools = { defs: [...TOOLS, MEDIA_TOOL], maxRounds: MAX_TOOL_ROUNDS, run: (name: string, args: unknown) => name === MEDIA_TOOL.name ? makeMedia(conn, { store: objectStore(), provider: mediaProvider() }, user, media, args) : runTool(conn, user, chat, name, args, today), onTool: () => {} };
-    const r = await streamChat("assistant_chat", user.id, context, turn.turns, () => {}, ctx.brand?.text ?? null, ctx.kind, tools);
+    const tools = { defs: [...TOOLS, READ_FILE_TOOL, MEDIA_TOOL], maxRounds: MAX_TOOL_ROUNDS, run: (name: string, args: unknown) => name === MEDIA_TOOL.name ? makeMedia(conn, { store: objectStore(), provider: mediaProvider() }, user, media, args) : name === READ_FILE_TOOL.name ? readStoredFile(conn, objectStore(), user, args, read) : runTool(conn, user, chat, name, args, today), onTool: () => {} };
+    const r = await streamChat("assistant_chat", user.id, context, turns, () => {}, ctx.brand?.text ?? null, ctx.kind, tools);
     saveReply(conn, turn.chatId, r.truncated ? `${r.text}\n\n(Jawaban terpotong karena terlalu panjang. Minta Sora melanjutkan bila perlu.)` : r.text);
     // Kartu draf (Jalankan) dan usulan (Setujui) hanya bisa ditekan di web.
     const cards = conn
@@ -127,6 +153,8 @@ export async function answerWhatsApp(conn: DB, msg: { jid: string; alt: string |
     return { text: toWhatsApp(`${note}${hideCodes(conn, user.agency === "ALL" ? null : user.agency, r.text)}${link}`, base), files };
   } catch (e) {
     if (!(e instanceof AiError)) console.error("[wa]", e);
+    // File yang ditolak AI jangan ikut menggagalkan pertanyaan berikutnya.
+    if (isUnreadable(e)) dropFiles(fileKey);
     if (media.made.length) {
       // Medianya sudah dikirim ke penyedia dan akan menyusul: jangan bilang gagal, nanti diminta (dan ditagih) lagi.
       saveReply(conn, turn.chatId, madeReply(media));

@@ -260,8 +260,8 @@ export function readFiles(conn: DB, u: KnowledgeUser, chat: KnowledgeChat, input
   const where = (r: { content_id: number | null; board: number; drawing_id: number | null; pano: number }) =>
     r.board ? "moodboard" : r.drawing_id ? "gambar kerja" : r.pano ? "panorama" : r.content_id ? "lampiran konten" : "berkas proyek";
   return ok(
-    `${f.count} berkas di ${p.code} (${fmtBytes(f.bytes)}). Isi berkas tidak dibaca alat ini; untuk membahas isinya, minta pengguna melampirkannya di chat.\n${f.rows
-      .map((r) => `- ${r.name} | ${where(r)} | ${fmtBytes(r.size_bytes)} | ${r.uploaded_on}${r.uploader ? ` oleh ${r.uploader}` : ""}`)
+    `${f.count} berkas di ${p.code} (${fmtBytes(f.bytes)}). Untuk membaca isi PDF atau gambar, pakai baca_berkas dengan id-nya.\n${f.rows
+      .map((r) => `- id ${r.id}: ${r.name} | ${where(r)} | ${fmtBytes(r.size_bytes)} | ${r.uploaded_on}${r.uploader ? ` oleh ${r.uploader}` : ""}`)
       .join("\n")}`,
   );
 }

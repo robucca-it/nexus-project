@@ -120,7 +120,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Se
         messages={messages.map(({ authorId, at, ...x }) => ({ ...x, mine: authorId === user.id, day: at.slice(0, 10), time: at.slice(11) }))} full={messages.length + 2 > MAX_CHAT_MESSAGES} maxChars={MAX_MESSAGE_CHARS}
         initialText={chat ? undefined : ask} cards={cards} run={runActionAction} cancel={cancelActionAction} pdfs={pdfs}
         changes={changes} approve={approveChangeAction} reject={rejectChangeAction} cancelChange={cancelChangeAction}
-        lead={scope.kind === "umum" ? BRIEF_LIMITS : undefined}
+        limits={BRIEF_LIMITS} lead={scope.kind === "umum"}
         placeholder={scope.kind === "proyek" ? t("Tanyakan tentang proyek ini", "Ask about this project") : scope.kind === "brand" ? t("Tanyakan tentang brand ini", "Ask about this brand") : t("Tanyakan apa saja", "Ask anything")} />
     </ChatRoom>
   );

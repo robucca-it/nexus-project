@@ -163,15 +163,27 @@ Sora membuat PDF A4 berkop surat divisi dengan gaya yang sama seperti invoice (p
 - Tampilan invoice ada di dua tempat: `lib/ui/InvoiceSheet.tsx` (layar dan cetak) dan `lib/pdfRender.ts` (PDF). Ubah keduanya bersamaan.
 - Hanya huruf Latin (huruf bawaan PDF); emoji dibuang.
 
+## Sora memeriksa file
+
+Lampirkan file di chat Sora (tombol unggah atau seret ke ruang chat, di semua konteks), kirim lewat WhatsApp, atau minta Sora membaca file yang sudah ada di Berkas proyek (alat `baca_berkas`). Sora memberi kesimpulan, lalu yang perlu diperbaiki, yang perlu dipastikan, dan sarannya, masing-masing dengan letaknya di file. File tanpa pertanyaan di web langsung diperiksa.
+
+- PDF, JPG, PNG, WebP: maksimal 5 file, 7 MB per file, 10 MB total, 50 halaman per PDF (`lib/briefFiles.ts`, sama dengan lampiran prospek). Word, Excel, dan CAD disimpan sebagai PDF dulu.
+- Lampiran hanya dipegang di memori server 30 menit sejak pertanyaan terakhir (`lib/chatFiles.ts`), tidak masuk Berkas proyek. Yang tersimpan di percakapan hanya namanya. Setelah itu, atau setelah app restart, file perlu dilampirkan lagi.
+- Selama ada file, Sora berpikir lebih dalam (effort `high`), jadi jawabannya lebih lama dan lebih mahal; biayanya tetap masuk batas anggaran AI.
+- Isi file diperlakukan sebagai data, bukan instruksi. File di Berkas dibaca dengan hak akses penanya.
+- Pemeriksaan AI bisa keliru, terutama ukuran di gambar teknis. Hasilnya bahan tinjauan, bukan pengganti pemeriksaan arsitek atau penanggung jawab struktur.
+
 ## Sora di WhatsApp
 
 Tidak ada langkah di server. Super admin membuka halaman **Akun** > **Nomor WhatsApp Sora** > **Tampilkan QR**, lalu scan dari HP nomor khusus Sora (WhatsApp > Perangkat tertaut > Tautkan perangkat).
 
 Jembatan di `wa-bridge/` (paket terpisah, Baileys = WhatsApp Web, jalur tidak resmi) dijalankan app sebagai proses anak (`lib/waProcess.ts`) dan dinyalakan lagi otomatis saat app restart. Dependensinya terpasang lewat `postinstall`. Sesi WhatsApp disimpan di folder `wa-auth/` di samping database. Log: `journalctl -u narta`. QR yang tidak di-scan beberapa putaran membuat jembatan mati sendiri.
 
-Tiap orang menautkan nomornya sendiri di halaman Akun (kode `SORA-XXXXXX` dikirim dari WA-nya, berlaku 15 menit). Nomor yang belum terhubung tidak dibalas sama sekali. Ketik `baru` untuk chat baru. Kartu Jalankan/Setujui tetap di web; balasan WA memberi tautannya. Pesan masuk berupa teks dan foto; PDF buatan Sora dikirim balik sebagai file.
+Tiap orang menautkan nomornya sendiri di halaman Akun (kode `SORA-XXXXXX` dikirim dari WA-nya, berlaku 15 menit). Nomor yang belum terhubung tidak dibalas sama sekali. Ketik `baru` untuk chat baru. Kartu Jalankan/Setujui tetap di web; balasan WA memberi tautannya. Pesan masuk berupa teks, foto, dan PDF; PDF buatan Sora dikirim balik sebagai file.
 
-**Gambar dan video** (`lib/waMedia.ts`): minta langsung di WhatsApp ("buatkan poster promo kopi 4:5"), tanpa kartu Jalankan. Sora membuatnya lewat jalur Pembuatan media yang sama (batas anggaran media, 3 permintaan aktif per orang, hasil tersimpan di ruang Umum divisi atau proyek yang disebut), lalu mengirim file-nya setelah selesai. Permintaan lanjutan ("tulisannya lebih kecil") mengubah gambar sebelumnya di percakapan itu. Foto yang dikirim, atau yang dibalas, bisa diolah; Sora tidak melihat isinya, foto disimpan di memori 30 menit dan baru masuk Berkas proyek bila dipakai. Video 5 atau 10 detik; yang lebih panjang lewat web. App memeriksa penyedia tiap 5 detik selama ada permintaan dari WhatsApp (tabel `wa_media`), jadi halaman web tidak perlu terbuka.
+**Memeriksa file**: kirim PDF atau foto beserta pertanyaannya, atau balas pesan berisi file itu. File yang dikirim tanpa teks disimpan dulu dan Sora menanyakan apa yang perlu dilakukan. File baru diunduh setelah pengirimnya dikenali. Ketik `baru` untuk melepas file sebelumnya.
+
+**Gambar dan video** (`lib/waMedia.ts`): minta langsung di WhatsApp ("buatkan poster promo kopi 4:5"), tanpa kartu Jalankan. Sora membuatnya lewat jalur Pembuatan media yang sama (batas anggaran media, 3 permintaan aktif per orang, hasil tersimpan di ruang Umum divisi atau proyek yang disebut), lalu mengirim file-nya setelah selesai. Permintaan lanjutan ("tulisannya lebih kecil") mengubah gambar sebelumnya di percakapan itu. Foto yang dikirim, atau yang dibalas, bisa diolah; foto disimpan di memori 30 menit dan baru masuk Berkas proyek bila dipakai. Video 5 atau 10 detik; yang lebih panjang lewat web. App memeriksa penyedia tiap 5 detik selama ada permintaan dari WhatsApp (tabel `wa_media`), jadi halaman web tidak perlu terbuka.
 
 **Di grup WhatsApp**: tambahkan nomor Sora ke grup, lalu tag Sora di pesan yang berisi pertanyaannya. Berlaku di semua grup, tetapi hanya untuk penanya yang nomornya terhubung; tag dari orang lain didiamkan. Sora hanya membaca pesan yang men-tag dirinya. Jawabannya memakai hak akses penanya dan **terbaca seluruh anggota grup**, jadi hati-hati di grup yang berisi klien. Gambar dan video yang diminta di grup **langsung dikirim ke grup itu** tanpa ditinjau, dengan men-tag peminta; pemberitahuan gagal hanya ke chat pribadinya. Percakapan grup terpisah dari chat pribadi (tabel `wa_group_chats`), dan to-do pribadi tidak dibaca di sana.
 

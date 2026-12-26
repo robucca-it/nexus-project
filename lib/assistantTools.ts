@@ -256,7 +256,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "daftar_berkas",
-    description: "Nama berkas yang diunggah ke satu proyek (berkas proyek, moodboard, gambar kerja, panorama, lampiran konten). Isi berkas tidak dibaca.",
+    description: "Nama berkas yang diunggah ke satu proyek (berkas proyek, moodboard, gambar kerja, panorama, lampiran konten) beserta id-nya. Isinya dibaca lewat baca_berkas.",
     input_schema: { type: "object", properties: { kode_proyek: { type: "string", description: "Boleh kosong di chat proyek." } } },
   },
   {
@@ -293,6 +293,7 @@ export const TOOL_LABELS: Record<string, string> = {
   petty_cash: m("Memeriksa kas kecil", "Checking petty cash"),
   anggaran_proyek: m("Memeriksa anggaran", "Checking the budget"),
   daftar_berkas: m("Memeriksa file", "Checking files"),
+  baca_berkas: m("Membaca file", "Reading the file"),
 };
 
 export type ToolResult = { text: string; error: boolean };
