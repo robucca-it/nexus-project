@@ -1088,7 +1088,14 @@ dialog.lb::backdrop { background: rgba(0, 0, 0, .82); }
 dialog.lb[open] { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 /* Selalu sebesar layar (kecil pun diperbesar), rasio dijaga dengan object-fit. */
 dialog.lb img { display: block; width: 96vw; height: calc(96vh - 70px); object-fit: contain; }
-dialog.lb .lb-bar { display: flex; gap: 10px; }
+dialog.lb .lb-bar { position: relative; display: flex; gap: 10px; }
+dialog.lb .lb-err { position: absolute; left: 50%; bottom: calc(100% + 12px); transform: translateX(-50%); width: max-content; max-width: min(480px, 90vw); margin: 0; background: var(--pop); }
+/* Empat tombol tidak muat sebaris di HP: dua baris berisi dua, dan gambarnya sedikit lebih pendek. */
+@media (max-width: 480px) {
+  dialog.lb .lb-bar.four { display: grid; grid-template-columns: 1fr 1fr; width: min(92vw, 360px); }
+  dialog.lb .lb-bar.four .btn { justify-content: center; }
+  dialog.lb:has(.lb-bar.four) > img { height: calc(96dvh - 128px); }
+}
 dialog.lb .lb-bar .ghost { background: #48484c; color: #fff; } /* latarnya selalu gelap, juga di mode terang */
 /* Tandai bagian (lib/ui/MarkEditor.tsx): gambar sebesar mungkin di atas alat kuas dan kotak tulis. --ar = lebar/tinggi gambar. */
 dialog.lb .mk { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 96vw; }
