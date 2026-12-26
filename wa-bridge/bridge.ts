@@ -2,7 +2,7 @@
 // Tersambung ke nomor khusus Sora sebagai "perangkat tertaut" (WhatsApp Web, lewat Baileys; jalur tidak resmi).
 // Semua komunikasi dengan app lewat IPC: QR dan status dikirim ke app (tampil di halaman Akun super admin),
 // tiap pesan teks pribadi, dan pesan grup yang men-tag Sora, diteruskan ke app dan jawabannya dikirim balik.
-// Foto di pesan itu (atau di pesan yang dibalasnya) diunduh hanya setelah app melayani pengirimnya.
+// Foto atau PDF di pesan itu (atau di pesan yang dibalasnya) diunduh hanya setelah app melayani pengirimnya.
 // Pesan grup lain dibuang di sini: tidak diteruskan ke app, tidak ditandai dibaca.
 // Jembatan tidak tahu siapa pengguna dan tidak menyimpan atau mencatat isi pesan; aturan akses ada di app.
 //
@@ -28,16 +28,17 @@ import { taggedText } from "./mention.ts";
 
 const AUTH_DIR = process.env.WA_AUTH_DIR ?? "";
 const STALE_SEC = 6 * 3600; // pesan lebih tua dari ini (mis. saat server mati lama) tidak dijawab
-const REPLY_TIMEOUT_MS = 300_000;
-const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
+const REPLY_TIMEOUT_MS = 600_000; // memeriksa file bisa beberapa menit
+const MAX_FILE_BYTES = 15 * 1024 * 1024;
 
+type Attached = { msg: WAMessage; name: string | null; kind: "image" | "pdf" | "other" };
 type ToApp =
   | { t: "qr"; qr: string }
   | { t: "open"; me: string }
   | { t: "close" }
   | { t: "logout" }
-  | { t: "msg"; id: string; jid: string; alt: string | null; group: string | null; text: string | null; photo: boolean }
-  | { t: "photo"; id: string; b64: string | null }
+  | { t: "msg"; id: string; jid: string; alt: string | null; group: string | null; text: string | null; file: { name: string | null; kind: Attached["kind"] } | null }
+  | { t: "file"; id: string; b64: string | null }
   | { t: "sent"; id: string; ok: boolean };
 type Reply = { text: string | null; files: { name: string; b64: string }[] };
 type Send = { jid: string; text: string; mention: string | null; media: { kind: "image" | "video"; url: string; mime: string } | null };
@@ -121,23 +122,30 @@ function contextOf(m: WAMessage) {
   return (c?.extendedTextMessage ?? c?.imageMessage ?? c?.videoMessage ?? c?.documentMessage)?.contextInfo;
 }
 
-/** Foto di pesan ini, atau di pesan yang dibalasnya (juga foto yang dikirim sebagai dokumen). */
-function photoOf(m: WAMessage): WAMessage | null {
+/** Foto atau dokumen di pesan ini, atau di pesan yang dibalasnya. "other" = jenis yang tidak bisa dibaca Sora (tidak diunduh). */
+function fileOf(m: WAMessage): Attached | null {
   for (const message of [m.message, contextOf(m)?.quotedMessage]) {
     const c = normalizeMessageContent(message);
-    if (c?.imageMessage || /^image\/(jpeg|png|webp)/.test(c?.documentMessage?.mimetype ?? "")) return { key: m.key, message };
+    const msg = { key: m.key, message };
+    if (c?.imageMessage) return { msg, name: null, kind: "image" };
+    const d = c?.documentMessage;
+    if (!d) continue;
+    const name = d.fileName ?? null;
+    const mime = d.mimetype ?? "";
+    // Sebagian HP mengirim PDF tanpa jenis yang benar; isinya tetap diperiksa app.
+    return { msg, name, kind: /^image\/(jpeg|png|webp)/.test(mime) ? "image" : mime.startsWith("application/pdf") || /\.pdf$/i.test(name ?? "") ? "pdf" : "other" };
   }
   return null;
 }
 
-async function downloadPhoto(photo: WAMessage): Promise<string | null> {
-  const c = normalizeMessageContent(photo.message);
-  if (Number((c?.imageMessage ?? c?.documentMessage)?.fileLength ?? 0) > MAX_PHOTO_BYTES) return null;
+async function download(msg: WAMessage): Promise<string | null> {
+  const c = normalizeMessageContent(msg.message);
+  if (Number((c?.imageMessage ?? c?.documentMessage)?.fileLength ?? 0) > MAX_FILE_BYTES) return null;
   try {
-    const b = await downloadMediaMessage(photo, "buffer", {}, { logger, reuploadRequest: sock.updateMediaMessage });
-    return b.byteLength > MAX_PHOTO_BYTES ? null : b.toString("base64");
+    const b = await downloadMediaMessage(msg, "buffer", {}, { logger, reuploadRequest: sock.updateMediaMessage });
+    return b.byteLength > MAX_FILE_BYTES ? null : b.toString("base64");
   } catch (e) {
-    console.error("[wa] gagal mengunduh foto:", e instanceof Error ? e.message : e);
+    console.error("[wa] gagal mengunduh file:", e instanceof Error ? e.message : e);
     return null;
   }
 }
@@ -172,7 +180,7 @@ process.on("message", (raw) => {
   }
 });
 
-function ask(jid: string, alt: string | null, group: string | null, text: string | null, photo: WAMessage | null, accept: () => void): Promise<Reply> {
+function ask(jid: string, alt: string | null, group: string | null, text: string | null, file: Attached | null, accept: () => void): Promise<Reply> {
   const id = randomUUID();
   return new Promise((resolve) => {
     const timer = setTimeout(() => {
@@ -182,14 +190,14 @@ function ask(jid: string, alt: string | null, group: string | null, text: string
     pending.set(id, {
       accept: () => {
         accept();
-        if (photo) void downloadPhoto(photo).then((b64) => toApp({ t: "photo", id, b64 }));
+        if (file && file.kind !== "other") void download(file.msg).then((b64) => toApp({ t: "file", id, b64 }));
       },
       done: (t) => {
         clearTimeout(timer);
         resolve(t);
       },
     });
-    toApp({ t: "msg", id, jid, alt, group, text, photo: photo !== null });
+    toApp({ t: "msg", id, jid, alt, group, text, file: file && { name: file.name, kind: file.kind } });
   });
 }
 
@@ -207,7 +215,7 @@ async function handle(m: WAMessage) {
   if (group && text === null) return;
   // Centang biru dan "mengetik" hanya untuk pesan yang dilayani app; nomor asing tidak melihat apa pun.
   let accepted = false;
-  const reply = await ask(from, (group ? m.key.participantAlt : m.key.remoteJidAlt) ?? null, group, text, photoOf(m), () => {
+  const reply = await ask(from, (group ? m.key.participantAlt : m.key.remoteJidAlt) ?? null, group, text, fileOf(m), () => {
     accepted = true;
     void sock.readMessages([m.key]).catch(() => {});
     void sock.sendPresenceUpdate("composing", jid).catch(() => {});
