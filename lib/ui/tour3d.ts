@@ -134,6 +134,10 @@ export type Pose = {
   hips: number; lean: number;
   legL: number; legR: number; kneeL: number; kneeR: number;
   armL: number; armR: number; elbowL: number; elbowR: number;
+  /** 0..1: tangan masuk saku (hanya saat diam). */
+  pocket: number;
+  /** 0..1: sedang duduk. Saat duduk `hips` adalah tinggi mutlak dudukan, bukan hasil panjang kaki. */
+  seated: number;
 };
 
 /**
@@ -146,10 +150,10 @@ export function poseFor(gait: Gait, phase: number, seat = 0.45): Pose {
     // Paha mendatar; untuk dudukan rendah lutut naik, untuk dudukan tinggi paha menurun, betis tetap tegak.
     const tilt = Math.asin(clamp((BODY.shin - hips) / BODY.thigh, -0.5, 0.6));
     const leg = Math.PI / 2 + tilt;
-    return { hips, lean: -0.06, legL: leg, legR: leg, kneeL: leg, kneeR: leg, armL: 0.55, armR: 0.55, elbowL: 0.5, elbowR: 0.5 };
+    return { hips, lean: -0.06, legL: leg, legR: leg, kneeL: leg, kneeR: leg, armL: 0.55, armR: 0.55, elbowL: 0.5, elbowR: 0.5, pocket: 0, seated: 1 };
   }
-  if (gait === "air") return { hips: BODY.hips, lean: 0.08, legL: 0.5, legR: -0.25, kneeL: 0.9, kneeR: 0.5, armL: -0.5, armR: 0.6, elbowL: 0.7, elbowR: 0.7 };
-  if (gait === "idle") return { hips: BODY.hips, lean: 0, legL: 0, legR: 0, kneeL: 0, kneeR: 0, armL: 0, armR: 0, elbowL: 0.12, elbowR: 0.12 };
+  if (gait === "air") return { hips: BODY.hips, lean: 0.08, legL: 0.5, legR: -0.25, kneeL: 0.9, kneeR: 0.5, armL: -0.5, armR: 0.6, elbowL: 0.7, elbowR: 0.7, pocket: 0, seated: 0 };
+  if (gait === "idle") return { hips: BODY.hips, lean: 0, legL: 0, legR: 0, kneeL: 0, kneeR: 0, armL: -0.04, armR: -0.04, elbowL: 0.3, elbowR: 0.3, pocket: 1, seated: 0 };
   const run = gait === "run";
   const swing = run ? 0.95 : 0.52, bend = run ? 1.45 : 0.85, arm = run ? 0.9 : 0.42, elbow = run ? 1.35 : 0.28;
   const s = Math.sin(phase), c = Math.cos(phase);
@@ -159,7 +163,7 @@ export function poseFor(gait: Gait, phase: number, seat = 0.45): Pose {
     legL: swing * s, legR: -swing * s,
     // Lutut menekuk saat kaki diayun maju (melewati bawah badan), lurus saat menapak.
     kneeL: bend * Math.max(0, c) + 0.06, kneeR: bend * Math.max(0, -c) + 0.06,
-    armL: -arm * s, armR: arm * s, elbowL: elbow, elbowR: elbow,
+    armL: -arm * s, armR: arm * s, elbowL: elbow, elbowR: elbow, pocket: 0, seated: 0,
   };
 }
 
