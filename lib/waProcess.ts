@@ -3,25 +3,35 @@
 // (instrumentation.ts) selama pengaturan wa_enabled = 1. Tidak butuh layanan atau langkah apa pun di server.
 //
 // Proses anak berbicara lewat IPC (tanpa port, tanpa token):
-//   anak -> app: {t:"qr", qr} | {t:"open", me} | {t:"close"} | {t:"logout"} | {t:"msg", id, jid, alt, group, text}
+//   anak -> app: {t:"qr", qr} | {t:"open", me} | {t:"close"} | {t:"logout"} | {t:"msg", id, jid, alt, group, text, photo}
+//                {t:"photo", id, b64} (setelah ack, bila photo) | {t:"sent", id, ok}
 //   app -> anak: {t:"ack", id} | {t:"reply", id, text, files: [{name, b64}]} | {t:"logout"}
+//                {t:"send", id, jid, text, mention, media} (gambar/video yang selesai dibuat, lib/waMedia.ts)
 // Isi pesan tidak dicatat ke log.
+import { randomUUID } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, rmSync } from "node:fs";
 import path from "node:path";
 import { db, setSetting, type DB } from "./db.ts";
-import { WA_KEYS, waEnabled } from "./whatsapp.ts";
+import { WA_KEYS, waBaseUrl, waEnabled } from "./whatsapp.ts";
+import { mediaProvider } from "./mediaProvider.ts";
+import { objectStore } from "./storage.ts";
+import { deliverWaMedia, hasWaMedia, type WaSend } from "./waMedia.ts";
 import { answerWhatsApp, type WaReply } from "./waAnswer.ts";
 import { m } from "./i18n.ts";
 
 export type WaState = "mati" | "menyambung" | "qr" | "tersambung" | "galat";
 export type WaStatus = { state: WaState; qr: string | null; me: string | null; error: string | null };
 
-type Proc = WaStatus & { child: ChildProcess | null; retry: NodeJS.Timeout | null; fails: number; startedAt: number; unscanned: number };
+type Proc = WaStatus & { child: ChildProcess | null; retry: NodeJS.Timeout | null; fails: number; startedAt: number; unscanned: number; /** Jawaban jembatan yang ditunggu (foto masuk, bukti kirim), per id. */ waiting: Map<string, (v: unknown) => void>; mediaTimer: NodeJS.Timeout | null; mediaBusy: boolean };
 const MAX_UNSCANNED_QR = 5; // putaran QR (tiap putaran beberapa menit) tanpa di-scan sebelum dimatikan sendiri
 const p: Proc = ((globalThis as { __soraWaProc?: Proc }).__soraWaProc ??= {
-  state: "mati", qr: null, me: null, error: null, child: null, retry: null, fails: 0, startedAt: 0, unscanned: 0,
+  state: "mati", qr: null, me: null, error: null, child: null, retry: null, fails: 0, startedAt: 0, unscanned: 0, waiting: new Map(), mediaTimer: null, mediaBusy: false,
 });
+
+const MEDIA_EVERY_MS = 5_000;
+const PHOTO_TIMEOUT_MS = 60_000;
+const SEND_TIMEOUT_MS = 180_000;
 
 const BRIDGE_DIR = () => path.join(/*turbopackIgnore: true*/ process.cwd(), "wa-bridge");
 /** Sesi WhatsApp disimpan di samping database (di luar folder kode, jadi aman saat deploy). */
@@ -64,7 +74,49 @@ export function resumeWa() {
   if (waEnabled(db())) launch();
 }
 
+/** Tunggu jawaban jembatan untuk satu id; null bila terlalu lama atau jembatannya mati. */
+function waitFor(id: string, ms: number): Promise<unknown> {
+  return new Promise((resolve) => {
+    const done = (v: unknown) => {
+      clearTimeout(timer);
+      p.waiting.delete(id);
+      resolve(v);
+    };
+    const timer = setTimeout(() => done(null), ms);
+    p.waiting.set(id, done);
+  });
+}
+
+const sendWa: WaSend = async (jid, msg) => {
+  const child = p.child;
+  if (!child?.connected) return false;
+  const id = randomUUID();
+  const sent = waitFor(id, SEND_TIMEOUT_MS);
+  child.send({ t: "send", id, jid, ...msg });
+  return (await sent) === true;
+};
+
+/** Media yang diminta lewat WhatsApp: tanya penyedia secara berkala (tanpa halaman terbuka) dan kirim yang selesai. */
+async function mediaTick() {
+  if (p.mediaBusy) return;
+  p.mediaBusy = true;
+  try {
+    const conn = db();
+    if (!hasWaMedia(conn)) return;
+    const store = objectStore(), provider = mediaProvider();
+    if (store && provider) await deliverWaMedia(conn, store, provider, p.state === "tersambung" ? sendWa : null, waBaseUrl(conn));
+  } catch (e) {
+    console.error("[wa media]", e);
+  } finally {
+    p.mediaBusy = false;
+  }
+}
+
 function launch() {
+  if (!p.mediaTimer) {
+    p.mediaTimer = setInterval(() => void mediaTick(), MEDIA_EVERY_MS);
+    p.mediaTimer.unref();
+  }
   if (p.child) return;
   if (p.retry) clearTimeout(p.retry);
   p.retry = null;
@@ -84,6 +136,7 @@ function launch() {
   child.on("message", (model) => void onMessage(child, model as Msg));
   child.on("error", (e) => console.error("[wa] gagal menjalankan jembatan:", e.message));
   child.on("exit", (code, signal) => {
+    for (const done of [...p.waiting.values()]) done(null);
     if (p.child !== child) return; // sudah dimatikan atau diganti
     p.child = null;
     if (!waEnabled(db())) return;
@@ -108,7 +161,9 @@ type Msg =
   | { t: "open"; me: string }
   | { t: "close" }
   | { t: "logout" }
-  | { t: "msg"; id: string; jid: string; alt: string | null; group: string | null; text: string | null };
+  | { t: "msg"; id: string; jid: string; alt: string | null; group: string | null; text: string | null; photo: boolean }
+  | { t: "photo"; id: string; b64: string | null }
+  | { t: "sent"; id: string; ok: boolean };
 
 async function onMessage(child: ChildProcess, model: Msg) {
   if (model.t === "qr") Object.assign(p, { state: "qr", qr: model.qr, error: null });
@@ -121,10 +176,18 @@ async function onMessage(child: ChildProcess, model: Msg) {
   } else if (model.t === "logout") {
     setSetting(db(), WA_KEYS.number, "");
     Object.assign(p, { state: "menyambung", qr: null, me: null });
-  } else if (model.t === "msg") {
+  } else if (model.t === "photo") p.waiting.get(model.id)?.(model.b64);
+  else if (model.t === "sent") p.waiting.get(model.id)?.(model.ok);
+  else if (model.t === "msg") {
+    // Foto baru diunduh jembatan setelah ack, jadi kiriman nomor asing tidak pernah diambil.
+    let photo: Promise<unknown> | null = null;
     let reply: WaReply | null;
     try {
-      reply = await answerWhatsApp(db(), { jid: model.jid, alt: model.alt, group: model.group, text: model.text }, () => {
+      reply = await answerWhatsApp(db(), { jid: model.jid, alt: model.alt, group: model.group, text: model.text, ...(model.photo ? { photo: async () => {
+        const b64 = await photo;
+        return typeof b64 === "string" ? Buffer.from(b64, "base64") : null;
+      } } : {}) }, () => {
+        if (model.photo) photo = waitFor(model.id, PHOTO_TIMEOUT_MS);
         if (child.connected) child.send({ t: "ack", id: model.id });
       });
     } catch (e) {

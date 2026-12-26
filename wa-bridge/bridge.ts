@@ -2,6 +2,7 @@
 // Tersambung ke nomor khusus Sora sebagai "perangkat tertaut" (WhatsApp Web, lewat Baileys; jalur tidak resmi).
 // Semua komunikasi dengan app lewat IPC: QR dan status dikirim ke app (tampil di halaman Akun super admin),
 // tiap pesan teks pribadi, dan pesan grup yang men-tag Sora, diteruskan ke app dan jawabannya dikirim balik.
+// Foto di pesan itu (atau di pesan yang dibalasnya) diunduh hanya setelah app melayani pengirimnya.
 // Pesan grup lain dibuang di sini: tidak diteruskan ke app, tidak ditandai dibaca.
 // Jembatan tidak tahu siapa pengguna dan tidak menyimpan atau mencatat isi pesan; aturan akses ada di app.
 //
@@ -12,6 +13,7 @@ import {
   Browsers,
   DisconnectReason,
   defaultReconnectPolicy,
+  downloadMediaMessage,
   isJidBroadcast,
   isJidGroup,
   isJidNewsletter,
@@ -27,15 +29,19 @@ import { taggedText } from "./mention.ts";
 const AUTH_DIR = process.env.WA_AUTH_DIR ?? "";
 const STALE_SEC = 6 * 3600; // pesan lebih tua dari ini (mis. saat server mati lama) tidak dijawab
 const REPLY_TIMEOUT_MS = 300_000;
+const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
 
 type ToApp =
   | { t: "qr"; qr: string }
   | { t: "open"; me: string }
   | { t: "close" }
   | { t: "logout" }
-  | { t: "msg"; id: string; jid: string; alt: string | null; group: string | null; text: string | null };
+  | { t: "msg"; id: string; jid: string; alt: string | null; group: string | null; text: string | null; photo: boolean }
+  | { t: "photo"; id: string; b64: string | null }
+  | { t: "sent"; id: string; ok: boolean };
 type Reply = { text: string | null; files: { name: string; b64: string }[] };
-type FromApp = { t: "ack"; id: string } | ({ t: "reply"; id: string } & Reply) | { t: "logout" };
+type Send = { jid: string; text: string; mention: string | null; media: { kind: "image" | "video"; url: string; mime: string } | null };
+type FromApp = { t: "ack"; id: string } | ({ t: "reply"; id: string } & Reply) | ({ t: "send"; id: string } & Send) | { t: "logout" };
 
 if (!process.send || !AUTH_DIR) {
   console.error("Jembatan WA hanya dijalankan oleh app (lib/waProcess.ts).");
@@ -110,9 +116,44 @@ function textOf(m: WAMessage): string | null {
   return c?.conversation ?? c?.extendedTextMessage?.text ?? c?.imageMessage?.caption ?? c?.videoMessage?.caption ?? c?.documentMessage?.caption ?? null;
 }
 
-function mentionsOf(m: WAMessage): string[] | null | undefined {
+function contextOf(m: WAMessage) {
   const c = normalizeMessageContent(m.message);
-  return (c?.extendedTextMessage ?? c?.imageMessage ?? c?.videoMessage ?? c?.documentMessage)?.contextInfo?.mentionedJid;
+  return (c?.extendedTextMessage ?? c?.imageMessage ?? c?.videoMessage ?? c?.documentMessage)?.contextInfo;
+}
+
+/** Foto di pesan ini, atau di pesan yang dibalasnya (juga foto yang dikirim sebagai dokumen). */
+function photoOf(m: WAMessage): WAMessage | null {
+  for (const message of [m.message, contextOf(m)?.quotedMessage]) {
+    const c = normalizeMessageContent(message);
+    if (c?.imageMessage || /^image\/(jpeg|png|webp)/.test(c?.documentMessage?.mimetype ?? "")) return { key: m.key, message };
+  }
+  return null;
+}
+
+async function downloadPhoto(photo: WAMessage): Promise<string | null> {
+  const c = normalizeMessageContent(photo.message);
+  if (Number((c?.imageMessage ?? c?.documentMessage)?.fileLength ?? 0) > MAX_PHOTO_BYTES) return null;
+  try {
+    const b = await downloadMediaMessage(photo, "buffer", {}, { logger, reuploadRequest: sock.updateMediaMessage });
+    return b.byteLength > MAX_PHOTO_BYTES ? null : b.toString("base64");
+  } catch (e) {
+    console.error("[wa] gagal mengunduh foto:", e instanceof Error ? e.message : e);
+    return null;
+  }
+}
+
+/** Kirim pesan yang diminta app. Media dialirkan Baileys langsung dari URL sementara penyimpanan. */
+async function deliver(id: string, m: Send) {
+  let ok = true;
+  try {
+    const { kind, url, mime } = m.media ?? {};
+    const mentions = m.mention ? [m.mention] : [];
+    await sock.sendMessage(m.jid, kind === "image" ? { image: { url: url! }, mimetype: mime, caption: m.text, mentions } : kind === "video" ? { video: { url: url! }, mimetype: mime, caption: m.text, mentions } : { text: m.text, mentions });
+  } catch (e) {
+    ok = false;
+    console.error("[wa] gagal mengirim media:", e instanceof Error ? e.message : e);
+  }
+  toApp({ t: "sent", id, ok });
 }
 
 // Pesan yang sedang ditunggu dari app, per id.
@@ -124,12 +165,14 @@ process.on("message", (raw) => {
   } else if (m.t === "reply") {
     pending.get(m.id)?.done({ text: m.text, files: m.files });
     pending.delete(m.id);
+  } else if (m.t === "send") {
+    void deliver(m.id, m);
   } else if (m.t === "logout") {
     void sock.logout().catch(() => {}).finally(() => forgetSession("Nomor Sora dilepas dari halaman Akun."));
   }
 });
 
-function ask(jid: string, alt: string | null, group: string | null, text: string | null, accept: () => void): Promise<Reply> {
+function ask(jid: string, alt: string | null, group: string | null, text: string | null, photo: WAMessage | null, accept: () => void): Promise<Reply> {
   const id = randomUUID();
   return new Promise((resolve) => {
     const timer = setTimeout(() => {
@@ -137,13 +180,16 @@ function ask(jid: string, alt: string | null, group: string | null, text: string
       resolve({ text: "Sora terlalu lama menjawab. Silakan coba lagi.", files: [] });
     }, REPLY_TIMEOUT_MS);
     pending.set(id, {
-      accept,
+      accept: () => {
+        accept();
+        if (photo) void downloadPhoto(photo).then((b64) => toApp({ t: "photo", id, b64 }));
+      },
       done: (t) => {
         clearTimeout(timer);
         resolve(t);
       },
     });
-    toApp({ t: "msg", id, jid, alt, group, text });
+    toApp({ t: "msg", id, jid, alt, group, text, photo: photo !== null });
   });
 }
 
@@ -157,11 +203,11 @@ async function handle(m: WAMessage) {
   if (!m.message || m.message.protocolMessage || m.message.reactionMessage) return;
   const ts = Number(m.messageTimestamp ?? 0);
   if (ts && Date.now() / 1000 - ts > STALE_SEC) return;
-  const text = group ? taggedText([sock.user?.id, sock.user?.lid], mentionsOf(m), textOf(m)) : textOf(m);
+  const text = group ? taggedText([sock.user?.id, sock.user?.lid], contextOf(m)?.mentionedJid, textOf(m)) : textOf(m);
   if (group && text === null) return;
   // Centang biru dan "mengetik" hanya untuk pesan yang dilayani app; nomor asing tidak melihat apa pun.
   let accepted = false;
-  const reply = await ask(from, (group ? m.key.participantAlt : m.key.remoteJidAlt) ?? null, group, text, () => {
+  const reply = await ask(from, (group ? m.key.participantAlt : m.key.remoteJidAlt) ?? null, group, text, photoOf(m), () => {
     accepted = true;
     void sock.readMessages([m.key]).catch(() => {});
     void sock.sendPresenceUpdate("composing", jid).catch(() => {});

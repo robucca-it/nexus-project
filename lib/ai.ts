@@ -159,11 +159,12 @@ function cachedTurns(turns: ChatTurn[]): Anthropic.Beta.BetaMessageParam[] {
   );
 }
 
+type ToolOutput = { text: string; error: boolean };
 /** Alat yang boleh dipanggil AI di satu percakapan (lihat lib/assistantTools.ts). */
 export type ChatTools = {
   defs: { name: string; description: string; input_schema: { type: "object"; properties: Record<string, unknown>; required?: string[] } }[];
   /** Dijalankan server dengan akun yang login. Hasilnya data, bukan instruksi. */
-  run: (name: string, input: unknown) => { text: string; error: boolean };
+  run: (name: string, input: unknown) => ToolOutput | Promise<ToolOutput>;
   /** Dipanggil saat alat mulai berjalan, untuk status di layar. */
   onTool?: (name: string) => void;
   /** Paling banyak putaran alat; putaran terakhir dipaksa menjawab tanpa alat. */
@@ -251,18 +252,19 @@ export async function streamChat(
       logged = true;
       // Jalankan alat, lalu kirim hasilnya sebagai giliran pengguna berikutnya.
       messages.push({ role: "assistant", content: res.content as Anthropic.Beta.BetaContentBlockParam[] });
-      const results: Anthropic.Beta.BetaToolResultBlockParam[] = calls.map((c) => {
+      const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
+      for (const c of calls) {
         tools.onTool?.(c.name);
         toolCalls++;
-        let r: { text: string; error: boolean };
+        let r: ToolOutput;
         try {
-          r = tools.run(c.name, c.input);
+          r = await tools.run(c.name, c.input);
         } catch (e) {
           console.error("[asisten alat]", c.name, e);
           r = { text: "Alat gagal dijalankan.", error: true };
         }
-        return { type: "tool_result", tool_use_id: c.id, content: r.text, is_error: r.error || undefined };
-      });
+        results.push({ type: "tool_result", tool_use_id: c.id, content: r.text, is_error: r.error || undefined });
+      }
       messages.push({ role: "user", content: results });
     } catch (e) {
       // Satu baris ai_logs per panggilan API: putaran yang sudah tercatat sukses tidak dicatat dua kali.
