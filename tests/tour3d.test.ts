@@ -171,6 +171,12 @@ test("tangan masuk saku hanya saat diam", () => {
   for (const g of ["walk", "run", "air", "sit"] as const) assert.equal(poseFor(g, 0.3).pocket, 0);
 });
 
+test("tanda duduk hanya menyala saat duduk", () => {
+  assert.equal(poseFor("sit", 0).seated, 1);
+  for (const g of ["idle", "walk", "run", "air"] as const) assert.equal(poseFor(g, 0.3).seated, 0);
+  near(mixPose(poseFor("idle", 0), poseFor("sit", 0), 0.25).seated, 0.25);
+});
+
 test("urutan pandangan: orang ketiga, orang pertama, tampak atas", () => {
   assert.deepEqual(VIEWS, ["third", "first", "top"]);
 });

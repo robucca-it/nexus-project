@@ -1,8 +1,15 @@
-// Avatar Tur 3D: anak laki-laki bergaya kartun (rambut cokelat, kaus biru muda, jins gulung, sepatu
-// putih) yang disusun dari bentuk dasar Three.js, tanpa berkas model tambahan.
+// Avatar Tur 3D. Karakter utama adalah model bertulang di public/tur3d/anak.glb (anak laki-laki
+// kartun, tangan di saku). Selama model dimuat, atau kalau gagal dimuat, yang tampil adalah versi
+// sederhana dari bentuk dasar Three.js di bawah ini.
 // Pose dihitung di tour3d.ts (bisa diuji); di sini hanya dipasang ke sendi dan dihaluskan.
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { BODY, type Pose } from "./tour3d.ts";
+
+const MODEL_URL = "/tur3d/anak.glb";
+/** Jarak sendi pinggul ke alas duduk pada model (meter, sebelum skala). */
+const MODEL_SEAT_PAD = 0.07;
+type Rig = { hips: THREE.Object3D; spine: THREE.Object3D; thighL: THREE.Object3D; shinL: THREE.Object3D; thighR: THREE.Object3D; shinR: THREE.Object3D; rest: number };
 
 export type Avatar = {
   root: THREE.Group;
@@ -49,7 +56,10 @@ export function createAvatar(scale: number): Avatar {
 
   const root = new THREE.Group();
   root.scale.setScalar(scale);
-  const body = joint(root, 0, BODY.hips);
+  // Versi sederhana: tampil sampai model selesai dimuat.
+  const simple = new THREE.Group();
+  root.add(simple);
+  const body = joint(simple, 0, BODY.hips);
   body.add(mesh(new THREE.CapsuleGeometry(0.086, 0.08, 4, 12), jeans, 0, 0.0, 0).rotateZ(Math.PI / 2));
 
   // Badan: kaus longgar berleher bulat yang menutup pinggang celana (profil diputar, lalu dipipihkan).
@@ -154,25 +164,70 @@ export function createAvatar(scale: number): Avatar {
   blob.renderOrder = 1;
 
   let cur: Pose | null = null;
+  let rig: Rig | null = null;
+  let model: THREE.Object3D | null = null;
+  let gone = false;
+  const free = (o: THREE.Object3D) => o.traverse((c) => {
+    const m = c as THREE.SkinnedMesh;
+    if (!m.isMesh) return;
+    m.geometry.dispose();
+    if (m.isSkinnedMesh) m.skeleton.dispose();
+    for (const mt of Array.isArray(m.material) ? m.material : [m.material]) {
+      (mt as THREE.MeshStandardMaterial).map?.dispose();
+      mt.dispose();
+    }
+  });
+  const apply = (p: Pose) => {
+    if (rig) {
+      // Kaki model lebih pendek dari kerangka BODY: saat berdiri tinggi pinggul mengikuti panjang kaki
+      // model, saat duduk mengikuti tinggi dudukan yang sebenarnya.
+      const stand = p.hips * (rig.rest / BODY.hips), sit = p.hips - BODY.seatPad + MODEL_SEAT_PAD;
+      rig.hips.position.y = stand + (sit - stand) * p.seated;
+      rig.spine.rotation.x = -p.lean;
+      rig.thighL.rotation.x = p.legL; rig.thighR.rotation.x = p.legR;
+      rig.shinL.rotation.x = -p.kneeL; rig.shinR.rotation.x = -p.kneeR;
+      return;
+    }
+    body.position.y = p.hips;
+    // Kaki/lengan positif = ke depan (-Z); lutut menekuk ke belakang, siku ke depan, badan condong ke depan.
+    spine.rotation.x = -p.lean;
+    legL.hip.rotation.x = p.legL; legR.hip.rotation.x = p.legR;
+    legL.knee.rotation.x = -p.kneeL; legR.knee.rotation.x = -p.kneeR;
+    for (const [a, swing, bend] of [[armL, p.armL, p.elbowL], [armR, p.armR, p.elbowR]] as const) {
+      // Tangan di saku: siku sedikit keluar, lengan bawah masuk ke arah pinggul.
+      a.shoulder.rotation.set(swing, 0, a.side * (0.07 - 0.03 * p.pocket));
+      a.elbow.rotation.set(bend, 0, -a.side * 0.3 * p.pocket);
+    }
+  };
+  new GLTFLoader().load(MODEL_URL, (gltf) => {
+    const scene = gltf.scene;
+    const bone = (name: string) => scene.getObjectByName(name);
+    const hips = bone("Hips"), sp = bone("Spine"), thighL = bone("ThighL"), shinL = bone("ShinL"), thighR = bone("ThighR"), shinR = bone("ShinR");
+    if (gone || !hips || !sp || !thighL || !shinL || !thighR || !shinR) return free(scene);
+    scene.traverse((c) => {
+      const m = c as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.castShadow = true;
+      m.frustumCulled = false; // kotak batas jala bertulang tidak mengikuti pose
+    });
+    model = scene;
+    rig = { hips, spine: sp, thighL, shinL, thighR, shinR, rest: hips.position.y };
+    root.remove(simple);
+    root.add(scene);
+    if (cur) apply(cur);
+  }, undefined, () => { /* gagal dimuat: versi sederhana tetap dipakai */ });
+
   return {
     root,
     blob,
     pose(target, k) {
       if (!cur) cur = { ...target };
       else for (const key of Object.keys(target) as (keyof Pose)[]) cur[key] += (target[key] - cur[key]) * k;
-      const p = cur;
-      body.position.y = p.hips;
-      // Kaki/lengan positif = ke depan (-Z); lutut menekuk ke belakang, siku ke depan, badan condong ke depan.
-      spine.rotation.x = -p.lean;
-      legL.hip.rotation.x = p.legL; legR.hip.rotation.x = p.legR;
-      legL.knee.rotation.x = -p.kneeL; legR.knee.rotation.x = -p.kneeR;
-      for (const [a, swing, bend] of [[armL, p.armL, p.elbowL], [armR, p.armR, p.elbowR]] as const) {
-        // Tangan di saku: siku sedikit keluar, lengan bawah masuk ke arah pinggul.
-        a.shoulder.rotation.set(swing, 0, a.side * (0.07 - 0.03 * p.pocket));
-        a.elbow.rotation.set(bend, 0, -a.side * 0.3 * p.pocket);
-      }
+      apply(cur);
     },
     dispose() {
+      gone = true;
+      if (model) free(model);
       for (const o of owned) o.dispose();
     },
   };
