@@ -109,7 +109,7 @@ export function mediaContext(conn: DB, chatId: number, photo: Photo | null): str
   const lines = [
     "Percakapan ini lewat WhatsApp. Untuk gambar atau video pakai buat_media, bukan siapkan_draf jenis media.",
     photo
-      ? "Pengguna mengirim foto yang bisa diolah lewat buat_media (pakai_foto). Kamu tidak bisa melihat isinya: jangan menebaknya, dan katakan begitu bila ditanya."
+      ? "Foto terakhir dari pengguna bisa diolah menjadi gambar atau video lewat buat_media (pakai_foto), hanya bila ia memintanya."
       : "Tidak ada foto dari pengguna yang bisa diolah. Bila ia ingin mengolah foto, minta ia mengirim atau membalas foto itu.",
   ];
   if (rows.length) lines.push(`Media di percakapan ini, terlama dulu:\n${rows.map((r) => `- nomor ${r.id} (${label(r.kind).toLowerCase()}, ${state(r)}): ${r.text.replace(/\s+/g, " ").slice(0, 300)}`).join("\n")}`);
