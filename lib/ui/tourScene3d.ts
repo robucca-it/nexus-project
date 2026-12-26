@@ -1,0 +1,888 @@
+// Tur 3D: avatar orang ketiga yang berjalan di dalam model (GLB) di penampil Model 3D.
+// Jalan, lari, lompat, duduk, buka pintu, tiga sudut pandang (orang ketiga, orang pertama, tampak
+// atas dengan plafon terpotong), dan pindah tempat dengan ketuk dua kali. Dipakai oleh
+// modelScene3d.ts; hitungan murninya ada di tour3d.ts.
+//
+// Tabrakan memakai sinar (bukan fisika penuh): dua sinar setinggi lutut dan dada per sumbu gerak,
+// satu sinar ke bawah untuk lantai, satu sinar untuk lengan kamera. three-mesh-bvh membuat sinar
+// itu murah di model jutaan segitiga; indeksnya dibangun sekali saat tur pertama dibuka.
+import * as THREE from "three";
+import { MeshBVH, acceleratedRaycast } from "three-mesh-bvh";
+import { createAvatar, type Avatar } from "./avatar3d";
+import { clampPitch, walkSetup, EYE_M, type WalkSetup } from "./walk3d";
+import {
+  BODY, VIEWS, boomLength, clamp, doorAxes, ease, facingOf, fall, isDoorName, isFixedName, isLeafName, isLeafShape, isSlidingName,
+  isWindowName, moveDir, poseFor, swingSign, turnToward, type Gait, type View,
+} from "./tour3d";
+
+export type Move = "fwd" | "back" | "left" | "right";
+export type Prompt = "open" | "close" | "sit" | "stand" | null;
+export type TourState = { view: View; prompt: Prompt; collide: boolean; doors: number };
+export type Tour = {
+  /** Menyiapkan tabrakan (sekali) lalu masuk tur. */
+  start(): Promise<void>;
+  stop(): void;
+  readonly on: boolean;
+  press(move: Move, down: boolean): void;
+  /** Tuas layar sentuh: x = kanan, y = maju, masing-masing -1..1. Didorong penuh = lari. */
+  stick(x: number, y: number): void;
+  act(): void;
+  jump(): void;
+  view(v: View): void;
+  /** Kembali ke titik awal. */
+  respawn(): void;
+  dispose(): void;
+};
+type Ctx = {
+  renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera; canvas: HTMLCanvasElement;
+  sun: THREE.DirectionalLight; model: THREE.Object3D; box: THREE.Box3; triangles: number;
+  onState(state: TourState): void;
+};
+
+const KEYS: Record<string, Move> = {
+  KeyW: "fwd", ArrowUp: "fwd", KeyS: "back", ArrowDown: "back",
+  KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right",
+};
+const OPEN_ANGLE = Math.PI * 0.48;
+const MAX_DOORS = 300;
+const SKY = { zenith: 0x4f8fd8, horizon: 0xdfeaf5, ground: 0xb9bdb2 };
+
+// Satu daun pintu. `parts` = daun beserta bagian yang menempel padanya (gagang, kaca); daun-daun pintu
+// ganda punya `group` yang sama dan dibuka bersama.
+type Door = {
+  parts: { node: THREE.Object3D; world: THREE.Matrix4; parentInv: THREE.Matrix4 }[];
+  group: number; slide: boolean; hinge: THREE.Vector3; free: THREE.Vector3; center: THREE.Vector3; reach: number;
+  sign: 1 | -1; k: number; goal: 0 | 1; cols: THREE.Mesh[];
+};
+type Leaf = {
+  node: THREE.Object3D; inv: THREE.Matrix4; local: THREE.Box3; up: number; wide: number; thin: number; scale: number[];
+  hinge: THREE.Vector3; free: THREE.Vector3; center: THREE.Vector3; area: number;
+};
+type Seat = { x: number; y: number; z: number };
+
+const pause = () => new Promise<void>((r) => setTimeout(r));
+const isEditable = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+const isButton = (el: EventTarget | null) => el instanceof HTMLElement && /^(BUTTON|A|SUMMARY)$/.test(el.tagName);
+
+function skyDome(sunDir: THREE.Vector3): THREE.Mesh {
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthTest: false, depthWrite: false, toneMapped: false, fog: false,
+    uniforms: {
+      zenith: { value: new THREE.Color(SKY.zenith) }, horizon: { value: new THREE.Color(SKY.horizon) },
+      ground: { value: new THREE.Color(SKY.ground) }, sunDir: { value: sunDir },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vDir;
+      void main() {
+        vDir = position;
+        gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
+        gl_Position.z = gl_Position.w;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 zenith; uniform vec3 horizon; uniform vec3 ground; uniform vec3 sunDir;
+      varying vec3 vDir;
+      void main() {
+        vec3 d = normalize(vDir);
+        vec3 col = mix(horizon, zenith, pow(max(d.y, 0.0), 0.5));
+        col = mix(col, ground, smoothstep(0.0, -0.06, d.y));
+        float s = max(dot(d, sunDir), 0.0);
+        col += vec3(1.0, 0.95, 0.86) * (pow(s, 900.0) * 3.0 + pow(s, 14.0) * 0.16);
+        gl_FragColor = vec4(col, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), mat);
+  dome.frustumCulled = false;
+  dome.renderOrder = -1000;
+  return dome;
+}
+
+export function createTour(ctx: Ctx): Tour {
+  const { renderer, scene, camera, canvas, sun, model, box } = ctx;
+  const setup: WalkSetup = walkSetup({ min: box.min.toArray(), max: box.max.toArray() });
+  const s = setup.eye / EYE_M; // skala avatar terhadap ukuran manusia
+  const ground = box.min.y;
+  const size = box.getSize(new THREE.Vector3());
+  const span = Math.max(size.x, size.y, size.z) || 1;
+  const coarse = typeof matchMedia === "function" && matchMedia("(hover: none) and (pointer: coarse)").matches;
+  // Di atas batas ini indeks tabrakan tidak dibangun (memori HP): tur tetap jalan, tanpa dinding.
+  const collide = ctx.triangles <= (coarse ? 1_500_000 : 3_000_000);
+  const shadows = ctx.triangles <= (coarse ? 300_000 : 2_500_000);
+
+  let on = false, dead = false, ready = false, want = false;
+  let building: Promise<void> | null = null;
+  let avatar: Avatar | null = null;
+  let dome: THREE.Mesh | null = null, plain: THREE.Mesh | null = null;
+  const cols: THREE.Mesh[] = [];
+  const built: THREE.BufferGeometry[] = [];
+  const doors: Door[] = [];
+  const solidMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  const ray = new THREE.Raycaster();
+  const hits: THREE.Intersection[] = [];
+  const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
+  const saved = { near: 0.1, sunPos: new THREE.Vector3(), sunInt: 1, fov: 40, env: 1 };
+
+  // Keadaan avatar dan kamera.
+  const pos = new THREE.Vector3(); // titik kaki
+  let facing = 0, vy = 0, grounded = true, phase = 0, gait: Gait = "idle";
+  let view: View = "third";
+  let yaw = 0, pitch = -0.18, topPitch = -1.2;
+  let boomWant = 3.4 * s, boom = boomWant, topDist = 9 * s, eye = setup.eye;
+  let prompt: Prompt = null, near: Door | null = null, seat: Seat | null = null;
+  let sit: { from: THREE.Vector3; to: THREE.Vector3; f0: number; h: number; k: number; goal: 0 | 1 } | null = null;
+  const held = new Set<Move>();
+  let stickX = 0, stickY = 0, shift = false;
+  let frame = 0, last = 0, hot = 0, scanT = 0, floorNow = 0, viewY = 0;
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+  const DOWN = new THREE.Vector3(0, -1, 0);
+  const M1 = new THREE.Matrix4(), M2 = new THREE.Matrix4(), M3 = new THREE.Matrix4();
+
+  // Matahari: bayangan diam bila seluruh model muat di peta bayangan, selain itu mengikuti avatar.
+  const sunDir = new THREE.Vector3(0.45, 0.82, 0.35).normalize();
+  const shadowHalf = clamp(span * 0.75, 10 * s, 45 * s);
+  const follow = span * 0.75 > 45 * s;
+  const shadowDist = Math.max(span * 1.6, 30 * s);
+  const emit = () => ctx.onState({ view, prompt, collide: collide && cols.length > 0, doors: doors.length });
+
+  // Sinar ke benda padat: hanya mesh yang kotaknya terjangkau yang diperiksa.
+  const cast = (from: THREE.Vector3, dir: THREE.Vector3, far: number, all = false): THREE.Intersection[] => {
+    hits.length = 0;
+    ray.set(from, dir);
+    ray.far = far;
+    ray.firstHitOnly = !all;
+    for (const c of cols) {
+      const b = c.userData.box as THREE.Box3;
+      if (b.distanceToPoint(from) > far || !ray.ray.intersectsBox(b)) continue;
+      c.raycast(ray, hits);
+    }
+    if (hits.length > 1) hits.sort((p, q) => p.distance - q.distance);
+    return hits;
+  };
+  const normalY = (h: THREE.Intersection) => (h.face ? Math.abs(A.copy(h.face.normal).transformDirection(h.object.matrixWorld).y) : 0);
+
+  const syncCollider = (c: THREE.Mesh) => {
+    const src = c.userData.src as THREE.Mesh;
+    c.matrix.copy(src.matrixWorld);
+    c.matrixWorld.copy(src.matrixWorld);
+    if (!src.geometry.boundingBox) src.geometry.computeBoundingBox();
+    (c.userData.box as THREE.Box3).copy(src.geometry.boundingBox!).applyMatrix4(src.matrixWorld);
+  };
+
+  async function build() {
+    model.updateMatrixWorld(true);
+    const meshes: THREE.Mesh[] = [];
+    model.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.geometry?.attributes.position) return;
+      if (shadows) {
+        const mats = Array.isArray(m.material) ? m.material : [m.material];
+        // Kaca dan bahan tembus pandang tidak menahan cahaya matahari.
+        m.castShadow = !mats.some((x) => x.transparent || x.opacity < 1);
+        m.receiveShadow = true;
+      }
+      if ((m as THREE.InstancedMesh).isInstancedMesh || (m as THREE.SkinnedMesh).isSkinnedMesh) return;
+      meshes.push(m);
+    });
+    if (collide) {
+      let t0 = performance.now();
+      for (const m of meshes) {
+        const g = m.geometry;
+        if (!g.boundsTree) {
+          try {
+            g.boundsTree = new MeshBVH(g, { indirect: true });
+            built.push(g);
+          } catch {
+            continue; // geometri yang tidak bisa diindeks dilewati: benda itu bisa ditembus
+          }
+          if (performance.now() - t0 > 16) {
+            await pause();
+            if (dead) return;
+            t0 = performance.now();
+          }
+        }
+        const c = new THREE.Mesh(g, solidMat);
+        c.raycast = acceleratedRaycast;
+        c.matrixAutoUpdate = false;
+        c.userData.src = m;
+        c.userData.box = new THREE.Box3();
+        syncCollider(c);
+        cols.push(c);
+      }
+    }
+    findDoors();
+    ready = true;
+  }
+
+  // Pintu = komponen yang namanya mengandung "pintu"/"door" (nama dari berkas, hanya dicocokkan).
+  function findDoors() {
+    const bySrc = new Map<THREE.Object3D, THREE.Mesh>(cols.map((c) => [c.userData.src as THREE.Object3D, c]));
+    const label = (o: THREE.Object3D) => String((o.userData as { name?: unknown }).name ?? o.name ?? "");
+    const claimed = new Set<THREE.Object3D>();
+    let groups = 0;
+    // Kotak semua mesh di bawah `node`, diukur di ruang lokal `inv`.
+    const boxIn = (node: THREE.Object3D, inv: THREE.Matrix4, out: THREE.Box3) => {
+      const part = new THREE.Box3(), m4 = new THREE.Matrix4();
+      out.makeEmpty();
+      node.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh || !m.geometry?.attributes.position) return;
+        if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+        out.union(part.copy(m.geometry.boundingBox!).applyMatrix4(m4.multiplyMatrices(inv, m.matrixWorld)));
+      });
+      return out;
+    };
+    // Ukuran satu calon daun; null bila bentuknya bukan daun pintu.
+    const measure = (node: THREE.Object3D): Leaf | null => {
+      if (!node.parent || claimed.has(node)) return null;
+      const inv = new THREE.Matrix4().copy(node.matrixWorld).invert();
+      const local = boxIn(node, inv, new THREE.Box3());
+      if (local.isEmpty()) return null;
+      const up = A.set(0, 1, 0).transformDirection(inv).toArray();
+      const scale = B.setFromMatrixScale(node.matrixWorld).toArray();
+      const axes = doorAxes({ min: local.min.toArray(), max: local.max.toArray() }, up, scale);
+      const dim = (i: number) => (local.max.getComponent(i) - local.min.getComponent(i)) * scale[i];
+      if (!isLeafShape(dim(axes.wide), dim(axes.up), dim(axes.thin), s)) return null;
+      return {
+        node, inv, local, up: axes.up, wide: axes.wide, thin: axes.thin, scale,
+        hinge: new THREE.Vector3(...axes.hinge).applyMatrix4(node.matrixWorld), free: new THREE.Vector3(...axes.free).applyMatrix4(node.matrixWorld),
+        center: local.getCenter(new THREE.Vector3()).applyMatrix4(node.matrixWorld), area: dim(axes.wide) * dim(axes.up),
+      };
+    };
+    const register = (leaf: Leaf, slide: boolean): Door | null => {
+      if (claimed.has(leaf.node) || doors.length >= MAX_DOORS) return null;
+      const nodes = [leaf.node];
+      // Saudara yang menempel pada daun (gagang, kaca, bagian mesh berbahan lain) ikut bergerak. Kusen tidak.
+      const sibs = leaf.node.parent!.children;
+      if (sibs.length <= 400) {
+        const b = new THREE.Box3();
+        const tol = (axis: number, m: number) => (m * s) / (leaf.scale[axis] || 1);
+        for (const sib of sibs) {
+          if (sib === leaf.node || claimed.has(sib) || isFixedName(label(sib)) || boxIn(sib, leaf.inv, b).isEmpty()) continue;
+          let fits = true;
+          for (const [axis, m] of [[leaf.wide, 0.03], [leaf.up, 0.03], [leaf.thin, 0.12]] as const) {
+            if (b.min.getComponent(axis) < leaf.local.min.getComponent(axis) - tol(axis, m) || b.max.getComponent(axis) > leaf.local.max.getComponent(axis) + tol(axis, m)) fits = false;
+          }
+          if (fits) nodes.push(sib);
+        }
+      }
+      const mine: THREE.Mesh[] = [];
+      const parts = nodes.map((node) => {
+        claimed.add(node);
+        node.traverse((o) => { const c = bySrc.get(o); if (c) mine.push(c); });
+        node.matrixAutoUpdate = false;
+        node.updateMatrix();
+        return { node, world: node.matrixWorld.clone(), parentInv: node.parent!.matrixWorld.clone().invert() };
+      });
+      const door: Door = {
+        parts, group: ++groups, slide, hinge: leaf.hinge, free: leaf.free, center: leaf.center,
+        reach: leaf.hinge.distanceTo(leaf.free) / 2 + 1.2 * s, sign: 1, k: 0, goal: 0, cols: mine,
+      };
+      doors.push(door);
+      return door;
+    };
+    // Satu komponen bernama pintu: bisa satu daun, pintu ganda, atau grup yang berisi beberapa pintu.
+    const doorAt = (o: THREE.Object3D): number => {
+      const inner = () => { let n = 0; for (const c of [...o.children]) n += visit(c); return n; };
+      let cands: Leaf[] = [];
+      o.traverse((d) => {
+        if (d === o || !isLeafName(label(d)) || isWindowName(label(d))) return;
+        const leaf = measure(d);
+        if (leaf) cands.push(leaf);
+      });
+      if (!cands.length) {
+        const kids = o.children.filter((c) => isDoorName(label(c))).length;
+        const self = measure(o);
+        if (kids >= 2 || (kids === 1 && !self)) { const n = inner(); if (n) return n; }
+        const slabs = o.children.map(measure).filter((l): l is Leaf => !!l);
+        cands = slabs.length >= 2 ? slabs : self ? [self] : slabs;
+      }
+      if (!cands.length) return inner();
+      const slide = isSlidingName(label(o));
+      const made: Door[] = [];
+      for (const leaf of cands.sort((p, q) => q.area - p.area)) {
+        const d = register(leaf, slide || isSlidingName(label(leaf.node)));
+        if (d) made.push(d);
+      }
+      // Daun yang ujungnya bertemu adalah pintu ganda: dibuka bersama, engsel di ujung luar.
+      const tol = 0.1 * s;
+      for (let i = 0; i < made.length; i++) for (let j = 0; j < made.length; j++) {
+        if (i === j) continue;
+        const p = made[i], q = made[j];
+        const hingeMeets = Math.min(p.hinge.distanceTo(q.hinge), p.hinge.distanceTo(q.free)) <= tol;
+        const freeMeets = Math.min(p.free.distanceTo(q.hinge), p.free.distanceTo(q.free)) <= tol;
+        if (!hingeMeets && !freeMeets) continue;
+        const g = Math.min(p.group, q.group);
+        for (const d of made) if (d.group === p.group || d.group === q.group) d.group = g;
+        if (hingeMeets && !freeMeets) { const t = p.hinge; p.hinge = p.free; p.free = t; }
+      }
+      return made.length;
+    };
+    const visit = (o: THREE.Object3D): number => {
+      if (doors.length >= MAX_DOORS || claimed.has(o)) return 0;
+      if (o !== model && isDoorName(label(o))) return doorAt(o);
+      let n = 0;
+      for (const c of [...o.children]) n += visit(c);
+      return n;
+    };
+    visit(model);
+  }
+  // Putar (atau geser) pintu di ruang dunia supaya skala dan cerminan komponen tidak merusak ayunannya.
+  function poseDoor(d: Door) {
+    const k = ease(d.k);
+    if (d.slide) M1.makeTranslation(A.subVectors(d.hinge, d.free).multiplyScalar(0.94 * k));
+    else {
+      M1.makeTranslation(d.hinge.x, 0, d.hinge.z);
+      M1.multiply(M2.makeRotationY(d.sign * OPEN_ANGLE * k));
+      M1.multiply(M2.makeTranslation(-d.hinge.x, 0, -d.hinge.z));
+    }
+    for (const part of d.parts) {
+      part.node.matrix.multiplyMatrices(part.parentInv, M3.multiplyMatrices(M1, part.world));
+      part.node.matrixWorldNeedsUpdate = true;
+      part.node.updateMatrixWorld(true);
+    }
+    for (const c of d.cols) syncCollider(c);
+  }
+
+  // Lantai di bawah satu titik: sinar turun dari setinggi satu anak tangga di atas kaki.
+  const floorAt = (x: number, y: number, z: number): number => {
+    if (!cols.length) return ground;
+    const from = A.set(x, y + setup.step, z);
+    const h = cast(from, DOWN, Math.max(from.y - ground, 0) + setup.step)[0];
+    return h ? Math.max(h.point.y, ground) : ground;
+  };
+  const knee = 0.5 * s;
+  const blocked = (dx: number, dz: number, len: number): boolean => {
+    if (!cols.length) return false;
+    C.set(dx / len, 0, dz / len);
+    const far = len + setup.radius;
+    // Dua sinar mendatar menangkap bidang tegak (dinding, sisi lemari). Sinar bawah lebih tinggi dari
+    // dua anak tangga: jangkauannya (radius badan) melewati satu pijakan, jadi tidak boleh tersangkut di anak tangga berikutnya.
+    if (cast(B.set(pos.x, pos.y + knee, pos.z), C, far).length > 0 || cast(B.set(pos.x, pos.y + 1.05 * s, pos.z), C, far).length > 0) return true;
+    // Satu sinar turun di depan badan menangkap bidang datar yang lolos dari sinar mendatar: daun meja,
+    // dudukan kursi, balok rendah. Berhenti di atas tinggi anak tangga supaya tangga tetap bisa dinaiki.
+    const ahead = len + setup.radius * 0.5;
+    return cast(B.set(pos.x + C.x * ahead, pos.y + 1.6 * s, pos.z + C.z * ahead), DOWN, 1.6 * s - setup.step).length > 0;
+  };
+  const slide = (dx: number, dz: number): number => {
+    const len = Math.hypot(dx, dz);
+    if (!len || blocked(dx, dz, len)) return 0;
+    pos.x += dx;
+    pos.z += dz;
+    return len;
+  };
+
+  // Dudukan di depan avatar: permukaan datar setinggi kursi/sofa/ranjang.
+  const findSeat = (): Seat | null => {
+    if (!cols.length || !grounded) return null;
+    const fx = -Math.sin(facing), fz = -Math.cos(facing);
+    for (const reach of [0.5, 0.8]) {
+      const from = B.set(pos.x + fx * reach * s, pos.y + 1.0 * s, pos.z + fz * reach * s);
+      const h = cast(from, DOWN, 0.85 * s)[0];
+      if (!h) continue;
+      const height = h.point.y - pos.y;
+      if (height < 0.25 * s || height > 0.7 * s || normalY(h) <= 0.75) continue;
+      const found = { x: h.point.x - fx * 0.1 * s, y: h.point.y, z: h.point.z - fz * 0.1 * s };
+      // Jalur dari badan ke dudukan harus kosong: dudukan di balik dinding atau sandaran tidak dihitung.
+      if (cast(B.set(pos.x, found.y + 0.25 * s, pos.z), C.set(fx, 0, fz), (reach - 0.02) * s).length > 0) continue;
+      return found;
+    }
+    return null;
+  };
+  const scan = () => {
+    let next: Prompt = null;
+    near = null;
+    seat = null;
+    if (sit) next = sit.goal ? "stand" : null;
+    else {
+      let best = Infinity;
+      for (const d of doors) {
+        const dist = Math.hypot(d.center.x - pos.x, d.center.z - pos.z);
+        if (dist < d.reach && dist < best && Math.abs(d.center.y - (pos.y + s)) < 2.2 * s) { best = dist; near = d; }
+      }
+      // Pintu di samping tidak mengalahkan dudukan yang tepat di depan avatar.
+      if (near) {
+        const d: Door = near;
+        const dx = d.center.x - pos.x, dz = d.center.z - pos.z, len = Math.hypot(dx, dz);
+        const ahead = len < 1e-6 || (-Math.sin(facing) * dx - Math.cos(facing) * dz) / len > 0.5;
+        if (!ahead && (seat = findSeat())) near = null;
+      }
+      if (near) next = (near as Door).goal ? "close" : "open";
+      else if (seat || (seat = findSeat())) next = "sit";
+    }
+    if (next !== prompt) { prompt = next; emit(); }
+  };
+
+  const lookDir = (y: number, p: number, out: THREE.Vector3) => out.set(-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p));
+  const frameCamera = (dt: number) => {
+    const head = sit ? (sit.h / s + BODY.seatPad + 0.62) * s : setup.eye;
+    eye += (head - eye) * Math.min(1, dt * 8);
+    if (view === "first") {
+      camera.position.set(pos.x, viewY + eye, pos.z);
+      camera.rotation.set(pitch, yaw, 0, "YXZ");
+      if (avatar) avatar.root.visible = false;
+      return;
+    }
+    const top = view === "top";
+    const p = top ? topPitch : pitch;
+    const target = A.set(pos.x, viewY + (top ? s : eye * 0.92), pos.z);
+    const dir = lookDir(yaw, p, C);
+    let len = topDist;
+    if (!top) {
+      const h = cols.length ? cast(target, B.copy(dir).negate(), boomWant + 0.3 * s)[0] : null;
+      const want = boomLength(boomWant, h ? h.distance : null, 0.3 * s, 0.05 * s);
+      boom = want < boom ? want : boom + (want - boom) * Math.min(1, dt * 5);
+      len = boom;
+      // Saat menengadah kamera turun: lengan dipendekkan supaya kamera tetap di atas bidang tanah.
+      if (dir.y > 1e-6) len = Math.max(Math.min(len, (target.y - ground - 0.15 * s) / dir.y), 0.05 * s);
+    }
+    camera.position.copy(target).addScaledVector(dir, -len);
+    camera.rotation.set(p, yaw, 0, "YXZ");
+    // Lengan kamera terlalu pendek (ruang sempit): avatar disembunyikan supaya kepalanya tidak menutupi layar.
+    if (avatar) avatar.root.visible = top || len > 0.95 * s;
+  };
+
+  const step = (dt: number): boolean => {
+    let busy = false;
+    const kx = (held.has("right") ? 1 : 0) - (held.has("left") ? 1 : 0), ky = (held.has("fwd") ? 1 : 0) - (held.has("back") ? 1 : 0);
+    const keys = kx !== 0 || ky !== 0;
+    const move = moveDir(keys ? kx : stickX, keys ? ky : stickY, yaw);
+    const running = keys ? shift : move.mag > 0.92;
+
+    if (sit) {
+      // Duduk: geser ke dudukan sambil berbalik; mendorong arah = berdiri.
+      if (sit.goal && sit.k >= 1 && move.mag > 0.3) sit.goal = 0;
+      const k0 = ease(sit.k);
+      sit.k = clamp(sit.k + (sit.goal ? dt : -dt) / 0.45, 0, 1);
+      const k = ease(sit.k);
+      pos.lerpVectors(sit.from, sit.to, k);
+      facing = sit.f0 + Math.PI * k;
+      if (view === "first") yaw += Math.PI * (k - k0); // kamera ikut berbalik bersama badan
+      gait = "sit";
+      if (sit.k > 0 && sit.k < 1) busy = true;
+      if (!sit.goal && sit.k <= 0) { facing = sit.f0; sit = null; gait = "idle"; busy = true; }
+    } else {
+      let walked = 0;
+      if (move.mag > 0) {
+        const speed = setup.speed * (running ? 2.4 : keys ? 1 : Math.max(0.35, move.mag / 0.92)) * dt;
+        // Langkah panjang (lari di perangkat lambat) dipotong supaya sinar di depan badan tidak menjangkau
+        // dua anak tangga sekaligus; kaki mengikuti lantai di tiap potongan.
+        const n = clamp(Math.ceil(speed / (0.08 * s)), 1, 6);
+        for (let i = 0; i < n; i++) {
+          walked += slide((move.dx * speed) / n, 0) + slide(0, (move.dz * speed) / n);
+          if (!grounded || i === n - 1) continue;
+          const f = floorAt(pos.x, pos.y, pos.z);
+          if (f >= pos.y - setup.step * 1.2) pos.y = f;
+        }
+        facing = turnToward(facing, facingOf(move.dx, move.dz), dt * 11);
+        busy = true;
+      }
+      if (view === "first") facing = yaw;
+      const floor = floorNow = floorAt(pos.x, pos.y, pos.z);
+      if (grounded) {
+        if (floor < pos.y - setup.step * 1.2) grounded = false; // melangkah dari tepi: jatuh
+        else {
+          const d = floor - pos.y;
+          pos.y += d * Math.min(1, dt * 30);
+          if (Math.abs(d) > 0.002 * s) busy = true;
+        }
+      }
+      if (!grounded) {
+        const f = fall(pos.y, vy, floor, dt, 9.8 * s * 1.6);
+        pos.y = f.y; vy = f.vy; grounded = f.grounded;
+        busy = true;
+      }
+      gait = !grounded ? "air" : walked > 0 ? (running ? "run" : "walk") : "idle";
+      if (walked > 0) phase += (walked / ((running ? 1.15 : 0.72) * s)) * Math.PI;
+    }
+
+    // Tinggi yang digambar mengikuti kaki dengan halus (tangga tidak membuat kamera tersentak); di udara langsung.
+    viewY = grounded || sit ? viewY + (pos.y - viewY) * Math.min(1, dt * 12) : pos.y;
+    if (Math.abs(pos.y - viewY) > 0.002 * s) busy = true;
+
+    for (const d of doors) {
+      if (d.k === d.goal) continue;
+      d.k = clamp(d.k + (d.goal ? dt : -dt) / 0.6, 0, 1);
+      poseDoor(d);
+      busy = true;
+    }
+
+    if (avatar) {
+      avatar.root.position.set(pos.x, viewY, pos.z);
+      avatar.root.rotation.y = facing;
+      avatar.pose(poseFor(gait, phase, sit ? sit.h / s : 0.45), 1 - Math.exp(-dt * (gait === "run" || gait === "walk" ? 22 : 10)));
+      avatar.blob.position.set(pos.x, (sit ? pos.y : floorNow) + 0.012 * s, pos.z);
+    }
+    const before = boom;
+    frameCamera(dt);
+    if (Math.abs(boom - before) > 0.001 * s) busy = true;
+
+    if (view === "top") {
+      const cut = pos.y + 2.05 * s;
+      if (Math.abs(clip.constant - cut) > 0.001 * s) { clip.constant += (cut - clip.constant) * Math.min(1, dt * 6); busy = true; }
+    }
+    if (shadows && follow) {
+      sun.target.position.copy(pos);
+      sun.position.copy(pos).addScaledVector(sunDir, shadowDist);
+      sun.target.updateMatrixWorld();
+    }
+    scanT -= dt;
+    if (scanT <= 0) { scanT = 0.12; scan(); }
+    return busy;
+  };
+
+  const tick = (now: number) => {
+    frame = 0;
+    if (dead || !on) return;
+    const dt = Math.min((now - (last || now)) / 1000, 0.05);
+    last = now;
+    hot = step(dt) ? 0.9 : hot - dt;
+    renderer.render(scene, camera);
+    if (hot > 0) frame = requestAnimationFrame(tick);
+  };
+  const wake = () => {
+    hot = 0.9;
+    if (on && !frame) { last = 0; frame = requestAnimationFrame(tick); }
+  };
+
+  const lightScene = (enter: boolean) => {
+    if (enter) {
+      saved.sunPos.copy(sun.position);
+      saved.sunInt = sun.intensity;
+      saved.env = scene.environmentIntensity;
+      sun.intensity = 2.1;
+      sun.color.set(0xfff3e0);
+      scene.environmentIntensity = 0.55;
+      const center = box.getCenter(new THREE.Vector3());
+      sun.target.position.copy(center);
+      sun.position.copy(center).addScaledVector(sunDir, shadowDist);
+      scene.add(sun.target);
+      sun.target.updateMatrixWorld();
+      if (shadows) {
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFShadowMap;
+        sun.castShadow = true;
+        sun.shadow.mapSize.setScalar(coarse ? 1024 : 2048);
+        const cam = sun.shadow.camera;
+        cam.left = cam.bottom = -shadowHalf;
+        cam.right = cam.top = shadowHalf;
+        cam.near = 0.1 * s;
+        cam.far = shadowDist + span * 2;
+        cam.updateProjectionMatrix();
+        sun.shadow.bias = -0.0005;
+        sun.shadow.normalBias = 0.03 * s;
+      }
+    } else {
+      sun.castShadow = false;
+      sun.intensity = saved.sunInt;
+      sun.color.set(0xffffff);
+      sun.position.copy(saved.sunPos);
+      sun.target.position.set(0, 0, 0);
+      sun.target.updateMatrixWorld(); // tanpa ini arah cahaya mode orbit tetap menunjuk ke tengah model
+      scene.remove(sun.target);
+      scene.environmentIntensity = saved.env;
+    }
+  };
+
+  // Model berpondasi atau rumah panggung: lantainya jauh di atas dasar model, jadi dari tanah di luar
+  // tidak bisa dinaiki (lebih tinggi dari lompatan). Untuk model seperti itu titik mulai dipindah ke
+  // lantai di dalam model, sedekat mungkin dengan sisi depan. Dihitung sekali.
+  let home: THREE.Vector3 | null | undefined;
+  const N3 = new THREE.Matrix3();
+  const findHome = (): THREE.Vector3 | null => {
+    if (!cols.length) return null;
+    const N = 7, top = box.max.y + s;
+    const floors: { x: number; y: number; z: number }[] = [];
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      const x = box.min.x + (size.x * (i + 0.5)) / N, z = box.min.z + (size.z * (j + 0.5)) / N;
+      const all = cast(A.set(x, top, z), DOWN, top - ground + s, true); // dari atas ke bawah
+      // Lantai terendah di kolom ini: menghadap ke atas dan punya ruang kepala di atasnya.
+      for (let k = all.length - 1; k >= 0; k--) {
+        const h = all[k];
+        if (!h.face || B.copy(h.face.normal).applyNormalMatrix(N3.getNormalMatrix(h.object.matrixWorld)).y <= 0.7) continue;
+        if ((k > 0 ? all[k - 1].point.y : Infinity) - h.point.y < 1.9 * s) continue;
+        floors.push({ x, y: h.point.y, z });
+        break;
+      }
+    }
+    if (floors.length < 5) return null;
+    const median = floors.map((f) => f.y).sort((p, q) => p - q)[floors.length >> 1];
+    if (median - ground <= 0.75 * s) return null; // lantai terjangkau dari tanah: mulai di luar seperti biasa
+    const cx = (box.min.x + box.max.x) / 2;
+    const near = floors.filter((f) => Math.abs(f.y - median) <= setup.step).sort((p, q) => Math.hypot(p.x - cx, p.z - box.max.z) - Math.hypot(q.x - cx, q.z - box.max.z));
+    for (const f of near) {
+      let clear = true;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        C.set(dx, 0, dz);
+        if (cast(B.set(f.x, f.y + knee, f.z), C, 0.5 * s).length || cast(B.set(f.x, f.y + 1.05 * s, f.z), C, 0.5 * s).length) clear = false;
+      }
+      if (clear) return new THREE.Vector3(f.x, f.y, f.z);
+    }
+    return null;
+  };
+
+  const spawn = () => {
+    if (home === undefined) home = findHome();
+    pos.set(setup.start[0], ground, setup.start[2]);
+    pos.y = floorNow = viewY = floorAt(pos.x, ground + 2.2 * s - setup.step, pos.z);
+    if (home) { pos.copy(home); floorNow = viewY = pos.y; }
+    facing = yaw = setup.yaw;
+    pitch = -0.18;
+    vy = 0; grounded = true; sit = null; gait = "idle";
+    boom = boomWant;
+    clip.constant = pos.y + 2.05 * s;
+  };
+
+  const FOV: Record<View, number> = { third: 56, first: 66, top: 46 };
+  const setView = (v: View) => {
+    if (!on || !VIEWS.includes(v) || v === view) return;
+    view = v;
+    camera.fov = FOV[v];
+    camera.updateProjectionMatrix();
+    renderer.clippingPlanes = v === "top" ? [clip] : [];
+    clip.constant = pos.y + 2.05 * s;
+    if (v === "first") { yaw = facing; pitch = 0; }
+    if (v === "third") pitch = -0.18;
+    emit();
+    wake();
+  };
+  const act = () => {
+    if (!on) return;
+    if (sit) { if (sit.k >= 1) sit.goal = 0; }
+    else if (near) {
+      const goal = near.goal ? 0 : 1;
+      const group = near.group;
+      // Pintu tidak ditutup selagi avatar berdiri di jalur daunnya, supaya tidak terjepit di dalam daun.
+      const inWay = (d: Door) => {
+        const vx = d.free.x - d.hinge.x, vz = d.free.z - d.hinge.z;
+        const t = clamp(((pos.x - d.hinge.x) * vx + (pos.z - d.hinge.z) * vz) / (vx * vx + vz * vz || 1), 0, 1);
+        return Math.hypot(pos.x - d.hinge.x - vx * t, pos.z - d.hinge.z - vz * t) < setup.radius;
+      };
+      if (!goal && doors.some((d) => d.group === group && inWay(d))) return;
+      for (const d of doors) {
+        if (d.group !== near.group) continue;
+        if (d.k === 0) d.sign = swingSign([d.hinge.x, d.hinge.z], [d.free.x, d.free.z], [pos.x, pos.z]);
+        d.goal = goal;
+      }
+    } else if (seat && grounded) {
+      sit = { from: pos.clone(), to: new THREE.Vector3(seat.x, pos.y, seat.z), f0: facing, h: seat.y - pos.y, k: 0, goal: 1 };
+    }
+    scanT = 0;
+    wake();
+  };
+  const jump = () => {
+    if (!on || sit || !grounded) return;
+    vy = 3.9 * s;
+    grounded = false;
+    wake();
+  };
+
+  // Ketuk dua kali: pindah ke titik lantai yang ditunjuk (juga jalan keluar bila terkurung dinding).
+  const teleport = (clientX: number, clientY: number) => {
+    const r = canvas.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), camera);
+    const from = ray.ray.origin.clone(), dir = ray.ray.direction.clone();
+    const limit = view === "top" ? clip.constant : Infinity;
+    let to: THREE.Vector3 | null = null;
+    let seen = false;
+    for (const h of cast(from, dir, span * 20, true)) {
+      if (h.point.y > limit) continue; // bagian yang terpotong di tampak atas tidak terlihat, jadi dilewati
+      seen = true;
+      // Hanya permukaan datar yang dilihat dari atas. Dinding, kaca, dan plafon diabaikan, tidak ditembus.
+      if (dir.y < 0 && normalY(h) > 0.7) to = h.point.clone();
+      break;
+    }
+    if (!seen && dir.y < -0.01) {
+      const t = (ground - from.y) / dir.y;
+      if (t > 0 && t < span * 20) to = from.addScaledVector(dir, t);
+    }
+    if (!to) return;
+    sit = null;
+    pos.copy(to);
+    floorNow = viewY = pos.y;
+    vy = 0;
+    grounded = true;
+    boom = Math.min(boom, 1.2 * s);
+    wake();
+  };
+
+  // Penunjuk: satu jari/mouse menyeret untuk menoleh, dua jari mencubit untuk jarak kamera.
+  const points = new Map<number, { x: number; y: number }>();
+  let pinch = 0, tap = { t: 0, x: 0, y: 0 }, downAt = { t: 0, x: 0, y: 0, moved: false };
+  const zoom = (factor: number) => {
+    if (view === "top") topDist = clamp(topDist * factor, 3 * s, Math.max(40 * s, span * 2));
+    else if (view === "third") boomWant = clamp(boomWant * factor, 1.2 * s, 9 * s);
+    wake();
+  };
+  const onDown = (e: PointerEvent) => {
+    if (!on) return;
+    points.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* penunjuk sudah lepas */ }
+    if (points.size === 1) downAt = { t: performance.now(), x: e.clientX, y: e.clientY, moved: false };
+    if (points.size === 2) { const [p, q] = [...points.values()]; pinch = Math.hypot(p.x - q.x, p.y - q.y); }
+  };
+  const onMove = (e: PointerEvent) => {
+    const p = points.get(e.pointerId);
+    if (!on || !p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    p.x = e.clientX;
+    p.y = e.clientY;
+    if (points.size === 2) {
+      const [a, b] = [...points.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinch > 0 && d > 0) zoom(pinch / d);
+      pinch = d;
+      return;
+    }
+    if (Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 8) downAt.moved = true;
+    yaw -= dx * 0.005;
+    if (view === "top") topPitch = clamp(topPitch - dy * 0.004, -1.5, -0.6);
+    else pitch = view === "first" ? clampPitch(pitch - dy * 0.004) : clamp(pitch - dy * 0.004, -1.3, 0.55);
+    wake();
+  };
+  const onUp = (e: PointerEvent) => {
+    if (!points.delete(e.pointerId)) return;
+    pinch = 0;
+    if (!on || points.size || e.type === "pointercancel" || downAt.moved) return;
+    const now = performance.now();
+    if (now - downAt.t > 350) return;
+    if (now - tap.t < 380 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 28) { tap.t = 0; teleport(e.clientX, e.clientY); }
+    else tap = { t: now, x: e.clientX, y: e.clientY };
+  };
+  const onWheel = (e: WheelEvent) => {
+    if (!on) return;
+    e.preventDefault();
+    zoom(Math.exp(clamp(e.deltaY, -120, 120) * 0.0016));
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (!on) return;
+    const move = KEYS[e.code];
+    // Melepas tombol selalu dihitung, juga saat fokus di kotak teks atau Ctrl ditahan, supaya avatar tidak terus berjalan.
+    if (e.type !== "keydown") {
+      if (e.key === "Shift") shift = false;
+      else if (move) held.delete(move);
+      else return;
+      return wake();
+    }
+    // macOS tidak mengirim keyup untuk tombol lain selama Cmd ditahan.
+    if (e.metaKey) held.clear();
+    if (isEditable(e.target) || e.altKey || e.metaKey || e.ctrlKey) return;
+    if (e.key === "Shift") { shift = true; wake(); return; }
+    if (move) {
+      e.preventDefault();
+      held.add(move);
+      return wake();
+    }
+    if (e.repeat) return;
+    if (e.code === "Space" || e.code === "Enter") { if (isButton(e.target)) return; e.preventDefault(); return e.code === "Space" ? jump() : act(); }
+    if (e.code === "KeyE" || e.code === "KeyF") return act();
+    if (e.code === "KeyV" || e.code === "KeyC") return setView(VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]);
+  };
+  const onBlur = () => { held.clear(); shift = false; };
+  canvas.addEventListener("pointerdown", onDown);
+  canvas.addEventListener("pointermove", onMove);
+  canvas.addEventListener("pointerup", onUp);
+  canvas.addEventListener("pointercancel", onUp);
+  canvas.addEventListener("wheel", onWheel, { passive: false });
+  window.addEventListener("keydown", onKey);
+  window.addEventListener("keyup", onKey);
+  window.addEventListener("blur", onBlur);
+
+  const stop = () => {
+    want = false; // membatalkan start() yang masih menyiapkan tabrakan
+    if (!on) return;
+    on = false;
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    held.clear();
+    points.clear();
+    stickX = stickY = 0;
+    shift = false;
+    for (const d of doors) { d.k = d.goal = 0; poseDoor(d); }
+    renderer.clippingPlanes = [];
+    scene.fog = null;
+    lightScene(false);
+    if (avatar) { scene.remove(avatar.root, avatar.blob); }
+    if (dome) scene.remove(dome);
+    if (plain) scene.remove(plain);
+    camera.near = saved.near;
+    camera.fov = saved.fov;
+    camera.updateProjectionMatrix();
+    canvas.classList.remove("walking");
+    view = "third";
+    prompt = null;
+  };
+
+  return {
+    get on() { return on; },
+    async start() {
+      if (on || dead) return;
+      want = true;
+      if (!ready) await (building ??= build());
+      if (dead || on || !want) return;
+      on = true;
+      if (!avatar) avatar = createAvatar(s);
+      if (!dome) dome = skyDome(sunDir);
+      if (!plain) {
+        const r = Math.max(90 * s, span * 5);
+        plain = new THREE.Mesh(new THREE.CircleGeometry(r, 48), new THREE.MeshStandardMaterial({ color: SKY.ground, roughness: 1, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
+        plain.rotation.x = -Math.PI / 2;
+        plain.position.set((box.min.x + box.max.x) / 2, ground - 0.02 * s, (box.min.z + box.max.z) / 2);
+        plain.receiveShadow = true;
+        plain.userData.r = r;
+      }
+      const r = plain.userData.r as number;
+      scene.fog = new THREE.Fog(SKY.horizon, r * 0.3, r * 0.98);
+      scene.add(dome, plain, avatar.root, avatar.blob);
+      saved.near = camera.near;
+      saved.fov = camera.fov;
+      camera.near = Math.min(saved.near, 0.08 * s);
+      camera.fov = FOV.third;
+      camera.updateProjectionMatrix();
+      lightScene(true);
+      view = "third";
+      renderer.clippingPlanes = [];
+      spawn();
+      canvas.classList.add("walking");
+      canvas.focus({ preventScroll: true });
+      scanT = 0;
+      emit();
+      wake();
+    },
+    stop,
+    press(move, down) {
+      if (!on) return;
+      if (down) held.add(move); else held.delete(move);
+      wake();
+    },
+    stick(x, y) {
+      if (!on) return;
+      stickX = clamp(x, -1, 1);
+      stickY = clamp(y, -1, 1);
+      wake();
+    },
+    act,
+    jump,
+    view: setView,
+    respawn() {
+      if (!on) return;
+      spawn();
+      wake();
+    },
+    dispose() {
+      stop();
+      dead = true;
+      canvas.removeEventListener("pointerdown", onDown);
+      canvas.removeEventListener("pointermove", onMove);
+      canvas.removeEventListener("pointerup", onUp);
+      canvas.removeEventListener("pointercancel", onUp);
+      canvas.removeEventListener("wheel", onWheel);
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKey);
+      window.removeEventListener("blur", onBlur);
+      for (const g of built) g.boundsTree = undefined;
+      avatar?.dispose();
+      for (const o of [dome, plain]) if (o) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); }
+      solidMat.dispose();
+    },
+  };
+}
