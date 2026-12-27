@@ -9,6 +9,7 @@
 import * as THREE from "three";
 import { MeshBVH, acceleratedRaycast } from "three-mesh-bvh";
 import { createAvatar, type Avatar } from "./avatar3d";
+import { ENV_MEAN, lightReader, type BakedLight } from "./bakedLight3d";
 import { clampPitch, walkSetup, EYE_M, type WalkSetup } from "./walk3d";
 import {
   BODY, VIEWS, angleDelta, boomLength, clamp, doorAxes, ease, facingOf, fall, findBackrest, isDoorName, isFixedName, isLeafName, isLeafShape,
@@ -35,7 +36,7 @@ export type Tour = {
 };
 type Ctx = {
   renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera; canvas: HTMLCanvasElement;
-  sun: THREE.DirectionalLight; model: THREE.Object3D; box: THREE.Box3; triangles: number;
+  sun: THREE.DirectionalLight; model: THREE.Object3D; box: THREE.Box3; triangles: number; baked: BakedLight | null;
   onState(state: TourState): void;
 };
 
@@ -46,6 +47,8 @@ const KEYS: Record<string, Move> = {
 const OPEN_ANGLE = Math.PI * 0.48;
 const MAX_DOORS = 300;
 const SKY = { zenith: 0x4f8fd8, horizon: 0xdfeaf5, ground: 0xb9bdb2 };
+// Langit sore untuk model dengan cahaya tertanam, senada dengan langit yang dipakai saat cahayanya dihitung.
+const SKY_WARM = { zenith: 0x5b8fcb, horizon: 0xfbe6cd, ground: 0xb9b3a6 };
 
 // Satu daun pintu. `parts` = daun beserta bagian yang menempel padanya (gagang, kaca); daun-daun pintu
 // ganda punya `group` yang sama dan dibuka bersama.
@@ -66,12 +69,12 @@ const pause = () => new Promise<void>((r) => setTimeout(r));
 const isEditable = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 const isButton = (el: EventTarget | null) => el instanceof HTMLElement && /^(BUTTON|A|SUMMARY)$/.test(el.tagName);
 
-function skyDome(sunDir: THREE.Vector3): THREE.Mesh {
+function skyDome(sunDir: THREE.Vector3, sky: typeof SKY): THREE.Mesh {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthTest: false, depthWrite: false, toneMapped: false, fog: false,
     uniforms: {
-      zenith: { value: new THREE.Color(SKY.zenith) }, horizon: { value: new THREE.Color(SKY.horizon) },
-      ground: { value: new THREE.Color(SKY.ground) }, sunDir: { value: sunDir },
+      zenith: { value: new THREE.Color(sky.zenith) }, horizon: { value: new THREE.Color(sky.horizon) },
+      ground: { value: new THREE.Color(sky.ground) }, sunDir: { value: sunDir },
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -100,7 +103,8 @@ function skyDome(sunDir: THREE.Vector3): THREE.Mesh {
 }
 
 export function createTour(ctx: Ctx): Tour {
-  const { renderer, scene, camera, canvas, sun, model, box } = ctx;
+  const { renderer, scene, camera, canvas, sun, model, box, baked } = ctx;
+  const sky = baked ? SKY_WARM : SKY;
   const setup: WalkSetup = walkSetup({ min: box.min.toArray(), max: box.max.toArray() });
   const s = setup.eye / EYE_M; // skala avatar terhadap ukuran manusia
   const ground = box.min.y;
@@ -122,7 +126,7 @@ export function createTour(ctx: Ctx): Tour {
   const ray = new THREE.Raycaster();
   const hits: THREE.Intersection[] = [];
   const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
-  const saved = { near: 0.1, sunPos: new THREE.Vector3(), sunInt: 1, fov: 40, env: 1 };
+  const saved = { near: 0.1, sunPos: new THREE.Vector3(), sunInt: 1, sunColor: new THREE.Color(), fov: 40, env: 1 };
 
   // Keadaan avatar dan kamera.
   const pos = new THREE.Vector3(); // titik kaki
@@ -137,11 +141,11 @@ export function createTour(ctx: Ctx): Tour {
   let stickX = 0, stickY = 0, shift = false;
   let frame = 0, last = 0, hot = 0, scanT = 0, floorNow = 0, viewY = 0;
   const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
-  const DOWN = new THREE.Vector3(0, -1, 0);
+  const DOWN = new THREE.Vector3(0, -1, 0), UP = new THREE.Vector3(0, 1, 0);
   const M1 = new THREE.Matrix4(), M2 = new THREE.Matrix4(), M3 = new THREE.Matrix4();
 
   // Matahari: bayangan diam bila seluruh model muat di peta bayangan, selain itu mengikuti avatar.
-  const sunDir = new THREE.Vector3(0.45, 0.82, 0.35).normalize();
+  const sunDir = baked ? baked.sunDir.clone() : new THREE.Vector3(0.45, 0.82, 0.35).normalize();
   const shadowHalf = clamp(span * 0.75, 10 * s, 45 * s);
   const follow = span * 0.75 > 45 * s;
   const shadowDist = Math.max(span * 1.6, 30 * s);
@@ -469,7 +473,32 @@ export function createTour(ctx: Ctx): Tour {
     }
     return null;
   };
+  // Model dengan cahaya tertanam: avatar ikut gelap terangnya ruangan, dibaca dari lantai di bawah kakinya.
+  const readLight = baked ? lightReader(baked.scale) : null;
+  let lit = 1, litGoal = 1, indoor = 0, indoorGoal = 0;
+  const lightAvatar = (dt: number): boolean => {
+    if (!avatar || !readLight || !baked) return false;
+    // Mata beradaptasi: di halaman yang terik pajanan turun, begitu masuk ruangan naik lagi perlahan.
+    const shift = indoorGoal - indoor;
+    indoor += shift * Math.min(1, dt * 2.5);
+    renderer.toneMappingExposure = baked.exposure * (0.6 + 0.4 * indoor);
+    const gap = litGoal - lit;
+    lit += gap * Math.min(1, dt * 5);
+    avatar.root.traverse((o) => {
+      const mat = (o as THREE.Mesh).isMesh ? (o as THREE.Mesh).material as THREE.MeshStandardMaterial : null;
+      if (!mat?.isMeshStandardMaterial) return;
+      if (!mat.envMap) { mat.envMap = scene.environment; mat.needsUpdate = true; }
+      mat.envMapIntensity = lit;
+    });
+    return Math.abs(gap) > 0.01 || Math.abs(shift) > 0.01;
+  };
   const scan = () => {
+    if (readLight) {
+      const h = cast(B.set(pos.x, pos.y + setup.step, pos.z), DOWN, 2 * setup.step + s)[0];
+      const v = h ? readLight(h) : null;
+      if (v !== null) litGoal = clamp(v / ENV_MEAN, 0.12, 0.6);
+      indoorGoal = cast(B.set(pos.x, pos.y + 1.8 * s, pos.z), UP, 15 * s).length ? 1 : 0;
+    }
     let next: Prompt = null;
     near = null;
     seat = null;
@@ -601,6 +630,8 @@ export function createTour(ctx: Ctx): Tour {
     frameCamera(dt);
     if (Math.abs(boom - before) > 0.001 * s) busy = true;
 
+    if (lightAvatar(dt)) busy = true;
+
     if (view === "top") {
       const cut = pos.y + 2.05 * s;
       if (Math.abs(clip.constant - cut) > 0.001 * s) { clip.constant += (cut - clip.constant) * Math.min(1, dt * 6); busy = true; }
@@ -634,9 +665,10 @@ export function createTour(ctx: Ctx): Tour {
       saved.sunPos.copy(sun.position);
       saved.sunInt = sun.intensity;
       saved.env = scene.environmentIntensity;
-      sun.intensity = 2.1;
-      sun.color.set(0xfff3e0);
-      scene.environmentIntensity = 0.55;
+      saved.sunColor.copy(sun.color);
+      sun.intensity = baked ? baked.sunPower : 2.1;
+      if (!baked) sun.color.set(0xfff3e0);
+      scene.environmentIntensity = baked ? 0.22 : 0.55; // kaca: pantulan tipis, karena ruangannya sendiri sudah berpencahayaan
       const center = box.getCenter(new THREE.Vector3());
       sun.target.position.copy(center);
       sun.position.copy(center).addScaledVector(sunDir, shadowDist);
@@ -646,7 +678,7 @@ export function createTour(ctx: Ctx): Tour {
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFShadowMap;
         sun.castShadow = true;
-        sun.shadow.mapSize.setScalar(coarse ? 1024 : 2048);
+        sun.shadow.mapSize.setScalar(coarse ? 1024 : baked ? 4096 : 2048); // matahari lebih kuat: tepi bayangan harus lebih halus
         const cam = sun.shadow.camera;
         cam.left = cam.bottom = -shadowHalf;
         cam.right = cam.top = shadowHalf;
@@ -659,12 +691,13 @@ export function createTour(ctx: Ctx): Tour {
     } else {
       sun.castShadow = false;
       sun.intensity = saved.sunInt;
-      sun.color.set(0xffffff);
+      sun.color.copy(saved.sunColor);
       sun.position.copy(saved.sunPos);
       sun.target.position.set(0, 0, 0);
       sun.target.updateMatrixWorld(); // tanpa ini arah cahaya mode orbit tetap menunjuk ke tengah model
       scene.remove(sun.target);
       scene.environmentIntensity = saved.env;
+      if (baked) renderer.toneMappingExposure = baked.exposure;
     }
   };
 
@@ -911,17 +944,17 @@ export function createTour(ctx: Ctx): Tour {
       if (dead || on || !want) return;
       on = true;
       if (!avatar) avatar = createAvatar(s);
-      if (!dome) dome = skyDome(sunDir);
+      if (!dome) dome = skyDome(sunDir, sky);
       if (!plain) {
         const r = Math.max(90 * s, span * 5);
-        plain = new THREE.Mesh(new THREE.CircleGeometry(r, 48), new THREE.MeshStandardMaterial({ color: SKY.ground, roughness: 1, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
+        plain = new THREE.Mesh(new THREE.CircleGeometry(r, 48), new THREE.MeshStandardMaterial({ color: sky.ground, roughness: 1, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
         plain.rotation.x = -Math.PI / 2;
         plain.position.set((box.min.x + box.max.x) / 2, ground - 0.02 * s, (box.min.z + box.max.z) / 2);
         plain.receiveShadow = true;
         plain.userData.r = r;
       }
       const r = plain.userData.r as number;
-      scene.fog = new THREE.Fog(SKY.horizon, r * 0.3, r * 0.98);
+      scene.fog = new THREE.Fog(sky.horizon, r * 0.3, r * 0.98);
       scene.add(dome, plain, avatar.root, avatar.blob);
       saved.near = camera.near;
       saved.fov = camera.fov;
