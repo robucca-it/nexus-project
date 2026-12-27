@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   angleDelta, turnToward, moveDir, facingOf, fall, boomLength, isDoorName, isLeafName, isSlidingName, isFixedName, isWindowName,
-  doorAxes, isLeafShape, swingSign, ease, poseFor, mixPose, BODY, VIEWS,
+  doorAxes, isLeafShape, swingSign, ease, findBackrest, sitPhase, poseFor, mixPose, BODY, VIEWS,
 } from "../lib/ui/tour3d.ts";
 import { forward } from "../lib/ui/walk3d.ts";
 
@@ -186,4 +186,35 @@ test("bagian yang diam dan daun jendela tidak ikut berayun bersama daun pintu", 
   for (const n of ["Gagang luar", "Handle", "Kaca", "Mesh#7", "Daun"]) assert.equal(isFixedName(n), false, n);
   for (const n of ["Daun jendela", "Window leaf", "Jendela samping"]) assert.equal(isWindowName(n), true, n);
   for (const n of ["Daun pintu", "Pintu jendela", "Daun", "Outdoor"]) assert.equal(isWindowName(n), false, n);
+});
+
+test("sandaran kursi ditemukan, tepi meja diabaikan, sandaran tangan sofa saling meniadakan", () => {
+  const P = Math.PI;
+  // Kursi: sandaran di arah 0, daun meja (satu ketinggian) di arah seberangnya.
+  const chair = findBackrest([
+    { angle: -P / 8, levels: 3, dist: 0.24 }, { angle: 0, levels: 3, dist: 0.22 }, { angle: P / 8, levels: 3, dist: 0.24 },
+    { angle: P, levels: 1, dist: 0.1 },
+  ]);
+  assert.ok(chair);
+  near(chair.angle, 0);
+  near(chair.dist, 0.22);
+  // Sofa: tertahan kiri, kanan, dan belakang.
+  const sofa = findBackrest([
+    { angle: P / 2, levels: 2, dist: 0.4 }, { angle: 0, levels: 2, dist: 0.4 }, { angle: -P / 2, levels: 2, dist: 0.4 },
+  ]);
+  assert.ok(sofa);
+  near(sofa.angle, 0);
+  // Bangku, meja saja, atau tertahan sama kuat dari semua sisi: tidak ada sandaran.
+  assert.equal(findBackrest([]), null);
+  assert.equal(findBackrest([{ angle: 0, levels: 1, dist: 0.1 }]), null);
+  assert.equal(findBackrest([0, 1, 2, 3].map((i) => ({ angle: (i * P) / 2, levels: 4, dist: 0.3 }))), null);
+});
+
+test("gerakan duduk: melangkah dulu, baru turun, badan tegak di awal dan akhir", () => {
+  assert.deepEqual(sitPhase(0), { step: 0, drop: 0, bow: 0 });
+  const end = sitPhase(1);
+  near(end.step, 1); near(end.drop, 1); near(end.bow, 0);
+  assert.equal(sitPhase(0.5).drop, 0);
+  assert.ok(sitPhase(0.5).step > 0.9);
+  assert.ok(sitPhase(0.75).bow > 0.4);
 });

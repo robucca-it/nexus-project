@@ -11,8 +11,8 @@ import { MeshBVH, acceleratedRaycast } from "three-mesh-bvh";
 import { createAvatar, type Avatar } from "./avatar3d";
 import { clampPitch, walkSetup, EYE_M, type WalkSetup } from "./walk3d";
 import {
-  BODY, VIEWS, boomLength, clamp, doorAxes, ease, facingOf, fall, isDoorName, isFixedName, isLeafName, isLeafShape, isSlidingName,
-  isWindowName, moveDir, poseFor, swingSign, turnToward, type Gait, type View,
+  BODY, VIEWS, angleDelta, boomLength, clamp, doorAxes, ease, facingOf, fall, findBackrest, isDoorName, isFixedName, isLeafName, isLeafShape,
+  isSlidingName, isWindowName, moveDir, poseFor, sitPhase, swingSign, turnToward, type BackProbe, type Gait, type View,
 } from "./tour3d";
 
 export type Move = "fwd" | "back" | "left" | "right";
@@ -58,7 +58,9 @@ type Leaf = {
   node: THREE.Object3D; inv: THREE.Matrix4; local: THREE.Box3; up: number; wide: number; thin: number; scale: number[];
   hinge: THREE.Vector3; free: THREE.Vector3; center: THREE.Vector3; area: number;
 };
-type Seat = { x: number; y: number; z: number };
+/** Titik duduk: letak pinggul di dudukan dan arah hadapnya (`back` = arah itu berasal dari sandaran). */
+type Seat = { x: number; y: number; z: number; facing: number; back: boolean };
+const SIT_TIME = 0.95;
 
 const pause = () => new Promise<void>((r) => setTimeout(r));
 const isEditable = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
@@ -129,7 +131,8 @@ export function createTour(ctx: Ctx): Tour {
   let yaw = 0, pitch = -0.18, topPitch = -1.2;
   let boomWant = 3.4 * s, boom = boomWant, topDist = 9 * s, eye = setup.eye;
   let prompt: Prompt = null, near: Door | null = null, seat: Seat | null = null;
-  let sit: { from: THREE.Vector3; to: THREE.Vector3; f0: number; h: number; k: number; goal: 0 | 1 } | null = null;
+  let sit: { from: THREE.Vector3; front: THREE.Vector3; to: THREE.Vector3; f0: number; turn: number; h: number; k: number; goal: 0 | 1 } | null = null;
+  const seatMemo = new Map<string, Seat | null>(); // titik duduk yang sudah dihitung, per letak permukaan
   const held = new Set<Move>();
   let stickX = 0, stickY = 0, shift = false;
   let frame = 0, last = 0, hot = 0, scanT = 0, floorNow = 0, viewY = 0;
@@ -371,20 +374,98 @@ export function createTour(ctx: Ctx): Tour {
     return len;
   };
 
-  // Dudukan di depan avatar: permukaan datar setinggi kursi/sofa/ranjang.
+  const SEAT_MIN = 0.25 * s, SEAT_MAX = 0.62 * s; // meja kopi setinggi 0,65 m ke atas bukan dudukan
+  // Sinar ke bawah yang tidak lolos lewat celah bilah: bila titiknya kosong, geser sedikit.
+  const drop = (x: number, y: number, z: number, far: number, min: number): THREE.Intersection | undefined => {
+    let first: THREE.Intersection | undefined;
+    for (const [dx, dz] of [[0, 0], [0.022, 0.022], [-0.022, 0.022], [0.022, -0.022]]) {
+      const h = cast(B.set(x + dx * s, y, z + dz * s), DOWN, far)[0];
+      if (h && h.point.y >= min) return h;
+      first ??= h;
+    }
+    return first;
+  };
+  // Titik duduk pada satu permukaan: di tengah dudukan, membelakangi sandaran. Tanpa sandaran (bangku, ranjang)
+  // avatar duduk membelakangi arah datangnya. Sinar mulai rendah supaya kursi yang terselip di meja tetap terbaca.
+  const seatSpot = (px: number, py: number, pz: number): Seat | null => {
+    const level = (x: number, z: number) => {
+      const h = drop(x, py + 0.2 * s, z, 0.27 * s, py - 0.06 * s);
+      return h !== undefined && Math.abs(h.point.y - py) < 0.06 * s && normalY(h) > 0.8;
+    };
+    let x = px, z = pz;
+    for (const a of [0, Math.PI / 2, Math.PI / 4, -Math.PI / 4]) {
+      const dx = Math.sin(a), dz = Math.cos(a);
+      // Satu titik yang meleset dimaafkan: celah bilah kursi kawat atau jahitan bantal.
+      const reach = (sign: number) => {
+        let r = 0;
+        for (let k = 1, miss = 0; k <= 7 && miss < 2; k++) {
+          if (level(x + dx * sign * k * 0.06 * s, z + dz * sign * k * 0.06 * s)) { r = k * 0.06; miss = 0; } else miss++;
+        }
+        return r;
+      };
+      const f = reach(1), b = reach(-1);
+      if (f + b < 0.23) return null; // terlalu sempit untuk diduduki: pot, daun tanaman, tepi benda
+      if (f + b > 0.7) continue; // permukaan panjang (sofa, bangku): tetap di titik yang dipilih
+      x += dx * ((f - b) / 2) * s;
+      z += dz * ((f - b) / 2) * s;
+    }
+    const probes: BackProbe[] = [];
+    for (let i = 0; i < 16; i++) {
+      const angle = (i * Math.PI) / 8;
+      let levels = 0, dist = Infinity;
+      for (const up of [0.18, 0.26, 0.34, 0.42]) {
+        const h = cast(B.set(x, py + up * s, z), C.set(-Math.sin(angle), 0, -Math.cos(angle)), 0.55 * s)[0];
+        if (h) { levels++; dist = Math.min(dist, h.distance / s); }
+      }
+      if (levels) probes.push({ angle, levels, dist });
+    }
+    const back = findBackrest(probes);
+    if (!back) return { x, y: py, z, facing: 0, back: false };
+    // Punggung menempel ringan pada sandaran. Di sofa yang dalam avatar maju supaya lututnya sampai di tepi
+    // dan betisnya tidak menembus bantalan.
+    const bx = -Math.sin(back.angle), bz = -Math.cos(back.angle);
+    const shift = clamp(back.dist - 0.2, -0.15, 0.3);
+    let edge = 0;
+    for (let r = 0.06; r < 0.9; r += 0.06) {
+      const h = drop(x + bx * (shift - r) * s, py + 0.2 * s, z + bz * (shift - r) * s, 0.35 * s, py - 0.15 * s);
+      if (!h || h.point.y < py - 0.15 * s) break;
+      edge = r;
+    }
+    const at = (shift - Math.max(0, edge - 0.32)) * s;
+    return { x: x + bx * at, y: py, z: z + bz * at, facing: back.angle + Math.PI, back: true };
+  };
+  // Dudukan di sekitar avatar: permukaan datar setinggi kursi/sofa/ranjang, yang di depan didahulukan. Di samping
+  // dan di belakang hanya kursi bersandaran, supaya meja rendah atau undakan tidak ikut ditawarkan.
   const findSeat = (): Seat | null => {
     if (!cols.length || !grounded) return null;
-    const fx = -Math.sin(facing), fz = -Math.cos(facing);
-    for (const reach of [0.5, 0.8]) {
-      const from = B.set(pos.x + fx * reach * s, pos.y + 1.0 * s, pos.z + fz * reach * s);
-      const h = cast(from, DOWN, 0.85 * s)[0];
-      if (!h) continue;
-      const height = h.point.y - pos.y;
-      if (height < 0.25 * s || height > 0.7 * s || normalY(h) <= 0.75) continue;
-      const found = { x: h.point.x - fx * 0.1 * s, y: h.point.y, z: h.point.z - fz * 0.1 * s };
-      // Jalur dari badan ke dudukan harus kosong: dudukan di balik dinding atau sandaran tidak dihitung.
-      if (cast(B.set(pos.x, found.y + 0.25 * s, pos.z), C.set(fx, 0, fz), (reach - 0.02) * s).length > 0) continue;
-      return found;
+    for (const turn of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1, 2.6, -2.6, Math.PI]) {
+      const dir = facing + turn, fx = -Math.sin(dir), fz = -Math.cos(dir);
+      for (const reach of [0.5, 0.8]) {
+        const x = pos.x + fx * reach * s, z = pos.z + fz * reach * s;
+        let h = drop(x, pos.y + 1.0 * s, z, 0.85 * s, pos.y + SEAT_MIN);
+        const table = h !== undefined && h.point.y - pos.y > SEAT_MAX && h.point.y - pos.y < 0.85 * s;
+        if (h && table) h = drop(x, h.point.y - 0.06 * s, z, 0.5 * s, pos.y + SEAT_MIN);
+        if (!h) continue;
+        const y = h.point.y, height = y - pos.y;
+        if (height < SEAT_MIN || height > SEAT_MAX || normalY(h) <= 0.75) continue;
+        const key = [x, y, z].map((v) => Math.round(v / (0.05 * s))).join();
+        let spot = seatMemo.get(key);
+        if (spot === undefined) {
+          if (seatMemo.size > 400) seatMemo.clear();
+          seatMemo.set(key, spot = seatSpot(x, y, z));
+        }
+        if (!spot) continue;
+        if (!spot.back) spot.facing = dir + Math.PI;
+        if (!spot.back && (turn || table)) continue;
+        // Jalur ke dudukan tidak boleh menembus dinding; sandaran kursi itu sendiri boleh dilewati dari samping atau belakang.
+        const dx = spot.x - pos.x, dz = spot.z - pos.z, len = Math.hypot(dx, dz);
+        if (len < 1e-4 || len > 1.3 * s) continue;
+        C.set(dx / len, 0, dz / len);
+        if (cast(B.set(pos.x, pos.y + 1.15 * s, pos.z), C, len).length > 0) continue;
+        const wall = cast(B.set(pos.x, y + 0.25 * s, pos.z), C, len)[0];
+        if (wall && (!spot.back || wall.distance < len - 0.45 * s)) continue;
+        return spot;
+      }
     }
     return null;
   };
@@ -442,7 +523,7 @@ export function createTour(ctx: Ctx): Tour {
   };
 
   const step = (dt: number): boolean => {
-    let busy = false;
+    let busy = false, bow = 0;
     const kx = (held.has("right") ? 1 : 0) - (held.has("left") ? 1 : 0), ky = (held.has("fwd") ? 1 : 0) - (held.has("back") ? 1 : 0);
     const keys = kx !== 0 || ky !== 0;
     const move = moveDir(keys ? kx : stickX, keys ? ky : stickY, yaw);
@@ -451,13 +532,15 @@ export function createTour(ctx: Ctx): Tour {
     if (sit) {
       // Duduk: geser ke dudukan sambil berbalik; mendorong arah = berdiri.
       if (sit.goal && sit.k >= 1 && move.mag > 0.3) sit.goal = 0;
-      const k0 = ease(sit.k);
-      sit.k = clamp(sit.k + (sit.goal ? dt : -dt) / 0.45, 0, 1);
-      const k = ease(sit.k);
-      pos.lerpVectors(sit.from, sit.to, k);
-      facing = sit.f0 + Math.PI * k;
-      if (view === "first") yaw += Math.PI * (k - k0); // kamera ikut berbalik bersama badan
-      gait = "sit";
+      sit.k = clamp(sit.k + (sit.goal ? dt : -dt) / SIT_TIME, 0, 1);
+      const m = sitPhase(sit.k);
+      pos.lerpVectors(sit.from, sit.front, m.step).lerp(sit.to, m.drop);
+      const before = facing;
+      facing = sit.f0 + sit.turn * m.step;
+      if (view === "first") yaw += facing - before; // kamera ikut berbalik bersama badan
+      bow = m.bow;
+      gait = sit.k < 0.5 ? "walk" : "sit";
+      if (gait === "walk") phase += dt * 9;
       if (sit.k > 0 && sit.k < 1) busy = true;
       if (!sit.goal && sit.k <= 0) { facing = sit.f0; sit = null; gait = "idle"; busy = true; }
     } else {
@@ -509,7 +592,9 @@ export function createTour(ctx: Ctx): Tour {
     if (avatar) {
       avatar.root.position.set(pos.x, viewY, pos.z);
       avatar.root.rotation.y = facing;
-      avatar.pose(poseFor(gait, phase, sit ? sit.h / s : 0.45), 1 - Math.exp(-dt * (gait === "run" || gait === "walk" ? 22 : 10)));
+      const pose = poseFor(gait, phase, sit ? sit.h / s : 0.45);
+      pose.lean += bow;
+      avatar.pose(pose, 1 - Math.exp(-dt * (gait === "run" || gait === "walk" ? 22 : 10)));
       avatar.blob.position.set(pos.x, (sit ? pos.y : floorNow) + 0.012 * s, pos.z);
     }
     const before = boom;
@@ -664,7 +749,12 @@ export function createTour(ctx: Ctx): Tour {
         d.goal = goal;
       }
     } else if (seat && grounded) {
-      sit = { from: pos.clone(), to: new THREE.Vector3(seat.x, pos.y, seat.z), f0: facing, h: seat.y - pos.y, k: 0, goal: 1 };
+      const to = new THREE.Vector3(seat.x, pos.y, seat.z);
+      const front = to.clone().add(A.set(-Math.sin(seat.facing), 0, -Math.cos(seat.facing)).multiplyScalar(0.34 * s));
+      // Kursi terselip di meja: masuk dari sisi datangnya, bukan menembus daun meja.
+      const top = cast(B.set(front.x, pos.y + 1.1 * s, front.z), DOWN, 0.5 * s)[0];
+      if (top) front.copy(to).add(A.copy(pos).sub(to).setLength(Math.min(0.34 * s, pos.distanceTo(to))));
+      sit = { from: pos.clone(), front, to, f0: facing, turn: angleDelta(facing, seat.facing), h: seat.y - pos.y, k: 0, goal: 1 };
     }
     scanT = 0;
     wake();
