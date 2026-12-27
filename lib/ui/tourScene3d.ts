@@ -10,6 +10,7 @@ import * as THREE from "three";
 import { MeshBVH, acceleratedRaycast } from "three-mesh-bvh";
 import { createAvatar, type Avatar } from "./avatar3d";
 import { ENV_MEAN, lightReader, type BakedLight } from "./bakedLight3d";
+import { pointIn } from "./stageFull";
 import { clampPitch, walkSetup, EYE_M, type WalkSetup } from "./walk3d";
 import {
   BODY, VIEWS, angleDelta, boomLength, clamp, doorAxes, ease, facingOf, fall, findBackrest, isDoorName, isFixedName, isLeafName, isLeafShape,
@@ -800,9 +801,8 @@ export function createTour(ctx: Ctx): Tour {
   };
 
   // Ketuk dua kali: pindah ke titik lantai yang ditunjuk (juga jalan keluar bila terkurung dinding).
-  const teleport = (clientX: number, clientY: number) => {
-    const r = canvas.getBoundingClientRect();
-    ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), camera);
+  const teleport = (at: { x: number; y: number; w: number; h: number }) => {
+    ray.setFromCamera(new THREE.Vector2((at.x / at.w) * 2 - 1, -(at.y / at.h) * 2 + 1), camera);
     const from = ray.ray.origin.clone(), dir = ray.ray.direction.clone();
     const limit = view === "top" ? clip.constant : Infinity;
     let to: THREE.Vector3 | null = null;
@@ -838,17 +838,19 @@ export function createTour(ctx: Ctx): Tour {
   };
   const onDown = (e: PointerEvent) => {
     if (!on) return;
-    points.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const at = pointIn(canvas, e);
+    points.set(e.pointerId, { x: at.x, y: at.y });
     try { canvas.setPointerCapture(e.pointerId); } catch { /* penunjuk sudah lepas */ }
-    if (points.size === 1) downAt = { t: performance.now(), x: e.clientX, y: e.clientY, moved: false };
+    if (points.size === 1) downAt = { t: performance.now(), x: at.x, y: at.y, moved: false };
     if (points.size === 2) { const [p, q] = [...points.values()]; pinch = Math.hypot(p.x - q.x, p.y - q.y); }
   };
   const onMove = (e: PointerEvent) => {
     const p = points.get(e.pointerId);
     if (!on || !p) return;
-    const dx = e.clientX - p.x, dy = e.clientY - p.y;
-    p.x = e.clientX;
-    p.y = e.clientY;
+    const at = pointIn(canvas, e);
+    const dx = at.x - p.x, dy = at.y - p.y;
+    p.x = at.x;
+    p.y = at.y;
     if (points.size === 2) {
       const [a, b] = [...points.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y);
@@ -856,7 +858,7 @@ export function createTour(ctx: Ctx): Tour {
       pinch = d;
       return;
     }
-    if (Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 8) downAt.moved = true;
+    if (Math.hypot(at.x - downAt.x, at.y - downAt.y) > 8) downAt.moved = true;
     yaw -= dx * 0.005;
     if (view === "top") topPitch = clamp(topPitch - dy * 0.004, -1.5, -0.6);
     else pitch = view === "first" ? clampPitch(pitch - dy * 0.004) : clamp(pitch - dy * 0.004, -1.3, 0.55);
@@ -866,10 +868,10 @@ export function createTour(ctx: Ctx): Tour {
     if (!points.delete(e.pointerId)) return;
     pinch = 0;
     if (!on || points.size || e.type === "pointercancel" || downAt.moved) return;
-    const now = performance.now();
+    const now = performance.now(), at = pointIn(canvas, e);
     if (now - downAt.t > 350) return;
-    if (now - tap.t < 380 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 28) { tap.t = 0; teleport(e.clientX, e.clientY); }
-    else tap = { t: now, x: e.clientX, y: e.clientY };
+    if (now - tap.t < 380 && Math.hypot(at.x - tap.x, at.y - tap.y) < 28) { tap.t = 0; teleport(at); }
+    else tap = { t: now, x: at.x, y: at.y };
   };
   const onWheel = (e: WheelEvent) => {
     if (!on) return;

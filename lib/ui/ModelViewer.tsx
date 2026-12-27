@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "./Icon";
 import type { ModelHandle, TourState, View } from "./modelScene3d";
+import { pointIn, useStageFull } from "./stageFull";
 import { useT } from "./Lang";
 import { m } from "../i18n";
 
@@ -17,7 +18,7 @@ const PROMPTS = {
   sit: m("Duduk", "Sit"),
   stand: m("Berdiri", "Stand up"),
 };
-const STICK_REACH = 38; // piksel dari tengah tuas sampai dorongan penuh
+const STICK_REACH = 0.33; // jarak dari tengah tuas sampai dorongan penuh, terhadap lebar tuas
 
 type Phase = { at: "idle" } | { at: "loading"; pct: number | null } | { at: "ready" } | { at: "error"; message: string };
 type TourPhase = "off" | "starting" | "on";
@@ -26,21 +27,22 @@ type TourPhase = "off" | "starting" | "on";
 function Stick({ label, onMove }: { label: string; onMove(x: number, y: number): void }) {
   const knob = useRef<HTMLSpanElement>(null);
   const id = useRef<number | null>(null);
-  const put = (x: number, y: number) => {
-    if (knob.current) knob.current.style.transform = `translate(${x * STICK_REACH}px, ${y * STICK_REACH}px)`;
+  const put = (x: number, y: number, reach: number) => {
+    if (knob.current) knob.current.style.transform = `translate(${x * reach}px, ${y * reach}px)`;
     onMove(x, -y);
   };
   const track = (e: React.PointerEvent<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    let x = (e.clientX - (r.left + r.width / 2)) / STICK_REACH, y = (e.clientY - (r.top + r.height / 2)) / STICK_REACH;
+    const p = pointIn(e.currentTarget, e);
+    const reach = p.w * STICK_REACH;
+    let x = (p.x - p.w / 2) / reach, y = (p.y - p.h / 2) / reach;
     const len = Math.hypot(x, y);
     if (len > 1) { x /= len; y /= len; }
-    put(x, y);
+    put(x, y, reach);
   };
   const end = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerId !== id.current) return;
     id.current = null;
-    put(0, 0);
+    put(0, 0, 0);
   };
   return (
     <div className="m3d-stick" role="group" aria-label={label}
@@ -63,7 +65,7 @@ export function ModelViewer({ src, name, bytes, auto }: { src: string; name: str
   const [phase, setPhase] = useState<Phase>(auto ? { at: "loading", pct: null } : { at: "idle" });
   const [tour, setTour] = useState<TourPhase>("off");
   const [state, setState] = useState<TourState>({ view: "third", prompt: null, collide: true, doors: 0 });
-  const [canFull, setCanFull] = useState(false);
+  const { full, turned, toggle, exit } = useStageFull(stage);
 
   const focus = () => canvas.current?.focus({ preventScroll: true });
   const enter = async () => {
@@ -77,22 +79,15 @@ export function ModelViewer({ src, name, bytes, auto }: { src: string; name: str
     }
   };
   const leave = useCallback(() => {
-    if (document.fullscreenElement) void document.exitFullscreen();
+    exit();
     void handle.current?.tour(false);
     setTour("off");
-  }, []);
-  const full = () => {
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void stage.current?.requestFullscreen();
-    focus();
-  };
+  }, [exit]);
 
   useEffect(() => {
     if (!started || !canvas.current) return;
     let gone = false;
     const el = canvas.current;
-    // iPhone tidak punya layar penuh untuk elemen biasa: tombolnya hanya muncul bila didukung.
-    queueMicrotask(() => { if (!gone) setCanFull(typeof stage.current?.requestFullscreen === "function"); });
     import("./modelScene3d")
       .then(({ mountModel }) => {
         if (gone) return;
@@ -112,47 +107,50 @@ export function ModelViewer({ src, name, bytes, auto }: { src: string; name: str
   }, [started, src, bytes]);
 
   const on = tour === "on";
+  const fullLabel = full ? t("Keluar layar penuh", "Exit full screen") : t("Layar penuh", "Full screen");
   return (
     <div className="m3d">
-      <div className="m3d-stage" ref={stage}>
-        <canvas ref={canvas} aria-label={t(`Model 3D: ${name}`, `3D model: ${name}`)} role="img" tabIndex={0} />
-        {tour === "starting" && <p className="m3d-wait" role="status">{t("Menyiapkan tur…", "Preparing the tour…")}</p>}
-        {on && (
-          <>
-            <div className="m3d-hud">
-              <div className="m3d-views" role="group" aria-label={t("Sudut pandang", "Camera view")}>
-                {VIEW_BTNS.map((b) => (
-                  <button key={b.view} type="button" aria-label={t(b.label)} title={t(b.label)} aria-pressed={state.view === b.view} onClick={() => { handle.current?.view(b.view); focus(); }}>
-                    <Icon name={b.icon} />
-                  </button>
-                ))}
+      <div className={full ? "m3d-stage full" : "m3d-stage"} ref={stage}>
+        <div className="m3d-turn" data-turn={turned ? "" : undefined}>
+          <canvas ref={canvas} aria-label={t(`Model 3D: ${name}`, `3D model: ${name}`)} role="img" tabIndex={0} />
+          {tour === "starting" && <p className="m3d-wait" role="status">{t("Menyiapkan tur…", "Preparing the tour…")}</p>}
+          {on && (
+            <>
+              <div className="m3d-hud">
+                <div className="m3d-views" role="group" aria-label={t("Sudut pandang", "Camera view")}>
+                  {VIEW_BTNS.map((b) => (
+                    <button key={b.view} type="button" aria-label={t(b.label)} title={t(b.label)} aria-pressed={state.view === b.view} onClick={() => { handle.current?.view(b.view); focus(); }}>
+                      <Icon name={b.icon} />
+                    </button>
+                  ))}
+                </div>
+                <div className="m3d-views">
+                  <button type="button" aria-label={fullLabel} title={fullLabel} onClick={() => { toggle(); focus(); }}><Icon name={full ? "shrink" : "expand"} /></button>
+                  <button type="button" aria-label={t("Keluar tur", "Exit tour")} title={t("Keluar tur", "Exit tour")} onClick={leave}><Icon name="close" /></button>
+                </div>
               </div>
-              <div className="m3d-views">
-                {canFull && <button type="button" aria-label={t("Layar penuh", "Full screen")} title={t("Layar penuh", "Full screen")} onClick={full}><Icon name="expand" /></button>}
-                <button type="button" aria-label={t("Keluar tur", "Exit tour")} title={t("Keluar tur", "Exit tour")} onClick={leave}><Icon name="close" /></button>
-              </div>
+              {state.prompt && (
+                <button type="button" className="m3d-prompt" onClick={() => { handle.current?.act(); focus(); }}>
+                  <kbd>E</kbd>{t(PROMPTS[state.prompt])}
+                </button>
+              )}
+              <Stick label={t("Tuas jalan", "Walk stick")} onMove={(x, y) => handle.current?.stick(x, y)} />
+              <button type="button" className="m3d-jump" aria-label={t("Lompat", "Jump")} onClick={() => handle.current?.jump()} onContextMenu={(e) => e.preventDefault()}><Icon name="jump" /></button>
+            </>
+          )}
+          {phase.at !== "ready" && (
+            <div className="m3d-over" role="status">
+              {phase.at === "idle" && (
+                <>
+                  <p>{t("Ukuran model ", "Model size ")}{t.bytes(bytes)}.</p>
+                  <button type="button" className="small" onClick={() => { setPhase({ at: "loading", pct: null }); setStarted(true); }}>{t("Buka model", "Open model")}</button>
+                </>
+              )}
+              {phase.at === "loading" && <p>{t("Memuat", "Loading")}{phase.pct !== null ? ` ${phase.pct}%` : ""}…</p>}
+              {phase.at === "error" && <p className="m3d-err">{t(phase.message)}</p>}
             </div>
-            {state.prompt && (
-              <button type="button" className="m3d-prompt" onClick={() => { handle.current?.act(); focus(); }}>
-                <kbd>E</kbd>{t(PROMPTS[state.prompt])}
-              </button>
-            )}
-            <Stick label={t("Tuas jalan", "Walk stick")} onMove={(x, y) => handle.current?.stick(x, y)} />
-            <button type="button" className="m3d-jump" aria-label={t("Lompat", "Jump")} onClick={() => handle.current?.jump()} onContextMenu={(e) => e.preventDefault()}><Icon name="jump" /></button>
-          </>
-        )}
-        {phase.at !== "ready" && (
-          <div className="m3d-over" role="status">
-            {phase.at === "idle" && (
-              <>
-                <p>{t("Ukuran model ", "Model size ")}{t.bytes(bytes)}.</p>
-                <button type="button" className="small" onClick={() => { setPhase({ at: "loading", pct: null }); setStarted(true); }}>{t("Buka model", "Open model")}</button>
-              </>
-            )}
-            {phase.at === "loading" && <p>{t("Memuat", "Loading")}{phase.pct !== null ? ` ${phase.pct}%` : ""}…</p>}
-            {phase.at === "error" && <p className="m3d-err">{t(phase.message)}</p>}
-          </div>
-        )}
+          )}
+        </div>
       </div>
       {phase.at === "ready" && (
         <div className="m3d-bar">
