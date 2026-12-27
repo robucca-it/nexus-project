@@ -25,8 +25,9 @@ import { pollMedia } from "../generate/actions";
 import { generate3d, retryModel } from "./actions";
 import { getT } from "@/lib/i18nServer";
 
-// Model di atas ukuran ini tidak dimuat otomatis: pengguna menekan tombol dulu.
-const AUTOLOAD_BYTES = 40 * 1024 * 1024;
+// Model di atas ukuran ini tidak dimuat otomatis: pengguna menekan tombol dulu. Cukup untuk satu bangunan
+// lengkap dengan cahaya tertanam (bakedLight3d.ts).
+const AUTOLOAD_BYTES = 60 * 1024 * 1024;
 
 export default async function ModelPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
   const t = await getT();

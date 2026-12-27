@@ -7,6 +7,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { applyBaked } from "./bakedLight3d";
 import { createTour, type Move, type Tour, type TourState } from "./tourScene3d";
 import type { View } from "./tour3d";
 import { m } from "../i18n.ts";
@@ -129,6 +130,18 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
       if (box.isEmpty()) return cb.onError(m("Model ini kosong.", "This model is empty."));
       model = gltf.scene;
       scene.add(model);
+      // Lantai dan dinding bertekstur tetap tajam saat dilihat menyamping.
+      const sharp = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      model.traverse((o) => {
+        const map = ((o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined)?.map;
+        if (map instanceof THREE.Texture) map.anisotropy = sharp;
+      });
+      const baked = applyBaked(model);
+      if (baked) {
+        renderer.toneMappingExposure = baked.exposure;
+        sun.color.copy(baked.sunColor);
+        sun.position.copy(baked.sunDir).multiplyScalar(10);
+      }
       // Bingkai seluruh model: jarak dari ukuran terbesar, batas dekat/jauh mengikuti skala model.
       const size = box.getSize(new THREE.Vector3());
       const span = Math.max(size.x, size.y, size.z) || 1;
@@ -138,7 +151,7 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
       camera.near = home.near = distance / 200;
       camera.far = distance * 50;
       controls.maxDistance = distance * 10;
-      tour = createTour({ renderer, scene, camera, canvas, sun, model, box, triangles: triangles(model), onState: cb.onTour });
+      tour = createTour({ renderer, scene, camera, canvas, sun, model, box, triangles: triangles(model), baked, onState: cb.onTour });
       camera.updateProjectionMatrix();
       resize();
       reset();
