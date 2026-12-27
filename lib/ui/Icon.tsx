@@ -51,6 +51,7 @@ const PATHS = {
   walker: <><circle cx="13" cy="4.5" r="2" /><path d="M9 21l2.2-5.2M15.5 21l-1.3-5-3-2.8 1-5 3.2 3 2.8.8M11.2 8.2 8 9.8 7.2 13" /></>,
   plan: <><rect x="3.5" y="3.5" width="17" height="17" rx="2" /><path d="M3.5 10h6M12.5 10h8M12.5 10v4.5M12.5 17.5v3" /></>,
   expand: <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />,
+  shrink: <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />,
   jump: <path d="M12 17V5m0 0-5 5m5-5 5 5M7 20.5h10" />,
 } as const;
 
