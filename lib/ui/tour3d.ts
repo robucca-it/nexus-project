@@ -125,6 +125,38 @@ export function swingSign(hinge: [number, number], free: [number, number], from:
 /** Kurva halus 0..1 untuk animasi pintu dan duduk. */
 export const ease = (k: number) => { const c = clamp(k, 0, 1); return c * c * (3 - 2 * c); };
 
+/** Hasil sinar mendatar dari tengah dudukan ke satu arah: berapa ketinggian yang tertahan, dan jarak terdekatnya. */
+export type BackProbe = { angle: number; levels: number; dist: number };
+/**
+ * Sandaran kursi dari sinar mendatar di sekeliling dudukan: arah hadap menuju sandaran dan jaraknya, atau
+ * null bila tidak ada (bangku tanpa sandaran). Tepi daun meja hanya menahan satu ketinggian, jadi tidak
+ * dihitung. Sofa tertahan di tiga sisi: sandaran tangan kiri dan kanan saling meniadakan.
+ */
+export function findBackrest(probes: BackProbe[]): { angle: number; dist: number } | null {
+  let x = 0, z = 0, total = 0;
+  for (const p of probes) {
+    if (p.levels < 2) continue;
+    const w = (p.levels * p.levels) / Math.max(p.dist, 0.05);
+    x += Math.sin(p.angle) * w;
+    z += Math.cos(p.angle) * w;
+    total += w;
+  }
+  if (!total || Math.hypot(x, z) < 0.2 * total) return null;
+  const angle = Math.atan2(x, z);
+  let dist = Infinity;
+  for (const p of probes) if (p.levels >= 2 && Math.abs(angleDelta(p.angle, angle)) < 0.5) dist = Math.min(dist, p.dist);
+  return Number.isFinite(dist) ? { angle, dist } : null;
+}
+
+/**
+ * Tahap gerakan duduk untuk k = 0..1: `step` melangkah dan berbalik ke depan kursi, lalu `drop` menurunkan
+ * badan ke dudukan. `bow` = badan condong ke depan saat turun. Berdiri memutar tahap yang sama ke belakang.
+ */
+export function sitPhase(k: number): { step: number; drop: number; bow: number } {
+  const drop = ease((k - 0.5) / 0.5);
+  return { step: ease(k / 0.6), drop, bow: 0.5 * Math.sin(Math.PI * drop) };
+}
+
 // Kerangka avatar dalam meter (dikalikan skala model di avatar3d.ts).
 export const BODY = { hips: 0.92, thigh: 0.44, shin: 0.44, seatPad: 0.09 };
 
