@@ -63,7 +63,7 @@ const TABS: { href: string; tab: NavItem["tab"] }[] = [{ href: "/", tab: "home" 
 export const metadata: Metadata = {
   title: "Back Office", robots: { index: false, follow: false },
   manifest: "/manifest.webmanifest",
-  icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-180.png" },
+  icons: { icon: "/icons/tab-64.png", apple: "/icons/apple-180.png" },
   appleWebApp: { capable: true, title: "Back Office", statusBarStyle: "default" },
 };
 export const viewport: Viewport = {
