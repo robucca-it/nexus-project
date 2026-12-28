@@ -3,9 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BendaPanel, type PanelView } from "./BendaPanel";
 import { fmtLen, kindOf, materialUse, sameKind, type Catalog, type Span } from "./benda3d";
+import { edited, movable, type Edits } from "./edit3d";
+import { HoldBar } from "./EditViews";
 import { Icon, type IconName } from "./Icon";
-import type { ModelHandle, TourState, View } from "./modelScene3d";
+import type { HoldState, ModelHandle, TourState, View } from "./modelScene3d";
 import { pointIn, useStageFull } from "./stageFull";
+import { useModelEdits, type SaveEdits } from "./useModelEdits";
 import { useT } from "./Lang";
 import { m } from "../i18n";
 
@@ -58,7 +61,8 @@ function Stick({ label, onMove }: { label: string; onMove(x: number, y: number):
 
 // Penampil satu model GLB. `auto` = langsung memuat; model besar menunggu tombol supaya kuota
 // dan memori HP tidak habis tanpa diminta. Ganti model dengan mengganti `key` komponen ini.
-export function ModelViewer({ src, name, bytes, auto }: { src: string; name: string; bytes: number; auto: boolean }) {
+// `edits` = warna dan letak benda yang sudah diubah tim, disimpan lewat `save` terpisah dari filenya.
+export function ModelViewer({ src, name, bytes, auto, edits: saved, save }: { src: string; name: string; bytes: number; auto: boolean; edits: Edits; save: SaveEdits }) {
   const t = useT();
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -76,6 +80,8 @@ export function ModelViewer({ src, name, bytes, auto }: { src: string; name: str
   const { full, turned, toggle, exit } = useStageFull(stage);
   const view = stack.at(-1) ?? null;
   const getHandle = useCallback(() => handle.current, []);
+  const { edits, get, change, undo, canUndo, failed, retry, load } = useModelEdits(saved, getHandle, save);
+  const [hold, setHold] = useState<{ id: number; seats: number[]; along: boolean; state: HoldState | null } | null>(null);
 
   const kindAt = (v: PanelView | null) => (v?.at === "item" ? catalog?.items[v.id - 1]?.kind : undefined);
   const open = (v: PanelView) => {
@@ -96,6 +102,24 @@ export function ModelViewer({ src, name, bytes, auto }: { src: string; name: str
     setRuler({ points: 0, span: null });
   };
 
+  const endHold = (keep: boolean) => {
+    const at = handle.current?.drop() ?? [];
+    setHold(null);
+    const next = at.map(([id, move]): [number, ReturnType<typeof edited>] => [id, edited({ paint: get(id)?.paint, move: keep ? move : get(id)?.move })]);
+    const moved = next.filter(([id, e]) => JSON.stringify(e?.move) !== JSON.stringify(get(id)?.move));
+    handle.current?.edit(next);
+    change(moved);
+  };
+  const startHold = (id: number) => {
+    const h = handle.current;
+    if (!h || !catalog) return;
+    // Bangku menerus dipakai beberapa meja sekaligus, jadi hanya kursi milik meja ini yang ikut.
+    const seats = catalog.items.filter((o) => o.table === id && movable(catalog, o.id)).map((o) => o.id);
+    setAll(false);
+    setHold({ id, seats, along: seats.length > 0, state: null });
+    h.hold(id, seats, edits, (state) => setHold((v) => v && { ...v, state }), endHold);
+  };
+
   const focus = () => canvas.current?.focus({ preventScroll: true });
   const enter = async () => {
     if (!handle.current || tour !== "off") return;
@@ -108,6 +132,7 @@ export function ModelViewer({ src, name, bytes, auto }: { src: string; name: str
     }
   };
   const leave = () => {
+    if (hold) endHold(true);
     exit();
     setStack([]);
     setAll(false);
@@ -124,7 +149,7 @@ export function ModelViewer({ src, name, bytes, auto }: { src: string; name: str
         if (gone) return;
         handle.current = mountModel(el, src, {
           onProgress: (loaded, total) => setPhase({ at: "loading", pct: total > 0 ? Math.min(99, Math.floor((loaded / total) * 100)) : bytes > 0 ? Math.min(99, Math.floor((loaded / bytes) * 100)) : null }),
-          onReady: () => { setPhase({ at: "ready" }); setFloors(handle.current?.floors() ?? []); },
+          onReady: () => { load(); setPhase({ at: "ready" }); setFloors(handle.current?.floors() ?? []); },
           onError: (message) => setPhase({ at: "error", message }),
           onTour: setState,
           onPick: (ids) => {
@@ -143,18 +168,30 @@ export function ModelViewer({ src, name, bytes, auto }: { src: string; name: str
       handle.current?.dispose();
       handle.current = null;
     };
-  }, [started, src, bytes]);
+  }, [started, src, bytes, load]);
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const el = e.target instanceof HTMLElement ? e.target : null;
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.code !== "KeyZ" || hold || (el && el !== document.body && !stage.current?.contains(el)) || el?.matches("input:not([type=checkbox], [type=color])")) return;
+      e.preventDefault();
+      undo();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [undo, hold]);
 
   // Sorotan di model mengikuti isi panel.
   useEffect(() => {
     const h = handle.current;
-    if (!h || !catalog) return;
-    if (view?.at === "item") {
+    if (!h || !catalog || hold) return; // selama memindah, sorotannya mengikuti benda yang digeser (mover3d.ts)
+    if (view?.at === "paint") h.mark(view.id, all ? sameKind(catalog, view.id) : [], undefined, true);
+    else if (view?.at === "item") {
       const k = kindOf(catalog, view.id), size = (cm: number | null) => (cm === null ? null : fmtLen(cm, t.lang));
       h.mark(view.id, all ? sameKind(catalog, view.id) : [], k.round ? [`Ø ${size(k.size[0])}`, null, size(k.size[2])] : [size(k.size[0]), size(k.size[1]), size(k.size[2])]);
     } else if (view?.at === "material") h.mark(null, materialUse(catalog).find((u) => u.mat === view.mat)?.items ?? []);
     else h.mark(null);
-  }, [view, all, catalog, t]);
+  }, [view, all, catalog, t, hold, edits]);
 
   const on = tour === "on";
   const ready = phase.at === "ready";
@@ -182,14 +219,16 @@ export function ModelViewer({ src, name, bytes, auto }: { src: string; name: str
                 </div>
               ) : <span />}
               <div className="m3d-views">
-                <button type="button" aria-label={t("Daftar benda", "Object list")} title={t("Daftar benda", "Object list")} aria-pressed={view?.at === "list"} onClick={showList}><Icon name="list" /></button>
-                <button type="button" aria-label={t("Alat ukur", "Measure")} title={t("Alat ukur", "Measure")} aria-pressed={ruler !== null} onClick={() => { toggleRuler(); if (on) focus(); }}><Icon name="ruler" /></button>
+                {canUndo && <button type="button" disabled={hold !== null} aria-label={t("Urungkan", "Undo")} title={t("Urungkan", "Undo")} onClick={() => { undo(); if (on) focus(); }}><Icon name="undo" /></button>}
+                <button type="button" disabled={hold !== null} aria-label={t("Daftar benda", "Object list")} title={t("Daftar benda", "Object list")} aria-pressed={view?.at === "list"} onClick={showList}><Icon name="list" /></button>
+                <button type="button" disabled={hold !== null} aria-label={t("Alat ukur", "Measure")} title={t("Alat ukur", "Measure")} aria-pressed={ruler !== null} onClick={() => { toggleRuler(); if (on) focus(); }}><Icon name="ruler" /></button>
                 <button type="button" aria-label={fullLabel} title={fullLabel} onClick={() => { toggle(); if (on) focus(); }}><Icon name={full ? "shrink" : "expand"} /></button>
                 {on && <button type="button" aria-label={t("Keluar tur", "Exit tour")} title={t("Keluar tur", "Exit tour")} onClick={leave}><Icon name="close" /></button>}
               </div>
             </div>
           )}
-          {ruler && (
+          {failed && <p className="m3d-rule m3d-fail" role="alert"><span>{t("Perubahan belum tersimpan.", "Changes are not saved.")}</span><button type="button" className="small ghost" onClick={retry}>{t("Coba lagi", "Try again")}</button></p>}
+          {ruler && !failed && (
             <p className="m3d-rule" role="status">
               {ruler.span
                 ? <><b>{fmtLen(ruler.span.total, t.lang)}</b><span>{t("mendatar", "horizontal")} {fmtLen(ruler.span.flat, t.lang)}</span><span>{t("beda tinggi", "height difference")} {fmtLen(ruler.span.rise, t.lang)}</span></>
@@ -197,12 +236,16 @@ export function ModelViewer({ src, name, bytes, auto }: { src: string; name: str
             </p>
           )}
           {ready && view && catalog && (
-            <BendaPanel catalog={catalog} view={view} back={stack.length > 1} all={all} walking={on} name={name} handle={getHandle}
+            <BendaPanel catalog={catalog} view={view} back={stack.length > 1} all={all} walking={on} name={name} edits={edits} hidden={hold !== null} handle={getHandle} change={change} load={load} onHold={startHold}
               onOpen={open} onAll={setAll} onClose={() => { close(); if (on) focus(); }} onBack={() => { setAll(false); setStack((s) => s.slice(0, -1)); }} />
+          )}
+          {hold && catalog && (
+            <HoldBar catalog={catalog} id={hold.id} state={hold.state} seats={hold.seats.length} along={hold.along} handle={getHandle} onTool={focus} onEnd={(keep) => { endHold(keep); if (on) focus(); }}
+              onAlong={(along) => { setHold({ ...hold, along }); handle.current?.holdSeats(along ? hold.seats : []); }} />
           )}
           {on && (
             <>
-              {state.prompt && (
+              {state.prompt && !hold && (
                 <button type="button" className="m3d-prompt" onClick={() => { handle.current?.act(); focus(); }}>
                   <kbd>E</kbd>{t(PROMPTS[state.prompt])}
                 </button>
@@ -227,7 +270,12 @@ export function ModelViewer({ src, name, bytes, auto }: { src: string; name: str
       </div>
       {ready && (
         <div className="m3d-bar">
-          {on ? (
+          {hold ? (
+            <span className="muted">
+              <span className="hint-key">{t("Panah menggeser 5 cm (dengan Shift 25 cm), R memutar, Page Up dan Page Down menaikkan atau menurunkan, Enter selesai, Esc batal.", "Arrow keys nudge 5 cm (25 cm with Shift), R rotates, Page Up and Page Down raise or lower, Enter finishes, Esc cancels.")}</span>
+              <span className="hint-touch">{t("Seret di luar benda untuk memutar pandangan.", "Drag outside the object to turn the view.")}</span>
+            </span>
+          ) : on ? (
             <span className="muted">
               <span className="hint-key">{t("WASD untuk berjalan, Shift berlari, Spasi melompat, E membuka pintu atau duduk, V mengganti pandangan. Klik benda untuk melihat detailnya, klik dua kali lantai untuk pindah ke sana.", "WASD to walk, Shift to run, Space to jump, E to open a door or sit, V to change the view. Click an object for its details, double-click the floor to move there.")}</span>
               <span className="hint-touch">{t("Geser tuas untuk berjalan (dorong penuh untuk berlari), seret layar untuk menoleh, ketuk benda untuk melihat detailnya, ketuk dua kali lantai untuk pindah ke sana.", "Slide the stick to walk (push fully to run), drag the screen to look around, tap an object for its details, double-tap the floor to move there.")}</span>

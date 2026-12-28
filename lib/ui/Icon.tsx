@@ -57,6 +57,11 @@ const PATHS = {
   copy: <><rect x="8.5" y="8.5" width="12" height="12" rx="2.5" /><path d="M15.5 8.5V6A2.5 2.5 0 0 0 13 3.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5" /></>,
   behind: <><rect x="3.5" y="9" width="11.5" height="11.5" rx="2.5" /><path d="M9 5.5A2 2 0 0 1 11 3.5h7.5a2 2 0 0 1 2 2V13a2 2 0 0 1-2 2" /></>,
   near: <><circle cx="12" cy="12" r="3" /><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4" /></>,
+  move: <><path d="M12 3v18M3 12h18" /><path d="m9 5.8 3-3 3 3M9 18.2l3 3 3-3M5.8 9l-3 3 3 3M18.2 9l3 3-3 3" /></>,
+  turnLeft: <><path d="M4.5 4.5V10H10" /><path d="M5 10a8 8 0 1 1-1 5.5" /></>,
+  turnRight: <><path d="M19.5 4.5V10H14" /><path d="M19 10a8 8 0 1 0 1 5.5" /></>,
+  up: <path d="M12 19.5v-15m0 0L6.5 10M12 4.5l5.5 5.5" />,
+  down: <path d="M12 4.5v15m0 0L6.5 14M12 19.5l5.5-5.5" />,
   marks: <><rect x="3.5" y="3.5" width="7" height="7" rx="1.8" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.8" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.8" /><path d="m13.8 17.3 2.4 2.4 4.4-4.9" /></>,
   jump: <path d="M12 17V5m0 0-5 5m5-5 5 5M7 20.5h10" />,
 } as const;

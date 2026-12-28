@@ -247,7 +247,7 @@ const cell = (v: string | number | null | undefined, lang: Lang): string => {
   return /[",;\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 // Excel berbahasa Indonesia membaca titik koma sebagai pemisah kolom dan koma sebagai desimal.
-const sheet = (rows: (string | number | null | undefined)[][], lang: Lang) =>
+export const sheet = (rows: (string | number | null | undefined)[][], lang: Lang) =>
   "\uFEFF" + rows.map((r) => r.map((v) => cell(v, lang)).join(lang === "id" ? ";" : ",")).join("\r\n") + "\r\n";
 const heads = (h: string[], lang: Lang) => h.map((x) => pick(x, lang));
 

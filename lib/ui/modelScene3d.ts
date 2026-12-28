@@ -9,13 +9,16 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { applyBaked } from "./bakedLight3d";
 import type { Catalog, Span } from "./benda3d";
+import { covers, type Edit, type Edits, type Move as Shift, type Part } from "./edit3d";
+import { createEditor, type Editor } from "./editor3d";
 import { createInspector, onTap, type Inspector, type Labels } from "./inspect3d";
+import { createMover, type HoldState, type Mover } from "./mover3d";
 import { pointIn } from "./stageFull";
 import { createTour, type Move, type Tour, type TourState } from "./tourScene3d";
 import type { View } from "./tour3d";
 import { m } from "../i18n.ts";
 
-export type { Move, TourState, View };
+export type { HoldState, Move, TourState, View };
 export type ModelHandle = {
   dispose(): void;
   reset(): void;
@@ -30,8 +33,8 @@ export type ModelHandle = {
   catalog(): Catalog | null;
   /** Lantai bangunan bila model membawanya (tanpa menyusun katalog dari nama komponen). */
   floors(): Catalog["floors"];
-  /** Menyorot benda terpilih dengan ukurannya, dan benda lain (mis. semua yang sama) dengan warna kedua. */
-  mark(id: number | null, others?: number[], labels?: Labels): void;
+  /** Menyorot benda terpilih dengan ukurannya, dan benda lain (mis. semua yang sama) dengan warna kedua. `bare` = garis tepi saja. */
+  mark(id: number | null, others?: number[], labels?: Labels, bare?: boolean): void;
   /** Mendatangi benda: kamera mendekat, atau avatar berdiri di depannya saat tur. */
   goTo(id: number): void;
   preview(id: number, out: HTMLCanvasElement, yaw: number, pitch: number): void;
@@ -39,6 +42,17 @@ export type ModelHandle = {
   ruler(label: ((s: Span) => string) | null): void;
   /** Mode putar: memotong model di atas satu lantai supaya isinya terlihat. null = utuh. */
   floor(index: number | null): void;
+  /** Bagian tiap benda yang bisa diwarnai sendiri. */
+  parts(ids: number[]): Map<number, Part[]>;
+  /** Mewarnai dan memindah benda di layar; null = kembali seperti di file desain. Menyimpannya tugas pemanggil. */
+  edit(patch: [number, Edit | null][]): void;
+  /** Mode pindah: benda ini diseret, diputar, atau digeser lewat keyboard sampai `drop` dipanggil. */
+  hold(id: number, seats: number[], edits: Edits, tell: (s: HoldState) => void, end: (save: boolean) => void): void;
+  holdSeats(ids: number[]): void;
+  turn(rad: number): void;
+  lift(metres: number): void;
+  /** Keluar dari mode pindah dan memberikan letak barunya. */
+  drop(): [number, Shift | undefined][];
   /** Lebar dan tinggi yang tertutup panel di kanan dan bawah: pusat gambar bergeser ke sisa ruangnya. */
   aside(right: number, bottom: number): void;
 };
@@ -84,7 +98,7 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   } catch {
     cb.onError(m("Peramban ini tidak mendukung tampilan 3D (WebGL).", "This browser does not support 3D (WebGL)."));
-    return { dispose() {}, reset() {}, async tour() {}, press() {}, stick() {}, act() {}, jump() {}, view() {}, catalog: () => null, floors: () => [], mark() {}, goTo() {}, preview() {}, ruler() {}, floor() {}, aside() {} };
+    return { dispose() {}, reset() {}, async tour() {}, press() {}, stick() {}, act() {}, jump() {}, view() {}, catalog: () => null, floors: () => [], mark() {}, goTo() {}, preview() {}, ruler() {}, floor() {}, parts: () => new Map(), edit() {}, hold() {}, holdSeats() {}, turn() {}, lift() {}, drop: () => [], aside() {} };
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -107,7 +121,7 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
   const home = { position: new THREE.Vector3(3, 2, 3), target: new THREE.Vector3(), near: 0.1 };
 
   let tour: Tour | null = null;
-  let inspector: Inspector | null = null, floorCut: number | null = null, ruling: ((s: Span) => string) | null = null, glide = 0;
+  let inspector: Inspector | null = null, editor: Editor | null = null, mover: Mover | null = null, quick = false, floorCut: number | null = null, ruling: ((s: Span) => string) | null = null, glide = 0;
   const section = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
 
   const draw = () => { if (!dead) renderer.render(scene, camera); };
@@ -195,7 +209,7 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
   // Ketukan memilih benda. Saat tur, ketuk dua kali berarti pindah, jadi ketukan di lantai ditahan sebentar.
   let first = { t: 0, x: 0, y: 0 }, late: ReturnType<typeof setTimeout> | undefined;
   const offTap = onTap(canvas, (e) => pointIn(canvas, e), (at, now) => {
-    if (!inspector) return;
+    if (!inspector || mover?.on) return; // selama memindah, ketukan tidak memilih benda lain
     clearTimeout(late);
     if (tour?.on && now - first.t < 380 && Math.hypot(at.x - first.x, at.y - first.y) < 28) { first.t = 0; if (!ruling) cb.onPick([]); return; }
     first = { t: now, x: at.x, y: at.y };
@@ -269,6 +283,8 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
       camera.far = distance * 50;
       controls.maxDistance = distance * 10;
       tour = createTour({ renderer, scene, camera, canvas, sun, model, box, triangles: triangles(model), baked, onState: cb.onTour });
+      editor = createEditor(model, inspector);
+      mover = createMover({ canvas, camera, inspector, editor, unit: tour.unit, quick: () => quick, changed: () => { tour?.sync(); redraw(); } });
       camera.updateProjectionMatrix();
       resize();
       reset();
@@ -288,7 +304,7 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
     view: (v) => tour?.view(v),
     catalog: () => inspector?.catalog ?? null,
     floors: () => inspector?.floors ?? [],
-    mark: (id, others, labels) => { inspector?.mark(id, others, labels); redraw(); },
+    mark: (id, others, labels, bare) => { inspector?.mark(id, others, labels, bare); redraw(); },
     goTo,
     preview(id, out, yaw, pitch) {
       inspector?.preview(id, out, yaw, pitch);
@@ -300,6 +316,25 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
       canvas.classList.toggle("ruling", label !== null);
       redraw();
     },
+    parts: (ids) => editor?.parts(ids) ?? new Map(),
+    edit(patch) { editor?.apply(patch); tour?.sync(); redraw(); },
+    hold(id, seats, edits, tell, end) {
+      mover?.start(id, seats, edits, tell, end);
+      // Indeks tabrakan membuat jarak ke dinding dan lantai bisa dihitung selama benda digeser.
+      void tour?.prepare().then((ok) => { quick = ok && !dead; });
+    },
+    holdSeats: (ids) => mover?.seats(ids),
+    turn: (rad) => mover?.turn(rad),
+    lift: (metres) => mover?.lift(metres),
+    drop() {
+      const at = mover?.stop() ?? [];
+      // Benda yang diletakkan tepat di tempat avatar berdiri: avatar bergeser ke sampingnya supaya tidak terkurung.
+      if (tour?.on) {
+        const [x, y, z] = tour.where(), on = at.find(([id]) => { const b = inspector?.box(id); return b && covers(b, x, z, 0.1) && b.center[1] - b.size[1] / 2 < y + 1.5 && b.center[1] + b.size[1] / 2 > y + 0.3; });
+        if (on) goTo(on[0]);
+      }
+      return at;
+    },
     aside,
     floor(index) { if (!tour?.on) { cut(index); draw(); } },
     dispose() {
@@ -308,8 +343,10 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
       cancelAnimationFrame(sliding);
       clearTimeout(late);
       offTap();
+      mover?.dispose();
       inspector?.dispose();
       tour?.dispose();
+      editor?.dispose();
       ro.disconnect();
       controls.dispose();
       if (model) free(model);

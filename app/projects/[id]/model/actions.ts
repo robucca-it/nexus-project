@@ -4,10 +4,13 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
+import { readyFile } from "@/lib/files";
 import { createJob, retrySave } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
+import { EditPatch, writeModelEdits } from "@/lib/modelEdits";
 import { objectStore, StoreError } from "@/lib/storage";
 import { intOrNull, str } from "@/lib/util";
+import type { Edit } from "@/lib/ui/edit3d";
 import { m } from "@/lib/i18n";
 
 /**
@@ -58,4 +61,13 @@ export async function retryModel(fd: FormData) {
   const path = `/projects/${p.id}/model`;
   const r = retrySave(db(), intOrNull(fd, "job_id") ?? 0, p.id, user.id);
   redirect(r.ok ? path : `${path}?err=${encodeURIComponent(r.error)}`);
+}
+
+/** Menyimpan perubahan warna dan letak benda di satu model (lib/modelEdits.ts). Dipanggil penampil setiap kali benda diubah. */
+export async function saveModelEdits(fileId: number, patch: unknown): Promise<boolean> {
+  const user = await requireUser();
+  const changes = EditPatch.safeParse(patch);
+  const file = Number.isSafeInteger(fileId) ? readyFile(db(), fileId) : undefined;
+  if (!changes.success || !file || file.agency !== "WPB" || !canAccess(user, file.agency) || !/\.glb$/i.test(file.name)) return false;
+  return writeModelEdits(db(), fileId, user.id, changes.data as [number, Edit | null][]);
 }

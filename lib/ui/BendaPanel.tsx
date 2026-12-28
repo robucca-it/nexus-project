@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { editsCsv, movable, moveText, paintColors, type Edits } from "./edit3d";
+import { ChangesView, EditSummary, PaintView, type Change } from "./EditViews";
 import { Icon } from "./Icon";
 import { useT } from "./Lang";
 import type { ModelHandle } from "./modelScene3d";
@@ -11,11 +13,14 @@ import {
 } from "./benda3d";
 import { m, type T } from "../i18n";
 
-/** Isi panel: rincian satu benda, satu bahan, atau daftar. `hits` = benda lain di titik yang sama, dari depan ke belakang. */
-export type PanelView = { at: "item"; id: number; hits: number[] } | { at: "material"; mat: number } | { at: "list" };
+/** Isi panel: rincian satu benda, ganti warnanya, satu bahan, atau daftar. `hits` = benda lain di titik yang sama, dari depan ke belakang. */
+export type PanelView = { at: "item"; id: number; hits: number[] } | { at: "paint"; id: number } | { at: "material"; mat: number } | { at: "list" };
 type Props = {
-  catalog: Catalog; view: PanelView; back: boolean; all: boolean; walking: boolean; name: string;
+  catalog: Catalog; view: PanelView; back: boolean; all: boolean; walking: boolean; name: string; edits: Edits;
+  /** Tersembunyi selama benda dipindah, supaya panggungnya lapang. */
+  hidden: boolean;
   handle(): ModelHandle | null; onOpen(v: PanelView): void; onBack(): void; onAll(on: boolean): void; onClose(): void;
+  change: Change; load(): void; onHold(id: number): void;
 };
 
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
@@ -35,7 +40,7 @@ function Swatch({ mat }: { mat: Material }) {
 }
 
 // Benda yang dipilih, sendirian dan bisa diputar.
-function Preview({ id, label, handle }: { id: number; label: string; handle(): ModelHandle | null }) {
+function Preview({ id, version, label, handle }: { id: number; version: unknown; label: string; handle(): ModelHandle | null }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const turn = useRef({ yaw: 0.65, pitch: 0.42 });
   const drag = useRef<{ x: number; y: number } | null>(null);
@@ -57,6 +62,7 @@ function Preview({ id, label, handle }: { id: number; label: string; handle(): M
     if (ref.current) ro.observe(ref.current);
     return () => { ro.disconnect(); cancelAnimationFrame(frame.current); };
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps -- paint hanya memakai ref dan id
+  useEffect(paint, [version]); // eslint-disable-line react-hooks/exhaustive-deps -- warna baru, arah pandangnya tetap
   const at = (e: React.PointerEvent<HTMLCanvasElement>) => pointIn(e.currentTarget, e);
   return (
     <canvas ref={ref} className="bp-view" role="img" aria-label={label}
@@ -90,13 +96,16 @@ function FactRow({ f, t }: { f: Fact; t: T }) {
   );
 }
 
-function ItemView({ catalog: c, id, hits, all, walking, handle, onOpen, onAll }: Props & { id: number; hits: number[] }) {
+function ItemView({ catalog: c, id, hits, all, walking, edits, handle, onOpen, onAll, change, onHold }: Props & { id: number; hits: number[] }) {
   const t = useT();
   const it = c.items[id - 1], k = kindOf(c, id);
   const same = useMemo(() => sameKind(c, id), [c, id]);
   const total = useMemo(() => new Map(materialUse(c).map((u) => [u.mat, u])), [c]);
   const [copied, setCopied] = useState(false);
-  const at = same.indexOf(id), facts = [...it.facts, ...k.facts];
+  const edit = edits[id], gone = (o: number) => edits[o]?.move !== undefined;
+  // Jarak di file desain tidak berlaku lagi setelah benda ini atau meja lain dipindah.
+  const stale = (f: Fact) => (f.unit === "people+bench" && gone(id)) || f.unit === "cm" && Object.keys(edits).some((o) => gone(Number(o)) && c.items[Number(o) - 1]?.facts.some((x) => x.label === f.label));
+  const at = same.indexOf(id), facts = [...it.facts.filter((f) => !stale(f)), ...k.facts];
   const sources = [...new Set(facts.flatMap((f) => (f.ref && f.src ? [t(f.src)] : [])))];
   const next = hits[hits.indexOf(id) + 1];
   const seats = seatsAt(c, id);
@@ -105,23 +114,34 @@ function ItemView({ catalog: c, id, hits, all, walking, handle, onOpen, onAll }:
   const gap = (cm: number) => (cm < 1 ? t("menempel", "touching") : fmtLen(cm, t.lang));
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(itemText(c, id, t.lang));
+      const colors = edit ? paintColors(edit) : [];
+      await navigator.clipboard.writeText([itemText(c, id, t.lang), edit?.move && moveText(edit.move, t.lang), colors.length && `${t("Warna baru", "New colour")}: ${colors.join(", ")}`].filter(Boolean).join("\n"));
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch { /* izin papan klip ditolak: tombol tetap seperti semula */ }
   };
   const others: { id: number; label?: string; cm: number }[] = [
     ...(it.table ? [{ id: it.table, label: t("Mejanya", "Its table"), cm: -1 }] : []),
-    ...it.near.map(([o, cm]) => ({ id: o, cm })), ...(it.wall ? [{ id: it.wall[0], cm: it.wall[1] }] : []),
+    ...(gone(id) ? [] : [...it.near.filter(([o]) => !gone(o)).map(([o, cm]) => ({ id: o, cm })), ...(it.wall ? [{ id: it.wall[0], cm: it.wall[1] }] : [])]),
   ];
   return (
     <>
-      <Preview id={id} label={t(`Pratinjau ${lower(t(k.name))}, seret untuk memutar`, `Preview of ${lower(t(k.name))}, drag to rotate`)} handle={handle} />
+      <Preview id={id} version={edit?.paint} label={t(`Pratinjau ${lower(t(k.name))}, seret untuk memutar`, `Preview of ${lower(t(k.name))}, drag to rotate`)} handle={handle} />
       <div className="bp-acts">
         <button type="button" className="small ghost" onClick={() => handle()?.goTo(id)}><Icon name={walking ? "walker" : "near"} />{walking ? t("Datangi", "Go there") : t("Dekati", "Zoom in")}</button>
         {next !== undefined && <button type="button" className="small ghost" onClick={() => onOpen({ at: "item", id: next, hits })}><Icon name="behind" />{t("Di belakangnya", "Behind it")}</button>}
         <button type="button" className="small ghost" onClick={() => void copy()}><Icon name={copied ? "check" : "copy"} />{copied ? t("Tersalin", "Copied") : t("Salin", "Copy")}</button>
       </div>
+      <div className="bp-acts">
+        <button type="button" className="small ghost" onClick={() => { onAll(false); onOpen({ at: "paint", id }); }}><Icon name="brush" />{t("Ganti warna", "Change colour")}</button>
+        {movable(c, id) && <button type="button" className="small ghost" onClick={() => onHold(id)}><Icon name="move" />{t("Pindahkan", "Move")}</button>}
+      </div>
+      {edit && (
+        <div className="bp-same bp-edit">
+          <span><EditSummary edits={edits} id={id} /></span>
+          <button type="button" className="small ghost" onClick={() => change([[id, null]])}><Icon name="undo" />{t("Kembalikan", "Restore")}</button>
+        </div>
+      )}
       {same.length > 1 && (
         <div className="bp-same">
           <button type="button" className="ib" aria-label={t("Benda serupa sebelumnya", "Previous identical object")} onClick={() => open(same[(at - 1 + same.length) % same.length], true)}><Icon name="back" /></button>
@@ -218,9 +238,10 @@ function MaterialView({ catalog: c, mat, onOpen }: Props & { mat: number }) {
   );
 }
 
-function ListView({ catalog: c, name, handle, onOpen, onAll }: Props) {
+function ListView({ catalog: c, name, view, edits, handle, onOpen, onAll, change, load }: Props) {
   const t = useT();
-  const [tab, setTab] = useState<"items" | "mats">("items");
+  const [picked, setTab] = useState<"items" | "mats" | "edits">("items");
+  const changed = Object.keys(edits).length, tab = picked === "edits" && !changed ? "items" : picked;
   const [text, setText] = useState("");
   const [floor, setFloor] = useState<number | null>(null);
   const [cat, setCat] = useState<number | null>(null);
@@ -237,8 +258,11 @@ function ListView({ catalog: c, name, handle, onOpen, onAll }: Props) {
       <div className="m3d-tabs" role="group" aria-label={t("Isi daftar", "List contents")}>
         <button type="button" aria-pressed={tab === "items"} onClick={() => setTab("items")}>{t("Benda", "Objects")} {c.items.length}</button>
         <button type="button" aria-pressed={tab === "mats"} onClick={() => setTab("mats")}>{t("Bahan", "Materials")} {mats.length}</button>
+        {changed > 0 && <button type="button" aria-pressed={tab === "edits"} onClick={() => setTab("edits")}>{t("Perubahan", "Changes")} {changed}</button>}
       </div>
-      <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder={tab === "items" ? t("Cari nama, bahan, atau ruang", "Search name, material, or room") : t("Cari bahan", "Search materials")} aria-label={t("Cari", "Search")} />
+      {tab === "edits" && <ChangesView catalog={c} edits={edits} active={view.at === "list"} handle={handle} change={change} load={load} onOpen={(id) => show([id])}
+        onCsv={() => save(editsCsv(c, edits, (id) => handle()?.parts([id]).get(id) ?? [], t.lang), `${slug(name)}-${t("perubahan", "changes")}.csv`)} />}
+      {tab !== "edits" && <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder={tab === "items" ? t("Cari nama, bahan, atau ruang", "Search name, material, or room") : t("Cari bahan", "Search materials")} aria-label={t("Cari", "Search")} />}
       {tab === "items" ? (
         <>
           {(c.floors.length > 1 || c.cats.length > 1) && (
@@ -278,18 +302,18 @@ function ListView({ catalog: c, name, handle, onOpen, onAll }: Props) {
             </div>
           ))}
         </>
-      ) : (
+      ) : tab === "mats" && (
         <ul className="bp-list">
           {matsShown.map((u) => <li key={u.mat}><button type="button" onClick={() => onOpen({ at: "material", mat: u.mat })}>
             <Swatch mat={c.mats[u.mat]} /><span><b>{t(c.mats[u.mat].name)}</b><small>{t(`${u.items.length} benda`, `${u.items.length} ${u.items.length === 1 ? "object" : "objects"}`)}</small></span><em>{fmtNum(u.area, t.lang, 1)} m²</em>
           </button></li>)}
         </ul>
       )}
-      <button type="button" className="small ghost bp-csv" onClick={() => (tab === "items"
+      {tab !== "edits" && <button type="button" className="small ghost bp-csv" onClick={() => (tab === "items"
         ? save(itemsCsv(c, found.flatMap((g) => g.items), t.lang), `${slug(name)}-${t("benda", "objects")}.csv`)
         : save(materialsCsv(c, t.lang), `${slug(name)}-${t("bahan", "materials")}.csv`))}>
         <Icon name="download" />{tab === "items" ? t(`Unduh CSV (${count} benda)`, `Download CSV (${count} objects)`) : t(`Unduh CSV (${mats.length} bahan)`, `Download CSV (${mats.length} materials)`)}
-      </button>
+      </button>}
     </>
   );
 }
@@ -298,7 +322,7 @@ export function BendaPanel(p: Props) {
   const t = useT();
   const { catalog: c, view } = p;
   const box = useRef<HTMLElement>(null), body = useRef<HTMLDivElement>(null);
-  const key = view.at === "item" ? `i${view.id}` : view.at === "material" ? `m${view.mat}` : "l";
+  const key = view.at === "item" ? `i${view.id}` : view.at === "paint" ? `p${view.id}` : view.at === "material" ? `m${view.mat}` : "l";
   useEffect(() => { body.current?.scrollTo(0, 0); }, [key]);
   // Gambar 3D bergeser ke sisa ruang di samping panel, supaya benda yang dipilih tidak tertutup.
   const { handle, onClose } = p;
@@ -318,11 +342,11 @@ export function BendaPanel(p: Props) {
     ro.observe(el);
     return () => { ro.disconnect(); h.aside(0, 0); };
   }, [handle]);
-  const it = view.at === "item" ? c.items[view.id - 1] : null;
-  const title = view.at === "item" ? nameOf(c, view.id) : view.at === "material" ? c.mats[view.mat].name : m("Daftar benda", "Object list");
-  const sub = it ? [c.cats.length > 1 ? c.cats[kindOf(c, it.id).cat] : null, ...placeOf(c, it)].filter((x): x is string => Boolean(x)).map((x) => t(x)).join(" · ") : view.at === "material" ? t("Bahan", "Material") : "";
+  const it = view.at === "item" || view.at === "paint" ? c.items[view.id - 1] : null;
+  const title = it ? nameOf(c, it.id) : view.at === "material" ? c.mats[view.mat].name : m("Daftar benda", "Object list");
+  const sub = view.at === "paint" ? t("Ganti warna", "Change colour") : it ? [c.cats.length > 1 ? c.cats[kindOf(c, it.id).cat] : null, ...placeOf(c, it).slice(0, p.edits[it.id]?.move ? 1 : 2)].filter((x): x is string => Boolean(x)).map((x) => t(x)).join(" · ") : view.at === "material" ? t("Bahan", "Material") : "";
   return (
-    <section className="bp" ref={box} aria-label={t("Detail benda", "Object details")}>
+    <section className="bp" hidden={p.hidden} ref={box} aria-label={t("Detail benda", "Object details")}>
       <header>
         {p.back && <button type="button" className="ib" aria-label={t("Kembali", "Back")} onClick={p.onBack}><Icon name="back" /></button>}
         <div aria-live="polite"><h3>{t(title)}</h3>{sub && <p>{sub}</p>}</div>
@@ -332,6 +356,7 @@ export function BendaPanel(p: Props) {
         {/* Daftar tetap terpasang supaya pencariannya tidak hilang saat kembali dari rincian. */}
         <div hidden={view.at !== "list"}><ListView {...p} /></div>
         {view.at === "item" && <ItemView {...p} id={view.id} hits={view.hits} />}
+        {view.at === "paint" && <PaintView key={view.id} catalog={c} id={view.id} edits={p.edits} every={p.all} onEvery={p.onAll} handle={p.handle} change={p.change} />}
         {view.at === "material" && <MaterialView {...p} mat={view.mat} />}
       </div>
     </section>

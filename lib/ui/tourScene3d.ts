@@ -39,6 +39,12 @@ export type Tour = {
   where(): [number, number, number];
   /** Menggambar ulang setelah isi adegan berubah dari luar. */
   redraw(): void;
+  /** Ukuran model terhadap ukuran manusia: 1 = skala sebenarnya. */
+  readonly unit: number;
+  /** Menyiapkan indeks tabrakan tanpa masuk tur. false = model terlalu besar, jadi tidak ada. */
+  prepare(): Promise<boolean>;
+  /** Menyamakan tabrakan setelah benda diwarnai atau dipindah (editor3d.ts). */
+  sync(): void;
   dispose(): void;
 };
 type Ctx = {
@@ -127,7 +133,7 @@ export function createTour(ctx: Ctx): Tour {
   let avatar: Avatar | null = null;
   let dome: THREE.Mesh | null = null, plain: THREE.Mesh | null = null;
   const cols: THREE.Mesh[] = [];
-  const built: THREE.BufferGeometry[] = [];
+  const built = new Set<THREE.BufferGeometry>();
   const doors: Door[] = [];
   const solidMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   const ray = new THREE.Raycaster();
@@ -182,12 +188,12 @@ export function createTour(ctx: Ctx): Tour {
     (c.userData.box as THREE.Box3).copy(src.geometry.boundingBox!).applyMatrix4(src.matrixWorld);
   };
 
-  async function build() {
-    model.updateMatrixWorld(true);
+  /** Mesh yang padat, sekaligus mengatur bayangannya. Mesh yang bendanya sudah dilepas (editor3d.ts) tidak digambar, jadi tidak padat. */
+  const solids = (): THREE.Mesh[] => {
     const meshes: THREE.Mesh[] = [];
     model.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (!m.isMesh || !m.geometry?.attributes.position) return;
+      if (!m.isMesh || !m.geometry?.attributes.position || !m.layers.mask) return;
       if (shadows) {
         const mats = Array.isArray(m.material) ? m.material : [m.material];
         // Kaca dan bahan tembus pandang tidak menahan cahaya matahari.
@@ -197,35 +203,64 @@ export function createTour(ctx: Ctx): Tour {
       if ((m as THREE.InstancedMesh).isInstancedMesh || (m as THREE.SkinnedMesh).isSkinnedMesh) return;
       meshes.push(m);
     });
+    return meshes;
+  };
+  const indexed = (g: THREE.BufferGeometry): boolean => {
+    if (g.boundsTree) return true;
+    try {
+      g.boundsTree = new MeshBVH(g, { indirect: true });
+      built.add(g);
+      return true;
+    } catch {
+      return false; // geometri yang tidak bisa diindeks dilewati: benda itu bisa ditembus
+    }
+  };
+  const collider = (m: THREE.Mesh): THREE.Mesh | null => {
+    if (!indexed(m.geometry)) return null;
+    const c = new THREE.Mesh(m.geometry, solidMat);
+    c.raycast = acceleratedRaycast;
+    c.matrixAutoUpdate = false;
+    c.userData.src = m;
+    c.userData.box = new THREE.Box3();
+    syncCollider(c);
+    cols.push(c);
+    return c;
+  };
+  async function build() {
+    model.updateMatrixWorld(true);
     if (collide) {
       let t0 = performance.now();
-      for (const m of meshes) {
-        const g = m.geometry;
-        if (!g.boundsTree) {
-          try {
-            g.boundsTree = new MeshBVH(g, { indirect: true });
-            built.push(g);
-          } catch {
-            continue; // geometri yang tidak bisa diindeks dilewati: benda itu bisa ditembus
-          }
-          if (performance.now() - t0 > 16) {
-            await pause();
-            if (dead) return;
-            t0 = performance.now();
-          }
+      for (const m of solids()) {
+        const fresh = !m.geometry.boundsTree;
+        collider(m);
+        if (fresh && performance.now() - t0 > 16) {
+          await pause();
+          if (dead) return;
+          t0 = performance.now();
         }
-        const c = new THREE.Mesh(g, solidMat);
-        c.raycast = acceleratedRaycast;
-        c.matrixAutoUpdate = false;
-        c.userData.src = m;
-        c.userData.box = new THREE.Box3();
-        syncCollider(c);
-        cols.push(c);
       }
-    }
-    findDoors();
+    } else solids();
     ready = true;
+    sync(); // benda yang diubah selama penyiapan
+    findDoors();
   }
+  const sync = () => {
+    seatMemo.clear();
+    if (!ready) return;
+    const live = new Set<THREE.Object3D>(solids());
+    if (!collide) return;
+    const gone = (c: THREE.Mesh) => !live.has(c.userData.src as THREE.Object3D);
+    for (const d of doors) d.cols = d.cols.filter((c) => !gone(c));
+    for (let i = cols.length - 1; i >= 0; i--) if (gone(cols[i])) { built.delete(cols[i].geometry); cols.splice(i, 1); }
+    const had = new Set(cols.map((c) => c.userData.src as THREE.Object3D));
+    for (const m of live as Set<THREE.Mesh>) {
+      if (had.has(m)) continue;
+      const c = collider(m);
+      // Daun pintu yang dicat: potongannya ikut berayun bersama daunnya.
+      if (c) for (const d of doors) for (const part of d.parts) { let o: THREE.Object3D | null = m; while (o && o !== part.node) o = o.parent; if (o) d.cols.push(c); }
+    }
+    for (const c of cols) if ((c.userData.src as THREE.Object3D).userData.piece) syncCollider(c);
+  };
 
   // Pintu = komponen yang namanya mengandung "pintu"/"door" (nama dari berkas, hanya dicocokkan).
   function findDoors() {
@@ -307,7 +342,7 @@ export function createTour(ctx: Ctx): Tour {
         const kids = o.children.filter((c) => isDoorName(label(c))).length;
         const self = measure(o);
         if (kids >= 2 || (kids === 1 && !self)) { const n = inner(); if (n) return n; }
-        const slabs = o.children.map(measure).filter((l): l is Leaf => !!l);
+        const slabs = o.children.filter((c) => !c.userData.piece).map(measure).filter((l): l is Leaf => !!l);
         cands = slabs.length >= 2 ? slabs : self ? [self] : slabs;
       }
       if (!cands.length) return inner();
@@ -955,6 +990,10 @@ export function createTour(ctx: Ctx): Tour {
   window.addEventListener("keyup", onKey);
   window.addEventListener("blur", onBlur);
 
+  const prepare = async () => {
+    if (!ready) await (building ??= build());
+    return !dead && cols.length > 0;
+  };
   const stop = () => {
     want = false; // membatalkan start() yang masih menyiapkan tabrakan
     if (!on) return;
@@ -985,7 +1024,7 @@ export function createTour(ctx: Ctx): Tour {
     async start() {
       if (on || dead) return;
       want = true;
-      if (!ready) await (building ??= build());
+      await prepare();
       if (dead || on || !want) return;
       on = true;
       if (!avatar) avatar = createAvatar(s);
@@ -1039,6 +1078,9 @@ export function createTour(ctx: Ctx): Tour {
     visit,
     where: () => [pos.x, pos.y, pos.z],
     redraw: () => { if (on) wake(); },
+    unit: s,
+    prepare,
+    sync,
     dispose() {
       stop();
       dead = true;
