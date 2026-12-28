@@ -5,6 +5,7 @@ import { canAccess } from "@/lib/access";
 import { MAX_FILE_BYTES } from "@/lib/config";
 import { db } from "@/lib/db";
 import { ensureModelInfo, listModels, sizeLabel, type ModelInfo } from "@/lib/model3d";
+import { readModelEdits } from "@/lib/modelEdits";
 import { objectStore, StoreError } from "@/lib/storage";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
 import { FileUpload } from "@/lib/ui/FileUpload";
@@ -22,7 +23,7 @@ import { Model3dForm } from "@/lib/ui/Model3dForm";
 import { TRIPO_MAX_PROMPT } from "@/lib/tripo";
 import { MediaPoller } from "@/lib/ui/MediaForm";
 import { pollMedia } from "../generate/actions";
-import { generate3d, retryModel } from "./actions";
+import { generate3d, retryModel, saveModelEdits } from "./actions";
 import { getT } from "@/lib/i18nServer";
 
 // Model di atas ukuran ini tidak dimuat otomatis: pengguna menekan tombol dulu. Cukup untuk satu bangunan
@@ -84,7 +85,8 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
         {waiting ? (
           <div className="room-empty vc-wait"><GenLoading label="Cooking" /></div>
         ) : current && store ? (
-          <ModelViewer key={current.id} src={`/files/${current.id}`} name={current.name} bytes={current.size_bytes} auto={current.size_bytes <= AUTOLOAD_BYTES} />
+          <ModelViewer key={current.id} src={`/files/${current.id}`} name={current.name} bytes={current.size_bytes} auto={current.size_bytes <= AUTOLOAD_BYTES}
+            edits={readModelEdits(conn, current.id)} save={saveModelEdits.bind(null, current.id)} />
         ) : (
           <ParticleRing icon="cube" title={t("Belum ada model", "No models yet")}
             text={t("Unggah file .glb. Untuk SketchUp, ekspor ke GLB terlebih dahulu.", "Upload a .glb file. From SketchUp, export to GLB first.")} />

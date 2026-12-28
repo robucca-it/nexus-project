@@ -13,9 +13,11 @@ export type Inspector = {
   readonly floors: Catalog["floors"];
   /** Benda di bawah satu titik layar (-1..1), dari yang terdepan. `point` = titik kena pertama. */
   pick(x: number, y: number): { ids: number[]; point: THREE.Vector3 } | null;
-  /** Menyorot satu benda beserta kotak ukurannya, dan benda lain dengan warna kedua. */
-  mark(id: number | null, others?: number[], labels?: Labels): void;
+  /** Menyorot satu benda beserta kotak ukurannya, dan benda lain dengan warna kedua. `bare` = hanya garis tepinya, supaya warna bendanya terlihat. */
+  mark(id: number | null, others?: number[], labels?: Labels, bare?: boolean): void;
   box(id: number): Box | null;
+  /** Menghitung kotak banyak benda sekaligus. */
+  measure(ids: number[]): void;
   /** Benar bila benda ini terlihat dari satu titik, tidak tertutup benda lain. */
   sees(from: THREE.Vector3, id: number): boolean;
   /** Menggambar satu benda saja ke kanvas panel. Memakai renderer yang sama, jadi gambar utama harus digambar ulang sesudahnya. */
@@ -23,7 +25,27 @@ export type Inspector = {
   /** Alat ukur: titik ketiga memulai pengukuran baru. */
   addPoint(p: THREE.Vector3, label: (s: Span) => string): Span | null;
   clearPoints(): void;
+  readonly stock: Stock;
   dispose(): void;
+};
+/** Mesh dan nomor benda di adegan. editor3d.ts memakainya untuk melepas benda yang diubah menjadi mesh sendiri. */
+export type Stock = {
+  readonly meshes: readonly THREE.Mesh[];
+  /** Nomor benda per titik; null = GLB tanpa data benda, satu mesh milik satu benda (`owner`). */
+  ids(mesh: THREE.Mesh): Uint16Array | null;
+  owner(mesh: THREE.Mesh): number;
+  /** Mengganti pemilik satu mesh di GLB tanpa data benda; 0 = tidak dihitung lagi. */
+  own(mesh: THREE.Mesh, id: number): void;
+  /** Nomor bahan di katalog untuk GLB tanpa data benda. */
+  material(mat: THREE.Material): number | undefined;
+  add(mesh: THREE.Mesh, id: number): void;
+  drop(mesh: THREE.Mesh): void;
+  /** Kotak baru setelah benda dipindah. */
+  place(id: number, box: Box | null): void;
+  /** Pratinjau benda ini digambar ulang dari awal. */
+  renew(id: number): void;
+  /** Benda pertama yang kena sinar dan memenuhi `ok`. Nomor 0 = bagian model yang bukan benda. */
+  probe(from: THREE.Vector3, dir: THREE.Vector3, far: number, ok: (id: number, at: THREE.Vector3) => boolean): { id: number; distance: number; point: THREE.Vector3 } | null;
 };
 type Ctx = { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera; model: THREE.Object3D };
 
@@ -37,7 +59,7 @@ const clean = (name: string) => name.replace(/[_.#\-\s]*\d+$/, "").replace(/_/g,
 const named = (o: THREE.Object3D) => o.name.length > 1 && /\p{L}/u.test(o.name) && !VAGUE.test(o.name);
 
 /** Menyusun katalog dari nama komponen di berkas: satu komponen bernama = satu benda. */
-export function sceneCatalog(model: THREE.Object3D): { catalog: Catalog; ids: Map<THREE.Mesh, number> } {
+export function sceneCatalog(model: THREE.Object3D): { catalog: Catalog; ids: Map<THREE.Mesh, number>; mats: Map<THREE.Material, number> } {
   model.updateMatrixWorld(true);
   const owners = new Map<THREE.Object3D, THREE.Mesh[]>();
   model.traverse((o) => {
@@ -93,7 +115,7 @@ export function sceneCatalog(model: THREE.Object3D): { catalog: Catalog; ids: Ma
     items.push({ id, kind, floor: 0, room: -1, center: [mid.x, mid.y, mid.z], base: cm(box.min.y - floor), facts: [], near: [] });
     for (const mesh of meshes) ids.set(mesh, id);
   }
-  return { catalog: { cats: [m("Semua benda", "All objects")], floors: [], rooms: [], mats, kinds, items, seats: [], rough: true }, ids };
+  return { catalog: { cats: [m("Semua benda", "All objects")], floors: [], rooms: [], mats, kinds, items, seats: [], rough: true }, ids, mats: matAt };
 }
 
 // ---- geometri
@@ -103,22 +125,16 @@ const pickable = (o: THREE.Object3D): o is THREE.Mesh => {
   return mesh.isMesh && !(mesh as THREE.InstancedMesh).isInstancedMesh && !(mesh as THREE.SkinnedMesh).isSkinnedMesh && Boolean(mesh.geometry?.attributes.position);
 };
 
-/** Menyalin segitiga milik benda tertentu menjadi geometri sendiri. `full` = beserta normal, tekstur, dan warna titik. */
-function part(mesh: THREE.Mesh, keep: (vertex: number) => boolean, full: boolean): THREE.BufferGeometry | null {
-  const g = mesh.geometry, ix = g.index, n = ix ? ix.count : g.attributes.position.count;
+/** Menyalin segitiga tertentu menjadi geometri sendiri. `corners` = nomor titik asal, tiga per segitiga. */
+export function copyTriangles(g: THREE.BufferGeometry, corners: ArrayLike<number>, names = Object.keys(g.attributes)): THREE.BufferGeometry {
   const map = new Map<number, number>(), from: number[] = [], index: number[] = [];
-  for (let i = 0; i + 2 < n; i += 3) {
-    if (!keep(ix ? ix.getX(i) : i)) continue;
-    for (let k = 0; k < 3; k++) {
-      const v = ix ? ix.getX(i + k) : i + k;
-      let to = map.get(v);
-      if (to === undefined) { to = from.length; map.set(v, to); from.push(v); }
-      index.push(to);
-    }
+  for (let i = 0; i < corners.length; i++) {
+    let to = map.get(corners[i]);
+    if (to === undefined) { to = from.length; map.set(corners[i], to); from.push(corners[i]); }
+    index.push(to);
   }
-  if (!index.length) return null;
   const out = new THREE.BufferGeometry();
-  for (const name of full ? ["position", "normal", "uv", "color"] : ["position"]) {
+  for (const name of names) {
     const a = g.attributes[name];
     if (!a) continue;
     const src = a.array as Float32Array, inter = a as THREE.InterleavedBufferAttribute;
@@ -129,6 +145,12 @@ function part(mesh: THREE.Mesh, keep: (vertex: number) => boolean, full: boolean
   }
   out.setIndex(index);
   return out;
+}
+/** Segitiga milik benda tertentu. `full` = beserta normal, tekstur, dan warna titik. */
+function part(mesh: THREE.Mesh, keep: (vertex: number) => boolean, full: boolean): THREE.BufferGeometry | null {
+  const g = mesh.geometry, ix = g.index, n = ix ? ix.count : g.attributes.position.count, corners: number[] = [];
+  for (let i = 0; i + 2 < n; i += 3) if (keep(ix ? ix.getX(i) : i)) for (let k = 0; k < 3; k++) corners.push(ix ? ix.getX(i + k) : i + k);
+  return corners.length ? copyTriangles(g, corners, full ? ["position", "normal", "uv", "color"] : ["position"]) : null;
 }
 
 // ---- tulisan di dalam adegan
@@ -160,7 +182,7 @@ const dropTag = (s: THREE.Sprite) => { s.removeFromParent(); s.material.map?.dis
 
 export function createInspector({ renderer, scene, camera, model }: Ctx): Inspector {
   // Nomor benda per titik dilepas dari geometri supaya tidak ikut dikirim ke kartu grafis.
-  const perVertex = new Map<THREE.BufferGeometry, ArrayLike<number>>();
+  const perVertex = new Map<THREE.BufferGeometry, Uint16Array>();
   let extras: unknown = null;
   const meshes: THREE.Mesh[] = [];
   model.traverse((o) => {
@@ -211,7 +233,7 @@ export function createInspector({ renderer, scene, camera, model }: Ctx): Inspec
   /** Semua yang dilewati sinar, dari yang terdekat. Bagian yang terpotong tidak terlihat, jadi tidak dihitung. */
   const along = (): THREE.Intersection[] => {
     const hits: THREE.Intersection[] = [];
-    for (const mesh of meshes) if (mesh.visible) acceleratedRaycast.call(mesh, ray, hits);
+    for (const mesh of meshes) if (mesh.visible && mesh.layers.mask) acceleratedRaycast.call(mesh, ray, hits);
     return hits.filter((h) => renderer.clippingPlanes.every((p) => p.distanceToPoint(h.point) >= 0)).sort((p, q) => p.distance - q.distance);
   };
   const pick: Inspector["pick"] = (x, y) => {
@@ -267,7 +289,7 @@ export function createInspector({ renderer, scene, camera, model }: Ctx): Inspec
   const boxOf = (id: number) => { measureBoxes([id]); return boxes.get(id) ?? null; };
   let tags: { sprite: THREE.Sprite; axis: 0 | 1 | 2 }[] = [], tagged: Box | null = null, ruler: THREE.Sprite | null = null;
   const wipe = (g: THREE.Group) => { for (const o of [...g.children]) { o.removeFromParent(); (o as THREE.Mesh).geometry?.dispose(); } };
-  const mark: Inspector["mark"] = (id, others = [], labels) => {
+  const mark: Inspector["mark"] = (id, others = [], labels, bare = false) => {
     for (const t of tags) dropTag(t.sprite);
     tags = [];
     tagged = null;
@@ -275,6 +297,7 @@ export function createInspector({ renderer, scene, camera, model }: Ctx): Inspec
     const rest = others.filter((o) => o !== id);
     // Pintu yang terbuka membawa sorotannya: letaknya diambil dari mesh aslinya setiap kali digambar.
     const cover = (want: Set<number>, mat: THREE.Material) => {
+      if (bare) return;
       for (const p of pieces(want, false)) {
         const o = new THREE.Mesh(p.geometry, mat);
         o.matrixAutoUpdate = o.matrixWorldAutoUpdate = false;
@@ -418,12 +441,44 @@ export function createInspector({ renderer, scene, camera, model }: Ctx): Inspec
     renderer.toneMapping = keep.tone;
   };
 
+  const stock: Stock = {
+    meshes,
+    ids: (mesh) => perVertex.get(mesh.geometry) ?? null,
+    owner: (mesh) => (read ? 0 : own().ids.get(mesh) ?? 0),
+    own(mesh, id) { if (id) own().ids.set(mesh, id); else own().ids.delete(mesh); },
+    material: (mat) => (read ? undefined : own().mats.get(mat)),
+    add(mesh, id) {
+      meshes.push(mesh);
+      if (read) perVertex.set(mesh.geometry, new Uint16Array(mesh.geometry.attributes.position.count).fill(id)); else own().ids.set(mesh, id);
+    },
+    drop(mesh) {
+      const at = meshes.indexOf(mesh);
+      if (at >= 0) meshes.splice(at, 1);
+      if (read) perVertex.delete(mesh.geometry); else own().ids.delete(mesh);
+    },
+    place(id, box) { boxes.set(id, box); },
+    renew(id) { if (shown === id) shown = 0; },
+    probe(from, dir, far, ok) {
+      ray.set(from, dir);
+      ray.far = far;
+      const hits = along();
+      ray.far = Infinity;
+      for (const h of hits) {
+        const id = h.face ? idAt(h.object as THREE.Mesh, h.face.a) : 0;
+        if (ok(id, h.point)) return { id, distance: h.distance, point: h.point };
+      }
+      return null;
+    },
+  };
+
   return {
     get catalog() { return catalog(); },
     floors: read?.floors ?? [],
+    stock,
     pick,
     mark,
     box: boxOf,
+    measure: measureBoxes,
     sees,
     preview,
     addPoint,

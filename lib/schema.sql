@@ -370,6 +370,17 @@ CREATE TABLE IF NOT EXISTS model_info (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Perubahan warna dan letak benda di model 3D (lib/modelEdits.ts), satu baris per benda yang berbeda dari file
+-- desainnya. Filenya sendiri tidak pernah diubah. item = nomor benda di katalog model, edit = JSON `Edit` di lib/ui/edit3d.ts.
+CREATE TABLE IF NOT EXISTS model_edits (
+  file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  item INTEGER NOT NULL CHECK (item > 0),
+  edit TEXT NOT NULL,
+  updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (file_id, item)
+) WITHOUT ROWID;
+
 -- Link klien untuk tur 360 satu proyek (lib/tour.ts): satu link aktif per proyek, bisa dicabut.
 CREATE TABLE IF NOT EXISTS tour_shares (
   project_id INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
