@@ -37,7 +37,7 @@ main p a:not([class]):hover { text-decoration-color: currentColor; }
 .shell { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; transition: grid-template-columns .2s var(--ease); }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; letter-spacing: -.02em; color: var(--ink); }
 .brand:hover { text-decoration: none; }
-.logo { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: var(--radius-sm); background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 700; }
+.logo { width: 26px; height: 26px; flex: none; color: var(--ink); }
 nav.side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 2px; padding: 14px 10px 10px; border-right: 1px solid var(--line); background: light-dark(#fbfbfd, #0a0a0a); overflow-y: auto; }
 nav.side .side-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 0 6px; }
 nav.side .side-top .sec { padding: 0 10px; }
@@ -1175,7 +1175,7 @@ dialog.lb .lb-note { max-width: min(420px, 88vw); margin: 0; padding: 20px 24px;
   .invf-sum { grid-template-columns: 1fr; }
 }
 
-.inv { --ink-i: #1b1d22; --mut-i: #6b7079; --line-i: #e6e7ea; --a: #17405f; --a2: #f26b1f; --tint: #fff4ec;
+.inv { --ink-i: #1b1d22; --mut-i: #6b7079; --line-i: #e6e7ea; --a: #114463; --a2: #ff6d1a; --tint: #fff4ec;
   color: var(--ink-i); font-family: "Helvetica Neue", Helvetica, Arial, var(--font); letter-spacing: 0; display: grid; gap: var(--gap); justify-items: center; }
 .inv-NRT { --a: #1b1b1b; --a2: #c8102e; --tint: #fbf0f1; }
 .inv-page { position: relative; width: 100%; max-width: 820px; min-height: 1120px; background: #fff; border-radius: var(--radius-sm); box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 12px 40px -12px rgba(0,0,0,.25);
@@ -1183,10 +1183,8 @@ dialog.lb .lb-note { max-width: min(420px, 88vw); margin: 0; padding: 20px 24px;
 .inv-page::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; background: linear-gradient(90deg, var(--a) 0 72%, var(--a2) 72%); }
 .inv .num { font-variant-numeric: tabular-nums; }
 
-.wm { font-size: 46px; line-height: 1; letter-spacing: -.035em; color: var(--a); white-space: nowrap; }
-.wm-wpb { font-weight: 400; } .wm-wpb b { font-weight: 800; color: var(--a2); letter-spacing: -.05em; margin-right: 2px; }
-.wm-nrt { font-family: Georgia, "Times New Roman", serif; font-size: 40px; letter-spacing: -.02em; }
-.wm i { font-style: normal; color: var(--a2); } .wm-wpb i { color: var(--a); }
+.inv-logo { width: 64px; flex: none; color: #000; }
+.inv-WPB .inv-logo { width: 210px; }
 
 .inv-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 48px; }
 .inv-title { text-align: right; display: grid; justify-items: end; gap: 4px; }
@@ -1236,7 +1234,7 @@ dialog.lb .lb-note { max-width: min(420px, 88vw); margin: 0; padding: 20px 24px;
 
 .inv-docs { min-height: 0; padding-bottom: 48px; }
 .inv-docs-h { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 28px; }
-.inv-docs-h .wm { font-size: 28px; } .inv-docs-h span:last-child { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--mut-i); }
+.inv-docs-h .inv-logo { width: 36px; } .inv-WPB .inv-docs-h .inv-logo { width: 128px; } .inv-docs-h span:last-child { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--mut-i); }
 .inv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .inv-grid img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: var(--radius-md); background: #f2f2f4; }
 
@@ -1247,7 +1245,7 @@ main.bare:has(> .inv-shared) { max-width: none; padding: 0; }
 @media (max-width: 700px) {
   .inv-page { padding: 36px 20px 0; min-height: 0; }
   .inv-top { flex-direction: column; margin-bottom: 28px; } .inv-title { justify-items: start; text-align: left; }
-  .wm { font-size: 36px; } .inv-title h2 { font-size: 28px; }
+  .inv-logo { width: 52px; } .inv-WPB .inv-logo { width: 180px; } .inv-title h2 { font-size: 28px; }
   .inv-meta { grid-template-columns: 1fr; gap: 16px; padding: 16px; }
   .inv-t th:nth-child(4), .inv-t td:nth-child(4), .inv-t th:nth-child(5), .inv-t td:nth-child(5) { display: none; }
   .inv-t th, .inv-t td { padding: 9px 6px; font-size: 12.5px; }

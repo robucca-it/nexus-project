@@ -1,5 +1,6 @@
 import { fmtQty } from "@/lib/budget";
 import type { Invoice, InvoiceProfile } from "@/lib/invoices";
+import { Logo } from "./Logo";
 
 // Lembar invoice untuk klien (A4). Dipakai halaman tim (/invoice/[id]) dan halaman klien
 // (/review/invoice/[token]). Teks dokumen berbahasa Inggris mengikuti contoh invoice WP Build;
@@ -10,20 +11,15 @@ const enDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(
 const rp = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
 const pct = (bp: number) => `${(bp / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
 
-export function Wordmark({ agency }: { agency: string }) {
-  return agency === "WPB"
-    ? <span className="wm wm-wpb" aria-label="WP Build"><b>WP</b>build<i>.</i></span>
-    : <span className="wm wm-nrt" aria-label="Studio Narta">Studio Narta<i>.</i></span>;
-}
-
 export function InvoiceSheet({ inv, profile, photoSrc }: { inv: Invoice; profile: InvoiceProfile; photoSrc: (fileId: number) => string }) {
   const t = inv.totals;
+  const division = inv.agency === "WPB" ? "WP Build" : "Studio Narta";
   const hasExtra = t.discount > 0 || inv.tax_bp > 0 || t.paid > 0;
   return (
     <div className={`inv inv-${inv.agency}`}>
       <article className="inv-page">
         <header className="inv-top">
-          <Wordmark agency={inv.agency} />
+          <Logo agency={inv.agency} className="inv-logo" label={division} />
           <div className="inv-title">
             <h2>Invoice</h2>
             <span className="inv-no">{inv.no}</span>
@@ -95,12 +91,12 @@ export function InvoiceSheet({ inv, profile, photoSrc }: { inv: Invoice; profile
           <div className="inv-sign">
             <span>Best regards,</span>
             <div className="inv-sign-space" />
-            <b>{profile.signer || (inv.agency === "WPB" ? "WP Build" : "Studio Narta")}</b>
+            <b>{profile.signer || division}</b>
           </div>
         </section>
 
         <footer className="inv-band">
-          <span>{inv.agency === "WPB" ? "WP Build" : "Studio Narta"}</span>
+          <span>{division}</span>
           {profile.address && <span>{profile.address}</span>}
           {profile.email && <span>{profile.email}</span>}
         </footer>
@@ -108,7 +104,7 @@ export function InvoiceSheet({ inv, profile, photoSrc }: { inv: Invoice; profile
 
       {inv.photos.length > 0 && (
         <article className="inv-page inv-docs">
-          <header className="inv-docs-h"><Wordmark agency={inv.agency} /><span>Documentation · {inv.no}</span></header>
+          <header className="inv-docs-h"><Logo agency={inv.agency} className="inv-logo" label={division} /><span>Documentation · {inv.no}</span></header>
           <div className="inv-grid">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {inv.photos.map((id) => <img key={id} src={photoSrc(id)} alt="" loading="lazy" />)}

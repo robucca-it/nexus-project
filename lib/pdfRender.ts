@@ -4,12 +4,13 @@
 import PDFDocument from "pdfkit";
 import type { Agency } from "./config.ts";
 import { fmtQty, lineTotal } from "./budget.ts";
+import { LOGOS } from "./logo.ts";
 import { computeTotals, type Invoice, type InvoiceProfile, type Totals } from "./invoices.ts";
 import { pdfText, type PdfSpec } from "./pdfDocs.ts";
 
 const W = 595.28, H = 841.89, MX = 46, TOP = 46, BAND = 34, CW = W - MX * 2, BOTTOM = H - BAND - 20;
 const INK = "#1b1d22", MUTED = "#6b7079", LINE = "#e6e7ea";
-const THEME = { WPB: { a: "#17405f", a2: "#f26b1f", tint: "#fff4ec" }, NRT: { a: "#1b1b1b", a2: "#c8102e", tint: "#fbf0f1" } } as const;
+const THEME = { WPB: { a: "#114463", a2: "#ff6d1a", tint: "#fff4ec" }, NRT: { a: "#1b1b1b", a2: "#c8102e", tint: "#fbf0f1" } } as const;
 const REG = "Helvetica", BOLD = "Helvetica-Bold";
 const NAME: Record<Agency, string> = { WPB: "WP Build", NRT: "Studio Narta" };
 
@@ -106,24 +107,16 @@ class Sheet {
     this.at(s.toUpperCase(), x, y, w, { font: BOLD, size: 7.5, spacing: 0.8, color, align });
   }
 
-  wordmark(x: number, y: number, size: number) {
-    const d = this.doc;
-    const part = (s: string, font: string, color: string, spacing: number) => {
-      d.font(font).fontSize(size).fillColor(color).text(s, x, y, { lineBreak: false, characterSpacing: spacing });
-      x += d.widthOfString(s, { characterSpacing: spacing });
-    };
-    if (this.agency === "WPB") {
-      part("WP", BOLD, this.c.a2, -size * 0.05);
-      x += 1.5;
-      part("build.", REG, this.c.a, -size * 0.035);
-    } else {
-      part("Studio Narta", "Times-Roman", this.c.a, -size * 0.02);
-      part(".", "Times-Roman", this.c.a2, 0);
-    }
+  /** Logo divisi di pojok kiri atas halaman. */
+  logo(width: number) {
+    const { w, parts } = LOGOS[this.agency];
+    this.doc.save().translate(MX, TOP).scale(width / w);
+    for (const p of parts) this.doc.path(p.d).fill(p.color ?? "#000", "even-odd");
+    this.doc.restore();
   }
 
   head(title: string, no: string | null, stamp: { text: string; color: string } | null) {
-    this.wordmark(MX, TOP, this.agency === "WPB" ? 33 : 29);
+    this.logo(this.agency === "WPB" ? 150 : 46);
     const w = 270, x = W - MX - w, up = pdfText(title).toUpperCase();
     let size = 28;
     while (size > 15 && this.width(up, { size, spacing: size * 0.16 }) > w) size--;
@@ -310,7 +303,7 @@ export function invoicePdf(inv: Invoice, profile: InvoiceProfile, photos: PdfPho
   s.foot(l, { bank: true, signs: [{ role: l.regards, name: profile.signer || NAME[inv.agency] }] });
   if (photos.length) {
     const gap = 9, w = (CW - gap) / 2, h = w * 0.75;
-    const open = () => { s.page(); s.wordmark(MX, TOP, 20); s.small(`Documentation · ${inv.no}`, MX, TOP + 8, CW, "right"); s.y = TOP + 42; };
+    const open = () => { s.page(); s.logo(inv.agency === "WPB" ? 92 : 26); s.small(`Documentation · ${inv.no}`, MX, TOP + 8, CW, "right"); s.y = TOP + 42; };
     photos.forEach((p, n) => {
       if (n % 2 === 0) { if (n === 0 || s.y + h > BOTTOM) open(); }
       const x = MX + (n % 2) * (w + gap);
