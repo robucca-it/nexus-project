@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
 import { Icon } from "@/lib/ui/Icon";
+import { Logo } from "@/lib/ui/Logo";
 import { Submit } from "@/lib/ui/Submit";
 import { ThemeToggle } from "@/lib/ui/ThemeToggle";
 import { login } from "../actions";
@@ -19,7 +20,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
       <div className="ambient" aria-hidden="true"><i /><i /><i /></div>
       <section className={styles.card}>
         <header className={styles.header}>
-          <span className="logo" aria-hidden="true">N</span>
+          <Logo className="logo" />
           <span className={styles.tools}><LangToggle /><ThemeToggle /></span>
         </header>
         <div className={styles.content}>
