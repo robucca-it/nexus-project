@@ -16,6 +16,8 @@ export const createRoom = (): Room => ({
   roomA: { value: null }, roomB: { value: null }, roomMix: { value: 0 }, roomPower: { value: 1 },
   roomAt: { value: both(0) }, roomMin: { value: both(-FAR) }, roomMax: { value: both(FAR) },
 });
+/** Kekuatan pantulan langit untuk bagian dalam bangunan. Langit penuh di sana membuat kayu dan warna tua tampak pucat. */
+export const SKY_INSIDE = 0.25;
 /** Memakai satu pantulan tetap (langit) tanpa potret ruangan. */
 export function setSky(room: Room, env: THREE.Texture, power = 1) {
   room.roomPower.value = power;

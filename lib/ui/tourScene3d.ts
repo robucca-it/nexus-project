@@ -10,7 +10,7 @@ import * as THREE from "three";
 import { MeshBVH, acceleratedRaycast } from "three-mesh-bvh";
 import { createAvatar, type Avatar } from "./avatar3d";
 import { SKY_MEAN, lightReader, type BakedLight } from "./bakedLight3d";
-import { createProbes, reflectRoom, setSky, type Probes, type Room } from "./room3d";
+import { createProbes, reflectRoom, setSky, SKY_INSIDE, type Probes, type Room } from "./room3d";
 import { createSky, type Sky } from "./sky3d";
 import { pointIn } from "./stageFull";
 import { clampPitch, walkSetup, EYE_M, type WalkSetup } from "./walk3d";
@@ -97,7 +97,6 @@ export function createTour(ctx: Ctx): Tour {
   const coarse = typeof matchMedia === "function" && matchMedia("(hover: none) and (pointer: coarse)").matches;
   // Di atas batas ini indeks tabrakan tidak dibangun (memori HP): tur tetap jalan, tanpa dinding.
   const collide = ctx.triangles <= (coarse ? 1_500_000 : 3_000_000);
-  const shadows = ctx.triangles <= (coarse ? 300_000 : 2_500_000);
 
   let on = false, dead = false, ready = false, want = false;
   let building: Promise<void> | null = null;
@@ -133,6 +132,9 @@ export function createTour(ctx: Ctx): Tour {
   const sunDir = baked ? baked.sunDir.clone() : new THREE.Vector3(0.45, 0.82, 0.35).normalize();
   const shadowHalf = clamp(span * 0.75, 10 * s, 45 * s);
   const follow = span * 0.75 > 45 * s;
+  // Model berat: bayangan matahari dihitung sekali saja (tanpa avatar), bukan tiap gambar. Hanya untuk cahaya tertanam,
+  // karena mataharinya kuat dan tanpa bayangan akan menembus atap.
+  const heavy = ctx.triangles > (coarse ? 300_000 : 2_500_000), still = heavy && baked !== null && !follow, shadows = !heavy || still;
   const shadowDist = Math.max(span * 1.6, 30 * s);
   const emit = () => ctx.onState({ view, prompt, collide: collide && cols.length > 0, doors: doors.length });
 
@@ -504,6 +506,7 @@ export function createTour(ctx: Ctx): Tour {
     // Diperiksa terus karena badan avatar yang sebenarnya baru datang setelah tur dimulai.
     avatar.root.traverse((o) => {
       const mat = (o as THREE.Mesh).isMesh ? (o as THREE.Mesh).material as THREE.MeshStandardMaterial : null;
+      if (still) o.castShadow = false;
       if (!mat?.isMeshStandardMaterial) return;
       if (!skins.has(mat)) {
         skins.add(mat);
@@ -655,7 +658,7 @@ export function createTour(ctx: Ctx): Tour {
     if (stale > 0) {
       stale -= dt;
       busy = true;
-      if (stale <= 0) probes?.renew();
+      if (stale <= 0) { probes?.renew(); sun.shadow.needsUpdate = true; }
     }
     if (probes && view !== "top" && probes.update(eyes.set(pos.x, viewY + EYE_M * s, pos.z), dt)) busy = true;
 
@@ -693,10 +696,10 @@ export function createTour(ctx: Ctx): Tour {
       saved.sunInt = sun.intensity;
       saved.env = scene.environmentIntensity;
       saved.sunColor.copy(sun.color);
-      sun.intensity = baked ? baked.sunPower : 2.1;
+      sun.intensity = baked ? (shadows ? baked.sunPower : 0) : 2.1;
       if (!baked) sun.color.set(0xfff3e0);
       scene.environmentIntensity = baked ? 1 : 0.55;
-      if (baked && scene.environment) setSky(room, scene.environment, fine ? 1 : 0.35); // tanpa potret ruangan, yang terpantul di dalam adalah langit: ditipiskan
+      if (baked && scene.environment) setSky(room, scene.environment, fine ? 1 : SKY_INSIDE); // tanpa potret ruangan, yang terpantul di dalam adalah langit: ditipiskan
       const center = box.getCenter(new THREE.Vector3());
       sun.target.position.copy(center);
       sun.position.copy(center).addScaledVector(sunDir, shadowDist);
@@ -706,6 +709,8 @@ export function createTour(ctx: Ctx): Tour {
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFShadowMap;
         sun.castShadow = true;
+        sun.shadow.autoUpdate = !still;
+        sun.shadow.needsUpdate = true;
         sun.shadow.mapSize.setScalar(coarse ? 1024 : baked ? 4096 : 2048); // matahari lebih kuat: tepi bayangan harus lebih halus
         const cam = sun.shadow.camera;
         cam.left = cam.bottom = -shadowHalf;

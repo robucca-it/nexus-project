@@ -15,7 +15,7 @@ import { createInspector, onTap, type Inspector, type Labels } from "./inspect3d
 import { createMover, type HoldState, type Mover } from "./mover3d";
 import { MOST_PIXELS, createPace } from "./pace3d";
 import { cameraLook, createPost, type Post } from "./post3d";
-import { createRoom, setSky } from "./room3d";
+import { createRoom, setSky, SKY_INSIDE } from "./room3d";
 import { createSky, skyLight, type Sky } from "./sky3d";
 import { pointIn } from "./stageFull";
 import { createTour, type Move, type Tour, type TourState } from "./tourScene3d";
@@ -186,6 +186,7 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
     const level = index === null ? undefined : inspector?.catalog.floors[index]?.level;
     if (level !== undefined) section.constant = Math.max(level + HEAD_ROOM, top + 0.05);
     renderer.clippingPlanes = level === undefined ? [] : [section];
+    room.roomPower.value = level === undefined ? 1 : SKY_INSIDE;
     const now = level === undefined ? null : index;
     if (now !== floorCut) cb.onFloor((floorCut = now));
   };
