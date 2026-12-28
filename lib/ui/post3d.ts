@@ -4,13 +4,16 @@
 import * as THREE from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 
-// Warna seperti kamera (AgX) dengan kontras sedang: sorotan jendela melembut ke putih, bukan terpotong, dan bagian
-// gelap tetap pekat. Dipasang di slot "Custom" Three.js supaya jalur langsung memberi warna yang sama.
-// Angka 1.9 menyamakan terangnya dengan render rujukan dari Blender pada pajanan yang sama.
+// Warna seperti kamera (AgX): sorotan jendela melembut ke putih, bukan terpotong. Terangnya disamakan dengan render
+// rujukan dari Blender pada pajanan yang sama, lalu kontrasnya dinaikkan dengan kurva S di sekitar abu-abu tengah,
+// karena foto bangunan lebih pekat daripada render mentah. Dipasang di slot "Custom" Three.js supaya jalur langsung
+// memberi warna yang sama.
 const LOOK = /* glsl */ `vec3 CustomToneMapping( vec3 color ) {
-  vec3 c = pow( AgXToneMapping( color * 1.9 ), vec3( 1.18 / 2.2 ) );
-  float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
-  return pow( clamp( l + ( c - l ) * 1.12, 0.0, 1.0 ), vec3( 2.2 ) );
+  vec3 c = pow( AgXToneMapping( color * 1.75 ), vec3( 1.18 / 2.2 ) );
+  const float mid = 0.42, k = 1.35;
+  float l = clamp( dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ), 1e-4, 1.0 );
+  float t = l < mid ? mid * pow( l / mid, k ) : 1.0 - ( 1.0 - mid ) * pow( ( 1.0 - l ) / ( 1.0 - mid ), k );
+  return pow( clamp( t + ( c * t / l - t ) * 1.15, 0.0, 1.0 ), vec3( 2.2 ) );
 }`;
 const BLANK = "vec3 CustomToneMapping( vec3 color ) { return color; }";
 /** Menyalakan warna seperti kamera pada renderer. */
