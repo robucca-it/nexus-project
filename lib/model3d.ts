@@ -11,6 +11,7 @@ export const isGlbName = (name: string) => /\.glb$/i.test(name);
 /** Batas bagian JSON yang mau dibaca server. Model di atas ini tetap bisa dibuka, hanya tanpa ringkasan. */
 export const MAX_GLB_JSON_BYTES = 16 * 1024 * 1024;
 const MAX_NAMES = 40;
+const FULL_SCALE: Record<number, number> = { 5120: 127, 5121: 255, 5122: 32_767, 5123: 65_535 }; // jenis bilangan glTF
 const MAX_NODES = 200_000;
 
 export type ModelInfo =
@@ -103,7 +104,9 @@ export function summarizeGltf(json: unknown): ModelInfo {
         const count = accessors[index(p.indices, accessors.length) ?? -1]?.count ?? pos.count;
         const mode = p.mode ?? 4;
         if (typeof count === "number" && Number.isFinite(count) && count > 0) triangles += mode === 4 ? Math.floor(count / 3) : mode === 5 || mode === 6 ? Math.max(0, count - 2) : 0;
-        const lo = nums(pos.min, 3), hi = nums(pos.max, 3);
+        // Posisi yang dipadatkan (KHR_mesh_quantization) ditulis sebagai bilangan bulat yang mewakili -1..1.
+        const unit = pos.normalized === true ? 1 / (FULL_SCALE[pos.componentType as number] ?? 1) : 1;
+        const lo = nums(pos.min, 3)?.map((v) => v * unit), hi = nums(pos.max, 3)?.map((v) => v * unit);
         if (!lo || !hi) continue;
         for (let c = 0; c < 8; c++) {
           const x = c & 1 ? hi[0] : lo[0], y = c & 2 ? hi[1] : lo[1], z = c & 4 ? hi[2] : lo[2];

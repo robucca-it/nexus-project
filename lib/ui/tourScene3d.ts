@@ -33,6 +33,12 @@ export type Tour = {
   view(v: View): void;
   /** Kembali ke titik awal. */
   respawn(): void;
+  /** Pindah ke dekat satu titik dan menghadapnya. `radius` = jarak yang harus dikosongkan, `floor` = tinggi lantainya. */
+  visit(at: [number, number, number], radius: number, floor: number): void;
+  /** Letak kaki avatar. */
+  where(): [number, number, number];
+  /** Menggambar ulang setelah isi adegan berubah dari luar. */
+  redraw(): void;
   dispose(): void;
 };
 type Ctx = {
@@ -828,6 +834,43 @@ export function createTour(ctx: Ctx): Tour {
     wake();
   };
 
+  // Mendatangi benda: titik berdiri yang lapang, selantai dengan bendanya, dan pandangannya tidak terhalang dinding.
+  const visit = (at: [number, number, number], radius: number, floor: number) => {
+    if (!on) return;
+    const [x, y, z] = at;
+    const clear = (px: number, py: number, pz: number) => {
+      if (cast(B.set(px, py + 0.1 * s, pz), UP, 1.7 * s).length) return false;
+      for (let i = 0; i < 8; i++) {
+        C.set(Math.sin((i * Math.PI) / 4), 0, Math.cos((i * Math.PI) / 4));
+        if (cast(B.set(px, py + knee, pz), C, 0.3 * s).length || cast(B.set(px, py + 1.05 * s, pz), C, 0.3 * s).length) return false;
+      }
+      B.set(px, py + setup.eye, pz);
+      const far = C.set(x, y, z).sub(B).length();
+      return far < 0.01 || !cast(B, C.divideScalar(far), Math.max(far - radius - 0.1 * s, 0.01)).length;
+    };
+    const stand = (tight: boolean): boolean => {
+      for (const gap of [0.9, 1.3, 1.9, 2.8]) for (let i = 0; i < 16; i++) {
+        const a = yaw + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 8), r = radius + gap * s;
+        const px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r, py = floorAt(px, floor + 0.1 * s, pz);
+        if (cols.length && (Math.abs(py - floor) > 0.35 * s || (tight && !clear(px, py, pz)))) continue;
+        pos.set(px, cols.length ? py : floor, pz);
+        facing = yaw = a;
+        return true;
+      }
+      return false;
+    };
+    if (!stand(true) && !stand(false)) return;
+    sit = null;
+    vy = 0;
+    grounded = true;
+    floorNow = viewY = pos.y;
+    boom = Math.min(boom, 1.2 * s);
+    clip.constant = pos.y + 2.05 * s;
+    if (view === "third") yaw -= 0.6; // kamera agak menyamping supaya bendanya tidak tertutup avatar
+    pitch = view === "first" ? clampPitch(Math.atan2(y - pos.y - setup.eye, Math.hypot(x - pos.x, z - pos.z))) : -0.18;
+    wake();
+  };
+
   // Penunjuk: satu jari/mouse menyeret untuk menoleh, dua jari mencubit untuk jarak kamera.
   const points = new Map<number, { x: number; y: number }>();
   let pinch = 0, tap = { t: 0, x: 0, y: 0 }, downAt = { t: 0, x: 0, y: 0, moved: false };
@@ -993,6 +1036,9 @@ export function createTour(ctx: Ctx): Tour {
       spawn();
       wake();
     },
+    visit,
+    where: () => [pos.x, pos.y, pos.z],
+    redraw: () => { if (on) wake(); },
     dispose() {
       stop();
       dead = true;
