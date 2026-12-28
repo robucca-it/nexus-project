@@ -4,9 +4,11 @@
 // Isi berkas GLB (dibuat skrip bake, lihat catatan proyek):
 // - simpul teratas `extras.cahaya`: skala cahaya, arah + warna + kuat matahari, dan pajanan;
 // - bahan `extras.cahaya = "peta"`: peta cahaya (sRGB) di slot occlusionTexture, memakai TEXCOORD_1;
-// - bahan `extras.cahaya = "titik"`: cahaya per titik di atribut `_LIGHT` (akar kuadrat, 8 bit).
+// - bahan `extras.cahaya = "titik"`: cahaya per titik di atribut `_LIGHT` (akar kuadrat, 8 bit);
+// - bahan `extras.relief` dan `extras.ragam` (boleh tidak ada): tonjolan dan kilap yang mengikuti motif teksturnya.
 // Matahari langsung tidak ikut tertanam: ia tetap cahaya hidup, supaya avatar dan pintu berbayangan.
 import * as THREE from "three";
+import { FACE_VIEWER, ROOM_PARS, createRoom, reflectRoom, type Room } from "./room3d.ts";
 
 export type BakedLight = { scale: number; exposure: number; sunDir: THREE.Vector3; sunColor: THREE.Color; sunPower: number };
 
@@ -24,38 +26,84 @@ export function readBaked(extras: unknown): BakedLight | null {
   return { scale, exposure, sunDir: new THREE.Vector3(...dir).normalize(), sunColor: new THREE.Color(...color), sunPower: power };
 }
 
+/** Terang rata-rata langit bawaan penampil (sky3d.ts), pembanding untuk terang setempat. */
+export const SKY_MEAN = 0.75;
+
 // Bagian cahaya sekitar Three.js, dengan cahaya tertanam menggantikan cahaya lingkungan yang rata. Pantulan
-// lingkungan mengikuti terang setempat, supaya benda di sudut gelap tidak berkilau seperti di luar ruangan.
-/** Terang rata-rata lingkungan bawaan penampil (RoomEnvironment), pembanding untuk terang setempat. */
-export const ENV_MEAN = 1.6;
+// ruangan mengikuti terang setempat: benda di sudut gelap tidak berkilau seperti di luar ruangan. Permukaan yang
+// licin (kaca cermin, baja) memakai pantulannya apa adanya.
 const AMBIENT = /* glsl */ `
   vec3 bakedIrradiance = BAKED;
-  irradiance += bakedIrradiance;
   #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
-    radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ) / max( envMapIntensity, 0.001 )
-      * min( bakedIrradiance / ${(ENV_MEAN * Math.PI).toFixed(4)}, vec3( 0.5 ) );
-  #endif`;
+    vec3 roomFlat = roomGlow( nonPerturbedNormal );
+    #ifdef RELIEF
+      bakedIrradiance *= clamp( luminance( roomGlow( normal ) ) / max( luminance( roomFlat ), 1e-3 ), 0.6, 1.5 );
+    #endif
+    float roomShare = clamp( luminance( bakedIrradiance ) / max( luminance( roomFlat ), 1e-3 ), 0.0, 2.5 );
+    radiance += roomShine( geometryViewDir, geometryNormal, material.roughness ) * mix( 1.0, roomShare, smoothstep( 0.05, 0.4, material.roughness ) );
+  #endif
+  irradiance += bakedIrradiance;`;
 
-function patch(mat: THREE.MeshStandardMaterial, scale: number, map: boolean) {
+// Tonjolan halus dari motif teksturnya sendiri: beton berpori, serat kayu, dan anyaman menangkap cahaya, dan
+// kilapnya tidak seragam. `relief` = tinggi tonjolan (mm), `ragam` = seberapa jauh kilap mengikuti motif.
+const RELIEF_PARS = /* glsl */ `
+  uniform float relief;
+  uniform float ragam;
+  float grainAt( const in vec2 uv ) { return sqrt( luminance( texture2D( map, uv ).rgb ) ); }
+  vec3 reliefNormal( const in vec3 n, const in float faceDirection ) {
+    vec2 ux = dFdx( vMapUv ), uy = dFdy( vMapUv );
+    vec3 px = dFdx( - vViewPosition ), py = dFdy( - vViewPosition );
+    float h = grainAt( vMapUv ), hx = grainAt( vMapUv + ux ) - h, hy = grainAt( vMapUv + uy ) - h;
+    vec3 rx = cross( py, n ), ry = cross( n, px );
+    float det = dot( px, rx ) * faceDirection;
+    return normalize( abs( det ) * n - sign( det ) * ( hx * rx + hy * ry ) * relief );
+  }`;
+
+// Nilai antartitik diambil di bagian piksel yang benar-benar tertutup segitiganya. Tanpa ini, pipa dan rangka yang
+// lebih tipis dari satu piksel memakai nilai di luar segitiga dan muncul sebagai bintik putih atau hitam.
+const inside = (stage: "vertex" | "fragment") => (shader: string, part: "uv" | "color" | "normal") => shader.replace(
+  `#include <${part}_pars_${stage}>`, THREE.ShaderChunk[`${part}_pars_${stage}`].replace(/\bvarying\b/g, "centroid varying"));
+
+function patch(mat: THREE.MeshStandardMaterial, scale: number, map: boolean, room: Room, unit: number) {
   const source = map ? `texture2D( lightMap, vLightMapUv ).rgb * ${(scale * Math.PI).toFixed(5)}` : "vBaked";
+  const relief = mat.map ? num(mat.userData.relief, 0, 20) ?? 0 : 0, ragam = mat.map ? num(mat.userData.ragam, 0, 1) ?? 0 : 0;
+  const grain = relief > 0 || ragam > 0;
   mat.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace("#include <lights_fragment_maps>", AMBIENT.replace("BAKED", source));
+    Object.assign(shader.uniforms, room, { relief: { value: (relief / 1000) * unit }, ragam: { value: ragam } });
+    const swap = (from: string, to: string) => { shader.fragmentShader = shader.fragmentShader.replace(from, to); };
+    swap("#include <envmap_physical_pars_fragment>", ROOM_PARS);
+    swap("#include <normal_fragment_begin>", FACE_VIEWER);
+    swap("#include <lights_fragment_maps>", AMBIENT.replace("BAKED", source));
+    // Mewarnai benda bisa melepas teksturnya (editor3d.ts), jadi tonjolannya mengikuti ada tidaknya tekstur.
+    if (grain) {
+      swap("void main() {", `#ifdef USE_MAP\n#define RELIEF\n${RELIEF_PARS}\n#endif\nvoid main() {`);
+      swap("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
+        #ifdef RELIEF
+          roughnessFactor = clamp( roughnessFactor * ( 1.0 + ragam * ( grainAt( vMapUv ) - 0.55 ) * 2.0 ), 0.03, 1.0 );
+        #endif`);
+      swap("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+        #ifdef RELIEF
+          normal = reliefNormal( normal, faceDirection );
+        #endif`);
+    }
+    shader.vertexShader = (["uv", "color", "normal"] as const).reduce(inside("vertex"), shader.vertexShader);
+    shader.fragmentShader = (["uv", "color", "normal"] as const).reduce(inside("fragment"), shader.fragmentShader);
     if (map) return;
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute vec4 _light;\nvarying vec3 vBaked;")
+      .replace("#include <common>", "#include <common>\nattribute vec4 _light;\ncentroid varying vec3 vBaked;")
       .replace("#include <begin_vertex>", `#include <begin_vertex>\nvBaked = _light.rgb * _light.rgb * ${(scale * Math.PI).toFixed(5)};`);
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vBaked;");
+    swap("#include <common>", "#include <common>\ncentroid varying vec3 vBaked;");
   };
-  mat.customProgramCacheKey = () => `cahaya-${map}-${scale}`;
+  mat.customProgramCacheKey = () => `cahaya-${map}-${scale}-${grain}`;
 }
 
-/** Memasang cahaya tertanam ke bahan model. null = model ini tidak membawanya. */
-export function applyBaked(model: THREE.Object3D): BakedLight | null {
+/** Memasang cahaya tertanam ke bahan model. null = model ini tidak membawanya. `unit` = satu meter dalam satuan model. */
+export function applyBaked(model: THREE.Object3D, room: Room = createRoom(), unit = 1): BakedLight | null {
   let baked: BakedLight | null = null;
   model.traverse((o) => { baked ??= readBaked(o.userData); });
   const light = baked as BakedLight | null;
   if (!light) return null;
-  const done = new Set<THREE.Material>();
+  const done = new Set<THREE.Material>(), others: THREE.MeshStandardMaterial[] = [];
   model.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh || Array.isArray(mesh.material)) return;
@@ -70,14 +118,19 @@ export function applyBaked(model: THREE.Object3D): BakedLight | null {
       mat.lightMap = map;
       mat.aoMap = null;
       mat.shadowSide = THREE.DoubleSide; // permukaan satu sisi tetap menahan cahaya dari kedua arah
-      patch(mat, light.scale, true);
+      patch(mat, light.scale, true, room, unit);
     } else if (kind === "titik" && mesh.geometry.attributes._light) {
-      patch(mat, light.scale, false);
+      patch(mat, light.scale, false, room, unit);
+    } else if (!kind) {
+      others.push(mat); // kaca: tidak membawa cahaya, tetapi ikut memantulkan ruangannya
+      return;
     } else return;
     mat.needsUpdate = true;
     done.add(mat);
   });
-  return done.size ? light : null;
+  if (!done.size) return null;
+  for (const mat of new Set(others)) reflectRoom(mat, room);
+  return light;
 }
 
 /** Pembaca terang di satu titik permukaan (0 = gelap), untuk menyamakan avatar dengan ruangannya. */

@@ -115,7 +115,7 @@ function scene() {
   mesh.rotation.y = 0.3;
   model.userData.benda = raw();
   model.add(mesh);
-  const inspector = createInspector({ renderer: { clippingPlanes: [] } as unknown as THREE.WebGLRenderer, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), model });
+  const inspector = createInspector({ renderer: { clippingPlanes: [] } as unknown as THREE.WebGLRenderer, overlay: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), model });
   return { model, mesh, inspector, editor: createEditor(model, inspector) };
 }
 const above = (s: ReturnType<typeof scene>, x: number, z: number) => s.inspector.stock.probe(new THREE.Vector3(x, 50, z), new THREE.Vector3(0, -1, 0), 100, () => true);
@@ -153,7 +153,7 @@ test("bagian benda dikenali dari bahan dan warna titiknya", () => {
 test("GLB tanpa data benda: mesh utuh dipindah walau geometrinya dipakai bersama", () => {
   const model = new THREE.Group(), g = new THREE.BoxGeometry(1, 1, 1), mat = new THREE.MeshStandardMaterial();
   for (const [name, x] of [["Kursi A", 0], ["Kursi B", 3]] as const) { const o = new THREE.Mesh(g, mat); o.name = name; o.position.x = x; model.add(o); }
-  const inspector = createInspector({ renderer: { clippingPlanes: [] } as unknown as THREE.WebGLRenderer, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), model }), editor = createEditor(model, inspector);
+  const inspector = createInspector({ renderer: { clippingPlanes: [] } as unknown as THREE.WebGLRenderer, overlay: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), model }), editor = createEditor(model, inspector);
   const at = (x: number) => inspector.stock.probe(new THREE.Vector3(x, 50, 0), new THREE.Vector3(0, -1, 0), 100, () => true)?.id;
   assert.deepEqual([at(0), at(3), at(6)], [1, 2, undefined]);
   editor.apply([[1, { move: [6, 0, 0, 0], paint: [["", "#ff0000", true]] }]]);
