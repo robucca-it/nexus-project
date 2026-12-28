@@ -71,6 +71,12 @@ test("ringkasan glTF: kotak pembatas mengikuti transformasi bertingkat, segitiga
   assert.deepEqual(s.needs, []);
 });
 
+test("ringkasan glTF: posisi yang dipadatkan (bilangan bulat ternormalisasi) dihitung dalam meter", () => {
+  const s = summarizeGltf({ nodes: [{ mesh: 0, scale: [20, 20, 20] }], meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }], accessors: [{ count: 3, componentType: 5122, normalized: true, min: [-32767, 0, 0], max: [32767, 16384, 3277] }] });
+  assert.ok(s.ok && s.size);
+  assert.deepEqual(s.size.map((v) => Math.round(v * 10) / 10), [40, 10, 2]);
+});
+
 test("ringkasan glTF: berkas yang rusak atau sengaja dibuat aneh tidak menjatuhkan atau menggantung", () => {
   for (const bad of [null, 42, "x", []]) assert.equal(summarizeGltf(bad).ok, false);
   const empty = summarizeGltf({});

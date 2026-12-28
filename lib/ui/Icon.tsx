@@ -52,6 +52,12 @@ const PATHS = {
   plan: <><rect x="3.5" y="3.5" width="17" height="17" rx="2" /><path d="M3.5 10h6M12.5 10h8M12.5 10v4.5M12.5 17.5v3" /></>,
   expand: <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />,
   shrink: <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />,
+  ruler: <><path d="M3.2 15.4 15.4 3.2a1.2 1.2 0 0 1 1.7 0l3.7 3.7a1.2 1.2 0 0 1 0 1.7L8.6 20.8a1.2 1.2 0 0 1-1.7 0l-3.7-3.7a1.2 1.2 0 0 1 0-1.7z" /><path d="m7.2 11.4 2 2M10.4 8.2l2.8 2.8M13.6 5l2 2" /></>,
+  list: <path d="M9 6.5h11.5M9 12h11.5M9 17.5h11.5M4.2 6.5h.01M4.2 12h.01M4.2 17.5h.01" />,
+  copy: <><rect x="8.5" y="8.5" width="12" height="12" rx="2.5" /><path d="M15.5 8.5V6A2.5 2.5 0 0 0 13 3.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5" /></>,
+  behind: <><rect x="3.5" y="9" width="11.5" height="11.5" rx="2.5" /><path d="M9 5.5A2 2 0 0 1 11 3.5h7.5a2 2 0 0 1 2 2V13a2 2 0 0 1-2 2" /></>,
+  near: <><circle cx="12" cy="12" r="3" /><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4" /></>,
+  marks: <><rect x="3.5" y="3.5" width="7" height="7" rx="1.8" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.8" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.8" /><path d="m13.8 17.3 2.4 2.4 4.4-4.9" /></>,
   jump: <path d="M12 17V5m0 0-5 5m5-5 5 5M7 20.5h10" />,
 } as const;
 

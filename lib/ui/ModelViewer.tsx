@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BendaPanel, type PanelView } from "./BendaPanel";
+import { fmtLen, kindOf, materialUse, sameKind, type Catalog, type Span } from "./benda3d";
 import { Icon, type IconName } from "./Icon";
 import type { ModelHandle, TourState, View } from "./modelScene3d";
 import { pointIn, useStageFull } from "./stageFull";
@@ -65,7 +67,34 @@ export function ModelViewer({ src, name, bytes, auto }: { src: string; name: str
   const [phase, setPhase] = useState<Phase>(auto ? { at: "loading", pct: null } : { at: "idle" });
   const [tour, setTour] = useState<TourPhase>("off");
   const [state, setState] = useState<TourState>({ view: "third", prompt: null, collide: true, doors: 0 });
+  const [catalog, setCatalog] = useState<Catalog | null>(null);
+  const [stack, setStack] = useState<PanelView[]>([]); // yang terakhir = yang tampil, sisanya untuk tombol Kembali
+  const [all, setAll] = useState(false);
+  const [ruler, setRuler] = useState<{ points: number; span: Span | null } | null>(null);
+  const [floor, setFloor] = useState<number | null>(null);
+  const [floors, setFloors] = useState<Catalog["floors"]>([]);
   const { full, turned, toggle, exit } = useStageFull(stage);
+  const view = stack.at(-1) ?? null;
+  const getHandle = useCallback(() => handle.current, []);
+
+  const kindAt = (v: PanelView | null) => (v?.at === "item" ? catalog?.items[v.id - 1]?.kind : undefined);
+  const open = (v: PanelView) => {
+    if (kindAt(v) === undefined || kindAt(v) !== kindAt(view)) setAll(false);
+    // Berpindah antarbenda tidak menumpuk: Kembali selalu menuju daftar atau bahan asalnya.
+    setStack((s) => [...(v.at === "item" ? s.filter((x) => x.at !== "item") : v.at === "list" ? [] : s), v].slice(-6));
+  };
+  const close = () => { setStack([]); setAll(false); };
+  const showList = () => {
+    if (view?.at === "list") return close();
+    setCatalog(handle.current?.catalog() ?? null);
+    open({ at: "list" });
+  };
+  const toggleRuler = () => {
+    if (ruler) { handle.current?.ruler(null); return setRuler(null); }
+    close();
+    handle.current?.ruler((s) => fmtLen(s.total, t.lang));
+    setRuler({ points: 0, span: null });
+  };
 
   const focus = () => canvas.current?.focus({ preventScroll: true });
   const enter = async () => {
@@ -78,11 +107,13 @@ export function ModelViewer({ src, name, bytes, auto }: { src: string; name: str
       setTour("off"); // gagal menyiapkan tur: tombol tidak boleh macet di "Menyiapkan tur"
     }
   };
-  const leave = useCallback(() => {
+  const leave = () => {
     exit();
+    setStack([]);
+    setAll(false);
     void handle.current?.tour(false);
     setTour("off");
-  }, [exit]);
+  };
 
   useEffect(() => {
     if (!started || !canvas.current) return;
@@ -93,9 +124,17 @@ export function ModelViewer({ src, name, bytes, auto }: { src: string; name: str
         if (gone) return;
         handle.current = mountModel(el, src, {
           onProgress: (loaded, total) => setPhase({ at: "loading", pct: total > 0 ? Math.min(99, Math.floor((loaded / total) * 100)) : bytes > 0 ? Math.min(99, Math.floor((loaded / bytes) * 100)) : null }),
-          onReady: () => setPhase({ at: "ready" }),
+          onReady: () => { setPhase({ at: "ready" }); setFloors(handle.current?.floors() ?? []); },
           onError: (message) => setPhase({ at: "error", message }),
           onTour: setState,
+          onPick: (ids) => {
+            if (!ids.length) { setStack([]); setAll(false); return; }
+            setCatalog(handle.current?.catalog() ?? null);
+            setAll(false);
+            setStack([{ at: "item", id: ids[0], hits: ids }]);
+          },
+          onMeasure: (points, span) => setRuler({ points, span }),
+          onFloor: setFloor,
         });
       })
       .catch(() => { if (!gone) setPhase({ at: "error", message: m("Model 3D gagal dimuat. Periksa koneksi, lalu muat ulang halaman.", "The 3D model could not be loaded. Check your connection and reload the page.") }); });
@@ -106,7 +145,19 @@ export function ModelViewer({ src, name, bytes, auto }: { src: string; name: str
     };
   }, [started, src, bytes]);
 
+  // Sorotan di model mengikuti isi panel.
+  useEffect(() => {
+    const h = handle.current;
+    if (!h || !catalog) return;
+    if (view?.at === "item") {
+      const k = kindOf(catalog, view.id), size = (cm: number | null) => (cm === null ? null : fmtLen(cm, t.lang));
+      h.mark(view.id, all ? sameKind(catalog, view.id) : [], k.round ? [`Ø ${size(k.size[0])}`, null, size(k.size[2])] : [size(k.size[0]), size(k.size[1]), size(k.size[2])]);
+    } else if (view?.at === "material") h.mark(null, materialUse(catalog).find((u) => u.mat === view.mat)?.items ?? []);
+    else h.mark(null);
+  }, [view, all, catalog, t]);
+
   const on = tour === "on";
+  const ready = phase.at === "ready";
   const fullLabel = full ? t("Keluar layar penuh", "Exit full screen") : t("Layar penuh", "Full screen");
   return (
     <div className="m3d">
@@ -114,9 +165,9 @@ export function ModelViewer({ src, name, bytes, auto }: { src: string; name: str
         <div className="m3d-turn" data-turn={turned ? "" : undefined}>
           <canvas ref={canvas} aria-label={t(`Model 3D: ${name}`, `3D model: ${name}`)} role="img" tabIndex={0} />
           {tour === "starting" && <p className="m3d-wait" role="status">{t("Menyiapkan tur…", "Preparing the tour…")}</p>}
-          {on && (
-            <>
-              <div className="m3d-hud">
+          {ready && tour !== "starting" && (
+            <div className="m3d-hud">
+              {on ? (
                 <div className="m3d-views" role="group" aria-label={t("Sudut pandang", "Camera view")}>
                   {VIEW_BTNS.map((b) => (
                     <button key={b.view} type="button" aria-label={t(b.label)} title={t(b.label)} aria-pressed={state.view === b.view} onClick={() => { handle.current?.view(b.view); focus(); }}>
@@ -124,11 +175,33 @@ export function ModelViewer({ src, name, bytes, auto }: { src: string; name: str
                     </button>
                   ))}
                 </div>
-                <div className="m3d-views">
-                  <button type="button" aria-label={fullLabel} title={fullLabel} onClick={() => { toggle(); focus(); }}><Icon name={full ? "shrink" : "expand"} /></button>
-                  <button type="button" aria-label={t("Keluar tur", "Exit tour")} title={t("Keluar tur", "Exit tour")} onClick={leave}><Icon name="close" /></button>
+              ) : floors.length > 1 ? (
+                <div className="m3d-views m3d-floors" role="group" aria-label={t("Lantai yang ditampilkan", "Floor shown")}>
+                  <button type="button" aria-pressed={floor === null} onClick={() => handle.current?.floor(null)}>{t("Semua", "All")}</button>
+                  {floors.map((f, i) => <button key={f.name} type="button" aria-label={t(f.name)} title={t(f.name)} aria-pressed={floor === i} onClick={() => handle.current?.floor(i)}>{i + 1}</button>)}
                 </div>
+              ) : <span />}
+              <div className="m3d-views">
+                <button type="button" aria-label={t("Daftar benda", "Object list")} title={t("Daftar benda", "Object list")} aria-pressed={view?.at === "list"} onClick={showList}><Icon name="list" /></button>
+                <button type="button" aria-label={t("Alat ukur", "Measure")} title={t("Alat ukur", "Measure")} aria-pressed={ruler !== null} onClick={() => { toggleRuler(); if (on) focus(); }}><Icon name="ruler" /></button>
+                <button type="button" aria-label={fullLabel} title={fullLabel} onClick={() => { toggle(); if (on) focus(); }}><Icon name={full ? "shrink" : "expand"} /></button>
+                {on && <button type="button" aria-label={t("Keluar tur", "Exit tour")} title={t("Keluar tur", "Exit tour")} onClick={leave}><Icon name="close" /></button>}
               </div>
+            </div>
+          )}
+          {ruler && (
+            <p className="m3d-rule" role="status">
+              {ruler.span
+                ? <><b>{fmtLen(ruler.span.total, t.lang)}</b><span>{t("mendatar", "horizontal")} {fmtLen(ruler.span.flat, t.lang)}</span><span>{t("beda tinggi", "height difference")} {fmtLen(ruler.span.rise, t.lang)}</span></>
+                : ruler.points === 1 ? t("Ketuk titik kedua", "Tap the second point") : t("Ketuk titik pertama", "Tap the first point")}
+            </p>
+          )}
+          {ready && view && catalog && (
+            <BendaPanel catalog={catalog} view={view} back={stack.length > 1} all={all} walking={on} name={name} handle={getHandle}
+              onOpen={open} onAll={setAll} onClose={() => { close(); if (on) focus(); }} onBack={() => { setAll(false); setStack((s) => s.slice(0, -1)); }} />
+          )}
+          {on && (
+            <>
               {state.prompt && (
                 <button type="button" className="m3d-prompt" onClick={() => { handle.current?.act(); focus(); }}>
                   <kbd>E</kbd>{t(PROMPTS[state.prompt])}
@@ -138,7 +211,7 @@ export function ModelViewer({ src, name, bytes, auto }: { src: string; name: str
               <button type="button" className="m3d-jump" aria-label={t("Lompat", "Jump")} onClick={() => handle.current?.jump()} onContextMenu={(e) => e.preventDefault()}><Icon name="jump" /></button>
             </>
           )}
-          {phase.at !== "ready" && (
+          {!ready && (
             <div className="m3d-over" role="status">
               {phase.at === "idle" && (
                 <>
@@ -152,17 +225,17 @@ export function ModelViewer({ src, name, bytes, auto }: { src: string; name: str
           )}
         </div>
       </div>
-      {phase.at === "ready" && (
+      {ready && (
         <div className="m3d-bar">
           {on ? (
             <span className="muted">
-              <span className="hint-key">{t("WASD untuk berjalan, Shift berlari, Spasi melompat, E membuka pintu atau duduk, V mengganti pandangan. Klik dua kali lantai untuk pindah ke sana.", "WASD to walk, Shift to run, Space to jump, E to open a door or sit, V to change the view. Double-click the floor to move there.")}</span>
-              <span className="hint-touch">{t("Geser tuas untuk berjalan (dorong penuh untuk berlari), seret layar untuk menoleh, ketuk dua kali lantai untuk pindah ke sana.", "Slide the stick to walk (push fully to run), drag the screen to look around, double-tap the floor to move there.")}</span>
+              <span className="hint-key">{t("WASD untuk berjalan, Shift berlari, Spasi melompat, E membuka pintu atau duduk, V mengganti pandangan. Klik benda untuk melihat detailnya, klik dua kali lantai untuk pindah ke sana.", "WASD to walk, Shift to run, Space to jump, E to open a door or sit, V to change the view. Click an object for its details, double-click the floor to move there.")}</span>
+              <span className="hint-touch">{t("Geser tuas untuk berjalan (dorong penuh untuk berlari), seret layar untuk menoleh, ketuk benda untuk melihat detailnya, ketuk dua kali lantai untuk pindah ke sana.", "Slide the stick to walk (push fully to run), drag the screen to look around, tap an object for its details, double-tap the floor to move there.")}</span>
               {!state.collide && <> {t("Model ini terlalu besar untuk tabrakan dinding, jadi avatar dapat menembusnya.", "This model is too large for wall collision, so the avatar can pass through walls.")}</>}
               {state.collide && state.doors === 0 && <> {t("Pintu dapat dibuka bila komponennya bernama Pintu atau Door.", "Doors open when their component is named Pintu or Door.")}</>}
             </span>
           ) : (
-            <span className="muted">{t("Seret untuk memutar, gulir untuk memperbesar.", "Drag to rotate, scroll to zoom.")}</span>
+            <span className="muted">{t("Seret untuk memutar, gulir untuk memperbesar, ketuk benda untuk melihat detailnya.", "Drag to rotate, scroll to zoom, tap an object for its details.")}</span>
           )}
           <span className="m3d-acts">
             {on

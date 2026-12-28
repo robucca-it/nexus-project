@@ -8,6 +8,9 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { applyBaked } from "./bakedLight3d";
+import type { Catalog, Span } from "./benda3d";
+import { createInspector, onTap, type Inspector, type Labels } from "./inspect3d";
+import { pointIn } from "./stageFull";
 import { createTour, type Move, type Tour, type TourState } from "./tourScene3d";
 import type { View } from "./tour3d";
 import { m } from "../i18n.ts";
@@ -23,8 +26,30 @@ export type ModelHandle = {
   act(): void;
   jump(): void;
   view(v: View): void;
+  /** Data benda di model. Untuk GLB tanpa data benda, disusun dari nama komponennya saat pertama kali diminta. */
+  catalog(): Catalog | null;
+  /** Lantai bangunan bila model membawanya (tanpa menyusun katalog dari nama komponen). */
+  floors(): Catalog["floors"];
+  /** Menyorot benda terpilih dengan ukurannya, dan benda lain (mis. semua yang sama) dengan warna kedua. */
+  mark(id: number | null, others?: number[], labels?: Labels): void;
+  /** Mendatangi benda: kamera mendekat, atau avatar berdiri di depannya saat tur. */
+  goTo(id: number): void;
+  preview(id: number, out: HTMLCanvasElement, yaw: number, pitch: number): void;
+  /** Alat ukur. Selama menyala, ketukan menaruh titik ukur dan tidak memilih benda. null = mati. */
+  ruler(label: ((s: Span) => string) | null): void;
+  /** Mode putar: memotong model di atas satu lantai supaya isinya terlihat. null = utuh. */
+  floor(index: number | null): void;
+  /** Lebar dan tinggi yang tertutup panel di kanan dan bawah: pusat gambar bergeser ke sisa ruangnya. */
+  aside(right: number, bottom: number): void;
 };
-type Callbacks = { onProgress(loaded: number, total: number): void; onReady(): void; onError(message: string): void; onTour(state: TourState): void };
+type Callbacks = {
+  onProgress(loaded: number, total: number): void; onReady(): void; onError(message: string): void; onTour(state: TourState): void;
+  /** Benda di titik yang diketuk, dari yang terdepan. Kosong = tidak kena benda. */
+  onPick(ids: number[]): void;
+  onMeasure(points: number, span: Span | null): void;
+  onFloor(index: number | null): void;
+};
+const HEAD_ROOM = 2.2; // tinggi potongan di atas lantai: perabot dan pintu terlihat, plafon dan lantai atas tidak
 
 function explain(e: unknown): string {
   const text = e instanceof Error ? e.message : String(e);
@@ -59,7 +84,7 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   } catch {
     cb.onError(m("Peramban ini tidak mendukung tampilan 3D (WebGL).", "This browser does not support 3D (WebGL)."));
-    return { dispose() {}, reset() {}, async tour() {}, press() {}, stick() {}, act() {}, jump() {}, view() {} };
+    return { dispose() {}, reset() {}, async tour() {}, press() {}, stick() {}, act() {}, jump() {}, view() {}, catalog: () => null, floors: () => [], mark() {}, goTo() {}, preview() {}, ruler() {}, floor() {}, aside() {} };
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -82,26 +107,116 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
   const home = { position: new THREE.Vector3(3, 2, 3), target: new THREE.Vector3(), near: 0.1 };
 
   let tour: Tour | null = null;
+  let inspector: Inspector | null = null, floorCut: number | null = null, ruling: ((s: Span) => string) | null = null, glide = 0;
+  const section = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
 
   const draw = () => { if (!dead) renderer.render(scene, camera); };
+  /** Setelah isi adegan berubah: tur menggambar lewat animasinya sendiri. */
+  const redraw = () => (tour?.on ? tour.redraw() : draw());
+  let cover = [0, 0], sliding = 0;
+  const shift = () => {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (cover[0] || cover[1]) camera.setViewOffset(w, h, cover[0] / 2, cover[1] / 2, w, h);
+    else { camera.clearViewOffset(); camera.updateProjectionMatrix(); }
+  };
+  const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const aside = (right: number, bottom: number) => {
+    const from = cover, t0 = performance.now();
+    cancelAnimationFrame(sliding);
+    const step = () => {
+      if (dead) return;
+      const k = calm() ? 1 : Math.min(1, (performance.now() - t0) / 220), e = 1 - (1 - k) ** 3;
+      cover = k < 1 ? [from[0] + (right - from[0]) * e, from[1] + (bottom - from[1]) * e] : [right, bottom];
+      shift();
+      redraw();
+      if (k < 1) sliding = requestAnimationFrame(step);
+    };
+    step();
+  };
   const resize = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    camera.updateProjectionMatrix();
+    shift();
     draw();
   };
   const reset = () => {
     if (tour?.on) return tour.respawn();
+    cancelAnimationFrame(glide);
+    cut(null);
     camera.position.copy(home.position);
     controls.target.copy(home.target);
     controls.update();
     draw();
   };
+  // Potongan mendatar mode putar. `top` = benda yang harus tetap terlihat walau lebih tinggi dari potongannya.
+  const cut = (index: number | null, top = -Infinity) => {
+    const level = index === null ? undefined : inspector?.catalog.floors[index]?.level;
+    if (level !== undefined) section.constant = Math.max(level + HEAD_ROOM, top + 0.05);
+    renderer.clippingPlanes = level === undefined ? [] : [section];
+    const now = level === undefined ? null : index;
+    if (now !== floorCut) cb.onFloor((floorCut = now));
+  };
+  const goTo = (id: number) => {
+    const b = inspector?.box(id), it = inspector?.catalog.items[id - 1];
+    if (!b || !it) return;
+    const [x, y, z] = b.center, [w, h, d] = b.size, floor = inspector!.catalog.floors[it.floor]?.level ?? y - h / 2 - it.base / 100;
+    if (tour?.on) {
+      // Benda besar (dinding, atap, bangku panjang): datangi bagiannya yang terdekat, bukan pusatnya.
+      const c = Math.cos(b.angle), s = Math.sin(b.angle), [px, , pz] = tour.where();
+      const a = (px - x) * c - (pz - z) * s, e = (px - x) * s + (pz - z) * c, big = Math.hypot(w, d) > 4;
+      const na = big ? Math.min(w / 2, Math.max(-w / 2, a)) : 0, ne = big ? Math.min(d / 2, Math.max(-d / 2, e)) : 0;
+      const eye = Math.min(y + h / 2, Math.max(y - h / 2, floor + 1.2));
+      return tour.visit([x + na * c + ne * s, big ? eye : y, z - na * s + ne * c], big ? 0 : Math.hypot(w, d) / 2, floor);
+    }
+    if (inspector!.catalog.floors.length) cut(it.floor, y + h / 2);
+    const reach = Math.max(Math.hypot(w, h, d) / 2, 0.15), far = (reach / Math.tan((camera.fov * Math.PI) / 360)) * 1.9 + home.near * 2;
+    const to = new THREE.Vector3(x, y, z), from = { p: camera.position.clone(), t: controls.target.clone() }, t0 = performance.now();
+    // Arah pandang sekarang dipertahankan; bila bendanya tertutup tiang atau dinding, kamera bergeser sampai terlihat.
+    const [dx, , dz] = from.p.clone().sub(from.t).toArray(), way = Math.hypot(dx, dz) < 1e-3 ? Math.PI / 4 : Math.atan2(dx, dz);
+    const seat = (turn: number, lift: number) => to.clone().add(new THREE.Vector3().setFromSphericalCoords(far, Math.PI / 2 - lift, way + turn));
+    const spots = [0.7, 1.1].flatMap((lift) => [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, Math.PI].map((turn) => seat(turn, lift)));
+    const end = spots.find((p) => inspector!.sees(p, id)) ?? spots[0];
+    const time = calm() ? 0 : 450;
+    cancelAnimationFrame(glide);
+    const step = () => {
+      if (dead || tour?.on) return;
+      const k = time ? Math.min(1, (performance.now() - t0) / time) : 1, e = 1 - (1 - k) ** 3;
+      camera.position.lerpVectors(from.p, end, e);
+      controls.target.lerpVectors(from.t, to, e);
+      controls.update();
+      draw();
+      if (k < 1) glide = requestAnimationFrame(step);
+    };
+    step();
+  };
+
+  // Ketukan memilih benda. Saat tur, ketuk dua kali berarti pindah, jadi ketukan di lantai ditahan sebentar.
+  let first = { t: 0, x: 0, y: 0 }, late: ReturnType<typeof setTimeout> | undefined;
+  const offTap = onTap(canvas, (e) => pointIn(canvas, e), (at, now) => {
+    if (!inspector) return;
+    clearTimeout(late);
+    if (tour?.on && now - first.t < 380 && Math.hypot(at.x - first.x, at.y - first.y) < 28) { first.t = 0; if (!ruling) cb.onPick([]); return; }
+    first = { t: now, x: at.x, y: at.y };
+    const hit = inspector.pick((at.x / at.w) * 2 - 1, 1 - (at.y / at.h) * 2);
+    if (ruling) {
+      if (!hit) return;
+      const span = inspector.addPoint(hit.point, ruling);
+      cb.onMeasure(span ? 2 : 1, span);
+      return redraw();
+    }
+    const ids = hit?.ids ?? [], c = inspector.catalog;
+    const ground = !ids.length || c.kinds[c.items[ids[0] - 1].kind].shape === "flat";
+    if (tour?.on && ground) late = setTimeout(() => { if (!dead) cb.onPick(ids); }, 390);
+    else cb.onPick(ids);
+  });
+
   const setTour = async (on: boolean) => {
     if (!tour || (on && tour.on)) return;
     if (on) {
+      cancelAnimationFrame(glide);
+      cut(null);
       controls.enabled = false;
       try {
         await tour.start();
@@ -117,6 +232,7 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
     }
   };
   controls.addEventListener("change", draw);
+  controls.addEventListener("start", () => cancelAnimationFrame(glide));
   const ro = new ResizeObserver(resize);
   ro.observe(canvas);
 
@@ -136,6 +252,7 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
         const map = ((o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined)?.map;
         if (map instanceof THREE.Texture) map.anisotropy = sharp;
       });
+      inspector = createInspector({ renderer, scene, camera, model });
       const baked = applyBaked(model);
       if (baked) {
         renderer.toneMappingExposure = baked.exposure;
@@ -169,8 +286,29 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
     act: () => tour?.act(),
     jump: () => tour?.jump(),
     view: (v) => tour?.view(v),
+    catalog: () => inspector?.catalog ?? null,
+    floors: () => inspector?.floors ?? [],
+    mark: (id, others, labels) => { inspector?.mark(id, others, labels); redraw(); },
+    goTo,
+    preview(id, out, yaw, pitch) {
+      inspector?.preview(id, out, yaw, pitch);
+      draw(); // kanvas baru saja dipakai untuk pratinjau: gambar utama dipulihkan sebelum tampil di layar
+    },
+    ruler(label) {
+      ruling = label;
+      inspector?.clearPoints();
+      canvas.classList.toggle("ruling", label !== null);
+      redraw();
+    },
+    aside,
+    floor(index) { if (!tour?.on) { cut(index); draw(); } },
     dispose() {
       dead = true;
+      cancelAnimationFrame(glide);
+      cancelAnimationFrame(sliding);
+      clearTimeout(late);
+      offTap();
+      inspector?.dispose();
       tour?.dispose();
       ro.disconnect();
       controls.dispose();
