@@ -447,11 +447,11 @@ export function onTap(el: HTMLElement, where: (e: PointerEvent) => { x: number; 
   const press = (e: PointerEvent) => {
     down.add(e.pointerId);
     const at = where(e);
-    start = down.size === 1 && e.button === 0 ? { x: at.x, y: at.y, t: performance.now() } : null; // jari kedua: mencubit, bukan mengetuk
+    start = down.size === 1 && e.button === 0 ? { x: at.x, y: at.y, t: e.timeStamp } : null; // jari kedua: mencubit, bukan mengetuk
   };
   const lift = (e: PointerEvent) => {
     if (!down.delete(e.pointerId)) return;
-    const from = start, at = where(e), now = performance.now();
+    const from = start, at = where(e), now = e.timeStamp; // waktu jari diangkat, bukan waktu diproses, supaya gambar yang tersendat tidak membatalkan ketukan
     start = null;
     if (e.type === "pointercancel" || !from || down.size || now - from.t > 350 || Math.hypot(at.x - from.x, at.y - from.y) > 8) return;
     tap(at, now);
