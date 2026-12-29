@@ -67,7 +67,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
   const tiles = [
     { key: "a", href: `/kalender?d=${today}`, n: dues.filter((it) => it.date === today).length, label: t("Hari ini", "Today"), aria: t("tenggat hari ini", "due today"), line: line(dues.map((it) => it.date)) },
     { key: "b", href: "/kalender", n: agenda.filter((it) => inRange(it.date)).length, label: t("Jadwal", "Schedule"), aria: byMonth ? t("agenda bulan ini", "agenda items this month") : t("agenda minggu ini", "agenda items this week"), line: line(agenda.map((it) => it.date)) },
-    { key: "c", href: "/projects", n: projects.open.length, label: t("Proyek", "Projects"), aria: t("proyek aktif", "active projects"), line: line(projects.open.map((p) => p.due_date)) },
+    { key: "c", href: "/projects", n: projects.open.length, label: t("Proyek", "Projects"), aria: t("proyek aktif", "active projects"), line: line(projects.open.map((p) => p.created_on)) },
     { key: "d", href: "/tasks", n: mine.length, label: t("Tugas saya", "My tasks"), aria: t("tugas Anda yang belum selesai", "open tasks assigned to you"), line: line(mine.map((it) => it.due_date)) },
   ];
 
@@ -125,7 +125,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
           <Link href={closed ? "/projects?arsip=1" : "/projects"}>{t("Lihat semua", "See all")}<Icon name="chevron" /></Link>
         </div>
         <ProjectTabs t={t} closed={closed} open={projects.open.length} archived={projects.closed.length} href={(a) => href({ closed: a })} />
-        <ProjectCards t={t} rows={(closed ? projects.closed : projects.open).slice(0, MAX_CARDS)} today={today} mayDelete={mayDeleteProject(user)} empty={closed ? t("Belum ada proyek di arsip", "No closed projects") : t("Belum ada proyek aktif", "No active projects")} />
+        <ProjectCards t={t} rows={(closed ? projects.closed : projects.open).slice(0, MAX_CARDS)} mayDelete={mayDeleteProject(user)} empty={closed ? t("Belum ada proyek di arsip", "No archived projects") : t("Belum ada proyek aktif", "No active projects")} />
       </section>
 
       <section className="kpis d-only" aria-label={t("Ringkasan", "Summary")}>

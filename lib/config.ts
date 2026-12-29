@@ -1,6 +1,6 @@
 import { m } from "./i18n.ts";
 // Semua daftar status ada di satu file ini.
-// PENTING: dokumen konteks proyek (konvensi status proyek & status pembelian)
+// PENTING: dokumen konteks proyek (konvensi status pembelian)
 // belum diterima. Nilai di bawah adalah placeholder yang wajar dan HARUS
 // dicocokkan dengan dokumen konteks sebelum dipakai tim.
 
@@ -17,16 +17,11 @@ export const PROJECT_KINDS = {
 } as const;
 export type ProjectKind = keyof typeof PROJECT_KINDS;
 
-export const PROJECT_STATUSES = {
-  draf: m("Draf", "Draft"),
-  menunggu_dp: m("Menunggu DP", "Awaiting down payment"),
-  berjalan: m("Berjalan", "Active"),
-  review_klien: m("Review klien", "Client review"),
-  selesai: m("Selesai", "Completed"),
-  ditahan: m("Ditahan", "On hold"),
-  batal: m("Batal", "Cancelled"),
-} as const;
-export type ProjectStatus = keyof typeof PROJECT_STATUSES;
+// Sejak 2026-12-29 proyek tidak punya status yang diisi tim: hanya aktif atau diarsipkan. Kolom projects.status
+// tetap dipakai: tiga nilai ini (termasuk dari data lama) berarti diarsipkan, selain itu aktif.
+const ARCHIVED = ["selesai", "batal", "ditahan"];
+export const ARCHIVED_SQL = `('${ARCHIVED.join("','")}')`;
+export const isArchived = (status: string) => ARCHIVED.includes(status);
 
 export const LEAD_STATUSES = {
   baru: m("Baru", "New"),

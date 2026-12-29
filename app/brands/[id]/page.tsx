@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { PROJECT_STATUSES, isKey } from "@/lib/config";
+import { isArchived } from "@/lib/config";
 import { db } from "@/lib/db";
 import {
   BRAND_CATEGORIES,
@@ -20,7 +20,7 @@ import {
 import { BRIEF_LIMITS } from "@/lib/briefFiles";
 import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { Icon } from "@/lib/ui/Icon";
-import { Empty, PageHeader, StatusTag } from "@/lib/ui/Page";
+import { Empty, PageHeader } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
 import { CardForm, FillRow } from "../CardForm";
 import { DocCards } from "../DocCards";
@@ -204,12 +204,11 @@ async function Projects({ user, brandId, active, projects }: { user: Actor; bran
       )}
       {projects.length === 0 ? <Empty title={t("Belum ada proyek", "No projects yet")} /> : (
         <table className="rt">
-          <thead><tr><th>{t("Proyek", "Project")}</th><th>Status</th><th /></tr></thead>
+          <thead><tr><th>{t("Proyek", "Project")}</th><th /></tr></thead>
           <tbody>
             {projects.map((p) => (
               <tr key={p.id}>
-                <td className="m-pri"><Link href={`/projects/${p.id}`}><b>{p.title}</b></Link> <span className="muted">{p.client}</span></td>
-                <td data-l="Status" className="nl"><StatusTag status={p.status} label={t(isKey(PROJECT_STATUSES, p.status) ? PROJECT_STATUSES[p.status] : p.status)} /></td>
+                <td className="m-pri"><Link href={`/projects/${p.id}`}><b>{p.title}</b></Link> <span className="muted">{p.client}</span>{isArchived(p.status) && <> <span className="tag dot t-gray">{t("Diarsipkan", "Archived")}</span></>}</td>
                 <td>
                   <form action={setProjectBrandAction}>
                     <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="brand_id" value="" />{back}

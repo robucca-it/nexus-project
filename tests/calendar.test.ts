@@ -50,7 +50,6 @@ test("monthItems: gabungan empat sumber, batas bulan, selesai dan terlambat", ()
   task(db, nrt.id, "Bulan lalu", "2026-11-30", ana);
   task(db, nrt.id, "Bulan depan", "2027-01-01", ana);
   db.prepare("INSERT INTO content_items (project_id, publish_date, platform, idea, status) VALUES (?, '2026-12-10', 'Instagram Reels', 'Behind the bar', 'draf'), (?, '2026-12-25', 'TikTok', 'Promo Natal', 'terbit')").run(nrt.id, nrt.id);
-  db.prepare("UPDATE projects SET due_date='2026-12-31' WHERE id=?").run(wpb.id);
   addTodo(db, cici, "Telepon vendor", "2026-12-10");
   addTodo(db, cici, "Tanpa tanggal", null);
   addTodo(db, ana, "Milik Ana", "2026-12-10");
@@ -63,7 +62,6 @@ test("monthItems: gabungan empat sumber, batas bulan, selesai dan terlambat", ()
     ["14", "task", "Denah lantai 1", false, false],
     ["20", "task", "Edit reel", true, false],
     ["25", "content", "Promo Natal", true, false],
-    ["31", "deadline", "Kafe Baru", false, false],
   ]);
   assert.equal(all[0].sub, "SMM Kopi Senja · Ana");
   assert.equal(all[0].href, `/projects/${nrt.id}`);
@@ -80,21 +78,22 @@ test("monthItems: dibatasi divisi, dan 'Saya saja' hanya tugas sendiri + to-do s
   task(db, nrt.id, "Tugas NRT tanpa PIC", "2026-12-11", null);
   task(db, wpb.id, "Tugas Budi", "2026-12-12", budi);
   db.prepare("INSERT INTO content_items (project_id, publish_date, platform, idea) VALUES (?, '2026-12-15', 'TikTok', 'Konten NRT')").run(nrt.id);
-  db.prepare("UPDATE projects SET due_date='2026-12-30'").run();
   addTodo(db, ana, "To-do Ana", "2026-12-13");
 
   const titles = (me: { id: number; scope: string | null }, mine = false) => monthItems(db, me, "2026-12", TODAY, mine).map((i) => i.title);
-  assert.deepEqual(titles({ id: ana, scope: "NRT" }), ["Tugas Ana", "Tugas NRT tanpa PIC", "To-do Ana", "Konten NRT", "SMM Kopi Senja"]);
-  assert.deepEqual(titles({ id: budi, scope: "WPB" }), ["Tugas Budi", "Kafe Baru"]);
+  assert.deepEqual(titles({ id: ana, scope: "NRT" }), ["Tugas Ana", "Tugas NRT tanpa PIC", "To-do Ana", "Konten NRT"]);
+  assert.deepEqual(titles({ id: budi, scope: "WPB" }), ["Tugas Budi"]);
   assert.deepEqual(titles({ id: ana, scope: "NRT" }, true), ["Tugas Ana", "To-do Ana"]);
   assert.deepEqual(titles({ id: budi, scope: "WPB" }, true), ["Tugas Budi"]);
 
-  // Proyek batal atau ditahan hilang dari kalender; proyek selesai tetap tampil sebagai selesai.
+  // Proyek yang diarsipkan: yang belum beres hilang dari kalender, yang sudah beres tetap tampil.
   db.prepare("UPDATE projects SET status='ditahan' WHERE id=?").run(nrt.id);
   assert.deepEqual(titles({ id: ana, scope: "NRT" }), ["To-do Ana"]);
+  task(db, wpb.id, "Sudah beres", "2026-12-13", budi, "selesai");
+  db.prepare("INSERT INTO content_items (project_id, publish_date, platform, idea, status) VALUES (?, '2026-12-16', 'TikTok', 'Sudah tayang', 'terbit')").run(nrt.id);
   db.prepare("UPDATE projects SET status='selesai' WHERE id=?").run(wpb.id);
-  const done = monthItems(db, { id: budi, scope: "WPB" }, "2026-12", "2027-01-05").find((i) => i.kind === "deadline")!;
-  assert.deepEqual([done.done, done.late], [true, false]);
+  assert.deepEqual(titles({ id: budi, scope: "WPB" }), ["Sudah beres"]);
+  assert.deepEqual(titles({ id: ana, scope: "NRT" }), ["To-do Ana", "Sudah tayang"]);
 });
 
 test("to-do pribadi: tambah, validasi, centang, hapus, dan tertutup bagi orang lain", () => {

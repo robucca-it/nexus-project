@@ -21,18 +21,6 @@ export function normalizeHashtags(tags: string[]): string[] {
 }
 
 // ---------- Revisi ----------
-export type RevisionState = { count: number; limit: number | null; over: boolean; label: string };
-
-/**
- * Batas revisi belum ditetapkan client (pertanyaan terbuka). Karena itu aplikasi
- * tidak memblokir: hanya menandai bila jumlah revisi sudah melewati batas yang
- * diisi tim di proyek. `limit` null = belum ditentukan.
- */
-export function revisionState(count: number, limit: number | null): RevisionState {
-  if (limit == null) return { count, limit, over: false, label: m(`${count}x revisi · batas belum ditentukan`, `${count} ${plural(count, "revision")} · limit not set`) };
-  return { count, limit, over: count > limit, label: m(`${count} dari ${limit} revisi`, `${count} of ${limit} revisions`) };
-}
-
 export function revisionCounts(conn: DB, contentIds: number[]): Map<number, number> {
   const m = new Map<number, number>();
   if (!contentIds.length) return m;

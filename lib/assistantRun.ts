@@ -25,11 +25,11 @@ import type { Agency } from "./config.ts";
 type Who = { id: number; agency: Agency | "ALL"; role?: "admin" | "staff" };
 type Done = { ok: true; message: string; href: string } | { ok: false; error: string };
 
-type Proj = { id: number; code: string; agency: string; kind: string; title: string; scope: string | null; start_date: string | null; due_date: string | null; client_id: number; client: string; brand_id: number | null };
+type Proj = { id: number; code: string; agency: string; kind: string; title: string; scope: string | null; client_id: number; client: string; brand_id: number | null };
 
 async function execute(conn: DB, u: Who, a: ActionRow): Promise<Done> {
   const p = conn
-    .prepare("SELECT p.id, p.code, p.agency, p.kind, p.title, p.scope, p.start_date, p.due_date, p.brand_id, p.client_id, c.name AS client FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.id=?")
+    .prepare("SELECT p.id, p.code, p.agency, p.kind, p.title, p.scope, p.brand_id, p.client_id, c.name AS client FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.id=?")
     .get(a.project_id) as Proj;
   const base = `/projects/${p.id}`;
   const i = a.input;
@@ -37,8 +37,8 @@ async function execute(conn: DB, u: Who, a: ActionRow): Promise<Done> {
   const brand = p.brand_id ? (brandContext(conn, { id: u.id, agency: u.agency, role: u.role ?? "staff" }, p.brand_id)?.text ?? null) : null;
   switch (a.kind) {
     case "tugas": {
-      const plan = await planTasks({ agency: p.agency, kind: p.kind, title: p.title, scope: p.scope, startDate: p.start_date, dueDate: p.due_date }, u.id);
-      const start = p.start_date ?? todayWIB();
+      const plan = await planTasks({ agency: p.agency, kind: p.kind, title: p.title, scope: p.scope }, u.id);
+      const start = todayWIB();
       const ins = conn.prepare("INSERT INTO tasks (project_id, title, due_date, ai_generated) VALUES (?, ?, ?, 1)");
       const list = plan.tasks.slice(0, 30);
       conn.transaction(() => {

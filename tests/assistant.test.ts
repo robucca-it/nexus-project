@@ -201,14 +201,16 @@ test("undoTurn: giliran gagal tidak meninggalkan pesan menggantung", () => {
 
 test("projectContext: hanya catatan proyek, tanpa kontak klien dan tanpa status uang", () => {
   const { db, ana, A, p1, proj } = seed();
-  db.prepare("UPDATE projects SET scope='Kelola Instagram dan TikTok', due_date='2026-12-31', dp_received=1 WHERE id=?").run(p1.id);
+  db.prepare("UPDATE projects SET scope='Kelola Instagram dan TikTok', due_date='2026-12-31', status='draf', dp_received=1 WHERE id=?").run(p1.id);
   db.prepare("INSERT INTO tasks (project_id, title, status, due_date, assignee_id) VALUES (?, 'Foto produk', 'dikerjakan', '2026-12-10', ?), (?, 'Sudah beres', 'selesai', NULL, NULL)").run(p1.id, ana, p1.id);
   db.prepare("INSERT INTO content_strategies (project_id, brief, audience, tone, pillars) VALUES (?, 'Kopi susu untuk mahasiswa', 'Mahasiswa Malang', 'Santai', ?)").run(p1.id, JSON.stringify([{ name: "Produk" }, { name: "Edukasi" }]));
   const ctx = projectContext(db, p1.id)!;
-  for (const want of ["SMM Kopi Senja", p1.code, "Studio Narta", "Kopi Senja, Malang", "Kelola Instagram dan TikTok", "Tenggat: 2026-12-31", "Mahasiswa Malang", "Pilar: Produk, Edukasi", "- Foto produk [Sedang dikerjakan, tenggat 2026-12-10]"]) {
+  for (const want of ["SMM Kopi Senja", p1.code, "Studio Narta", "Kopi Senja, Malang", "Kelola Instagram dan TikTok", "Mahasiswa Malang", "Pilar: Produk, Edukasi", "- Foto produk [Sedang dikerjakan, tenggat 2026-12-10]"]) {
     assert.ok(ctx.includes(want), `memuat: ${want}`);
   }
-  for (const secret of ["0812", "Bu Sari", "Sudah beres", "DP", "dp_received"]) assert.ok(!ctx.includes(secret), `tidak memuat: ${secret}`);
+  for (const secret of ["0812", "Bu Sari", "Sudah beres", "DP", "dp_received", "2026-12-31", "Draf", "diarsipkan"]) assert.ok(!ctx.includes(secret), `tidak memuat: ${secret}`);
+  db.prepare("UPDATE projects SET status='selesai' WHERE id=?").run(p1.id);
+  assert.match(projectContext(db, p1.id)!, /Proyek ini sudah diarsipkan/);
   // Kolom pilar yang rusak tidak menggagalkan percakapan.
   db.prepare("UPDATE content_strategies SET pillars='bukan json' WHERE project_id=?").run(p1.id);
   assert.ok(projectContext(db, p1.id)!.includes("Pilar: (kosong)"));

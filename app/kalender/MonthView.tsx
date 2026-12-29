@@ -10,7 +10,7 @@ import { useT } from "@/lib/ui/Lang";
 import { Empty } from "@/lib/ui/Page";
 
 // Centang hanya untuk yang sudah selesai, supaya tugas terbuka tidak terlihat beres.
-const ICONS: Record<CalKind, IconName> = { deadline: "projects", task: "clock", content: "post", todo: "account" };
+const ICONS: Record<CalKind, IconName> = { task: "clock", content: "post", todo: "account" };
 
 /** Titik di bawah tanggal, maksimal 3 warna: telat dulu, lalu per jenis, yang sudah beres terakhir. */
 function dots(items: CalItem[]): string[] {
