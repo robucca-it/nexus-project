@@ -6,7 +6,7 @@ import { isSuperAdmin, requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
 import { CONTENT_STATUSES, MAX_FILE_BYTES, isKey } from "@/lib/config";
-import { parseCaptionAlts, parsePillars, revisionCounts, revisionState } from "@/lib/content";
+import { parseCaptionAlts, parseCross, parsePillars, revisionCounts, revisionState } from "@/lib/content";
 import { attachmentsFor, previewKind, type Attachment } from "@/lib/files";
 import { objectStore } from "@/lib/storage";
 import { todayWIB } from "@/lib/util";
@@ -28,7 +28,7 @@ import { socialAccounts, socialStatus } from "@/lib/social";
 import { accountsFor, latestSchedules, mayPublish, networkOf, planPost } from "@/lib/socialSchedule";
 import { ScheduleBox } from "@/lib/ui/ScheduleBox";
 import { ScheduleTag, wibTime } from "@/lib/ui/ScheduleTag";
-import { attachContentMedia, generateContentMedia } from "./actions";
+import { attachContentMedia, createCrossPost, generateContentMedia } from "./actions";
 import { ImagePreview } from "@/lib/ui/ImagePreview";
 import {
   createReviewLink, deleteContent,
@@ -42,7 +42,7 @@ type Strategy = { brief: string; audience: string | null; tone: string | null; p
 type Item = {
   id: number; publish_date: string; platform: string; pillar: string | null; idea: string; caption: string | null; status: string;
   ai_generated: number; hook: string | null; script: string | null; caption_alts: string | null; hashtags: string | null;
-  cta: string | null; shot_list: string | null; package_ai: number; revision_todo: string | null;
+  cta: string | null; shot_list: string | null; cross_caption: string | null; package_ai: number; revision_todo: string | null;
 };
 type LinkRow = { id: number; token: string; expires_at: string; revoked: number; created_at: string };
 type Feedback = { content_id: number; kind: string; author: string | null; body: string | null; created_at: string };
@@ -181,6 +181,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
           {items.map((c) => {
             const rs = revisionState(revs.get(c.id) ?? 0, p.revision_limit);
             const alts = parseCaptionAlts(c.caption_alts);
+            const cross = parseCross(c.cross_caption);
             const fb = feedback.filter((f) => f.content_id === c.id);
             const att = attachments.get(c.id) ?? [];
             const jobs = aiJobs.get(c.id) ?? [];
@@ -240,6 +241,14 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
                     <Submit className="small danger" formAction={deleteContent} formNoValidate confirmText={t(`Hapus "${c.idea}"? Tindakan ini tidak dapat dibatalkan.`, `Delete "${c.idea}"? This cannot be undone.`)}>{t("Hapus", "Delete")}</Submit>
                   </div>
                 </form>
+                {cross && (
+                  <form action={createCrossPost} className="body cross">
+                    <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="content_id" value={c.id} />
+                    <h3>{t(`Caption untuk ${cross.platform}`, `Caption for ${cross.platform}`)}</h3>
+                    <pre className="report">{[cross.caption, cross.hashtags].filter(Boolean).join("\n\n")}</pre>
+                    <Submit className="small ghost" pendingText={t("Membuat…", "Creating…")}><Icon name="plus" />{t(`Buat konten ${cross.platform}`, `Create ${cross.platform} content`)}</Submit>
+                  </form>
+                )}
                 {(storageOn || att.length > 0) && (
                   <div className="body att" id={`att${c.id}`}>
                     <h3>{t("Lampiran visual", "Visual attachments")}</h3>

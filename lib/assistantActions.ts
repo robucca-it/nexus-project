@@ -17,10 +17,10 @@ type Spec = { label: string; agencies: readonly Agency[]; note: string };
 
 export const ACTIONS: Record<ActionKind, Spec> = {
   tugas: { label: m("Draf tugas dari lingkup pekerjaan", "Draft tasks from the scope of work"), agencies: ["NRT", "WPB"], note: "Memecah scope proyek jadi daftar tugas dengan deadline." },
-  laporan: { label: m("Draf laporan bulanan", "Draft monthly report"), agencies: ["NRT", "WPB"], note: "Laporan satu periode (isi `periode`). Menimpa draf laporan periode itu." },
+  laporan: { label: m("Draf laporan bulanan", "Draft monthly report"), agencies: ["NRT", "WPB"], note: "Laporan satu periode (isi `periode`). Proyek Studio Narta: angka media sosial klien terisi otomatis dari insight yang tersimpan. Menimpa draf laporan periode itu." },
   strategi_konten: { label: m("Strategi & pilar konten", "Content strategy & pillars"), agencies: ["NRT"], note: "Dari brief klien (isi `brief`, minimal 30 karakter; kosongkan untuk memakai brief yang tersimpan di halaman konten). Menimpa strategi yang ada." },
   rencana_konten: { label: m("Kalender konten bulanan", "Monthly content calendar"), agencies: ["NRT"], note: "Isi `bulan`, `arah` (arah konten bulan itu), dan `jumlah` (1-31, bawaan 12)." },
-  paket_konten: { label: m("Paket konten satu publikasi", "Content package for one post"), agencies: ["NRT"], note: "Caption alternatif, hashtag, CTA, hook, script, shot list. Isi `konten_id` dari daftar_konten." },
+  paket_konten: { label: m("Paket konten satu publikasi", "Content package for one post"), agencies: ["NRT"], note: "Caption alternatif, caption khusus platform kedua (Instagram atau TikTok), hashtag, CTA, hook, script, shot list. Isi `konten_id` dari daftar_konten." },
   ringkas_revisi: { label: m("Daftar revisi dari komentar klien", "Revision list from client comments"), agencies: ["NRT"], note: "Untuk konten berstatus revisi di satu `bulan`." },
   rab: { label: m("Struktur RAB", "BOQ structure"), agencies: ["WPB"], note: "Kelompok dan baris pekerjaan tanpa volume dan harga." },
   pembelian: { label: m("Daftar pembelian", "Procurement list"), agencies: ["WPB"], note: "Daftar barang tanpa jumlah dan harga." },

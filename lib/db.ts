@@ -29,6 +29,8 @@ const ADDED_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["content_items", "shot_list", "TEXT"],
   ["content_items", "package_ai", "INTEGER NOT NULL DEFAULT 0"],
   ["content_items", "revision_todo", "TEXT"],
+  // Caption AI untuk platform kedua ({ platform, caption, hashtags }); dikosongkan setelah dijadikan konten (lib/crossPost.ts).
+  ["content_items", "cross_caption", "TEXT"],
   // Sesi yang dibuat sebelum waktu ini (detik epoch) ditolak: diisi saat password diganti.
   ["users", "sessions_valid_after", "INTEGER NOT NULL DEFAULT 0"],
   // Versi foto profil yang diunggah (lihat tabel avatars); NULL = inisial.

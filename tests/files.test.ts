@@ -22,6 +22,7 @@ function fakeStore() {
       state.signed.push({ key, ...o });
       return { url: `https://bucket.test/${key}?sig`, headers: { "content-type": o.mime } };
     },
+    async copy() { return false; },
     async presignGet(key) {
       return `https://bucket.test/${key}?get`;
     },

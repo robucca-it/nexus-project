@@ -17,6 +17,7 @@ function seed() {
   const store: ObjectStore = {
     async putFile(key: string, path: string, _size: number, o: { mime: string; filename: string }) { return this.put(key, new Uint8Array(readFileSync(path)), o); },
     async presignPut(key) { return { url: `https://bucket.test/${key}`, headers: {} }; },
+    async copy() { return false; },
     async presignGet(key) { return `https://bucket.test/${key}`; },
     async head(key) { const size = objects.get(key); return size === undefined ? null : { size }; },
     async remove(key) { objects.delete(key); },

@@ -18,6 +18,7 @@ function fakeStore() {
     async remove(key) { if (state.down) throw new StoreError("down"); objects.delete(key); },
     async put(key, body) { objects.set(key, body.length); },
     async putFile() {},
+    async copy() { return false; },
     async get() { return null; },
     async getRange() { return null; },
   };

@@ -121,6 +121,9 @@ export default async function SocialPage({ searchParams }: { searchParams: Searc
         sub={status.running ? t("Memperbarui insight…", "Updating insights…") : status.syncedAt ? t(`Diperbarui ${wib(status.syncedAt, t)} WIB`, `Updated ${wib(status.syncedAt, t)} WIB`) : undefined}>
         {groups.length > 1 && <NavSelect icon="filter" active={group !== null} label={t("Filter klien", "Filter by client")} value={at({ akun: null })}
           options={[{ href: at({ klien: null }), label: t("Semua klien", "All clients") }, ...groups.map(([k, label]) => ({ href: at({ klien: k }), label }))]} />}
+        {all.length > 0 && <Link className="btn ai small icx" href={`/asisten?tanya=${encodeURIComponent(group && group !== "internal"
+          ? t(`Bagaimana performa media sosial klien ${groups.find(([k]) => k === group)![1]} bulan ini, dan konten seperti apa yang sebaiknya dibuat berikutnya?`, `How is the social media of client ${groups.find(([k]) => k === group)![1]} performing this month, and what content should we make next?`)
+          : t("Ringkas performa media sosial semua klien, dan sebutkan yang perlu diperhatikan.", "Summarize the social media performance of all clients, and point out what needs attention."))}`}><Icon name="sparkle" /><span className="icx-t">{t("Tanya Sora", "Ask Sora")}</span></Link>}
         {status.connected && all.length > 0 && <form action={refreshSocial}><Submit className="icsel" disabled={status.running} aria-label={t("Perbarui insight", "Refresh insights")} title={t("Perbarui insight", "Refresh insights")}><Icon name="turnRight" /></Submit></form>}
       </PageHeader>
       {status.running && <AutoRefresh ms={4000} />}

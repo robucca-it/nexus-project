@@ -14,7 +14,9 @@ import { hideCodes } from "./projectNames.ts";
 import { projectContext } from "./assistant.ts";
 import { brandContext } from "./brands.ts";
 import { insertPurchaseDraft, insertRabDraft } from "./budget.ts";
-import { cleanPillars, normalizeHashtags, parsePillars, toLines } from "./content.ts";
+import { AI_HASHTAGS, cleanPillars, crossPlatform, normalizeHashtags, parsePillars, toLines } from "./content.ts";
+import { attachmentsFor } from "./files.ts";
+import { bestPosts, bestText, clientAccounts, insertNumbers, performanceBlock, socialMonth, strayNumbers } from "./socialInsight.ts";
 import { insertDeckDraft } from "./decks.ts";
 import { insertConcepts } from "./moodboard.ts";
 import { addDays, dateInMonth, todayWIB } from "./util.ts";
@@ -26,7 +28,7 @@ import type { Agency } from "./config.ts";
 type Who = { id: number; agency: Agency | "ALL"; role?: "admin" | "staff" };
 type Done = { ok: true; message: string; href: string } | { ok: false; error: string };
 
-type Proj = { id: number; code: string; agency: string; kind: string; title: string; scope: string | null; start_date: string | null; due_date: string | null; client: string; brand_id: number | null };
+type Proj = { id: number; code: string; agency: string; kind: string; title: string; scope: string | null; start_date: string | null; due_date: string | null; client_id: number; client: string; brand_id: number | null };
 
 function strategyOf(conn: DB, projectId: number) {
   const r = conn.prepare("SELECT brief, audience, tone, pillars, guardrails FROM content_strategies WHERE project_id=?").get(projectId) as
@@ -36,7 +38,7 @@ function strategyOf(conn: DB, projectId: number) {
 
 async function execute(conn: DB, u: Who, a: ActionRow): Promise<Done> {
   const p = conn
-    .prepare("SELECT p.id, p.code, p.agency, p.kind, p.title, p.scope, p.start_date, p.due_date, p.brand_id, c.name AS client FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.id=?")
+    .prepare("SELECT p.id, p.code, p.agency, p.kind, p.title, p.scope, p.start_date, p.due_date, p.brand_id, p.client_id, c.name AS client FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.id=?")
     .get(a.project_id) as Proj;
   const base = `/projects/${p.id}`;
   const i = a.input;
@@ -59,19 +61,23 @@ async function execute(conn: DB, u: Who, a: ActionRow): Promise<Done> {
       const content = conn
         .prepare("SELECT publish_date, platform, idea, status FROM content_items WHERE project_id=? AND substr(publish_date,1,7)=? ORDER BY publish_date")
         .all(p.id, period) as { publish_date: string; platform: string; idea: string; status: string }[];
-      const r = await draftReport(
-        {
-          title: p.title, clientName: p.client, period,
-          doneTasks: tasks.filter((t) => t.status === "selesai").map((t) => t.title),
-          openTasks: tasks.filter((t) => t.status !== "selesai").map((t) => t.title),
-          content: content.map((c) => `${c.publish_date} ${c.platform} [${c.status}] ${c.idea}`),
-        },
-        u.id,
-      );
+      const month = p.agency === "NRT" ? socialMonth(conn, clientAccounts(conn, u, p.client_id), period) : null;
+      const data = {
+        title: p.title, clientName: p.client, period,
+        doneTasks: tasks.filter((t) => t.status === "selesai").map((t) => t.title),
+        openTasks: tasks.filter((t) => t.status !== "selesai").map((t) => t.title),
+        content: content.map((c) => `${c.publish_date} ${c.platform} [${c.status}] ${c.idea}`),
+        performance: month && performanceBlock(month),
+      };
+      const r = await draftReport(data, u.id);
+      const stray = strayNumbers(r.body, JSON.stringify(data));
+      const body = data.performance ? insertNumbers(r.body, data.performance) : r.body;
       conn
         .prepare("INSERT INTO reports (project_id, period, body) VALUES (?, ?, ?) ON CONFLICT(project_id, period) DO UPDATE SET body=excluded.body, created_at=datetime('now')")
-        .run(p.id, period, r.body);
-      return { ok: true, message: m(`Draf laporan ${period} selesai. Tinjau sebelum dikirim.`, `Draft report for ${period} is ready. Review it before sending.`), href: `${base}#laporan` };
+        .run(p.id, period, body);
+      return { ok: true, message: stray.length
+        ? m(`Draf laporan ${period} selesai. Periksa angka yang tidak ada di data: ${stray.join("; ")}.`, `Draft report for ${period} is ready. Check these figures, which are not in the data: ${stray.join("; ")}.`)
+        : m(`Draf laporan ${period} selesai. Tinjau sebelum dikirim.`, `Draft report for ${period} is ready. Review it before sending.`), href: `${base}#laporan` };
     }
     case "strategi_konten": {
       const past = conn.prepare("SELECT idea FROM content_items WHERE project_id=? ORDER BY publish_date DESC LIMIT 40").pluck().all(p.id) as string[];
@@ -92,7 +98,7 @@ async function execute(conn: DB, u: Who, a: ActionRow): Promise<Done> {
       const count = i.jumlah ?? 12;
       const history = conn.prepare("SELECT idea FROM content_items WHERE project_id=? ORDER BY publish_date DESC LIMIT 40").pluck().all(p.id) as string[];
       const st = strategyOf(conn, p.id);
-      const plan = await planContent({ clientName: p.client, brief: i.arah!, month, count, history, strategy: st && st.pillars.length ? st : null, brand }, u.id);
+      const plan = await planContent({ clientName: p.client, brief: i.arah!, month, count, history, strategy: st && st.pillars.length ? st : null, brand, best: bestText(bestPosts(conn, u, p.client_id)) }, u.id);
       const ins = conn.prepare("INSERT INTO content_items (project_id, publish_date, platform, pillar, idea, caption, status, ai_generated) VALUES (?, ?, ?, ?, ?, ?, 'draf', 1)");
       const list = plan.items.slice(0, count);
       conn.transaction(() => {
@@ -104,16 +110,22 @@ async function execute(conn: DB, u: Who, a: ActionRow): Promise<Done> {
       const c = conn.prepare("SELECT id, publish_date, platform, pillar, idea, caption FROM content_items WHERE id=? AND project_id=?").get(i.konten_id, p.id) as
         { id: number; publish_date: string; platform: string; pillar: string | null; idea: string; caption: string | null } | undefined;
       if (!c) return { ok: false, error: m("Konten ini sudah tidak ada.", "This content item no longer exists.") };
-      const pkg = await contentPackage({ clientName: p.client, platform: c.platform, pillar: c.pillar, idea: c.idea, caption: c.caption, strategy: strategyOf(conn, p.id), brand }, u.id);
+      const cross = crossPlatform(c.platform, (attachmentsFor(conn, p.id, [c.id]).get(c.id) ?? []).map((f) => f.mime));
+      const best = bestPosts(conn, u, p.client_id);
+      const pkg = await contentPackage({ clientName: p.client, platform: c.platform, pillar: c.pillar, idea: c.idea, caption: c.caption, strategy: strategyOf(conn, p.id), brand, cross, best: bestText(best) }, u.id);
+      const tags = (list: string[]) => normalizeHashtags(list).slice(0, AI_HASHTAGS).join(" ");
+      const second = cross && pkg.cross_caption?.trim() ? JSON.stringify({ platform: cross, caption: pkg.cross_caption.trim().slice(0, 2200), hashtags: tags(pkg.cross_hashtags) }) : null;
       const alts = pkg.caption_variants.map((x) => x.trim()).filter(Boolean).slice(0, 5);
       conn
         .prepare(
-          `UPDATE content_items SET caption_alts=?, hashtags=?, cta=?, hook=?, script=?, shot_list=?, package_ai=1,
+          `UPDATE content_items SET caption_alts=?, hashtags=?, cta=?, hook=?, script=?, shot_list=?, cross_caption=?, package_ai=1,
              caption=COALESCE(NULLIF(caption,''), ?) WHERE id=?`,
         )
-        .run(JSON.stringify(alts), normalizeHashtags(pkg.hashtags).join(" ") || null, pkg.cta.slice(0, 300) || null, pkg.hook?.slice(0, 500) || null,
-          pkg.script?.slice(0, 5000) || null, toLines(pkg.shot_list), alts[0] ?? null, c.id);
-      return { ok: true, message: m("Paket konten selesai. Pilih salah satu caption.", "Content package ready. Choose a caption."), href: `${base}/konten?m=${c.publish_date.slice(0, 7)}&open=${c.id}#c${c.id}` };
+        .run(JSON.stringify(alts), tags(pkg.hashtags) || null, pkg.cta.slice(0, 300) || null, pkg.hook?.slice(0, 500) || null,
+          pkg.script?.slice(0, 5000) || null, toLines(pkg.shot_list), second, alts[0] ?? null, c.id);
+      return { ok: true, message: best.length
+        ? m(`Paket konten selesai, mengacu pada ${best.length} konten terbaik klien ini. Pilih salah satu caption.`, `Content package ready, based on this client's ${best.length} best-performing ${plural(best.length, "post")}. Choose a caption.`)
+        : m("Paket konten selesai. Pilih salah satu caption.", "Content package ready. Choose a caption."), href: `${base}/konten?m=${c.publish_date.slice(0, 7)}&open=${c.id}#c${c.id}` };
     }
     case "ringkas_revisi": {
       const month = i.bulan!;
