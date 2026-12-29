@@ -13,9 +13,14 @@ import { covers, type Edit, type Edits, type Move as Shift, type Part } from "./
 import { createEditor, type Editor } from "./editor3d";
 import { createInspector, onTap, type Inspector, type Labels } from "./inspect3d";
 import { createMover, type HoldState, type Mover } from "./mover3d";
+import { MOST_PIXELS, createPace } from "./pace3d";
+import { cameraLook, createPost, type Post } from "./post3d";
+import { createRoom, setSky, SKY_INSIDE } from "./room3d";
+import { createSky, skyLight, type Sky } from "./sky3d";
 import { pointIn } from "./stageFull";
 import { createTour, type Move, type Tour, type TourState } from "./tourScene3d";
 import type { View } from "./tour3d";
+import { EYE_M, walkSetup } from "./walk3d";
 import { m } from "../i18n.ts";
 
 export type { HoldState, Move, TourState, View };
@@ -100,7 +105,6 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
     cb.onError(m("Peramban ini tidak mendukung tampilan 3D (WebGL).", "This browser does not support 3D (WebGL)."));
     return { dispose() {}, reset() {}, async tour() {}, press() {}, stick() {}, act() {}, jump() {}, view() {}, catalog: () => null, floors: () => [], mark() {}, goTo() {}, preview() {}, ruler() {}, floor() {}, parts: () => new Map(), edit() {}, hold() {}, holdSeats() {}, turn() {}, lift() {}, drop: () => [], aside() {} };
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   // Neutral: warna material model tampil mendekati aslinya (ACES memucatkan warna jenuh).
   renderer.toneMapping = THREE.NeutralToneMapping;
@@ -124,7 +128,18 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
   let inspector: Inspector | null = null, editor: Editor | null = null, mover: Mover | null = null, quick = false, floorCut: number | null = null, ruling: ((s: Span) => string) | null = null, glide = 0;
   const section = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
 
-  const draw = () => { if (!dead) renderer.render(scene, camera); };
+  const overlay = new THREE.Scene(), room = createRoom(), pace = createPace(matchMedia("(hover: none) and (pointer: coarse)").matches ? 2 : 0);
+  let post: Post | null = null, always = false, sky: Sky | null = null, skyEnv: { dispose(): void } | null = null;
+  const paint = () => {
+    if (dead) return;
+    if (post && pace.grade < 2 && (always || tour?.on)) return post.render();
+    renderer.render(scene, camera);
+    if (!overlay.children.some((g) => g.children.length)) return;
+    renderer.autoClear = false;
+    renderer.render(overlay, camera);
+    renderer.autoClear = true;
+  };
+  const draw = paint;
   /** Setelah isi adegan berubah: tur menggambar lewat animasinya sendiri. */
   const redraw = () => (tour?.on ? tour.redraw() : draw());
   let cover = [0, 0], sliding = 0;
@@ -150,6 +165,8 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
   const resize = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
+    const most = post ? MOST_PIXELS[pace.grade] : Infinity;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2, Math.sqrt(most / (w * h))));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     shift();
@@ -169,6 +186,7 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
     const level = index === null ? undefined : inspector?.catalog.floors[index]?.level;
     if (level !== undefined) section.constant = Math.max(level + HEAD_ROOM, top + 0.05);
     renderer.clippingPlanes = level === undefined ? [] : [section];
+    room.roomPower.value = level === undefined ? 1 : SKY_INSIDE;
     const now = level === undefined ? null : index;
     if (now !== floorCut) cb.onFloor((floorCut = now));
   };
@@ -266,9 +284,17 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
         const map = ((o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined)?.map;
         if (map instanceof THREE.Texture) map.anisotropy = sharp;
       });
-      inspector = createInspector({ renderer, scene, camera, model });
-      const baked = applyBaked(model);
+      inspector = createInspector({ renderer, overlay, camera, model });
+      const unit = walkSetup({ min: box.min.toArray(), max: box.max.toArray() }).eye / EYE_M;
+      const baked = applyBaked(model, room, unit);
       if (baked) {
+        cameraLook(renderer);
+        sky = createSky(baked.sunDir, true);
+        const light = skyLight(pmrem, sky);
+        skyEnv = light;
+        scene.environment = light.texture;
+        scene.environmentIntensity = 1;
+        setSky(room, light.texture);
         renderer.toneMappingExposure = baked.exposure;
         sun.color.copy(baked.sunColor);
         sun.position.copy(baked.sunDir).multiplyScalar(10);
@@ -282,7 +308,14 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
       camera.near = home.near = distance / 200;
       camera.far = distance * 50;
       controls.maxDistance = distance * 10;
-      tour = createTour({ renderer, scene, camera, canvas, sun, model, box, triangles: triangles(model), baked, onState: cb.onTour });
+      always = baked !== null;
+      if (pace.grade < 2) post = createPost({ renderer, scene, overlay, camera });
+      post?.set(0.35 * unit, 0);
+      tour = createTour({
+        renderer, scene, camera, canvas, sun, model, box, triangles: triangles(model), baked, room, fine: post !== null, onState: cb.onTour,
+        paint(ms) { paint(); if (post && pace.frame(ms)) resize(); },
+        framed: (on) => post?.set(0.35 * unit, on ? 0.22 : 0),
+      });
       editor = createEditor(model, inspector);
       mover = createMover({ canvas, camera, inspector, editor, unit: tour.unit, quick: () => quick, changed: () => { tour?.sync(); redraw(); } });
       camera.updateProjectionMatrix();
@@ -347,6 +380,9 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
       inspector?.dispose();
       tour?.dispose();
       editor?.dispose();
+      post?.dispose();
+      sky?.dispose();
+      skyEnv?.dispose();
       ro.disconnect();
       controls.dispose();
       if (model) free(model);

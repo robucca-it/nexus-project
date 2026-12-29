@@ -47,7 +47,8 @@ export type Stock = {
   /** Benda pertama yang kena sinar dan memenuhi `ok`. Nomor 0 = bagian model yang bukan benda. */
   probe(from: THREE.Vector3, dir: THREE.Vector3, far: number, ok: (id: number, at: THREE.Vector3) => boolean): { id: number; distance: number; point: THREE.Vector3 } | null;
 };
-type Ctx = { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera; model: THREE.Object3D };
+/** `overlay` = adegan yang digambar di atas gambar utama: sorotan, garis, dan tulisan ukuran. */
+type Ctx = { renderer: THREE.WebGLRenderer; overlay: THREE.Scene; camera: THREE.PerspectiveCamera; model: THREE.Object3D };
 
 const MAIN = 0x1f8bff, OTHER = 0xffa51f, RULE = 0xff3d71;
 const MAX_BEHIND = 8;
@@ -180,7 +181,7 @@ function tag(text: string): THREE.Sprite {
 }
 const dropTag = (s: THREE.Sprite) => { s.removeFromParent(); s.material.map?.dispose(); s.material.dispose(); };
 
-export function createInspector({ renderer, scene, camera, model }: Ctx): Inspector {
+export function createInspector({ renderer, overlay, camera, model }: Ctx): Inspector {
   // Nomor benda per titik dilepas dari geometri supaya tidak ikut dikirim ke kartu grafis.
   const perVertex = new Map<THREE.BufferGeometry, Uint16Array>();
   let extras: unknown = null;
@@ -333,8 +334,8 @@ export function createInspector({ renderer, scene, camera, model }: Ctx): Inspec
     s.scale.set(px[0] * k, px[1] * k, 1);
     s.updateMatrixWorld();
   };
-  const before = scene.onBeforeRender;
-  scene.onBeforeRender = () => {
+  const before = overlay.onBeforeRender;
+  overlay.onBeforeRender = () => {
     if (tagged) {
       const b = tagged, [hx, hy, hz] = b.size.map((n) => n / 2);
       local.setFromMatrixPosition(camera.matrixWorld).sub(v3.fromArray(b.center)).applyAxisAngle(UP, -b.angle);
@@ -355,7 +356,7 @@ export function createInspector({ renderer, scene, camera, model }: Ctx): Inspec
       o.updateMatrixWorld();
     }
   };
-  scene.add(marks, rules);
+  overlay.add(marks, rules);
 
   // ---- alat ukur
   let points: THREE.Vector3[] = [];
@@ -487,8 +488,8 @@ export function createInspector({ renderer, scene, camera, model }: Ctx): Inspec
       mark(null);
       clearPoints();
       wipe(stand);
-      scene.onBeforeRender = before;
-      scene.remove(marks, rules);
+      overlay.onBeforeRender = before;
+      overlay.remove(marks, rules);
       for (const x of [...Object.values(fill), ...Object.values(edge), dotMat]) x.dispose();
       for (const [src, to] of looks) if (to !== src) to.dispose();
     },
