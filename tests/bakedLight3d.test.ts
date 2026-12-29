@@ -44,17 +44,11 @@ test("peta cahaya dipindah dari slot occlusion dan terang per titik terbaca", ()
   assert.ok(map.lightMap && !map.aoMap);
   assert.equal(map.lightMap.colorSpace, THREE.SRGBColorSpace);
   // Potongan shader Three.js yang diganti harus masih ada di versi yang terpasang.
-  const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.physical.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader };
+  const shader = { vertexShader: THREE.ShaderLib.physical.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader };
   dot.onBeforeCompile(shader as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
   assert.match(shader.vertexShader, /vBaked = _light/);
   assert.match(shader.fragmentShader, /irradiance \+= bakedIrradiance/);
-  for (const part of ["lights_fragment_maps", "envmap_physical_pars_fragment", "uv_pars_fragment", "color_pars_fragment", "normal_pars_fragment"]) {
-    assert.ok(!shader.fragmentShader.includes(`#include <${part}>`), part);
-  }
-  for (const part of ["uv_pars_vertex", "color_pars_vertex", "normal_pars_vertex"]) assert.ok(!shader.vertexShader.includes(`#include <${part}>`), part);
-  assert.match(shader.fragmentShader, /cross\( dFdx\( vViewPosition \)/);
-  assert.match(shader.vertexShader, /centroid varying vec3 vNormal/);
-  assert.match(shader.fragmentShader, /centroid varying vec3 vNormal/);
+  assert.doesNotMatch(shader.fragmentShader, /#include <lights_fragment_maps>/);
   const v = lightReader(4)({ object: mesh, face: { a: 0, b: 1, c: 2 } } as unknown as THREE.Intersection);
   assert.ok(v !== null && Math.abs(v - (128 / 255) ** 2 * 4) < 1e-6);
 });

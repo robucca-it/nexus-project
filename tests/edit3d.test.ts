@@ -9,6 +9,7 @@ import { readCatalog } from "../lib/ui/benda3d.ts";
 import { carry, covers, edited, editsCsv, gap, level, matchParts, movable, moveText, norm, paintAt, patched, placed, repaint, rests, tidy, type Box, type Part, type Swath } from "../lib/ui/edit3d.ts";
 import { createEditor } from "../lib/ui/editor3d.ts";
 import { createInspector } from "../lib/ui/inspect3d.ts";
+import { createMover } from "../lib/ui/mover3d.ts";
 
 const box = (x: number, z: number, w = 1, d = 1, angle = 0, y = 0.5, h = 1): Box => ({ center: [x, y, z], size: [w, h, d], angle });
 const near = (a: number, b: number, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol, `${a} ≠ ${b}`);
@@ -115,7 +116,7 @@ function scene() {
   mesh.rotation.y = 0.3;
   model.userData.benda = raw();
   model.add(mesh);
-  const inspector = createInspector({ renderer: { clippingPlanes: [] } as unknown as THREE.WebGLRenderer, overlay: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), model });
+  const inspector = createInspector({ renderer: { clippingPlanes: [] } as unknown as THREE.WebGLRenderer, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), model });
   return { model, mesh, inspector, editor: createEditor(model, inspector) };
 }
 const above = (s: ReturnType<typeof scene>, x: number, z: number) => s.inspector.stock.probe(new THREE.Vector3(x, 50, z), new THREE.Vector3(0, -1, 0), 100, () => true);
@@ -150,10 +151,44 @@ test("bagian benda dikenali dari bahan dan warna titiknya", () => {
   assert.deepEqual(keys(), before);
 });
 
+test("seretan mouse hanya diambil mode pindah selama benda dipegang; selain itu milik kamera", () => {
+  const s = scene(), start = s.inspector.box(1)!, camera = new THREE.PerspectiveCamera(50, 1);
+  camera.position.set(start.center[0], 20, start.center[2] + 0.01);
+  camera.lookAt(...start.center);
+  // Bagian model tanpa nomor benda (nomor 0) bisa seluas bangunannya.
+  const whole: Box = { center: [0, 0, 0], size: [200, 200, 200], angle: 0 };
+  const inspector = { ...s.inspector, box: (id: number) => (id ? s.inspector.box(id) : whole), mark() {} };
+  const heard: Record<string, (e: unknown) => void> = {}, was = { window: globalThis.window, cancelAnimationFrame: globalThis.cancelAnimationFrame };
+  const deaf = { addEventListener() {}, removeEventListener() {} };
+  Object.assign(globalThis, { window: deaf, cancelAnimationFrame() {} });
+  try {
+    const canvas = {
+      parentElement: { ...deaf, addEventListener: (type: string, f: (e: unknown) => void) => { heard[type] = f; } },
+      getBoundingClientRect: () => ({ left: 0, top: 0, right: 100, width: 100, height: 100 }), closest: () => null,
+      classList: { add() {}, remove() {} }, focus() {}, setPointerCapture() {},
+    };
+    const mover = createMover({ canvas: canvas as unknown as HTMLCanvasElement, camera, inspector, editor: s.editor, unit: 1, quick: () => false, changed() {} });
+    const taken = () => {
+      let stopped = false;
+      const e = { target: canvas, button: 0, pointerId: 1, clientX: 50, clientY: 50, preventDefault() {}, stopPropagation() { stopped = true; } };
+      heard.pointerdown(e);
+      heard.pointerup({ ...e });
+      return stopped;
+    };
+    assert.equal(taken(), false); // belum pernah memindah apa pun
+    mover.start(1, [], {}, () => {}, () => {});
+    assert.equal(taken(), true);
+    mover.stop();
+    assert.equal(taken(), false); // benda terakhir yang dipindah tidak ikut menangkap seretan lagi
+  } finally {
+    Object.assign(globalThis, was);
+  }
+});
+
 test("GLB tanpa data benda: mesh utuh dipindah walau geometrinya dipakai bersama", () => {
   const model = new THREE.Group(), g = new THREE.BoxGeometry(1, 1, 1), mat = new THREE.MeshStandardMaterial();
   for (const [name, x] of [["Kursi A", 0], ["Kursi B", 3]] as const) { const o = new THREE.Mesh(g, mat); o.name = name; o.position.x = x; model.add(o); }
-  const inspector = createInspector({ renderer: { clippingPlanes: [] } as unknown as THREE.WebGLRenderer, overlay: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), model }), editor = createEditor(model, inspector);
+  const inspector = createInspector({ renderer: { clippingPlanes: [] } as unknown as THREE.WebGLRenderer, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), model }), editor = createEditor(model, inspector);
   const at = (x: number) => inspector.stock.probe(new THREE.Vector3(x, 50, 0), new THREE.Vector3(0, -1, 0), 100, () => true)?.id;
   assert.deepEqual([at(0), at(3), at(6)], [1, 2, undefined]);
   editor.apply([[1, { move: [6, 0, 0, 0], paint: [["", "#ff0000", true]] }]]);
