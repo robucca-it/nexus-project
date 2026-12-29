@@ -167,9 +167,15 @@ details.item > summary .d { width: 32px; font-weight: 600; font-variant-numeric:
 details.item > summary .grow { flex: 1 1 260px; }
 details.item[open] > summary { border-bottom: 1px dashed var(--line); }
 details.item .body { padding: 4px 0 18px 42px; }
-:is(details.alts, .cross) pre { background: var(--well); border-radius: var(--radius-lg); padding: 10px 14px; margin: 8px 0; }
-.todo { background: light-dark(#fff8ec, rgba(255,178,36,.1)); border-radius: var(--radius-lg); padding: 2px 14px 12px; margin-bottom: 8px; }
 ul.fb { margin: 8px 0; font-size: 14px; }
+/* Perencanaan konten */
+.kt-h { justify-content: space-between; margin-bottom: 12px; } .kt-h h2 { margin: 0; }
+.cap-h { display: flex; align-items: flex-end; gap: 8px; margin-top: 14px; } .cap-h label { flex: 1; margin: 0; } .cap-h + textarea { margin-top: 8px; }
+.kt-link { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 8px; align-items: center; padding-bottom: 14px; } .kt-link .muted { grid-column: 1 / -1; font-size: 13px; }
+.kt-act { margin-top: 14px; } .kt-act .grow { flex: 1; }
+details.item ul.fb { margin: 0; padding-top: 14px; list-style: none; }
+.kt-old summary { cursor: pointer; font-size: 14px; } .kt-old dl { margin: 10px 0 0; font-size: 14px; } .kt-old dt { color: var(--muted); } .kt-old dd { margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 860px) { .kt-link { grid-template-columns: minmax(0, 1fr) auto; } .kt-link input { grid-column: 1 / -1; } .kt-act .grow { display: none; } .kt-act button { flex: 1 1 40%; } }
 main.bare { max-width: 760px; margin: 0 auto; padding: 40px var(--gap) 48px; }
 .review pre.caption { background: var(--well); border-radius: var(--radius-lg); padding: 14px 16px; }
 .review form.decide { border-top: 1px solid var(--line); margin-top: 14px; }
@@ -1002,13 +1008,6 @@ a.kpi:hover { text-decoration: none; background-color: var(--glass-strong); }
 @media print { .ambient { display: none; } .panel, details.disc { background: #fff; box-shadow: none; border-color: #ddd; -webkit-backdrop-filter: none; backdrop-filter: none; } }
 .psel select { min-width: 200px; max-width: min(340px, 100%); min-height: 36px; padding-top: 6px; padding-bottom: 6px; font-size: 14px; }
 @media (max-width: 860px) { .psel, .psel select { width: 100%; max-width: none; } }
-details.item .body.ai-vis { padding-top: 0; }
-.ai-vis .att-list li { grid-template-columns: 64px minmax(0, 1fr) auto; }
-.ai-vis .att-n .gen-err { color: var(--warn); font-size: 13px; }
-.ai-vis-form textarea { min-height: 64px; }
-.ai-vis-form .gen-note { margin: 0; font-size: 13px; }
-.ai-vis h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
-@media (max-width: 860px) { .ai-vis .att-list li button { width: auto; } }
 
 /* Drag and drop file (lib/ui/DropFiles.tsx): penanda area tujuan dan pesan untuk file yang tidak ikut */
 .dropz { position: fixed; z-index: 50; display: grid; place-items: center; padding: 8px; pointer-events: none; border: 2px dashed var(--accent); border-radius: var(--radius-xl); background: color-mix(in srgb, var(--accent) 10%, transparent); }
@@ -1631,9 +1630,6 @@ dialog.mside { display: none; }
   .disc-b.bm-link { margin: 0; padding-top: 0; }
 
   /* Pilar konten: nama dan porsi sebaris, tujuan di bawahnya */
-  table.pil, .pil tbody { display: block; } .pil thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .pil tr { display: grid; grid-template-columns: minmax(0, 1fr) 72px; gap: 8px; padding: 0 0 12px; } .pil tr + tr { padding-top: 12px; border-top: 1px solid var(--line); }
-  .pil td { padding: 0; border: 0; } .pil td:nth-child(2) { order: 1; grid-column: 1 / -1; }
 
   /* Baris tugas: ringkas, isiannya terbuka saat disentuh */
   .trow:not(.add, .head) { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 0; }
@@ -1795,8 +1791,8 @@ dialog.mside { display: none; }
 @media (max-width: 860px) { .dch-plot { height: 180px; } .soc-a { padding: 16px; } }
 
 /* Unggah terjadwal di Perencanaan konten */
-details.item .body:is(.sch, .cross) { padding-top: 0; }
-:is(.sch, .cross) h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+details.item .body.sch { padding-top: 0; }
+.sch h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
 .sch form > .muted { margin: 0; }
 .sch-s { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 14px; }
 .sch-s p { flex-basis: 100%; margin: 0; }

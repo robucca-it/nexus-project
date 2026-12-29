@@ -102,7 +102,7 @@ export const mediaModel = (key: unknown): MediaModel | undefined => MEDIA_MODELS
 export const OFFERED_MODELS: readonly MediaModel[] = MEDIA_MODELS.filter((row) => !row.retired);
 /** Model yang bisa dipilih dengan kunci penyedia yang terpasang. */
 export const availableModels = (provider: Pick<MediaProvider, "has"> | null): MediaModel[] => (provider ? OFFERED_MODELS.filter((row) => provider.has(row.endpoint)) : []);
-/** Gambar bisa dibuat (kunci Gemini atau Higgsfield terpasang). Kunci Tripo saja tidak cukup untuk Generate/Moodboard/Alur konten. */
+/** Gambar bisa dibuat (kunci Gemini atau Higgsfield terpasang). Kunci Tripo saja tidak cukup untuk Generate/Moodboard. */
 export const imageOn = (provider: Pick<MediaProvider, "has"> | null): boolean => availableModels(provider).some((row) => row.kind === "image");
 /** Model 3D bisa dibuat (kunci Tripo terpasang). */
 export const modelOn = (provider: Pick<MediaProvider, "has"> | null): boolean => availableModels(provider).some((row) => row.kind === "model");
@@ -110,7 +110,7 @@ export const modelOn = (provider: Pick<MediaProvider, "has"> | null): boolean =>
 export const videoOn = (provider: Pick<MediaProvider, "has"> | null): boolean => availableModels(provider).some((row) => row.kind === "video");
 
 /**
- * Model bawaan untuk fitur yang memilih sendiri (Moodboard, Alur konten, Asisten): gambar pakai
+ * Model bawaan untuk fitur yang memilih sendiri (Moodboard, Asisten): gambar pakai
  * Nano Banana 3 bila Gemini terpasang, kalau tidak Seedream 5.0 Pro; video pakai Seedance 2.5.
  * undefined = tidak ada model yang aktif untuk jenis itu.
  */
@@ -283,7 +283,7 @@ export async function createJob(
   conn: DB,
   store: ObjectStore,
   provider: MediaProvider,
-  p: { projectId: number; userId: number; model: unknown; prompt: string | null; ratio?: string | null; duration?: number | null; audio?: boolean; variant?: string | null; sourceFileId?: number | null; board?: boolean; contentId?: number | null; request?: string | null; /** Area yang diubah di gambar acuan. */ mark?: Mark | null },
+  p: { projectId: number; userId: number; model: unknown; prompt: string | null; ratio?: string | null; duration?: number | null; audio?: boolean; variant?: string | null; sourceFileId?: number | null; board?: boolean; request?: string | null; /** Area yang diubah di gambar acuan. */ mark?: Mark | null },
 ): Promise<{ ok: true; id: number; estUsd: number } | Fail> {
   const row = mediaModel(p.model);
   if (!row || row.retired) return fail(m("Pilih jenis yang tersedia.", "Select an available type."));
@@ -306,7 +306,6 @@ export async function createJob(
     if (!row.variants.some((x) => x.value === v)) return fail(m("Pilih model yang tersedia.", "Select an available model."));
     params.variant = v;
   }
-  if (p.contentId != null && !conn.prepare("SELECT 1 FROM content_items WHERE id=? AND project_id=?").get(p.contentId, p.projectId)) return fail(m("Konten tidak ditemukan.", "Content not found."));
 
   let sourceId: number | null = null;
   let sourceUrl: string | null = null;
@@ -366,8 +365,8 @@ export async function createJob(
       const all = conn.prepare(`SELECT COUNT(*) FROM media_jobs WHERE status IN ${ACTIVE}`).pluck().get() as number;
       if (all >= MAX_ACTIVE_TOTAL) return fail(m("Antrean sedang penuh. Coba lagi dalam beberapa menit.", "The queue is full. Try again in a few minutes."));
       const info = conn
-        .prepare("INSERT INTO media_jobs (project_id, user_id, kind, model, prompt, params, source_file_id, est_usd, board, content_id, request, mark) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
-        .run(p.projectId, p.userId, row.kind, row.key, prompt, JSON.stringify(params), sourceId, est, p.board && row.kind === "image" ? 1 : 0, p.contentId ?? null, p.request?.trim().slice(0, MAX_PROMPT) || null, p.mark ? JSON.stringify(p.mark) : null);
+        .prepare("INSERT INTO media_jobs (project_id, user_id, kind, model, prompt, params, source_file_id, est_usd, board, request, mark) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+        .run(p.projectId, p.userId, row.kind, row.key, prompt, JSON.stringify(params), sourceId, est, p.board && row.kind === "image" ? 1 : 0, p.request?.trim().slice(0, MAX_PROMPT) || null, p.mark ? JSON.stringify(p.mark) : null);
       return { ok: true, id: Number(info.lastInsertRowid) };
     })
     .immediate();

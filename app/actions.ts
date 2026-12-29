@@ -12,14 +12,11 @@ import { canAccess, canTouch } from "@/lib/access";
 import { brandOptionsFor, setProjectBrand } from "@/lib/brands";
 import { deleteProject, mayDeleteProject } from "@/lib/projectDelete";
 import { objectStore, StoreError } from "@/lib/storage";
-import { newReviewToken, normalizeHashtags, pillarsFromForm, saveContentEdit } from "@/lib/content";
 import {
   AGENCIES,
-  CONTENT_STATUSES,
   LEAD_STATUSES,
   PROJECT_KINDS,
   PROJECT_STATUSES,
-  REVIEW_LINK_DAYS,
   TASK_STATUSES,
   isKey,
   type Agency,
@@ -306,113 +303,13 @@ export async function deleteTask(fd: FormData) {
   revalidatePath("/", "layout");
 }
 
-// ---------- Konten (Studio Narta) ----------
-// Alur: brief klien -> strategi & pilar (AI) -> kalender bulanan (AI) -> paket konten
-// per post (AI) -> kirim ke review klien (link pratinjau) -> revisi diringkas AI.
-// AI selalu menulis draf berlabel; status hanya diubah manusia (tim atau klien).
-
-const kontenPath = (projectId: number | null, month?: string | null) =>
-  `/projects/${projectId}/konten${month ? `?m=${month}` : ""}`;
-
-function monthOrNull(fd: FormData, key = "month"): string | null {
-  const m = str(fd, key, 7);
-  return m && /^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? m : null;
-}
-
-type NrtProject = { id: number; agency: string; client_name: string; revision_limit: number | null };
-function nrtProject(user: SessionUser, id: number | null, back: string): NrtProject {
-  const p = db()
-    .prepare("SELECT p.id, p.agency, p.revision_limit, c.name AS client_name FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.id=?")
-    .get(id) as NrtProject | undefined;
-  if (!p || !canAccess(user, p.agency)) fail("/projects", m("Proyek tidak ditemukan.", "Project not found."));
-  if (p.agency !== "NRT") fail(back, m("Perencanaan konten hanya tersedia untuk proyek Studio Narta.", "Content planning is only available for Studio Narta projects."));
-  return p;
-}
-
-export async function saveStrategy(fd: FormData) {
-  const user = await requireUser();
-  const id = intOrNull(fd, "project_id");
-  const back = kontenPath(id);
-  const p = nrtProject(user, id, back);
-  const brief = str(fd, "brief", 8000);
-  if (!brief) fail(back, m("Brief klien wajib diisi.", "Client brief is required."));
-  db()
-    .prepare(
-      `INSERT INTO content_strategies (project_id, brief, audience, tone, pillars, guardrails, open_questions, ai_generated, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 0, datetime('now'))
-       ON CONFLICT(project_id) DO UPDATE SET brief=excluded.brief, audience=excluded.audience, tone=excluded.tone,
-         pillars=excluded.pillars, guardrails=excluded.guardrails, open_questions=excluded.open_questions,
-         updated_at=excluded.updated_at`,
-    )
-    .run(p.id, brief, str(fd, "audience", 1000), str(fd, "tone", 500), JSON.stringify(pillarsFromForm(fd)), str(fd, "guardrails", 2000), str(fd, "open_questions", 2000));
-  redirect(`${back}?ok=Strategi%20tersimpan`);
-}
-
-export async function updateContent(fd: FormData) {
-  const user = await requireUser();
-  const id = intOrNull(fd, "id");
-  const status = str(fd, "status", 30);
-  const seen = str(fd, "status_seen", 30);
-  if (!id || !isKey(CONTENT_STATUSES, status) || !canTouch(db(), user, "content", id)) return;
-  const tags = str(fd, "hashtags", 2000);
-  const r = saveContentEdit(db(), {
-    id,
-    // Form lama tanpa status_seen: anggap status yang dipilih adalah yang terlihat.
-    seenStatus: seen ?? status,
-    status,
-    caption: str(fd, "caption", 5000),
-    publishDate: dateOrNull(fd, "publish_date"),
-    hook: str(fd, "hook", 500),
-    script: str(fd, "script", 5000),
-    hashtags: tags ? normalizeHashtags(tags.split(/[\s,]+/)).join(" ") || null : null,
-    cta: str(fd, "cta", 300),
-    shotList: str(fd, "shot_list", 3000),
-    revisionTodo: str(fd, "revision_todo", 3000),
-  });
-  if (r.found && r.conflict) {
-    const c = db().prepare("SELECT project_id, publish_date FROM content_items WHERE id=?").get(id) as { project_id: number; publish_date: string };
-    const label = isKey(CONTENT_STATUSES, r.status) ? CONTENT_STATUSES[r.status] : r.status;
-    fail(
-      `${kontenPath(c.project_id, c.publish_date.slice(0, 7))}&open=${id}#c${id}`,
-      m(`Perubahan tersimpan, tetapi status tidak diubah karena sudah menjadi "${label}".`, `Changes saved, but the status was not updated because it is already "${label}".`),
-    );
-  }
-  revalidatePath("/", "layout");
-}
+// ---------- Konten (Studio Narta): simpan dan kirim ada di app/projects/[id]/konten/actions.ts ----------
 
 export async function deleteContent(fd: FormData) {
   const user = await requireUser();
   const id = intOrNull(fd, "id");
   if (canTouch(db(), user, "content", id)) db().prepare("DELETE FROM content_items WHERE id=?").run(id);
   revalidatePath("/", "layout");
-}
-
-/** Kirim semua draf (dan yang sudah direvisi) bulan itu ke review klien. */
-export async function submitForReview(fd: FormData) {
-  const user = await requireUser();
-  const id = intOrNull(fd, "project_id");
-  const month = monthOrNull(fd);
-  const back = kontenPath(id, month);
-  if (!month) fail(back, m("Pilih bulan.", "Select a month."));
-  const p = nrtProject(user, id, back);
-  const n = db()
-    .prepare("UPDATE content_items SET status='review_klien' WHERE project_id=? AND substr(publish_date,1,7)=? AND status IN ('draf','revisi')")
-    .run(p.id, month).changes;
-  redirect(`${back}&ok=${encodeURIComponent(m(`${n} konten dikirim untuk ditinjau klien.`, `${n} ${plural(n, "content item")} sent for client review.`))}`);
-}
-
-export async function createReviewLink(fd: FormData) {
-  const user = await requireUser();
-  const id = intOrNull(fd, "project_id");
-  const month = monthOrNull(fd);
-  const back = kontenPath(id, month);
-  if (!month) fail(back, m("Pilih bulan.", "Select a month."));
-  const p = nrtProject(user, id, back);
-  const expires = new Date(Date.now() + REVIEW_LINK_DAYS * 86_400_000).toISOString();
-  db()
-    .prepare("INSERT INTO review_links (project_id, month, token, created_by, expires_at) VALUES (?, ?, ?, ?, ?)")
-    .run(p.id, month, newReviewToken(), user.id, expires);
-  redirect(`${back}&ok=${encodeURIComponent(m(`Tautan pratinjau dibuat dan berlaku ${REVIEW_LINK_DAYS} hari.`, `Preview link created. It is valid for ${REVIEW_LINK_DAYS} days.`))}#approval`);
 }
 
 export async function revokeReviewLink(fd: FormData) {

@@ -71,7 +71,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "daftar_konten",
-    description: "Konten satu proyek Studio Narta di satu bulan: id, tanggal, platform, pilar, status, ide. Pakai untuk mencari konten_id sebelum siapkan_draf paket_konten.",
+    description: "Konten satu proyek Studio Narta di satu bulan: id, tanggal, platform, pilar, status, ide. Pakai untuk mencari konten_id sebelum usulkan_perubahan ubah_konten. Konten baru ditambahkan tim di halaman Perencanaan konten.",
     input_schema: {
       type: "object",
       properties: { kode_proyek: { type: "string", description: "Boleh kosong di chat proyek." }, bulan: { type: "string", description: "YYYY-MM." } },
@@ -97,12 +97,7 @@ export const TOOLS: ToolDef[] = [
       properties: {
         jenis: { type: "string", enum: ACTION_KINDS },
         kode_proyek: { type: "string", description: "Boleh kosong di chat proyek (dipakai proyek chat ini)." },
-        brief: { type: "string" },
-        arah: { type: "string" },
-        bulan: { type: "string", description: "YYYY-MM." },
-        jumlah: { type: "integer" },
         periode: { type: "string", description: "YYYY-MM." },
-        konten_id: { type: "integer" },
         media: { type: "string", enum: ["gambar", "video"] },
         rasio: { type: "string" },
         prompt: { type: "string", description: "Untuk jenis media: deskripsi visual dalam bahasa Inggris." },
