@@ -19,6 +19,7 @@ import { SidebarToggle } from "@/lib/ui/SidebarToggle";
 import { initScript } from "@/lib/ui/initScript";
 import { AGENCY_CODES, type Agency } from "@/lib/config";
 import { canAccess } from "@/lib/access";
+import { maySeeSocial } from "@/lib/social";
 import { sidebarFeatures } from "@/lib/features";
 import { db } from "@/lib/db";
 import { unreadByRoom } from "@/lib/teamChat";
@@ -42,6 +43,8 @@ const NAV: NavItem[] = [
   { href: "/chat", label: m("Chat tim", "Team chat"), icon: "chats", color: "#34c759" },
   { href: "/asisten", label: "Sora", icon: "sparkle", color: "#5856d6" },
 ];
+// Media sosial hanya untuk Studio Narta dan super admin; tempatnya setelah Kalender.
+const SOCIAL: NavItem = { href: "/media-sosial", label: m("Media sosial", "Social media"), icon: "trend", color: "#ff2d55" };
 // Antrean persetujuan usulan Sora dan kartu brand: hanya di sidebar admin (staf melihat usulannya di kartu chat).
 const APPROVALS: NavItem = { href: "/persetujuan", label: m("Persetujuan", "Approvals"), icon: "check", color: "#34c759" };
 const ADMIN: NavItem[] = [
@@ -76,7 +79,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const user = await currentUser();
   const nav = user
     ? [
-        ...NAV,
+        ...NAV.flatMap((it) => (it.href === "/kalender" && maySeeSocial(user) ? [it, SOCIAL] : [it])),
         ...(user.role === "admin" ? [{ ...APPROVALS, badge: pendingCount(db(), user) + brandQueueCount(db(), user), badgeLabel: m("usulan menunggu persetujuan", "suggestions pending approval") }] : []),
       ]
     : NAV;

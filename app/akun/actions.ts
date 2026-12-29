@@ -10,7 +10,9 @@ import { setPassword } from "@/lib/users";
 import { removeAvatar, saveAvatar } from "@/lib/avatars";
 import { newLinkCode, soraNumber, unlink, waEnabled } from "@/lib/whatsapp";
 import { logoutWa, startWa, stopWa } from "@/lib/waProcess";
-import { m } from "@/lib/i18n";
+import { parseKey } from "@/lib/repliz";
+import { connectRepliz, disconnectRepliz } from "@/lib/social";
+import { m, plural } from "@/lib/i18n";
 
 const back = (k: "ok" | "err", m: string) => `/akun?${k}=${encodeURIComponent(m)}`;
 
@@ -79,4 +81,20 @@ export async function logoutWaNumber() {
   await requireSuperAdmin();
   logoutWa(db());
   redirect(back("ok", m("Nomor Sora telah dilepas.", "Sora's number unlinked.")));
+}
+
+// Repliz (media sosial): hanya super admin. Kuncinya bisa mengunggah ke semua akun yang tersambung di sana.
+export async function saveReplizKey(fd: FormData) {
+  const user = await requireSuperAdmin();
+  const key = parseKey(fd.get("access"), fd.get("secret"));
+  if (!key) redirect(back("err", m("Isi Access Key dan Secret Key dari Repliz.", "Enter the Access Key and Secret Key from Repliz.")));
+  const r = await connectRepliz(db(), key, user.id);
+  if (!r.ok) redirect(back("err", r.error));
+  redirect(`/media-sosial?ok=${encodeURIComponent(m(`Repliz terhubung dengan ${r.accounts} akun.`, `Repliz connected with ${r.accounts} ${plural(r.accounts, "account")}.`))}`);
+}
+
+export async function removeReplizKey() {
+  await requireSuperAdmin();
+  disconnectRepliz(db());
+  redirect(back("ok", m("Repliz diputuskan.", "Repliz disconnected.")));
 }

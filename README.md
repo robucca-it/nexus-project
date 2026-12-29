@@ -282,6 +282,19 @@ Kartu **Presentasi** di panel "Fitur proyek" halaman proyek (kedua divisi) beris
 - **Kerangka dari AI** (tombol "Susun kerangka dengan AI"): AI menyusun judul dan butir 6 sampai 10 slide dari catatan proyek yang sama dengan Asisten AI (scope, strategi konten, tugas terbuka, ringkasan model). Hasilnya presentasi baru bertanda "draf AI": hanya teks, tanpa gambar, dan tim wajib memeriksanya. AI diminta tidak menyebut harga atau biaya dan menandai bagian yang belum punya bahan dengan `[isi oleh tim: ...]`; angka di dalam teks tidak bisa dicegah sepenuhnya, jadi tetap diperiksa. Ikut pagu AI dan tercatat di `ai_logs` (fitur `deck_outline`).
 - Akses: anggota divisi proyek dan super admin; semua boleh mengubah dan menghapus. Belum ada: link klien untuk presentasi (bagikan lewat PDF), catatan pembicara, beberapa gambar per slide, templat merek, dan riwayat perubahan.
 
+## Media sosial (Repliz)
+
+Menu **Media sosial** (Studio Narta dan super admin) menampilkan insight akun yang tersambung di [Repliz](https://repliz.com). Hanya membaca, tanpa AI.
+
+1. Di Repliz, buka Settings > Public API dan salin Access Key + Secret Key. Insight akun butuh paket Standard; insight per konten butuh **Gold**. Paket Repliz tidak diperpanjang otomatis; masa berlakunya tampil di halaman Akun.
+2. Super admin mengisinya di halaman **Akun**. Kunci diuji dulu, lalu disimpan terenkripsi (AES-256-GCM, kunci turunan `SESSION_SECRET`) dan tidak pernah ditampilkan lagi. Bila `SESSION_SECRET` diganti, kunci Repliz perlu diisi ulang.
+3. Di Media sosial > **Akun dan klien**, super admin memasangkan tiap akun ke satu klien Studio Narta atau "Internal Studio Narta". Akun yang belum dipasangkan tidak diambil dan tidak terlihat staf.
+
+- Pengambilan: tiap 6 jam (`instrumentation.ts`), dan lewat tombol Perbarui (jeda 15 menit). Rentangnya 30 hari (28 hari untuk beberapa platform); angka harian disimpan di `social_days`, jadi riwayatnya terus bertambah.
+- `-` berarti platform tidak memberi angka itu, bukan nol. Jangkauan tidak dijumlahkan antarakun.
+- X, WhatsApp, Telegram, Shopee, dan Google Business tidak punya insight di sini. Akun X tidak diambil karena memakan kredit Repliz.
+- Kode: `lib/repliz.ts` (API + penyeragaman angka per platform), `lib/social.ts` (penyimpanan, hak akses, kueri). Uji lokal tanpa akun Repliz: `REPLIZ_TEST_ORIGIN` diarahkan ke server tiruan.
+
 ## Generate gambar dan video
 
 Kartu **Pembuatan media** (kedua divisi), Moodboard, Perencanaan konten, dan Asisten membuat gambar dan video lewat dua jalur, lalu menyimpan hasilnya sebagai berkas proyek. fal.ai tidak dipakai lagi sejak 20 Des 2026 (akun dikunci).

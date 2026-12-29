@@ -787,3 +787,54 @@ CREATE TABLE IF NOT EXISTS assistant_sketches (
 );
 CREATE INDEX IF NOT EXISTS assistant_sketches_chat_idx ON assistant_sketches(chat_id);
 CREATE INDEX IF NOT EXISTS assistant_sketches_message_idx ON assistant_sketches(message_id);
+
+-- Media sosial dari Repliz (lib/social.ts). Akun dipasangkan super admin ke satu klien, atau internal=1 untuk
+-- akun milik Studio Narta sendiri. Yang belum dipasangkan tidak diambil insight-nya dan tidak terlihat staf.
+-- gone=1: sudah tidak ada di Repliz; riwayatnya disimpan. stats = ringkasan terakhir (JSON AccountStats).
+CREATE TABLE IF NOT EXISTS social_accounts (
+  id INTEGER PRIMARY KEY,
+  repliz_id TEXT NOT NULL UNIQUE,
+  platform TEXT NOT NULL,
+  name TEXT NOT NULL,
+  username TEXT,
+  connected INTEGER NOT NULL DEFAULT 1 CHECK (connected IN (0,1)),
+  gone INTEGER NOT NULL DEFAULT 0 CHECK (gone IN (0,1)),
+  client_id INTEGER REFERENCES clients(id) ON DELETE SET NULL,
+  internal INTEGER NOT NULL DEFAULT 0 CHECK (internal IN (0,1)),
+  stats TEXT,
+  stats_at TEXT,
+  stats_error TEXT,
+  posts_error TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  CHECK (internal = 0 OR client_id IS NULL)
+);
+CREATE INDEX IF NOT EXISTS social_accounts_client_idx ON social_accounts(client_id);
+
+-- Angka harian per akun. Platform hanya memberi sekitar 30 hari ke belakang; riwayat lebih panjang terkumpul di sini.
+-- NULL = platform tidak memberi angka itu (bukan nol).
+CREATE TABLE IF NOT EXISTS social_days (
+  account_id INTEGER NOT NULL REFERENCES social_accounts(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  followers INTEGER,
+  views INTEGER,
+  reach INTEGER,
+  interactions INTEGER,
+  PRIMARY KEY (account_id, date)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS social_posts (
+  id INTEGER PRIMARY KEY,
+  account_id INTEGER NOT NULL REFERENCES social_accounts(id) ON DELETE CASCADE,
+  post_id TEXT NOT NULL,
+  type TEXT,
+  caption TEXT,
+  url TEXT,
+  thumbnail TEXT,
+  posted_at TEXT NOT NULL,
+  views INTEGER, reach INTEGER, likes INTEGER, comments INTEGER, shares INTEGER, saves INTEGER,
+  interactions INTEGER,
+  stats_at TEXT,
+  gone INTEGER NOT NULL DEFAULT 0 CHECK (gone IN (0,1)),
+  UNIQUE (account_id, post_id)
+);
+CREATE INDEX IF NOT EXISTS social_posts_posted_idx ON social_posts(account_id, posted_at);
