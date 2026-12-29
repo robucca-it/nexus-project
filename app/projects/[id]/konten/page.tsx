@@ -1,17 +1,17 @@
 import Link from "next/link";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { isSuperAdmin, requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
-import { isMonth, shiftMonth } from "@/lib/calendar";
+import { isMonth, monthWeeks, shiftMonth } from "@/lib/calendar";
 import { db } from "@/lib/db";
-import { CONTENT_STATUSES, MAX_FILE_BYTES, isKey } from "@/lib/config";
+import { BOARD_COOKIE, BOARD_VIEWS, CONTENT_STATUSES, MAX_FILE_BYTES, isKey } from "@/lib/config";
 import { revisionCounts, revisionState } from "@/lib/content";
 import { attachmentsFor, previewKind, type Attachment } from "@/lib/files";
 import { objectStore } from "@/lib/storage";
-import { todayWIB } from "@/lib/util";
+import { isIsoDate, todayWIB } from "@/lib/util";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
-import { Empty, PageHeader } from "@/lib/ui/Page";
+import { PageHeader } from "@/lib/ui/Page";
 import { BrandTag } from "@/lib/ui/BrandTag";
 import { AddContent, ContentFields, CopyLink, VISUAL_ACCEPT } from "@/lib/ui/ContentForm";
 import { Icon } from "@/lib/ui/Icon";
@@ -19,13 +19,15 @@ import { Submit } from "@/lib/ui/Submit";
 import { FileUpload } from "@/lib/ui/FileUpload";
 import { FeatureSwitch } from "@/lib/ui/FeatureSwitch";
 import { ImagePreview } from "@/lib/ui/ImagePreview";
+import { RouteDialog } from "@/lib/ui/RouteDialog";
+import { ScheduleBoard, type BoardCard } from "@/lib/ui/ScheduleBoard";
 import { ScheduleBox } from "@/lib/ui/ScheduleBox";
 import { ScheduleTag, wibTime } from "@/lib/ui/ScheduleTag";
 import { socialAccounts, socialStatus } from "@/lib/social";
 import { ACTIVE, accountsFor, latestSchedules, mayPublish, networkOf, planPost, postText } from "@/lib/socialSchedule";
 import { deleteFile } from "@/app/files/actions";
 import { deleteContent, revokeReviewLink } from "../../../actions";
-import { saveGuide, sendMonth, updateContent } from "./actions";
+import { saveGuide, updateContent } from "./actions";
 import { getT } from "@/lib/i18nServer";
 import { plural } from "@/lib/i18n";
 
@@ -36,6 +38,8 @@ type Item = {
   hook: string | null; script: string | null; cta: string | null; shot_list: string | null; revision_todo: string | null;
 };
 type Feedback = { content_id: number; kind: string; author: string | null; body: string | null; created_at: string };
+
+const statusLabel = (s: string) => (isKey(CONTENT_STATUSES, s) ? CONTENT_STATUSES[s] : s);
 
 /** Kotak kecil di depan nama lampiran: gambar tampil langsung (dimuat hanya saat butirnya dibuka), lainnya berlabel. */
 async function Thumb({ f }: { f: Attachment }) {
@@ -88,112 +92,128 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
   const linkUrl = (token: string) => `${proto}://${host}/review/${token}`;
-  const toSend = items.filter((i) => i.status === "draf" || i.status === "revisi").length;
+
+  /** Isi jendela satu konten: catatan klien, visual, isian dan tombolnya, lalu unggah terjadwal. */
+  const editor = (c: Item) => {
+    const fb = feedback.filter((f) => f.content_id === c.id);
+    const att = attachments.get(c.id) ?? [];
+    const sch = schedules.get(c.id);
+    const text = postText(c);
+    const active = !!sch && (ACTIVE as readonly string[]).includes(sch.status);
+    const plan = planPost(c, att), accounts = accountsFor(socials, p.client_id, c.platform);
+    // Bisa dijadwalkan sekarang: Jadwalkan jadi satu-satunya tombol utama.
+    const scheduling = canSchedule && !active && plan.ok && accounts.length > 0;
+    const notes = [[t("Hook", "Hook"), c.hook], [t("Naskah video", "Video script"), c.script], ["CTA", c.cta], [t("Daftar pengambilan gambar", "Shot list"), c.shot_list], [t("Daftar revisi", "Revision list"), c.revision_todo]].filter((x): x is [string, string] => !!x[1]);
+    return (
+      <div data-drop={c.idea}>
+        {fb.length > 0 && (
+          <ul className="body fb">{fb.map((f, i) => (
+            <li key={i}><b>{f.kind === "setuju" ? t("Disetujui", "Approved") : t("Revisi", "Revision")}</b> {f.author ? t(`oleh ${f.author}`, `by ${f.author}`) : ""} <span className="muted">{wibTime(`${f.created_at.replace(" ", "T")}Z`, t)}</span>{f.body ? <>: {f.body}</> : null}</li>
+          ))}</ul>
+        )}
+        {(storageOn || att.length > 0) && (
+          <div className="body att" id={`att${c.id}`}>
+            {att.length > 0 && (
+              <ul className="att-list">
+                {att.map((f) => (
+                  <li key={f.id}>
+                    <Thumb f={f} />
+                    <span className="att-n"><a href={`/files/${f.id}`}>{f.name}</a><span className="muted num">{t.bytes(f.size_bytes)}</span></span>
+                    <form action={deleteFile}>
+                      <input type="hidden" name="id" value={f.id} /><input type="hidden" name="from" value="konten" />
+                      <Submit className="ib danger" aria-label={t(`Hapus visual: ${f.name}`, `Delete visual: ${f.name}`)} title={t("Hapus visual", "Delete visual")} confirmText={t(`Hapus "${f.name}"? Tindakan ini tidak dapat dibatalkan.`, `Delete "${f.name}"? This cannot be undone.`)}><Icon name="trash" /></Submit>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {storageOn && <FileUpload projectId={p.id} contentId={c.id} maxBytes={MAX_FILE_BYTES} latestId={att.at(-1)?.id ?? 0} accept={VISUAL_ACCEPT} label={t("Tambah visual", "Add visual")} hint={t("Gambar atau video.", "Image or video.")} />}
+          </div>
+        )}
+        <form action={updateContent} className="body" data-guard key={[c.status, c.publish_date, c.platform, c.idea, text].join("|")}>
+          <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="content_id" value={c.id} /><input type="hidden" name="id" value={c.id} />
+          <input type="hidden" name="status_seen" value={c.status} />
+          <ContentFields projectId={p.id} n={String(c.id)} idea={c.idea} date={c.publish_date} platform={c.platform} caption={text} />
+          {/* Simpan harus tombol pertama: itu yang ditekan browser saat Enter di kolom isian. */}
+          <div className="row kt-act">
+            <Submit className={c.status === "terbit" || (c.status === "disetujui" && !scheduling) ? "small" : "small ghost"}>{t("Simpan", "Save")}</Submit>
+            {["ide", "draf", "revisi", "review_klien"].includes(c.status) && <Submit className="small ghost" name="to" value="disetujui">{t("Tandai disetujui", "Mark as approved")}</Submit>}
+            {c.status === "disetujui" && !active && <Submit className="small ghost" name="to" value="terbit">{t("Tandai dipublikasikan", "Mark as published")}</Submit>}
+            {["review_klien", "disetujui", "terbit"].includes(c.status) && !active && <Submit className="small ghost" name="to" value="draf">{t("Kembalikan ke draf", "Return to draft")}</Submit>}
+            {["ide", "draf", "revisi"].includes(c.status) && <Submit className="small" name="to" value="review_klien">{t("Kirim ke klien", "Send to client")}</Submit>}
+            {c.status === "review_klien" && (links[0] ? <CopyLink url={linkUrl(links[0].token)} /> : <Submit className="small" name="to" value="review_klien">{t("Buat tautan klien", "Create client link")}</Submit>)}
+            <span className="grow" />
+            <Submit className="small danger" formAction={deleteContent} formNoValidate confirmText={t(`Hapus "${c.idea}"? Tindakan ini tidak dapat dibatalkan.`, `Delete "${c.idea}"? This cannot be undone.`)}>{t("Hapus", "Delete")}</Submit>
+          </div>
+        </form>
+        {(sch || (canSchedule && networkOf(c.platform))) && <ScheduleBox t={t} c={c} projectId={p.id} schedule={sch} plan={plan} accounts={accounts}
+          all={socials} admin={canSchedule} superAdmin={isSuperAdmin(user)} expiresAt={social.expiresAt} />}
+        {notes.length > 0 && (
+          <details className="body kt-old"><summary className="muted">{t("Catatan lama", "Earlier notes")}</summary>
+            <dl>{notes.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+          </details>
+        )}
+      </div>
+    );
+  };
+
+  const base = `/projects/${p.id}/konten`;
+  const from = `${month}-01`;
+  const open = items.find((i) => i.id === openId);
+  // ?baru=1 atau ?baru=<tanggal di bulan ini> membuka jendela Tambah konten.
+  const adding = !open && typeof sp.baru === "string" ? (isIsoDate(sp.baru) && sp.baru.startsWith(month) ? sp.baru : today.startsWith(month) ? today : from) : null;
+  const jump = typeof sp.d === "string" && isIsoDate(sp.d) && sp.d.startsWith(month) ? sp.d : null;
+  const jar = await cookies();
+  const view = BOARD_VIEWS.find((v) => v === jar.get(BOARD_COOKIE)?.value) ?? "papan";
+  const days = monthWeeks(month).flat().filter((d) => d.inMonth).map(({ date }) => {
+    const at = new Date(`${date}T00:00:00Z`);
+    const name = (weekday: "short" | "long") => at.toLocaleDateString(t.locale, { weekday, timeZone: "UTC" });
+    return { date, n: Number(date.slice(8)), short: name("short"), long: name("long") };
+  });
+  const cards: BoardCard[] = items.map((c) => {
+    const rs = revisionState(revs.get(c.id) ?? 0, p.revision_limit);
+    const att = attachments.get(c.id) ?? [];
+    const sch = schedules.get(c.id);
+    const label = t(statusLabel(c.status));
+    return {
+      id: c.id, date: c.publish_date, idea: c.idea, platform: c.platform, status: c.status, statusLabel: label,
+      image: att.find((f) => previewKind(f.mime) === "image")?.id ?? null, video: att.some((f) => previewKind(f.mime) === "video"), visuals: att.length,
+      time: sch && sch.status !== "batal" && sch.status !== "gagal" ? wibTime(sch.publish_at, t).split(" ").at(-1)! : null,
+      tags: (
+        <>
+          <span className={`tag st-${c.status}`}>{label}</span>
+          {sch && sch.status !== "terbit" && c.status !== "terbit" && (sch.status !== "batal" || sch.error) && <ScheduleTag t={t} status={sch.status} />}
+          {rs.count > 0 && <span className={`tag${rs.over ? " over" : ""}`}>{t(rs.label)}</span>}
+        </>
+      ),
+    };
+  });
 
   return (
     <>
       <PageHeader wide back={{ href: `/projects/${p.id}`, label: p.title }} title={t("Perencanaan konten", "Content planning")} sub={<><span>{p.client}</span><BrandTag user={user} projectId={p.id} /></>}>
         <FeatureSwitch agency={p.agency} slug="konten" projectId={p.id} />
       </PageHeader>
-      <Flash searchParams={searchParams} />
+      {!open && <Flash searchParams={searchParams} />}
 
-      <details className="disc" id="baru" data-drop={t("Visual konten baru", "Visual for new content")} open={sp.baru === "1" || items.length === 0}>
-        <summary><Icon name="plus" />{t("Tambah konten", "Add content")}</summary>
-        <AddContent key={month} projectId={p.id} date={month === today.slice(0, 7) ? today : `${month}-01`} maxBytes={MAX_FILE_BYTES} storage={storageOn} />
-      </details>
-
-      <div className="panel" id="kalender">
-        <div className="row kt-h">
-          <h2>{t.month(month)}</h2>
-          <div className="chipx" role="group" aria-label={t("Pindah bulan", "Change month")}>
-            <Link href={url(shiftMonth(month, -1))} aria-label={t("Bulan sebelumnya", "Previous month")} title={t("Bulan sebelumnya", "Previous month")}><Icon name="back" /></Link>
-            <Link href={url(today.slice(0, 7))} className="now">{t("Bulan ini", "This month")}</Link>
-            <Link href={url(shiftMonth(month, 1))} aria-label={t("Bulan berikutnya", "Next month")} title={t("Bulan berikutnya", "Next month")}><Icon name="chevron" /></Link>
-          </div>
-        </div>
+      <ScheduleBoard projectId={p.id} base={base} month={month} title={t.month(month)} prev={`${base}?m=${shiftMonth(month, -1)}`} next={`${base}?m=${shiftMonth(month, 1)}`}
+        today={today} days={days} offset={monthWeeks(month)[0].findIndex((d) => d.inMonth)} cards={cards} focus={open?.publish_date ?? jump ?? adding ?? (today.startsWith(month) ? today : from)} jump={jump} view={view}>
         {links.map((l) => (
-          <div className="kt-link" key={l.id}>
-            <input readOnly value={linkUrl(l.token)} aria-label={t("Tautan klien", "Client link")} />
+          <div className="kb-link" key={l.id}>
+            <Icon name="link" />
+            <span><a href={linkUrl(l.token)} target="_blank" rel="noreferrer">{t("Tautan klien", "Client link")}</a> <span className="muted">{t(`berlaku hingga ${t.date(l.expires_at.slice(0, 10))}`, `valid until ${t.date(l.expires_at.slice(0, 10))}`)}</span></span>
             <CopyLink url={linkUrl(l.token)} className="small ghost" />
             <form action={revokeReviewLink}><input type="hidden" name="id" value={l.id} /><Submit className="small danger" confirmText={t("Cabut tautan ini? Klien tidak akan dapat membukanya lagi.", "Revoke this link? The client will no longer be able to open it.")}>{t("Cabut", "Revoke")}</Submit></form>
-            <span className="muted">{t(`Tautan klien, berlaku hingga ${t.date(l.expires_at.slice(0, 10))}.`, `Client link, valid until ${t.date(l.expires_at.slice(0, 10))}.`)}</span>
           </div>
         ))}
-        {items.length === 0 && <Empty title={t("Belum ada konten bulan ini", "No content this month")} />}
-        {items.map((c) => {
-          const rs = revisionState(revs.get(c.id) ?? 0, p.revision_limit);
-          const fb = feedback.filter((f) => f.content_id === c.id);
-          const att = attachments.get(c.id) ?? [];
-          const sch = schedules.get(c.id);
-          const text = postText(c);
-          const active = !!sch && (ACTIVE as readonly string[]).includes(sch.status);
-          const notes = [[t("Hook", "Hook"), c.hook], [t("Naskah video", "Video script"), c.script], ["CTA", c.cta], [t("Daftar pengambilan gambar", "Shot list"), c.shot_list], [t("Daftar revisi", "Revision list"), c.revision_todo]].filter((x): x is [string, string] => !!x[1]);
-          return (
-            <details key={c.id} id={`c${c.id}`} data-drop={c.idea} className="item" open={openId === c.id}>
-              <summary>
-                <span className="d">{c.publish_date.slice(8)}</span>
-                <span className="grow"><b>{c.idea}</b><span className="muted"> · {c.platform}{att.length > 0 ? t(` · ${att.length} visual`, ` · ${att.length} ${plural(att.length, "visual")}`) : ""}</span></span>
-                {rs.count > 0 && <span className={`tag${rs.over ? " over" : ""}`}>{t(rs.label)}</span>}
-                {sch && (sch.status !== "batal" || sch.error) && (sch.status !== "terbit") && c.status !== "terbit" && <ScheduleTag t={t} status={sch.status}>{sch.status === "terjadwal" || sch.status === "dikirim" ? ` ${wibTime(sch.publish_at, t).split(" ").at(-1)}` : null}</ScheduleTag>}
-                <span className={`tag st-${c.status}`}>{t(isKey(CONTENT_STATUSES, c.status) ? CONTENT_STATUSES[c.status] : c.status)}</span>
-              </summary>
-              {fb.length > 0 && (
-                <ul className="body fb">{fb.map((f, i) => (
-                  <li key={i}><b>{f.kind === "setuju" ? t("Disetujui", "Approved") : t("Revisi", "Revision")}</b> {f.author ? t(`oleh ${f.author}`, `by ${f.author}`) : ""} <span className="muted">{wibTime(`${f.created_at.replace(" ", "T")}Z`, t)}</span>{f.body ? <>: {f.body}</> : null}</li>
-                ))}</ul>
-              )}
-              {(storageOn || att.length > 0) && (
-                <div className="body att" id={`att${c.id}`}>
-                  {att.length > 0 && (
-                    <ul className="att-list">
-                      {att.map((f) => (
-                        <li key={f.id}>
-                          <Thumb f={f} />
-                          <span className="att-n"><a href={`/files/${f.id}`}>{f.name}</a><span className="muted num">{t.bytes(f.size_bytes)}</span></span>
-                          <form action={deleteFile}>
-                            <input type="hidden" name="id" value={f.id} /><input type="hidden" name="from" value="konten" />
-                            <Submit className="ib danger" aria-label={t(`Hapus visual: ${f.name}`, `Delete visual: ${f.name}`)} title={t("Hapus visual", "Delete visual")} confirmText={t(`Hapus "${f.name}"? Tindakan ini tidak dapat dibatalkan.`, `Delete "${f.name}"? This cannot be undone.`)}><Icon name="trash" /></Submit>
-                          </form>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {storageOn && <FileUpload projectId={p.id} contentId={c.id} maxBytes={MAX_FILE_BYTES} latestId={att.at(-1)?.id ?? 0} accept={VISUAL_ACCEPT} label={t("Tambah visual", "Add visual")} hint={t("Gambar atau video.", "Image or video.")} />}
-                </div>
-              )}
-              <form action={updateContent} className="body" key={[c.status, c.publish_date, c.platform, c.idea, text].join("|")}>
-                <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="content_id" value={c.id} /><input type="hidden" name="id" value={c.id} />
-                <input type="hidden" name="status_seen" value={c.status} />
-                <ContentFields projectId={p.id} n={String(c.id)} idea={c.idea} date={c.publish_date} platform={c.platform} caption={text} />
-                {/* Simpan harus tombol pertama: itu yang ditekan browser saat Enter di kolom isian. */}
-                <div className="row kt-act">
-                  <Submit className={c.status === "disetujui" || c.status === "terbit" ? "small" : "small ghost"}>{t("Simpan", "Save")}</Submit>
-                  {["ide", "draf", "revisi", "review_klien"].includes(c.status) && <Submit className="small ghost" name="to" value="disetujui">{t("Tandai disetujui", "Mark as approved")}</Submit>}
-                  {c.status === "disetujui" && !active && <Submit className="small ghost" name="to" value="terbit">{t("Tandai dipublikasikan", "Mark as published")}</Submit>}
-                  {["review_klien", "disetujui", "terbit"].includes(c.status) && !active && <Submit className="small ghost" name="to" value="draf">{t("Kembalikan ke draf", "Return to draft")}</Submit>}
-                  {["ide", "draf", "revisi"].includes(c.status) && <Submit className="small" name="to" value="review_klien">{t("Kirim ke klien", "Send to client")}</Submit>}
-                  {c.status === "review_klien" && (links[0] ? <CopyLink url={linkUrl(links[0].token)} /> : <Submit className="small" name="to" value="review_klien">{t("Buat tautan klien", "Create client link")}</Submit>)}
-                  <span className="grow" />
-                  <Submit className="small danger" formAction={deleteContent} formNoValidate confirmText={t(`Hapus "${c.idea}"? Tindakan ini tidak dapat dibatalkan.`, `Delete "${c.idea}"? This cannot be undone.`)}>{t("Hapus", "Delete")}</Submit>
-                </div>
-              </form>
-              {(sch || (canSchedule && networkOf(c.platform))) && <ScheduleBox t={t} c={c} projectId={p.id} schedule={sch} plan={planPost(c, att)} accounts={accountsFor(socials, p.client_id, c.platform)}
-                all={socials} admin={canSchedule} superAdmin={isSuperAdmin(user)} expiresAt={social.expiresAt} />}
-              {notes.length > 0 && (
-                <details className="body kt-old"><summary className="muted">{t("Catatan lama", "Earlier notes")}</summary>
-                  <dl>{notes.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-                </details>
-              )}
-            </details>
-          );
-        })}
-        {toSend > 1 && (
-          <form action={sendMonth} className="row fr" style={{ marginTop: 14 }}>
-            <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="month" value={month} />
-            <Submit className="small ghost">{t(`Kirim ${toSend} konten ke klien`, `Send ${toSend} content items to client`)}</Submit>
-          </form>
-        )}
-      </div>
+      </ScheduleBoard>
+
+      {adding && (
+        <RouteDialog key={`baru${adding}`} title={t("Tambah konten", "Add content")} closeHref={url(month)}>
+          <div data-drop={t("Visual konten baru", "Visual for new content")}><AddContent projectId={p.id} date={adding} maxBytes={MAX_FILE_BYTES} storage={storageOn} /></div>
+        </RouteDialog>
+      )}
+      {open && <RouteDialog key={open.id} title={<>{t("Ubah konten", "Edit content")}<span className={`tag st-${open.status}`}>{t(statusLabel(open.status))}</span></>} closeHref={url(month)}><Flash searchParams={searchParams} />{editor(open)}</RouteDialog>}
 
       <details className="disc chev" id="arahan">
         <summary><Icon name="chevron" />{t("Arahan caption untuk Sora", "Caption guidance for Sora")}<span className="muted">{t("Opsional", "Optional")}</span></summary>

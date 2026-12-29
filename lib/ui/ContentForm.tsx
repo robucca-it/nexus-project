@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { requestUpload } from "@/app/files/actions";
 import { createContent, draftCaption } from "@/app/projects/[id]/konten/actions";
@@ -57,7 +57,7 @@ export function ContentFields({ projectId, n, idea = "", date, platform = CONTEN
           {busy ? <span className="spin" aria-hidden="true" /> : <Icon name="sparkle" />}{busy ? t("Menulis…", "Writing…") : caption.trim() ? t("Perbaiki dengan Sora", "Improve with Sora") : t("Buat dengan Sora", "Write with Sora")}
         </button>
       </div>
-      <textarea id={`cp${n}`} name="caption" rows={7} maxLength={5000} value={caption} readOnly={busy} onChange={(e) => setCaption(e.target.value)} />
+      <textarea id={`cp${n}`} name="caption" rows={7} maxLength={5000} value={caption} data-saved={saved} readOnly={busy} onChange={(e) => setCaption(e.target.value)} />
       {error && <p className="overdue" role="alert">{t(error)}</p>}
     </>
   );
@@ -67,11 +67,9 @@ export function ContentFields({ projectId, n, idea = "", date, platform = CONTEN
 export function AddContent({ projectId, date, maxBytes, storage }: { projectId: number; date: string; maxBytes: number; storage: boolean }) {
   const t = useT();
   const router = useRouter();
-  const form = useRef<HTMLFormElement>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [round, setRound] = useState(0);
   const busy = status !== null;
 
   useEffect(() => {
@@ -122,17 +120,14 @@ export function AddContent({ projectId, date, maxBytes, storage }: { projectId: 
     }
     setStatus(null);
     setFiles([]);
-    setRound((x) => x + 1);
-    const fold = form.current?.closest("details");
-    if (fold) fold.open = false;
-    router.push(`${r.url}&${failed.length
-      ? `err=${encodeURIComponent(t(`Konten tersimpan, tetapi visual belum terunggah. ${failed.join(" ")}`, `Content saved, but some visuals were not uploaded. ${failed.join(" ")}`))}`
-      : `ok=${encodeURIComponent(t("Konten ditambahkan.", "Content added."))}`}#c${r.id}`);
-    router.refresh();
+    // Berhasil: kembali ke papan di hari itu. Ada visual yang gagal: buka kontennya supaya bisa diunggah ulang.
+    router.replace(`/projects/${projectId}/konten?m=${r.date.slice(0, 7)}&${failed.length
+      ? `open=${r.id}&err=${encodeURIComponent(t(`Konten tersimpan, tetapi visual belum terunggah. ${failed.join(" ")}`, `Content saved, but some visuals were not uploaded. ${failed.join(" ")}`))}`
+      : `d=${r.date}&ok=${encodeURIComponent(t("Konten ditambahkan.", "Content added."))}`}`, { scroll: false });
   }
 
   return (
-    <form ref={form} className="disc-b" onSubmit={submit}>
+    <form data-guard onSubmit={submit}>
       <input type="hidden" name="project_id" value={projectId} />
       {storage && (
         <div className="upl">
@@ -144,7 +139,7 @@ export function AddContent({ projectId, date, maxBytes, storage }: { projectId: 
           {files.length > 0 && <PickedFiles files={files} disabled={busy} onRemove={(i) => setFiles((xs) => xs.filter((_, n) => n !== i))} />}
         </div>
       )}
-      <ContentFields key={round} projectId={projectId} n="baru" date={date} />
+      <ContentFields projectId={projectId} n="baru" date={date} />
       {error && <p className="overdue" role="alert">{error}</p>}
       <div className="row fr" style={{ marginTop: 14 }}>
         <button disabled={busy} aria-busy={busy || undefined}>{busy && <span className="spin" aria-hidden="true" />}{status ?? t("Tambah konten", "Add content")}</button>

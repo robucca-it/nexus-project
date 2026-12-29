@@ -64,6 +64,11 @@ export function isKey<T extends Record<string, string>>(obj: T, v: unknown): v i
 export const REVIEW_LINK_DAYS = 14;
 
 // Platform yang didukung rencana konten AI.
+/** Tampilan jadwal konten: papan per hari, kalender bulan, daftar. Pilihan terakhir diingat per perangkat. */
+export const BOARD_VIEWS = ["papan", "bulan", "daftar"] as const;
+export type BoardView = (typeof BOARD_VIEWS)[number];
+export const BOARD_COOKIE = "narta-jadwal";
+
 export const CONTENT_PLATFORMS = ["Instagram Feed", "Instagram Reels", "Instagram Story", "TikTok"] as const;
 
 // Batas ukuran satu berkas proyek. Belum ada ketentuan dari client (ukuran model SketchUp

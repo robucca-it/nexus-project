@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openDb, createProject } from "../lib/db.ts";
 import {
-  ensureReviewLink, findActiveLink, isTokenShape, newReviewToken, normalizeHashtags,
+  ensureReviewLink, findActiveLink, isMove, isTokenShape, moveContents, newReviewToken, normalizeHashtags,
   recordClientDecision, revisionCounts, revisionState, saveContentEdit,
 } from "../lib/content.ts";
 import { postText } from "../lib/socialSchedule.ts";
@@ -130,4 +130,17 @@ test("tautan klien: dipakai ulang selama berlaku, per proyek dan bulan", () => {
   assert.equal(link({}), next);
   assert.notEqual(link({ now: new Date(now.getTime() + 15 * 86_400_000) }), next, "kedaluwarsa: dibuat baru");
   assert.equal(findActiveLink(db, next, now)?.month, "2026-12");
+});
+
+test("pindah status beberapa konten: hanya proyek, bulan, dan tahap yang sesuai", () => {
+  const { db, p, q, add } = setup();
+  const draft = add(p.id, "2026-12-05", "draf"), rev = add(p.id, "2026-12-06", "revisi"), ok = add(p.id, "2026-12-07", "disetujui"), live = add(p.id, "2026-12-08", "terbit");
+  const otherMonth = add(p.id, "2027-01-02", "draf"), otherProject = add(q.id, "2026-12-05", "draf"), unpicked = add(p.id, "2026-12-09", "draf");
+  const ids = [draft, rev, ok, live, otherMonth, otherProject];
+  const status = (id: number) => db.prepare("SELECT status FROM content_items WHERE id=?").pluck().get(id);
+  assert.equal(moveContents(db, { projectId: p.id, month: "2026-12", ids, to: "review_klien" }), 2);
+  assert.deepEqual([draft, rev, ok, live, otherMonth, otherProject, unpicked].map(status), ["review_klien", "review_klien", "disetujui", "terbit", "draf", "draf", "draf"]);
+  assert.equal(moveContents(db, { projectId: p.id, month: "2026-12", ids, to: "disetujui" }), 2);
+  assert.equal(status(live), "terbit");
+  assert.ok(isMove("disetujui") && !isMove("terbit") && !isMove("toString"));
 });

@@ -165,7 +165,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Searc
                     const a = byId.get(s.account_id)!;
                     return (
                       <tr key={s.id}>
-                        <td className="pri">{s.project_id ? <Link href={`/projects/${s.project_id}/konten?m=${s.month}&open=${s.content_id}#c${s.content_id}`}>{s.idea}</Link> : s.idea}<div className="muted">{t(TYPES[s.type])}</div></td>
+                        <td className="pri">{s.project_id ? <Link href={`/projects/${s.project_id}/konten?m=${s.month}&open=${s.content_id}`}>{s.idea}</Link> : s.idea}<div className="muted">{t(TYPES[s.type])}</div></td>
                         <td data-l={t("Akun", "Account")} className="nl">{handle(a)}<div className="muted">{platformName(a.platform)}</div></td>
                         <td data-l={t("Tayang (WIB)", "Publish time (WIB)")} className="nl num">{wibTime(s.publish_at, t)}</td>
                         <td data-l="Status" className="nl"><ScheduleTag t={t} status={s.status} />{s.post_url && <div><a href={s.post_url} target="_blank" rel="noreferrer">{t("Lihat unggahan", "View post")}</a></div>}{s.error && <div className={s.status === "gagal" ? "overdue" : "muted"}>{t(s.error)}</div>}</td>
