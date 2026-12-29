@@ -95,6 +95,8 @@ export type ScheduleType = "image" | "video" | "reel" | "album" | "story";
 export type ScheduleInput = { accountId: string; type: ScheduleType; description: string; medias: { type: "image" | "video"; url: string }[]; scheduleAt: string; additionalInfo?: { isShareToFeed: boolean } };
 export type ReplizSchedule = { id: string; status: "pending" | "process" | "success" | "error"; description: string; scheduleAt: string; postUrl: string | null; error: string | null };
 
+export type ReplizComment = { id: string; accountId: string; author: string; text: string; reply: boolean; at: string; postText: string | null; postUrl: string | null };
+
 export type ReplizApi = {
   me(): Promise<{ plan: string; expiresAt: string | null }>;
   accounts(): Promise<ReplizAccount[]>;
@@ -109,6 +111,14 @@ export type ReplizApi = {
   schedule(id: string): Promise<ReplizSchedule>;
   schedules(accountId: string, from: string, to: string): Promise<ReplizSchedule[]>;
   deleteSchedule(id: string): Promise<void>;
+  /** Komentar yang belum ditangani di Repliz, terbaru lebih dulu. */
+  comments(accountIds: string[], page: number): Promise<{ comments: ReplizComment[]; more: boolean }>;
+  /** Komentar masih menunggu? Repliz menandainya selesai sendiri begitu balasan terkirim. */
+  commentPending(id: string): Promise<boolean>;
+  /** Membalas di platform, terbaca publik. Tidak pernah diulang sendiri: lihat catatan di `createSchedule`. */
+  replyComment(id: string, text: string): Promise<void>;
+  /** Hanya mengubah status di Repliz; tidak ada yang dikirim ke platform. */
+  setComment(id: string, status: "pending" | "resolved"): Promise<void>;
 };
 
 const SCHEDULE_STATUSES = ["pending", "process", "success", "error"] as const;
@@ -124,10 +134,10 @@ const unreadable = () => new ReplizError(m("Jawaban Repliz tidak dapat dibaca.",
 export function createRepliz(key: ReplizKey, fetchFn: typeof fetch = fetch, api = process.env.REPLIZ_TEST_ORIGIN || API): ReplizApi {
   const auth = `Basic ${Buffer.from(`${key.access}:${key.secret}`).toString("base64")}`;
 
-  async function call(method: "GET" | "POST" | "DELETE", path: string, query: Record<string, string> = {}, send?: Json): Promise<Json> {
+  async function call(method: "GET" | "POST" | "PUT" | "DELETE", path: string, query: Record<string, string | string[]> = {}, send?: Json): Promise<Json> {
     const retries = method === "GET" ? 1 : 0; // hanya membaca yang aman diulang
     const headers = { Authorization: auth, Accept: "application/json", ...(send ? { "Content-Type": "application/json" } : {}) };
-    const url = `${api}/public${path}${Object.keys(query).length ? `?${new URLSearchParams(query)}` : ""}`;
+    const url = `${api}/public${path}${Object.keys(query).length ? `?${new URLSearchParams(Object.entries(query).flatMap(([k, v]) => [v].flat().map((x) => [k, x])))}` : ""}`;
     for (let attempt = 0; ; attempt++) {
       let r: Response, text: string;
       try {
@@ -145,7 +155,7 @@ export function createRepliz(key: ReplizKey, fetchFn: typeof fetch = fetch, api 
       try {
         body = obj(JSON.parse(text));
       } catch {
-        if (r.ok && method !== "DELETE") throw unreadable();
+        if (r.ok && method !== "DELETE" && r.status !== 204) throw unreadable();
       }
       if (r.ok) return body;
       if (r.status === 401) throw new ReplizError(m("Kunci API Repliz ditolak.", "The Repliz API key was rejected."), 401);
@@ -155,7 +165,7 @@ export function createRepliz(key: ReplizKey, fetchFn: typeof fetch = fetch, api 
     }
   }
 
-  const get = (path: string, query?: Record<string, string>) => call("GET", path, query);
+  const get = (path: string, query?: Record<string, string | string[]>) => call("GET", path, query);
 
   return {
     async me() {
@@ -209,6 +219,32 @@ export function createRepliz(key: ReplizKey, fetchFn: typeof fetch = fetch, api 
     },
     async deleteSchedule(id) {
       await call("DELETE", `/schedule/${encodeURIComponent(id)}`);
+    },
+    async comments(accountIds, page) {
+      const b = await get("/comment", { page: String(page), limit: "100", status: "pending", "accountIds[]": accountIds });
+      if (!Array.isArray(b.docs)) throw unreadable();
+      const comments = list(b.docs).flatMap((d): ReplizComment[] => {
+        const c = obj(d.comment), post = obj(d.content), owner = obj(c.owner);
+        const id = str(d._id ?? d.id, 200), accountId = str(d.accountId, 200);
+        const at = Date.parse(String(c.createdAt ?? d.createdAt));
+        // Komentar dari akun itu sendiri tidak perlu dibalas.
+        const own = typeof owner.id === "string" && owner.id !== "" && owner.id === obj(d.account).generatedId;
+        if (!ID.test(id) || !accountId || Number.isNaN(at) || own) return [];
+        return [{
+          id, accountId, author: str(owner.name, 120) || str(owner.username, 120), text: typeof c.text === "string" ? c.text.trim().slice(0, 3000) : "", reply: typeof c.parentId === "string" && c.parentId !== "",
+          at: new Date(at).toISOString(), postText: str(post.description, 300) || str(post.title, 300) || null, postUrl: https(post.url),
+        }];
+      });
+      return { comments, more: b.hasNextPage === true };
+    },
+    async commentPending(id) {
+      return (await get(`/comment/${encodeURIComponent(id)}`)).status === "pending";
+    },
+    async replyComment(id, text) {
+      await call("POST", `/comment/${encodeURIComponent(id)}`, {}, { text });
+    },
+    async setComment(id, status) {
+      await call("PUT", `/comment/${encodeURIComponent(id)}/status`, {}, { status });
     },
   };
 }

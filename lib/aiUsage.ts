@@ -122,6 +122,7 @@ export const AI_FEATURE_LABELS: Record<string, string> = {
   content_strategy: m("Strategi konten", "Content strategy"),
   content_plan: m("Rencana konten bulanan", "Monthly content plan"),
   content_package: m("Paket per konten", "Content package"),
+  comment_replies: m("Draf balasan komentar", "Comment reply drafts"),
   revision_summary: m("Ringkasan revisi klien", "Client revision summary"),
   monthly_report: m("Draf laporan bulanan", "Monthly report draft"),
   assistant_chat: m("Sora (percakapan)", "Sora (conversation)"),

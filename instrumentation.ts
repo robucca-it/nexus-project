@@ -2,7 +2,8 @@
 // 1. Jembatan WhatsApp Sora (lib/waProcess.ts), bila dinyalakan super admin.
 // 2. Insight media sosial dari Repliz (lib/social.ts), tiap 6 jam bila tersambung.
 // 3. Unggahan terjadwal ke media sosial (lib/socialSchedule.ts), diperiksa tiap menit.
-// 4. Backup harian database ke object storage (lib/backup.ts). Tanpa S3_* tidak dijalankan;
+// 4. Komentar media sosial yang belum ditangani (lib/socialComments.ts), tiap 10 menit bila tersambung.
+// 5. Backup harian database ke object storage (lib/backup.ts). Tanpa S3_* tidak dijalankan;
 //    backup lokal di server (cron) tidak terpengaruh.
 
 const FIRST_CHECK_MS = 60_000;
@@ -27,6 +28,14 @@ export async function register() {
   const { objectStore } = await import("@/lib/storage");
   const store = objectStore();
   const { tickSchedules } = await import("@/lib/socialSchedule");
+  const { refreshComments } = await import("@/lib/socialComments");
+  setInterval(() => {
+    try {
+      void refreshComments(db());
+    } catch (e) {
+      console.error("[komentar]", e);
+    }
+  }, MINUTE_MS).unref();
   setInterval(() => {
     try {
       tickSchedules(db(), store);
