@@ -1617,7 +1617,7 @@ dialog.mside { display: none; }
   input:is([type=date], [type=month]) { position: relative; height: 44px; -webkit-appearance: none; appearance: none; min-width: 0; text-align: left; padding-right: 32px;
     background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2386868b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='3.5'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3C/svg%3E") no-repeat right 10px center / 18px; }
   input::-webkit-date-and-time-value { margin: 0; text-align: left; }
-  input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; }
+  input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; } input[list]::-webkit-calendar-picker-indicator { display: none !important; }
   /* Tombol form berbagi lebar baris yang sama. */
   .actions > :is(button, a.btn, form), .actions > form > button, .fr > :is(button, a.btn) { flex: 1 1 auto; } .actions > form { display: flex; } .actions > :is(button, a.btn) { padding: 0 12px; }
   .actions > label.check { flex: 1 1 100%; } .actions:has(> label.check) { gap: 0; }
@@ -1791,6 +1791,7 @@ dialog.mside { display: none; }
 .sch form > .muted { margin: 0; }
 .sch-s { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 14px; }
 .sch-s p { flex-basis: 100%; margin: 0; }
+.kt-when :is(input, select) { height: 44px; }
 @media (min-width: 861px) { .kt-when { grid-template-columns: minmax(0, 1fr) 160px 120px; } }
 .sch-f { display: grid; grid-template-columns: minmax(0, 1fr) 160px 120px auto; gap: 12px; align-items: end; }
 .sch-s + form { margin-top: 12px; }
@@ -1971,7 +1972,7 @@ dialog.rdlg { width: min(720px, 100vw - 32px); max-height: min(900px, 100dvh - 3
   .panel.kb { padding-top: 14px; } .kb-bar { gap: 8px; padding: 0 14px 12px; } .kb-bar h2 { flex: 1 1 auto; font-size: 20px; } .kb-bar > .grow { display: none; } .chipx button.now { min-height: 36px; } .kb-bar .chipx a { height: 36px; } .seg button[aria-pressed=true] { color: var(--bg); box-shadow: none; }
   .kb-bar .seg { flex: 1 1 calc(100% - 112px); } .kb-bar .seg button { flex: 1; min-height: 38px; padding: 0 10px; justify-content: center; } .kb-b { width: 44px; padding: 0 !important; font-size: 0 !important; gap: 0 !important; } .kb-b, .kb-f summary, .kb-bar .kb-new { min-height: 44px; } .kb-f summary { width: 44px; height: 44px; } .kb-bar .kb-new { flex: 1 0 100%; justify-content: center; }
   .kb-link { flex-wrap: wrap; margin: 0 14px 12px; } .kb-link > span { flex: 1 1 70%; } .kb-link > button, .kb-link > form { flex: 1; } .kb-link form button { width: 100%; }
-  .kt-when input { height: 46px; } .kb-strip { grid-auto-columns: 44px; padding: 0 12px 12px; } .kb-plus { width: 44px; height: 44px; }
+  .kb-strip { grid-auto-columns: 44px; padding: 0 12px 12px; } .kb-plus { width: 44px; height: 44px; }
   .kb[data-view=papan] .kb-days { gap: 12px; min-height: 380px; padding: 14px 14px 18px; scroll-snap-type: x mandatory; scroll-padding-left: 14px; } .kb[data-view=papan] .kb-day { flex-basis: min(84%, 340px); }
   .kb[data-view=bulan] .kb-day { min-height: 64px; padding: 4px 2px; } .kb[data-view=bulan] header { justify-content: center; } .kb[data-view=bulan] :is(.kb-dn, .kb-plus) { display: none; } .kb[data-view=bulan] .n { min-width: 36px; min-height: 36px; font-size: 15px; } .kb-wd span { padding: 8px 0; text-align: center; }
   .kb[data-view=bulan]:not([data-pick]) ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; } .kb[data-view=bulan]:not([data-pick]) .kc > a { width: 7px; height: 7px; padding: 0; border-radius: var(--radius-full); background: var(--c, var(--t-gray)); box-shadow: none; pointer-events: none; overflow: hidden; text-indent: 99px; } .kb[data-view=bulan]:not([data-pick]) .kc :is(.kc-i, .kc-m) { display: none; }

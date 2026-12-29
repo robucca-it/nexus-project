@@ -33,6 +33,8 @@ const ADDED_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["content_items", "cross_caption", "TEXT"],
   // Jam tayang yang direncanakan ("HH:MM", WIB); NULL = belum ditentukan.
   ["content_items", "publish_time", "TEXT"],
+  // Contoh caption yang ditiru gayanya oleh Sora. NULL = contoh bawaan (lib/captionPrompt.ts CAPTION_EXAMPLES), '' = tanpa contoh.
+  ["content_strategies", "examples", "TEXT"],
   // Angka laporan saat dibuat (JSON ReportData, lib/clientReport.ts). NULL = laporan lama: angkanya dibaca dari data tersimpan.
   ["reports", "data", "TEXT"],
   // Kartu ke PDF laporan klien (lib/pdfDocs.ts); spec-nya kosong ('{}').

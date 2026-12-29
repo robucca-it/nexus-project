@@ -3,7 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { db } from "./db.ts";
-import { AI_HASHTAGS, CAPTION_RULES } from "./content.ts";
+import { captionPrompt, type CaptionInput } from "./captionPrompt.ts";
 import { NUMBERS_MARK } from "./socialInsight.ts";
 import { budgetState } from "./aiUsage.ts";
 import { getKurs, rp } from "./money.ts";
@@ -404,35 +404,16 @@ ${wrap(`Judul: ${p.title}\nScope: ${p.scope ?? "(kosong)"}`)}`,
   );
 }
 
-// Konten yang hasilnya terbaik (lib/socialInsight.ts) sebagai contoh pola, bukan bahan salinan.
-const BEST_RULE = `
-Di data ada konten klien ini yang hasilnya terbaik. Pelajari polanya (kalimat pembuka, topik, panjang, format, waktu tayang) dan pakai yang cocok. Jangan menyalin kalimatnya, jangan memakai promo, harga, atau tanggal dari sana, dan jangan menyebut angkanya. Bila bertentangan dengan strategi atau brand, ikuti strategi dan brand.`;
-const bestBlock = (best: string | null) => (best ? `\n\nKonten klien ini dengan hasil terbaik:\n${best}` : "");
-
 // 3a) Caption satu konten. Hasilnya mengisi kolom caption di form; tim menyunting dan menyimpannya sendiri.
 export const CaptionSchema = z.object({
-  caption: z.string().describe("Caption siap tayang, lengkap dengan ajakan yang jelas, tanpa hashtag"),
-  hashtags: z.array(z.string()).describe(`3-${AI_HASHTAGS} hashtag paling relevan: niche, lokal, dan brand; tanpa hashtag generik seperti #love. Kosong untuk Instagram Story`),
+  caption: z.string().describe("Caption siap tayang, tanpa hashtag"),
+  hashtags: z.array(z.string()).describe("Hashtag sesuai aturan di perintah; kosong bila tidak diminta"),
 });
-export function writeCaption(
-  p: {
-    clientName: string; platform: string; idea: string;
-    /** Caption yang sudah ditulis tim; null = tulis dari ide. */
-    caption: string | null;
-    guide: { brief: string; audience: string | null; tone: string | null; guardrails: string | null } | null;
-    brand: string | null; best: string | null;
-  },
-  userId: number,
-) {
-  return structured(
-    "content_caption",
-    userId,
-    CaptionSchema,
-    `${p.caption ? "Perbaiki caption" : "Tulis caption"} untuk satu konten ${p.platform} klien "${p.clientName}".
-Gaya caption ${p.platform}: ${CAPTION_RULES[p.platform] ?? "ringkas dan jelas"}.${p.caption ? "\nPertahankan maksud, fakta, dan bahasa caption yang ada." : ""}
-Jangan menambah klaim, harga, promo, atau tanggal yang tidak disebut di input.${p.best ? BEST_RULE : ""}
-${wrap(`Ide: ${p.idea || "-"}\nCaption saat ini: ${p.caption ?? "-"}\nTentang klien: ${p.guide?.brief.slice(0, 3000) || "-"}\nAudiens: ${p.guide?.audience ?? "-"}\nGaya bahasa: ${p.guide?.tone ?? "-"}\nHindari: ${p.guide?.guardrails ?? "-"}${bestBlock(p.best)}`)}${brandBlock(p.brand)}`,
-  );
+export async function writeCaption(p: CaptionInput & { brand: string | null }, userId: number) {
+  const { rules, data } = captionPrompt(p);
+  const r = await structured("content_caption", userId, CaptionSchema, `${rules}\n${wrap(data)}${brandBlock(p.brand)}`);
+  // Contoh tanpa hashtag = hasil tanpa hashtag, apa pun jawaban AI.
+  return p.examples.trim() && !p.examples.includes("#") ? { ...r, hashtags: [] } : r;
 }
 
 // 3b) Draf balasan komentar media sosial. Tim menyunting dan mengirimnya sendiri (lib/socialComments.ts).

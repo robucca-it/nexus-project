@@ -5,7 +5,9 @@ import {
   ensureReviewLink, findActiveLink, isMove, isTokenShape, moveContents, newReviewToken, normalizeHashtags,
   recordClientDecision, revisionCounts, revisionState, saveContentEdit,
 } from "../lib/content.ts";
+import { CAPTION_EXAMPLES, captionPrompt } from "../lib/captionPrompt.ts";
 import { postText } from "../lib/socialSchedule.ts";
+import { finishClock, isClock, typeClock } from "../lib/util.ts";
 
 function setup() {
   const db = openDb(":memory:");
@@ -143,4 +145,32 @@ test("pindah status beberapa konten: hanya proyek, bulan, dan tahap yang sesuai"
   assert.equal(moveContents(db, { projectId: p.id, month: "2026-12", ids, to: "disetujui" }), 2);
   assert.equal(status(live), "terbit");
   assert.ok(isMove("disetujui") && !isMove("terbit") && !isMove("toString"));
+});
+
+test("isian jam: diketik bebas, disimpan sebagai HH:MM 24 jam", () => {
+  const type = (keys: string) => [...keys].reduce((v, k) => typeClock(v + k), "");
+  for (const [keys, want] of [["1830", "18:30"], ["18.30", "18:30"], ["18:30", "18:30"], ["930", "09:30"], ["9:05", "09:05"], ["2:30", "02:30"], ["9", "09:00"], ["18", "18:00"], ["1", "01:00"], ["18:3", "18:30"], ["0005", "00:05"], ["", ""], ["abc", ""]]) {
+    assert.equal(finishClock(type(keys)), want, `diketik ${keys}`);
+    assert.equal(finishClock(keys), want, `ditempel ${keys}`);
+  }
+  // Menghapus dari belakang tidak tersangkut di titik dua.
+  assert.deepEqual([typeClock("18:3"), typeClock("18:"), typeClock("1"), typeClock("0")], ["18:3", "18", "1", "0"]);
+  for (const bad of ["2400", "1260", "25"]) assert.equal(isClock(finishClock(bad)), false, bad);
+});
+
+test("caption Sora: contoh menentukan gaya; tanpa contoh kembali ke gaya platform", () => {
+  const p = { clientName: "Kedai Seduh", platform: "Instagram Feed", idea: "Croissant baru", caption: null, guide: null, best: null };
+  const text = (x: Partial<Parameters<typeof captionPrompt>[0]> & { examples: string }) => { const r = captionPrompt({ ...p, ...x }); return `${r.rules}\n${r.data}`; };
+  const like = text({ examples: CAPTION_EXAMPLES });
+  assert.match(like, /Your daily coffee fix/);
+  assert.match(like, /Tanpa hashtag\./);
+  assert.match(like, /bahasa yang sama dengan contoh/);
+  assert.doesNotMatch(like, /ajakan yang jelas|selengkapnya/);
+  assert.match(text({ examples: "Ngopi dulu #kopi" }), /ikuti pola di contoh, paling banyak 5/);
+  // Caption yang sudah ditulis tim tidak diganti bahasanya.
+  assert.match(text({ caption: "Baru hari ini", examples: CAPTION_EXAMPLES }), /Pertahankan maksud, fakta, dan bahasa caption/);
+  const plain = text({ examples: "" });
+  assert.match(plain, /ajakan yang jelas/);
+  assert.match(plain, /selengkapnya/);
+  assert.doesNotMatch(plain, /Contoh caption/);
 });

@@ -5,6 +5,7 @@ import { platformName, type SocialAccount } from "../social";
 import { ACTIVE, networkOf, type PostPlan, type ScheduleView } from "../socialSchedule";
 import { ScheduleTag, wibTime } from "./ScheduleTag";
 import { Submit } from "./Submit";
+import { TimeInput } from "./TimeInput";
 
 const TYPES = { image: m("Gambar", "Image"), video: "Video", reel: "Reels", album: "Carousel", story: "Story" };
 const handle = (a: SocialAccount) => (a.username ? `@${a.username}` : a.name);
@@ -58,7 +59,7 @@ export function ScheduleBox({ t, c, projectId, schedule: s, plan, accounts, all,
             <div><label htmlFor={`sa${c.id}`}>{t("Akun", "Account")}</label>
               <select id={`sa${c.id}`} name="account_id" defaultValue={s?.account_id ?? accounts[0].id}>{accounts.map((a) => <option key={a.id} value={a.id} disabled={!a.connected}>{handle(a)}{a.connected ? "" : t(" (terputus)", " (disconnected)")}</option>)}</select></div>
             <div><label htmlFor={`sd${c.id}`}>{t("Tanggal", "Date")}</label><input id={`sd${c.id}`} type="date" name="date" required defaultValue={c.publish_date} /></div>
-            <div><label htmlFor={`st${c.id}`}>{t("Jam (WIB)", "Time (WIB)")}</label><input id={`st${c.id}`} type="time" name="time" required defaultValue={c.publish_time ?? ""} /></div>
+            <div><label htmlFor={`st${c.id}`}>{t("Jam (WIB)", "Time (WIB)")}</label><TimeInput id={`st${c.id}`} name="time" required defaultValue={c.publish_time ?? ""} /></div>
             <Submit pendingText={t("Menyiapkan…", "Preparing…")}>{t("Jadwalkan", "Schedule")}</Submit>
           </div>
         </form>

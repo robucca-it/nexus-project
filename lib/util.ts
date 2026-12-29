@@ -18,6 +18,20 @@ export function isIsoDate(s: string): boolean {
 /** "HH:MM" 24 jam. */
 export const isClock = (s: string): boolean => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
 
+/** Jam yang sedang diketik: "1830" dan "18.30" menjadi "18:30", "930" menjadi "09:30". */
+export function typeClock(v: string): string {
+  const [, h, rest] = /^\D*(\d{0,2})(.*)$/.exec(v)!;
+  const digits = (h.length === 1 && /^\D/.test(rest)) || /^[3-9]/.test(h) ? `0${h}${rest}` : h + rest;
+  const d = digits.replace(/\D/g, "").slice(0, 4);
+  return d.length > 2 ? `${d.slice(0, 2)}:${d.slice(2)}` : d;
+}
+
+/** Lengkapi jam yang belum selesai diketik: "9" menjadi "09:00", "18:3" menjadi "18:30". */
+export function finishClock(v: string): string {
+  const d = typeClock(v).replace(":", "");
+  return d && `${d.slice(0, 2).padStart(2, "0")}:${d.slice(2).padEnd(2, "0")}`;
+}
+
 /** Tanggal ke-`day` dalam bulan "YYYY-MM", dijepit ke hari terakhir bulan itu. */
 export function dateInMonth(month: string, day: number): string {
   const [y, m] = month.split("-").map(Number);
