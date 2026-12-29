@@ -36,7 +36,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
   const user = await requireUser();
   const sp = await searchParams;
   const id = Number((await params).id);
-  // Tab lama: usulan pindah ke menu Persetujuan (tautan di chat lama masih menunjuk ke sini).
+  // Tab lama: usulan pindah ke halaman Persetujuan (tautan di chat lama masih menunjuk ke sini).
   if (sp.tab === "usulan") redirect("/persetujuan");
   const conn = db();
   const brand = Number.isSafeInteger(id) ? getBrand(conn, user, id) : null;

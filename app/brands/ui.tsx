@@ -6,7 +6,7 @@ import { decideRevisionAction } from "./actions";
 import { getT } from "@/lib/i18nServer";
 import { m } from "@/lib/i18n";
 
-// Potongan tampilan bersama halaman brand, halaman kartu, dan menu Persetujuan.
+// Potongan tampilan bersama halaman brand, halaman kartu, dan halaman Persetujuan.
 
 const ENTRY_TONE: Record<EntryStatus, string> = { resmi: "green", menunggu: "green", draf: "orange", ditolak: "red", arsip: "gray" };
 

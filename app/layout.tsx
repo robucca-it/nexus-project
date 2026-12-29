@@ -1,5 +1,3 @@
-import { pendingCount } from "@/lib/assistantChanges";
-import { brandQueueCount } from "@/lib/brands";
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import "./globals.css";
@@ -44,8 +42,6 @@ const NAV: NavItem[] = [
 ];
 // Media sosial hanya untuk Studio Narta dan super admin; tempatnya setelah Kalender.
 const SOCIAL: NavItem = { href: "/media-sosial", label: m("Media sosial", "Social media"), icon: "trend", color: "#ff2d55" };
-// Antrean persetujuan usulan Sora dan kartu brand: hanya di sidebar admin (staf melihat usulannya di kartu chat).
-const APPROVALS: NavItem = { href: "/persetujuan", label: m("Persetujuan", "Approvals"), icon: "check", color: "#34c759" };
 const ADMIN: NavItem[] = [
   { href: "/karyawan", label: m("Karyawan", "Employees"), icon: "people", color: "#af52de" },
   { href: "/pemakaian-ai", label: m("Penggunaan AI", "AI usage"), icon: "sparkle", color: "#30b0c7" },
@@ -77,10 +73,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const t = await getT();
   const user = await currentUser();
   const nav = user
-    ? [
-        ...NAV.flatMap((it) => (it.href === "/kalender" && maySeeSocial(user) ? [it, SOCIAL] : [it])),
-        ...(user.role === "admin" ? [{ ...APPROVALS, badge: pendingCount(db(), user) + brandQueueCount(db(), user), badgeLabel: m("usulan menunggu persetujuan", "suggestions pending approval") }] : []),
-      ]
+    ? NAV.flatMap((it) => (it.href === "/kalender" && maySeeSocial(user) ? [it, SOCIAL] : [it]))
     : NAV;
   const allowed = user ? AGENCY_CODES.filter((a) => canAccess(user, a)) : [];
   const tabs = TABS.flatMap(({ href, tab }) => nav.filter((it) => it.href === href).map((it) => ({ ...it, tab })));
@@ -136,7 +129,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {menu}
               {who(false)}
             </nav>
-            <MobileSidebar badge={nav.find((it) => it.href === "/persetujuan")?.badge}>
+            <MobileSidebar>
               <nav className="side" aria-label={t("Menu lengkap", "Full menu")}>
                 <div className="sec"><span className="lbl">Workspace</span></div>
                 {menu}

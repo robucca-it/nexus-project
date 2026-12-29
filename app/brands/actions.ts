@@ -95,7 +95,7 @@ export async function saveCardAction(prev: CardState, fd: FormData): Promise<Car
   };
 }
 
-/** Setujui atau tolak; dipakai dari menu Persetujuan dan halaman kartu. */
+/** Setujui atau tolak; dipakai dari halaman Persetujuan dan halaman kartu. */
 export async function decideRevisionAction(fd: FormData) {
   const u = await requireUser();
   const brandId = intOrNull(fd, "brand_id");
