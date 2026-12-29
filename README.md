@@ -163,6 +163,17 @@ Sora membuat PDF A4 berkop surat divisi dengan gaya yang sama seperti invoice (p
 - Tampilan invoice ada di dua tempat: `lib/ui/InvoiceSheet.tsx` (layar dan cetak) dan `lib/pdfRender.ts` (PDF). Ubah keduanya bersamaan.
 - Hanya huruf Latin (huruf bawaan PDF); emoji dibuang.
 
+## Gambar 2D dari Sora
+
+Saat jawaban menyangkut ukuran, tinggi, kemiringan, jarak, atau tata letak, Sora menyertakan gambar sesuai skala (alat `buat_gambar`). Di web gambarnya tampil di bawah jawaban: geser, perbesar, ketuk angka untuk melihat asalnya, buka layar penuh, atau unduh PNG. Di WhatsApp gambarnya dikirim sebagai foto setelah teks jawaban; di grup terbaca seluruh anggotanya.
+
+- Sora hanya mengirim koordinat dan asal tiap angka, tidak pernah SVG. Server menolak ukuran yang angkanya tidak sama dengan panjang yang tergambar (`lib/sketch.ts`), dan kemiringan dihitung kode.
+- Tanda angka: tanpa tanda = dari file, data aplikasi, atau pengguna; `=` biru = hitungan; `?` oranye = dugaan yang perlu dipastikan. Hijau = usulan, merah = bermasalah. Asal angka ditulis Sora dan tidak bisa dibuktikan kode: cocokkan dengan sumbernya.
+- Jalur yang berbelok (mis. ramp atau tangga U) diminta digambar melipat, tidak dibentangkan lurus. Ini aturan di prompt, bukan pemeriksaan kode.
+- Tata letak satu untuk web dan PNG (`lib/sketchLayout.ts`). Tulisan PNG diubah menjadi bentuk huruf Inter lewat `fontkit`, jadi tidak bergantung pada font di server (`lib/sketchPng.ts`).
+- Yang disimpan isiannya (tabel `assistant_sketches`). Akses mengikuti percakapannya, dan menghapus percakapan ikut menghapus gambarnya. Batas: 2 gambar per pertanyaan, 3 tampak per gambar, 60 elemen per tampak.
+- Ini sketsa penjelas, bukan gambar kerja.
+
 ## Sora memeriksa file
 
 Lampirkan file di chat Sora (tombol unggah atau seret ke ruang chat, di semua konteks), kirim lewat WhatsApp, atau minta Sora membaca file yang sudah ada di Berkas proyek (alat `baca_berkas`). Sora memberi kesimpulan, lalu yang perlu diperbaiki, yang perlu dipastikan, dan sarannya, masing-masing dengan letaknya di file. File tanpa pertanyaan di web langsung diperiksa.

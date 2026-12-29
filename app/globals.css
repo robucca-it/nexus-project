@@ -883,6 +883,33 @@ details.disc.bm-dok[open] > summary > svg { transform: none; }
 .act-err { color: light-dark(#d70015, #ff6058); }
 .act-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .act-card > .btn { justify-self: start; }
+/* Gambar 2D Sora (lib/ui/SketchCards.tsx) */
+.sk, .sk-full { --sk-ink: var(--ink); --sk-ctx: light-dark(#9a9aa0, #77777c); --sk-calc: light-dark(#0060c0, #6cb0ff); --sk-guess: light-dark(#a85400, #ffb224); --sk-prop: light-dark(#1d7a35, #2bd576); --sk-bad: light-dark(#c4001a, #ff6058); --sk-bg: light-dark(#fff, #111); }
+.sk-board { display: grid; gap: 8px; min-width: 0; }
+.sk-tabs { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; } .sk-tabs button { min-height: 36px; padding: 0 12px; font-size: 13px; }
+.sk-tabs button { background: var(--fill); color: var(--ink); border-color: transparent; box-shadow: none; } .sk-tabs button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
+.sk-name { font-size: 13px; color: var(--muted); }
+.sk-canvas { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--sk-bg); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.sk-canvas.in { cursor: grab; touch-action: none; } .sk-canvas.in:active { cursor: grabbing; }
+.sk-canvas > svg { display: block; } .sk-canvas text { font-weight: 500; font-variant-numeric: tabular-nums; }
+.sk-under { fill: var(--sk-bg); fill-opacity: .9; }
+.sk-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sk-zoom { flex: none; display: flex; gap: 6px; }
+.sk-zoom button { width: 36px; height: 36px; min-height: 36px; padding: 0; display: grid; place-items: center; border-radius: var(--radius-md); background: var(--sk-bg); border: 1px solid var(--line); color: var(--ink); } .sk-zoom svg { width: 18px; height: 18px; } .sk-zoom button:disabled { opacity: .4; }
+.sk-hit { cursor: pointer; } .sk-hit:is(:hover, .on) text:not(.sk-n) { text-decoration: underline; text-underline-offset: 3px; } .sk-hit:focus-visible { outline: 2px solid var(--sk-calc); outline-offset: 2px; }
+.sk-canvas .sk-n { fill: var(--sk-bg); font-weight: 700; }
+.sk-s-biasa { stroke: var(--sk-ink); } .sk-s-redup { stroke: var(--sk-ctx); } .sk-s-usulan { stroke: var(--sk-prop); } .sk-s-masalah { stroke: var(--sk-bad); } .sk-s-ink { stroke: var(--sk-ink); } .sk-s-muted { stroke: var(--muted); } .sk-s-calc { stroke: var(--sk-calc); } .sk-s-guess { stroke: var(--sk-guess); }
+.sk-f-biasa { fill: color-mix(in srgb, var(--sk-ink) 14%, transparent); } .sk-f-redup { fill: color-mix(in srgb, var(--sk-ctx) 18%, transparent); } .sk-f-usulan { fill: color-mix(in srgb, var(--sk-prop) 16%, transparent); } .sk-f-masalah { fill: color-mix(in srgb, var(--sk-bad) 16%, transparent); }
+.sk-t-ink, .sk-t-biasa { fill: var(--sk-ink); } .sk-t-redup, .sk-t-muted { fill: var(--muted); } .sk-t-usulan { fill: var(--sk-prop); } .sk-t-masalah { fill: var(--sk-bad); } .sk-t-calc { fill: var(--sk-calc); } .sk-t-guess { fill: var(--sk-guess); }
+.sk-i-ink { color: var(--ink); } .sk-i-calc { color: var(--sk-calc); } .sk-i-guess { color: var(--sk-guess); } .sk-i-usulan { color: var(--sk-prop); } .sk-i-masalah { color: var(--sk-bad); }
+.sk p.sk-info, .sk-full .sk-info { margin: 0; min-height: 20px; font-size: 13px; }
+.sk-key { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; font-weight: 600; } .sk-key i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: var(--radius-xs); background: currentColor; }
+.sk-more { margin: 0; padding-left: 20px; display: grid; gap: 2px; font-size: 13px; }
+.sk-notes { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
+.msg.tmsg.under:has(.sk) { width: min(860px, 100%); max-width: 100%; }
+@media (max-width: 860px) { .msg.tmsg.under:has(.sk) .av-gap { display: none; } }
+dialog.sk-full { border: 0; padding: 0; margin: auto; width: 96vw; max-width: 96vw; max-height: 96dvh; border-radius: var(--radius-xl); background: var(--pop); color: var(--ink); } dialog.sk-full::backdrop { background: rgba(0,0,0,.6); }
+.sk-sheet { display: grid; gap: 10px; padding: 14px; }
 
 /* ==========================================================================
    LIQUID GLASS

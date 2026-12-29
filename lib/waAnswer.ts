@@ -5,7 +5,7 @@
 // jawabannya terbaca seluruh grup: percakapannya terpisah dari chat pribadi dan to-do pribadi tidak dibaca.
 // PDF dan gambar yang dikirim (atau dibalas) dibaca Sora (lib/chatFiles.ts), mis. untuk diperiksa.
 // Gambar dan video yang diminta langsung dibuat (lib/waMedia.ts); hasilnya menyusul di chat yang sama.
-// Kembalian: teks balasan beserta PDF yang dibuat Sora, atau null = jangan balas apa pun. onAccept dipanggil bila pesan akan dilayani.
+// Kembalian: teks balasan beserta PDF dan gambar 2D yang dibuat Sora, atau null = jangan balas apa pun. onAccept dipanggil bila pesan akan dilayani.
 import { MAX_TOOL_ROUNDS, TOOLS, runTool } from "./assistantTools.ts";
 import { busyChats, chatContext, saveReply, startTurn, undoTurn } from "./assistant.ts";
 import { findLinkCode, groupChat, linkByCode, setGroupChat, setWaChat, toWhatsApp, userForJid, waBaseUrl } from "./whatsapp.ts";
@@ -14,6 +14,7 @@ import { pick } from "./i18n.ts";
 import { hideCodes } from "./projectNames.ts";
 import { chatPdfs } from "./pdfDocs.ts";
 import { pdfFile, type PdfFile } from "./pdfFile.ts";
+import { chatSketches } from "./sketch.ts";
 import { todayWIB } from "./util.ts";
 import { mediaProvider } from "./mediaProvider.ts";
 import { objectStore } from "./storage.ts";
@@ -21,8 +22,9 @@ import { checkBriefFiles, type BriefFile } from "./briefFiles.ts";
 import { READ_FILE_TOOL, dropFiles, filesNote, holdFiles, readStoredFile, waFiles, withFiles } from "./chatFiles.ts";
 import { forgetPhoto, madeReply, makeMedia, mediaContext, MEDIA_TOOL, recentPhoto, rememberPhoto, type MediaTurn } from "./waMedia.ts";
 
-export type WaReply = { text: string; files: PdfFile[] };
-const say = (text: string): WaReply => ({ text, files: [] });
+export type WaPhoto = { title: string; body: Buffer };
+export type WaReply = { text: string; files: PdfFile[]; photos: WaPhoto[] };
+const say = (text: string): WaReply => ({ text, files: [], photos: [] });
 
 /** File di pesan yang masuk (atau yang dibalasnya). fetch dipanggil hanya bila pengirimnya dilayani; null = gagal diunduh. */
 export type WaFile = { name: string | null; kind: "image" | "pdf" | "other"; fetch: () => Promise<Uint8Array | null> };
@@ -55,6 +57,22 @@ export async function turnPdfs(conn: DB, user: Parameters<typeof pdfFile>[1], tu
     }
   }
   return out;
+}
+
+/** Gambar 2D yang dibuat di giliran ini, sebagai foto. failed = ada yang gagal digambar (tetap terbuka di web). */
+export async function turnPhotos(conn: DB, turn: { chatId: number; messageId: number }): Promise<{ photos: WaPhoto[]; failed: boolean }> {
+  const photos: WaPhoto[] = [];
+  let failed = false;
+  for (const r of chatSketches(conn, turn.chatId).filter((x) => x.message_id === turn.messageId)) {
+    try {
+      const { sketchPng } = await import("./sketchPng.ts");
+      photos.push({ title: r.spec.judul, body: await sketchPng(r.spec) });
+    } catch (e) {
+      failed = true;
+      console.error("[wa gambar]", r.id, e);
+    }
+  }
+  return { photos, failed };
 }
 
 const GROUP_NOTE =
@@ -147,10 +165,11 @@ export async function answerWhatsApp(conn: DB, msg: { jid: string; alt: string |
       .get(turn.messageId, turn.messageId) as { n: number };
     const base = waBaseUrl(conn);
     const files = await turnPdfs(conn, user, turn);
+    const { photos, failed } = await turnPhotos(conn, turn);
     const pdfs = chatPdfs(conn, turn.chatId).filter((x) => x.message_id === turn.messageId).length;
     const chatUrl = `${base ?? ""}/asisten?c=${turn.chatId}`;
-    const link = `${pdfs > 0 ? `\n\nPDF juga tersedia di web: ${chatUrl}` : ""}${cards.n > 0 ? `\n\nKartu persetujuan tersedia di web: ${chatUrl}` : ""}`;
-    return { text: toWhatsApp(`${note}${hideCodes(conn, user.agency === "ALL" ? null : user.agency, r.text)}${link}`, base), files };
+    const link = `${failed ? `\n\nGambar gagal dibuat sebagai foto. Lihat di web: ${chatUrl}` : ""}${pdfs > 0 ? `\n\nPDF juga tersedia di web: ${chatUrl}` : ""}${cards.n > 0 ? `\n\nKartu persetujuan tersedia di web: ${chatUrl}` : ""}`;
+    return { text: toWhatsApp(`${note}${hideCodes(conn, user.agency === "ALL" ? null : user.agency, r.text)}${link}`, base), files, photos };
   } catch (e) {
     if (!(e instanceof AiError)) console.error("[wa]", e);
     // File yang ditolak AI jangan ikut menggagalkan pertanyaan berikutnya.
