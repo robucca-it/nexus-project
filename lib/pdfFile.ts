@@ -8,6 +8,7 @@ import { getPdf, type PdfRow } from "./pdfDocs.ts";
 import { getReport, reportTitle } from "./clientReport.ts";
 import { invoicePdf, specPdf } from "./pdfRender.ts";
 import { reportPdf } from "./pdfReport.ts";
+import { reportThumb } from "./reportThumb.ts";
 import { objectStore } from "./storage.ts";
 
 type PdfUser = { id: number; agency: Agency | "ALL" };
@@ -33,7 +34,10 @@ export async function docFile(conn: DB, u: PdfUser, id: number): Promise<PdfFile
 /** Laporan klien; aksesnya mengikuti divisi proyeknya. */
 export async function reportFile(conn: DB, u: PdfUser, id: number): Promise<PdfFile | null> {
   const r = getReport(conn, u, id);
-  return r && { name: fileName(reportTitle(r)), body: await reportPdf(r, getProfile(conn, r.agency)) };
+  if (!r) return null;
+  const images = new Map<number, Buffer>();
+  await Promise.all((r.data.social?.top.slice(0, 5) ?? []).map(async ({ post }) => { const b = post !== undefined && (await reportThumb(conn, r, post)); if (b) images.set(post, b); }));
+  return { name: fileName(reportTitle(r)), body: await reportPdf(r, getProfile(conn, r.agency), images) };
 }
 
 export const pdfFile = (conn: DB, u: PdfUser, r: PdfRow) => (r.invoice_id ? invoiceFile(conn, u, r.invoice_id) : r.report_id ? reportFile(conn, u, r.report_id) : docFile(conn, u, r.id));

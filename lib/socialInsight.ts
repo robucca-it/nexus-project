@@ -32,7 +32,7 @@ export function clientAccounts(conn: DB, u: Viewer, clientId: number, today = to
 // ---------- Angka satu bulan ----------
 
 type Sum = { total: number; days: number };
-type Post = { account_id: number; type: string | null; caption: string | null; url: string | null; posted_at: string; views: number | null; interactions: number | null; stats_at: string | null };
+type Post = { id: number; account_id: number; type: string | null; caption: string | null; url: string | null; posted_at: string; views: number | null; likes: number | null; comments: number | null; shares: number | null; saves: number | null; interactions: number | null; stats_at: string | null };
 export type MonthAccount = {
   id: number; platform: string; handle: string;
   followers: { value: number; date: string; change: number | null; since: string } | null;
@@ -41,11 +41,13 @@ export type MonthAccount = {
   /** Instagram tidak memberi tayangan harian: dipakai angka 30 hari terakhir, bila rentangnya sebagian besar di bulan itu. */
   window: { until: string; views: number | null; interactions: number | null } | null;
   posts: { count: number; views: number | null; interactions: number | null };
+  /** Bulan sebelumnya, untuk perbandingan. */
+  prev: { views: Sum | null; interactions: Sum | null };
   /** Angka harian bulan itu, untuk grafik. */
   daily: MonthDay[];
 };
 export type MonthDay = { date: string; followers: number | null; views: number | null; reach: number | null; interactions: number | null };
-export type SocialMonth = { month: string; days: number; accounts: MonthAccount[]; top: Post[]; takenAt: string | null };
+export type SocialMonth = { month: string; days: number; accounts: MonthAccount[]; top: Post[]; /** Seluruh konten berinteraksi, terbaik dahulu. */ posts: Post[]; takenAt: string | null };
 
 const add = (v: (number | null)[]) => { const x = v.filter((n) => n !== null); return x.length ? x.reduce((a, b) => a + b, 0) : null; };
 
@@ -57,21 +59,21 @@ export function socialMonth(conn: DB, accounts: SocialAccount[], month: string, 
   const last = end < today ? end : today;
   const daily = conn.prepare("SELECT date, followers, views, reach, interactions FROM social_days WHERE account_id=? AND date BETWEEN ? AND ? ORDER BY date");
   const posted = conn.prepare(
-    `SELECT account_id, type, caption, url, posted_at, views, interactions, stats_at FROM social_posts
+    `SELECT id, account_id, type, caption, url, posted_at, views, likes, comments, shares, saves, interactions, stats_at FROM social_posts
      WHERE account_id=? AND gone=0 AND posted_at>=? AND posted_at<? ORDER BY interactions DESC NULLS LAST, posted_at DESC`,
   );
   const from = new Date(`${first}T00:00:00+07:00`).toISOString(), to = new Date(Date.parse(`${end}T00:00:00+07:00`) + DAY).toISOString();
   const all: Post[] = [], out: MonthAccount[] = [], taken: string[] = [];
   for (const a of accounts) {
     const rows = daily.all(a.id, first, last) as MonthDay[];
-    const sum = (k: "views" | "interactions"): Sum | null => {
-      const v = rows.flatMap((r) => (r[k] === null ? [] : [r[k]]));
+    const sum = (k: "views" | "interactions", of = rows): Sum | null => {
+      const v = of.flatMap((r) => (r[k] === null ? [] : [r[k]]));
       return v.length ? { total: v.reduce((x, y) => x + y, 0), days: v.length } : null;
     };
     const f = rows.filter((r) => r.followers !== null);
     const a0 = f[0], a1 = f.at(-1);
     const posts = posted.all(a.id, from, to) as Post[];
-    const views = sum("views"), interactions = sum("interactions");
+    const views = sum("views"), interactions = sum("interactions"), before = daily.all(a.id, `${addDays(first, -1).slice(0, 7)}-01`, addDays(first, -1)) as MonthDay[];
     const until = a.statsAt && dayOf(a.statsAt);
     const start = until && addDays(until, -WINDOW_DAYS);
     const lo = start && start > first ? start : first, hi = until && until < end ? until : end;
@@ -86,12 +88,13 @@ export function socialMonth(conn: DB, accounts: SocialAccount[], month: string, 
       id: a.id, platform: platformName(a.platform), handle: handle(a),
       followers: a1 ? { value: a1.followers!, date: a1.date, change: a0.date < a1.date ? a1.followers! - a0.followers! : null, since: a0.date } : null,
       views, interactions, window, posts: { count: posts.length, views: add(posts.map((p) => p.views)), interactions: add(posts.map((p) => p.interactions)) },
+      prev: { views: sum("views", before), interactions: sum("interactions", before) },
       daily: rows,
     });
   }
   if (out.length === 0) return null;
-  const top = all.filter((p) => (p.interactions ?? 0) > 0).sort((x, y) => y.interactions! - x.interactions! || (x.posted_at < y.posted_at ? 1 : -1)).slice(0, TOP_LIMIT);
-  return { month, days: Number(last.slice(8)), accounts: out, top, takenAt: taken.sort().at(-1) ?? null };
+  const best = all.filter((p) => (p.interactions ?? 0) > 0).sort((x, y) => y.interactions! - x.interactions! || (x.posted_at < y.posted_at ? 1 : -1));
+  return { month, days: Number(last.slice(8)), accounts: out, top: best.slice(0, TOP_LIMIT), posts: best, takenAt: taken.sort().at(-1) ?? null };
 }
 
 const pair = (views: number | null, interactions: number | null) =>
@@ -164,7 +167,7 @@ export function bestPosts(conn: DB, u: Viewer, clientId: number, now = new Date(
   if (clientBrands(conn, clientId).length > 1) return [];
   const since = new Date(now.getTime() - BEST_DAYS * DAY).toISOString();
   const read = conn.prepare(
-    `SELECT account_id, type, caption, url, posted_at, views, interactions, stats_at FROM social_posts
+    `SELECT id, account_id, type, caption, url, posted_at, views, likes, comments, shares, saves, interactions, stats_at FROM social_posts
      WHERE account_id=? AND gone=0 AND posted_at>=? AND interactions IS NOT NULL AND COALESCE(type,'')<>'story' ORDER BY interactions`,
   );
   // Konten yang sama di beberapa platform cukup satu contoh, dari platform yang hasilnya paling baik.

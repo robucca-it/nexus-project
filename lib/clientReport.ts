@@ -1,22 +1,20 @@
 // Laporan bulanan klien: teksnya draf AI yang disunting tim, angkanya milik aplikasi. Angka disimpan bersama
 // laporannya (reports.data) supaya grafik di web, PDF, dan pembacaan AI selalu membicarakan angka yang sama.
-// Dipakai lib/ui/ReportView.tsx (web), lib/pdfReport.ts (PDF), dan alat Sora `pdf_laporan`.
+// Hitungannya di lib/reportStats.ts. Dipakai lib/ui/ReportPoster.tsx (web), lib/pdfReport.ts (PDF), dan alat Sora `pdf_laporan`.
 import { canAccess } from "./access.ts";
 import type { ToolChat, ToolDef, ToolResult, ToolUser } from "./assistantTools.ts";
 import type { Agency } from "./config.ts";
 import type { DB } from "./db.ts";
-import { m, makeT, type T } from "./i18n.ts";
+import { makeT, type T } from "./i18n.ts";
 import { attachReportPdf } from "./pdfDocs.ts";
 import { hideCodes } from "./projectNames.ts";
-import { clientAccounts, oneLine, socialMonth, type MonthAccount } from "./socialInsight.ts";
+import type { ReportData, ReportSection } from "./reportStats.ts";
+import { clientAccounts, oneLine, socialMonth } from "./socialInsight.ts";
 import { todayWIB } from "./util.ts";
 
-/** account = urutan akunnya di `accounts` (warna dan nama). */
-export type ReportTop = { caption: string; account: number; date: string; url: string | null; views: number | null; interactions: number };
-export type ReportData = {
-  tasks: { done: number; total: number };
-  social: { days: number; takenAt: string | null; accounts: Omit<MonthAccount, "id">[]; top: ReportTop[] } | null;
-};
+export type { ReportBlock, ReportData, ReportSection } from "./reportStats.ts";
+/** Konten terbaik yang disimpan per akun, supaya saringan akun di web tetap punya isi. */
+const TOP_PER_ACCOUNT = 5;
 type Who = { id: number; agency: Agency | "ALL"; role?: "admin" | "staff" };
 export type ReportProject = { id: number; agency: string; client_id: number };
 
@@ -39,47 +37,15 @@ export function reportData(conn: DB, u: Who, p: ReportProject, period: string, n
     social: month && {
       days: month.days, takenAt: month.takenAt && todayWIB(new Date(month.takenAt)),
       accounts: month.accounts.map(({ id: _, ...a }) => a),
-      top: month.top.map((t) => ({ caption: oneLine(t.caption, 90), account: month.accounts.findIndex((a) => a.id === t.account_id), date: todayWIB(new Date(t.posted_at)), url: t.url, views: t.views, interactions: t.interactions! })),
+      top: month.posts.filter((p, i) => month.posts.slice(0, i).filter((q) => q.account_id === p.account_id).length < TOP_PER_ACCOUNT).map((p) => ({
+        post: p.id, type: p.type, caption: oneLine(p.caption, 90), account: month.accounts.findIndex((a) => a.id === p.account_id), date: todayWIB(new Date(p.posted_at)), url: p.url,
+        views: p.views, likes: p.likes, comments: p.comments, shares: p.shares, saves: p.saves, interactions: p.interactions!,
+      })),
     },
   };
 }
 
-export type ReportKpi = { key: "followers" | "views" | "interactions" | "posts" | "tasks"; label: string; value: number; of?: number; note: string | null };
-const signed = (n: number, loc: string) => `${n > 0 ? "+" : ""}${n.toLocaleString(loc)}`;
-
-/** Indikator utama. Akun yang angkanya tidak diberikan platform tidak dihitung nol: jumlah akun yang dihitung disebut. */
-export function reportKpis(d: ReportData, t: T): ReportKpi[] {
-  const out: ReportKpi[] = [];
-  const accounts = d.social?.accounts ?? [];
-  const part = (n: number) => (n < accounts.length ? t(`${n} dari ${accounts.length} akun`, `${n} of ${accounts.length} accounts`) : null);
-  const sum = (key: "views" | "interactions", label: string) => {
-    const got = accounts.flatMap((a) => { const v = a[key]?.total ?? a.window?.[key] ?? null; return v === null ? [] : [{ v, window: !a[key], platform: a.platform }]; });
-    if (!got.length) return;
-    const w = [...new Set(got.filter((g) => g.window).map((g) => g.platform))];
-    out.push({ key, label, value: got.reduce((s, g) => s + g.v, 0), note: [part(got.length), w.length ? t(`${w.join(", ")}: 30 hari terakhir`, `${w.join(", ")}: last 30 days`) : null].filter(Boolean).join(" · ") || null });
-  };
-  const f = accounts.filter((a) => a.followers);
-  if (f.length) {
-    const moved = f.filter((a) => a.followers!.change !== null);
-    const change = moved.length === f.length ? t(`${signed(moved.reduce((s, a) => s + a.followers!.change!, 0), t.locale)} bulan ini`, `${signed(moved.reduce((s, a) => s + a.followers!.change!, 0), t.locale)} this month`)
-      : moved.slice(0, 2).map((a) => `${a.platform} ${signed(a.followers!.change!, t.locale)}`).join(", ");
-    out.push({ key: "followers", label: t("Pengikut", "Followers"), value: f.reduce((s, a) => s + a.followers!.value, 0), note: change || part(f.length) });
-  }
-  sum("views", t("Tayangan", "Views"));
-  sum("interactions", t("Interaksi", "Engagements"));
-  if (accounts.length) out.push({ key: "posts", label: t("Konten terbit", "Published posts"), value: accounts.reduce((s, a) => s + a.posts.count, 0), note: null });
-  if (d.tasks.total) out.push({ key: "tasks", label: t("Tugas selesai", "Tasks completed"), value: d.tasks.done, of: d.tasks.total, note: null });
-  return out;
-}
-
-export type Metric = "views" | "reach" | "interactions" | "followers";
-export const REPORT_METRICS: Record<Metric, string> = { views: m("Tayangan", "Views"), reach: m("Jangkauan", "Reach"), interactions: m("Interaksi", "Engagements"), followers: m("Pengikut", "Followers") };
-export const metricPoints = (a: Pick<MonthAccount, "daily">, k: Metric) => a.daily.flatMap((d) => (d[k] === null ? [] : [{ date: d.date, value: d[k] }]));
-
 // ---------- Teks ----------
-
-export type ReportBlock = { t: "paragraf"; text: string } | { t: "daftar"; items: string[]; numbered: boolean };
-export type ReportSection = { title: string | null; blocks: ReportBlock[]; chart: boolean };
 
 const SLOT = "\u0000";
 /** Daftar angka yang ditulis kode di laporan sebelum ada grafik (performanceBlock). */
@@ -136,6 +102,8 @@ const SELECT = `SELECT r.id, r.period, r.body, r.data, r.created_at, r.project_i
 
 function toReport(conn: DB, u: Who, r: Row): ClientReport {
   const data = r.data ? (JSON.parse(r.data) as ReportData) : reportData(conn, u, { id: r.project_id, agency: r.agency, client_id: r.client_id }, r.period);
+  // Laporan yang disimpan sebelum gambar konten ada: cari kontennya lewat tautannya.
+  for (const p of data.social?.top ?? []) if (p.post === undefined && p.url) p.post = conn.prepare("SELECT id FROM social_posts WHERE url=?").pluck().get(p.url) as number | undefined;
   const body = hideCodes(conn, r.agency, r.body);
   return { id: r.id, period: r.period, created: todayWIB(new Date(`${r.created_at.replace(" ", "T")}Z`)), agency: r.agency, project: hideCodes(conn, r.agency, r.title), client: r.client, body, data, sections: reportSections(body, data.social !== null) };
 }
@@ -151,6 +119,15 @@ export const projectReports = (conn: DB, u: Who, projectId: number): ClientRepor
   (conn.prepare(`${SELECT} WHERE r.project_id=? ORDER BY r.period DESC`).all(projectId) as Row[]).filter((r) => canAccess(u, r.agency)).map((r) => toReport(conn, u, r));
 
 export const reportTitle = (r: { client: string; period: string }) => `Laporan ${r.client} ${makeT("id").month(r.period)}`;
+
+/** Isi poster untuk web. Tanggal diformat di sini supaya server dan peramban menulis teks yang sama. */
+export function posterProps(r: ClientReport, t: T) {
+  const s = r.data.social, dates = [...new Set([...(s?.accounts.flatMap((a) => a.daily.map((d) => d.date)) ?? []), ...(s?.top.map((p) => p.date) ?? [])])];
+  return { id: r.id, agency: r.agency, client: r.client, month: t.month(r.period), range: reportRange(r, t), taken: s?.takenAt ? t.date(s.takenAt, true) : null, days: Object.fromEntries(dates.map((d) => [d, t.date(d)])), data: r.data, sections: r.sections };
+}
+
+/** "1 Des - 29 Des 2026". */
+export const reportRange = (r: Pick<ClientReport, "period" | "data">, t: T) => (r.data.social ? `${t.date(`${r.period}-01`)} - ${t.date(`${r.period}-${String(r.data.social.days).padStart(2, "0")}`, true)}` : t.month(r.period));
 
 // ---------- Alat Sora ----------
 

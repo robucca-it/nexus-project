@@ -94,6 +94,14 @@ CREATE TABLE IF NOT EXISTS reports (
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   UNIQUE (project_id, period)
 );
+-- Salinan kecil gambar konten terbaik di laporan (lib/reportThumb.ts). post_id = social_posts.id, sengaja tanpa
+-- referensi: laporan yang sudah jadi tidak berubah walau kontennya hilang dari platform.
+CREATE TABLE IF NOT EXISTS report_thumbs (
+  report_id INTEGER NOT NULL REFERENCES reports(id) ON DELETE CASCADE,
+  post_id INTEGER NOT NULL,
+  image BLOB NOT NULL,
+  PRIMARY KEY (report_id, post_id)
+) WITHOUT ROWID;
 
 -- Jejak pemakaian AI: untuk audit dan memantau biaya.
 CREATE TABLE IF NOT EXISTS ai_logs (

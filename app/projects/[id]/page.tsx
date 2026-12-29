@@ -23,8 +23,8 @@ import { deleteSummary, mayDeleteProject } from "@/lib/projectDelete";
 import { brandOptionsFor } from "@/lib/brands";
 import { setProjectBrandAction } from "../../brands/actions";
 import { getT } from "@/lib/i18nServer";
-import { projectReports } from "@/lib/clientReport";
-import { ReportView } from "@/lib/ui/ReportView";
+import { posterProps, projectReports } from "@/lib/clientReport";
+import { ReportPoster } from "@/lib/ui/ReportPoster";
 
 type Project = {
   id: number; code: string; agency: string; title: string; kind: keyof typeof PROJECT_KINDS; status: string;
@@ -226,7 +226,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
               <a className="btn small" href={`/laporan/${r.id}/pdf?unduh=1`} download><Icon name="download" />{t("Unduh PDF", "Download PDF")}</a>
               <a className="btn ghost small" href={`/laporan/${r.id}/pdf`} target="_blank" rel="noopener">{t("Buka PDF", "Open PDF")}</a>
             </div>
-            <ReportView t={t} r={r} />
+            <ReportPoster key={r.id} {...posterProps(r, t)} />
             <details className="rp-e">
               <summary>{t("Ubah teks laporan", "Edit report text")}</summary>
               <form action={saveReport} key={r.body}>

@@ -576,7 +576,7 @@ ${wrap(`Tone: ${p.tone ?? "-"}\nHindari: ${p.guardrails ?? "-"}\n\n${p.items.map
 
 // 4) Draf laporan bulanan ke klien dari data yang tercatat
 export const ReportSchema = z.object({
-  body: z.string().describe("Laporan dalam teks biasa dengan subjudul: Ringkasan, Yang dikerjakan, Konten terbit, Kendala, Rencana bulan depan"),
+  body: z.string().describe("Laporan dalam teks biasa dengan subjudul: Ringkasan, Yang dikerjakan, Konten terbit, Kendala. Tanpa bagian rencana atau langkah berikutnya"),
 });
 export function draftReport(
   p: { title: string; clientName: string; period: string; doneTasks: string[]; openTasks: string[]; content: string[]; /** Angka media sosial (performanceBlock); null = tidak ada. */ performance: string | null },

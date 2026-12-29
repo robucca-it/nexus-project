@@ -22,3 +22,11 @@ export function tickLabels(ticks: number[], lang: "id" | "en"): string[] {
     return u === 1 ? full(n) : `${lang === "id" ? s.replace(".", ",") : s}${u === 1e6 ? (lang === "id" ? " jt" : "M") : lang === "id" ? " rb" : "K"}`;
   });
 }
+
+/** Angka besar yang ringkas: 20.360, "241,1 rb", "1,2 jt". Mulai 100.000 disingkat. */
+export function compact(n: number, lang: "id" | "en"): string {
+  const comma = (s: string) => (lang === "id" ? s.replace(".", ",") : s);
+  if (Math.abs(n) < 100_000) return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, lang === "id" ? "." : ",");
+  const [u, name] = Math.abs(n) >= 999_950 ? [1e6, lang === "id" ? " jt" : "M"] : [1e3, lang === "id" ? " rb" : "K"];
+  return `${comma(String(Math.round((n * 10) / u) / 10))}${name}`;
+}
