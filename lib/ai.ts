@@ -3,7 +3,6 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { db } from "./db.ts";
-import { CONTENT_PLATFORMS } from "./config.ts";
 import { AI_HASHTAGS, CAPTION_RULES } from "./content.ts";
 import { NUMBERS_MARK } from "./socialInsight.ts";
 import { budgetState } from "./aiUsage.ts";
@@ -180,9 +179,10 @@ const TOOL_RULES = `Kamu punya alat untuk MEMBACA data aplikasi dengan hak akses
 - Angka dari hasil alat (invoice, petty cash, RAB, pembelian, insight media sosial) boleh dikutip apa adanya dengan menyebut sumbernya. Jangan menghitung, memperkirakan, atau mengusulkan angka harga atau biaya baru.
 - Insight media sosial: sebut rentang waktunya. Bedakan angka dengan tafsiranmu, dan jangan memastikan sebab naik turunnya angka. Data sedikit konten hanya petunjuk awal. Bila datanya belum ada, katakan begitu.
 - Brand Memory: setiap jawaban hanya memakai pengetahuan satu brand. Sebut nama brand-nya, dan bedakan fakta resmi dari asumsimu.
-- Untuk membuat draf di proyek (tugas, laporan, strategi/kalender/paket konten, ringkasan revisi, RAB, pembelian, konsep moodboard, presentasi) atau gambar/video (jenis media), pakai siapkan_draf. Alat itu hanya menyiapkan kartu; draf dibuat setelah pengguna menekan Jalankan. Jangan pernah bilang drafnya sudah dibuat.
-- Siapkan draf hanya bila pengguna memintanya. Bila isian penting (brief, arah konten, bulan, periode, konsep visual yang dipilih) belum jelas dari percakapan, tanyakan dulu.
+- Untuk membuat draf di proyek (tugas, laporan, RAB, pembelian, konsep moodboard, presentasi) atau gambar/video (jenis media), pakai siapkan_draf. Alat itu hanya menyiapkan kartu; draf dibuat setelah pengguna menekan Jalankan. Jangan pernah bilang drafnya sudah dibuat.
+- Siapkan draf hanya bila pengguna memintanya. Bila isian penting (periode, konsep visual yang dipilih) belum jelas dari percakapan, tanyakan dulu.
 - Lead dari chat WA panjang atau PDF/gambar brief: sarankan tombol "Buat prospek" di chat umum. Lead sederhana yang diketik pengguna boleh lewat usulkan_perubahan jenis tambah_lead.
+- Konten baru ditambahkan tim sendiri lewat tombol Tambah konten di Perencanaan konten. Untuk konten, bantu menulis captionnya; konten yang sudah ada bisa diubah lewat usulkan_perubahan.
 - Untuk menambah atau mengubah data (tugas, proyek, lead, konten, pembelian, invoice, petty cash, to-do pribadi), pakai usulkan_perubahan bila pengguna memintanya atau menyetujui saranmu. Data baru berubah setelah admin menyetujui kartunya, kecuali buat_invoice yang diminta admin: invoice dan PDF-nya langsung jadi, jadi langsung panggil alatnya tanpa meminta konfirmasi bila yang ditagih, divisi, dan baris tagihannya sudah lengkap. Cari id dulu dengan alat baca yang sesuai (daftar_tugas, daftar_lead, daftar_konten, anggaran_proyek). Bila beberapa hal perlu diubah, buat satu usulan per data.
 - Angka uang dan jumlah di usulan (harga, nominal, baris invoice) hanya boleh dari yang ditulis pengguna. Bila belum ada, tanyakan; jangan menghitung atau memperkirakan.
 - Laporan bulanan atau laporan performa klien sebagai PDF: langsung panggil pdf_laporan, bukan buat_pdf atau siapkan_draf. Setelah jadi, cukup satu atau dua kalimat, ditambah hal yang harus diperiksa.
@@ -404,146 +404,38 @@ ${wrap(`Judul: ${p.title}\nScope: ${p.scope ?? "(kosong)"}`)}`,
   );
 }
 
-// 3a) Riset & ideation: brief klien -> strategi (audiens, tone, pilar konten)
-export const StrategySchema = z.object({
-  audience: z.string().describe("Siapa audiens utamanya, 1-3 kalimat, hanya dari brief"),
-  tone: z.string().describe("Tone of voice, mis. hangat, santai, pakai 'kamu'"),
-  pillars: z
-    .array(
-      z.object({
-        name: z.string().describe("Nama pilar singkat, mis. Produk, Edukasi, Behind the scene"),
-        goal: z.string().describe("Tujuan pilar ini untuk bisnis klien, 1 kalimat"),
-        share: z.number().int().min(0).max(100).describe("Porsi dari total konten, persen; total semua pilar 100"),
-      }),
-    )
-    .describe("3-6 pilar konten"),
-  guardrails: z.array(z.string()).describe("Hal yang harus dihindari, mis. klaim kesehatan, menyebut kompetitor"),
-  open_questions: z.array(z.string()).describe("Informasi yang tidak ada di brief tapi dibutuhkan untuk strategi yang baik"),
-});
-export function planStrategy(p: { clientName: string; brief: string; pastContent: string[]; brand: string | null }, userId: number) {
-  return structured(
-    "content_strategy",
-    userId,
-    StrategySchema,
-    `Susun strategi konten media sosial untuk klien "${p.clientName}" dari brief dan konten yang sudah pernah dibuat.
-Jangan mengarang data tentang bisnis klien (harga, lokasi, penghargaan, angka penjualan). Kamu tidak punya akses data tren real-time; jangan menyebut tren seolah fakta terkini.${p.brand ? "\nAudiens, tone, dan hal yang dihindari harus sejalan dengan <brand>. Bila brief bertentangan dengannya, ikuti <brand> dan catat pertentangannya di open_questions." : ""}
-${wrap(`Brief klien (brand, produk, audiens, tujuan):\n${p.brief}\n\nKonten yang sudah pernah dibuat:\n${p.pastContent.slice(0, 40).join("\n") || "(belum ada)"}`)}${brandBlock(p.brand)}`,
-    "medium",
-  );
-}
-
 // Konten yang hasilnya terbaik (lib/socialInsight.ts) sebagai contoh pola, bukan bahan salinan.
 const BEST_RULE = `
 Di data ada konten klien ini yang hasilnya terbaik. Pelajari polanya (kalimat pembuka, topik, panjang, format, waktu tayang) dan pakai yang cocok. Jangan menyalin kalimatnya, jangan memakai promo, harga, atau tanggal dari sana, dan jangan menyebut angkanya. Bila bertentangan dengan strategi atau brand, ikuti strategi dan brand.`;
 const bestBlock = (best: string | null) => (best ? `\n\nKonten klien ini dengan hasil terbaik:\n${best}` : "");
 
-// 3b) Rencana konten bulanan (Studio Narta, retainer SMM), mengikuti pilar strategi bila ada
-export const ContentPlanSchema = z.object({
-  items: z.array(
-    z.object({
-      day: z.number().int().min(1).max(31),
-      platform: z.enum(CONTENT_PLATFORMS),
-      pillar: z.string().describe("Salah satu pilar konten"),
-      idea: z.string(),
-      caption: z.string().describe("Draf caption siap disunting, dengan CTA; tanpa klaim yang tidak ada di brief"),
-    }),
-  ),
+// 3a) Caption satu konten. Hasilnya mengisi kolom caption di form; tim menyunting dan menyimpannya sendiri.
+export const CaptionSchema = z.object({
+  caption: z.string().describe("Caption siap tayang, lengkap dengan ajakan yang jelas, tanpa hashtag"),
+  hashtags: z.array(z.string()).describe(`3-${AI_HASHTAGS} hashtag paling relevan: niche, lokal, dan brand; tanpa hashtag generik seperti #love. Kosong untuk Instagram Story`),
 });
-export function planContent(
+export function writeCaption(
   p: {
-    clientName: string;
-    brief: string;
-    month: string;
-    count: number;
-    history: string[];
-    strategy: { tone: string | null; audience: string | null; pillars: { name: string; goal: string; share: number }[]; guardrails: string | null } | null;
-    brand: string | null;
-    best: string | null;
-  },
-  userId: number,
-) {
-  const st = p.strategy;
-  const strategyText = st
-    ? `Strategi yang sudah disetujui tim:\nAudiens: ${st.audience ?? "-"}\nTone: ${st.tone ?? "-"}\nPilar (pakai HANYA nama pilar ini, ikuti porsinya):\n${st.pillars.map((x) => `- ${x.name} (${x.share}%): ${x.goal}`).join("\n")}\nHindari:\n${st.guardrails ?? "-"}`
-    : "Belum ada strategi: tentukan pilar yang wajar dari brief.";
-  return structured(
-    "content_plan",
-    userId,
-    ContentPlanSchema,
-    `Buat rencana ${p.count} konten media sosial untuk bulan ${p.month} bagi klien "${p.clientName}".
-Sebar tanggalnya merata dalam bulan itu. Hindari mengulang ide yang sudah dipakai.
-Gaya caption per platform:
-${Object.entries(CAPTION_RULES).map(([k, v]) => `- ${k}: ${v}.`).join("\n")}${p.best ? BEST_RULE : ""}
-${wrap(`${strategyText}\n\nArah bulan ini:\n${p.brief}\n\nIde yang sudah dipakai sebelumnya:\n${p.history.slice(0, 40).join("\n") || "(belum ada)"}${bestBlock(p.best)}`)}${brandBlock(p.brand)}`,
-    "medium",
-  );
-}
-
-// 3c) Paket konten per post: variasi caption, hashtag, CTA, hook + naskah video, shot list
-export const PackageSchema = z.object({
-  caption_variants: z.array(z.string()).describe("3 variasi caption dengan gaya pembuka berbeda; masing-masing lengkap dengan CTA"),
-  hashtags: z.array(z.string()).describe(`3-${AI_HASHTAGS} hashtag paling relevan: niche, lokal, dan brand; tanpa hashtag generik seperti #love`),
-  cta: z.string().describe("Satu CTA utama yang jelas"),
-  hook: z.string().nullable().describe("Kalimat pembuka 3 detik pertama untuk Reels/TikTok; null untuk Feed/Story"),
-  script: z.string().nullable().describe("Naskah video per adegan dengan perkiraan detik dan teks layar; null untuk Feed/Story"),
-  shot_list: z.array(z.string()).describe("Daftar shot untuk photoshoot/video: subjek, angle, properti"),
-  cross_caption: z.string().nullable().describe("Caption untuk platform kedua yang disebut di permintaan, lengkap dengan CTA; null bila tidak diminta"),
-  cross_hashtags: z.array(z.string()).describe(`3-${AI_HASHTAGS} hashtag untuk platform kedua; kosong bila tidak diminta`),
-});
-export function contentPackage(
-  p: {
-    clientName: string;
-    platform: string;
-    pillar: string | null;
-    idea: string;
+    clientName: string; platform: string; idea: string;
+    /** Caption yang sudah ditulis tim; null = tulis dari ide. */
     caption: string | null;
-    strategy: { tone: string | null; audience: string | null; guardrails: string | null } | null;
-    brand: string | null;
-    /** Platform kedua untuk konten yang sama; null = tidak ada. */
-    cross: string | null;
-    best: string | null;
+    guide: { brief: string; audience: string | null; tone: string | null; guardrails: string | null } | null;
+    brand: string | null; best: string | null;
   },
   userId: number,
 ) {
-  const isVideo = /reels|tiktok/i.test(p.platform);
   return structured(
-    "content_package",
+    "content_caption",
     userId,
-    PackageSchema,
-    `Buat paket konten untuk satu post ${p.platform} klien "${p.clientName}".
-${isVideo ? "Ini video: isi hook dan naskah." : "Ini bukan video: hook dan script null."}
-Gaya caption ${p.platform}: ${CAPTION_RULES[p.platform] ?? "ringkas dan jelas"}.
-${p.cross ? `Konten yang sama juga akan tayang di ${p.cross}. Tulis cross_caption khusus untuk platform itu, bukan salinan caption_variants. Gaya: ${CAPTION_RULES[p.cross]}.` : "Tidak ada platform kedua: cross_caption null dan cross_hashtags kosong."}
-Hashtag ditulis hanya di kolom hashtag, tidak di dalam caption.
-Jangan menambah klaim, harga, atau promo yang tidak disebut di input.${p.best ? BEST_RULE : ""}
-${wrap(`Pilar: ${p.pillar ?? "-"}\nIde: ${p.idea}\nDraf caption saat ini: ${p.caption ?? "-"}\nAudiens: ${p.strategy?.audience ?? "-"}\nTone: ${p.strategy?.tone ?? "-"}\nHindari: ${p.strategy?.guardrails ?? "-"}${bestBlock(p.best)}`)}${brandBlock(p.brand)}`,
+    CaptionSchema,
+    `${p.caption ? "Perbaiki caption" : "Tulis caption"} untuk satu konten ${p.platform} klien "${p.clientName}".
+Gaya caption ${p.platform}: ${CAPTION_RULES[p.platform] ?? "ringkas dan jelas"}.${p.caption ? "\nPertahankan maksud, fakta, dan bahasa caption yang ada." : ""}
+Jangan menambah klaim, harga, promo, atau tanggal yang tidak disebut di input.${p.best ? BEST_RULE : ""}
+${wrap(`Ide: ${p.idea || "-"}\nCaption saat ini: ${p.caption ?? "-"}\nTentang klien: ${p.guide?.brief.slice(0, 3000) || "-"}\nAudiens: ${p.guide?.audience ?? "-"}\nGaya bahasa: ${p.guide?.tone ?? "-"}\nHindari: ${p.guide?.guardrails ?? "-"}${bestBlock(p.best)}`)}${brandBlock(p.brand)}`,
   );
 }
 
-// 3d) Ringkas komentar revisi klien -> daftar perbaikan konkret per konten
-export const RevisionSummarySchema = z.object({
-  items: z.array(
-    z.object({
-      content_id: z.number().int(),
-      fixes: z.array(z.string()).describe("Perbaikan konkret yang bisa langsung dikerjakan tim, diawali kata kerja"),
-      unclear: z.array(z.string()).describe("Komentar yang ambigu dan perlu ditanyakan balik ke klien"),
-    }),
-  ),
-});
-export function summarizeRevisions(
-  p: { clientName: string; items: { id: number; idea: string; caption: string | null; comments: string[] }[] },
-  userId: number,
-) {
-  return structured(
-    "revision_summary",
-    userId,
-    RevisionSummarySchema,
-    `Ringkas komentar revisi dari klien "${p.clientName}" menjadi daftar perbaikan untuk tim. Satu entri per content_id yang diberikan; jangan menambah perbaikan yang tidak diminta klien.
-${wrap(p.items.map((it) => `content_id: ${it.id}\nIde: ${it.idea}\nCaption: ${it.caption ?? "-"}\nKomentar klien:\n${it.comments.map((c) => `- ${c}`).join("\n")}`).join("\n\n"))}`,
-  );
-}
-
-// 3e) Draf balasan komentar media sosial. Tim menyunting dan mengirimnya sendiri (lib/socialComments.ts).
+// 3b) Draf balasan komentar media sosial. Tim menyunting dan mengirimnya sendiri (lib/socialComments.ts).
 export const RepliesSchema = z.object({
   items: z.array(
     z.object({

@@ -1,7 +1,5 @@
 import { test } from "node:test";
 import assert from "./assertId.ts";
-import { crossPost } from "../lib/crossPost.ts";
-import { crossPlatform, parseCross } from "../lib/content.ts";
 import { createProject, openDb } from "../lib/db.ts";
 import { bestPosts, bestText, clientAccounts, insertNumbers, performanceBlock, readSocial, socialMonth, strayNumbers } from "../lib/socialInsight.ts";
 import { StoreError, createStore, type ObjectStore } from "../lib/storage.ts";
@@ -122,50 +120,6 @@ test("alat Sora: hak akses, batas brand, dan ringkasan semua akun hanya di chat 
   const brand = Number(s.conn.prepare("INSERT INTO brands (name, agency) VALUES ('Kebaya', 'NRT')").run().lastInsertRowid);
   s.conn.prepare("UPDATE projects SET brand_id=? WHERE id=?").run(brand, s.b.p.id);
   assert.match(read(NRT, { ...proyek, brandId: brand + 1 }, { kode_proyek: s.b.p.code }).text, /brand lain/);
-});
-
-test("platform kedua: pasangan platform dan pembacaan data rusak", () => {
-  assert.equal(crossPlatform("Instagram Reels", []), "TikTok");
-  assert.equal(crossPlatform("Instagram Feed", ["image/png"]), "TikTok");
-  assert.equal(crossPlatform("TikTok", ["image/png"]), "Instagram Feed");
-  assert.equal(crossPlatform("TikTok", ["video/mp4"]), "Instagram Reels");
-  assert.equal(crossPlatform("TikTok", []), "Instagram Reels");
-  assert.equal(crossPlatform("Instagram Story", []), null);
-  for (const x of [null, "", "{", "[]", '{"platform":"toString","caption":"a"}', '{"platform":"TikTok","caption":" "}']) assert.equal(parseCross(x), null);
-});
-
-test("konten platform kedua: draf baru dengan salinan visual berurutan; tidak bisa dibuat dua kali", async () => {
-  const s = seed();
-  const objects = new Map([["projects/1/a", 10], ["projects/1/b", 20]]);
-  let broken = false;
-  const store = {
-    copy: async (from: string, to: string) => { if (broken) throw new StoreError("mati"); const v = objects.get(from); if (v === undefined) return false; objects.set(to, v); return true; },
-    head: async (k: string) => (objects.has(k) ? { size: objects.get(k)! } : null), remove: async (k: string) => void objects.delete(k),
-  } as unknown as ObjectStore;
-  const make = (cross: object) => Number(s.conn.prepare(
-    "INSERT INTO content_items (project_id, publish_date, platform, pillar, idea, caption, hook, status, cross_caption) VALUES (?, '2026-12-30', 'Instagram Reels', 'Produk', 'Kopi pagi', 'Versi IG', 'Lihat ini', 'disetujui', ?)",
-  ).run(s.a.p.id, JSON.stringify(cross)).lastInsertRowid);
-  const attach = (id: number) => { for (const [k, size] of [["a", 10], ["b", 20]] as const) s.conn.prepare("INSERT OR REPLACE INTO files (project_id, name, object_key, mime, size_bytes, status, content_id) VALUES (?,?,?,'video/mp4',?,'ready',?)").run(s.a.p.id, `${k}.mp4`, `projects/1/${k}`, size, id); };
-  const id = make({ platform: "TikTok", caption: "Versi TikTok", hashtags: "#kopi" });
-  attach(id);
-  const args = { projectId: s.a.p.id, contentId: id, userId: s.user };
-  assert.equal((await crossPost(s.conn, store, { ...args, projectId: s.b.p.id })).ok, false);
-  const r = await crossPost(s.conn, store, args);
-  assert.ok(r.ok);
-  assert.equal(r.missing, 0);
-  assert.deepEqual(s.conn.prepare("SELECT platform, idea, caption, hashtags, hook, status, publish_date, ai_generated FROM content_items WHERE id=?").get(r.id),
-    { platform: "TikTok", idea: "Kopi pagi", caption: "Versi TikTok", hashtags: "#kopi", hook: "Lihat ini", status: "draf", publish_date: "2026-12-30", ai_generated: 1 });
-  assert.deepEqual(s.conn.prepare("SELECT name, status FROM files WHERE content_id=? ORDER BY id").all(r.id), [{ name: "a.mp4", status: "ready" }, { name: "b.mp4", status: "ready" }]);
-  assert.equal(objects.size, 4);
-  assert.equal((await crossPost(s.conn, store, args)).ok, false);
-
-  broken = true;
-  const id2 = make({ platform: "TikTok", caption: "Lagi", hashtags: "" });
-  attach(id2);
-  const bad = await crossPost(s.conn, store, { ...args, contentId: id2 });
-  assert.ok(bad.ok);
-  assert.equal(bad.missing, 2);
-  assert.equal(s.conn.prepare("SELECT COUNT(*) FROM files WHERE content_id=? AND status='ready'").pluck().get(bad.id), 0);
 });
 
 test("salin objek: permintaan CopyObject, asal tidak ada, dan galat di dalam jawaban 200", async (t) => {

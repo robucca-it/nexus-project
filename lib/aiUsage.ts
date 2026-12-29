@@ -119,6 +119,7 @@ export const AI_FEATURE_LABELS: Record<string, string> = {
   lead_extract: m("Brief dari percakapan", "Brief from conversation"),
   lead_extract_file: m("Brief dari PDF/gambar", "Brief from PDF/image"),
   task_plan: m("Tugas dari lingkup pekerjaan", "Tasks from scope"),
+  content_caption: m("Caption konten", "Content captions"),
   content_strategy: m("Strategi konten", "Content strategy"),
   content_plan: m("Rencana konten bulanan", "Monthly content plan"),
   content_package: m("Paket per konten", "Content package"),

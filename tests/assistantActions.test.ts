@@ -35,20 +35,8 @@ test("checkAction: akses divisi, jenis per divisi, isian wajib", () => {
   assert.equal(checkAction(db, W, "rab", w1.id, { brief: "dibuang" }).ok, true);
   assert.deepEqual((checkAction(db, W, "rab", w1.id, { brief: "dibuang" }) as { input: object }).input, {}, "isian yang tidak dipakai dibuang");
   assert.match((checkAction(db, A, "laporan", n1.id, { periode: "2026-13" }) as { error: string }).error, /YYYY-MM/);
-  const r = checkAction(db, A, "rencana_konten", n1.id, { bulan: "2027-01", arah: "promo tahun baru", jumlah: 99 });
-  assert.ok(r.ok && r.input.jumlah === 31 && r.summary.includes("2027-01"));
-  assert.equal(checkAction(db, A, "paket_konten", n1.id, { konten_id: item }).ok, true);
-  assert.equal(checkAction(db, A, "paket_konten", n1.id, { konten_id: item + 100 }).ok, false);
-  assert.equal(checkAction(db, A, "ringkas_revisi", n1.id, { bulan: "2026-12" }).ok, true);
-  assert.match((checkAction(db, A, "ringkas_revisi", n1.id, { bulan: "2026-11" }) as { error: string }).error, /Tidak ada konten berstatus revisi/);
-});
-
-test("strategi_konten: brief dari isian atau dari brief tersimpan", () => {
-  const { db, A, n1 } = seed();
-  assert.equal(checkAction(db, A, "strategi_konten", n1.id, {}).ok, false);
-  db.prepare("INSERT INTO content_strategies (project_id, brief, pillars) VALUES (?, ?, '[]')").run(n1.id, "Kedai kopi lokal Malang, target mahasiswa, suasana hangat.");
-  const r = checkAction(db, A, "strategi_konten", n1.id, {});
-  assert.ok(r.ok && r.input.brief?.startsWith("Kedai kopi") && r.summary.includes("brief tersimpan"));
+  // Kalender, strategi, dan paket konten tidak lagi dibuat AI: tim menambah konten sendiri.
+  for (const k of ["rencana_konten", "strategi_konten", "paket_konten", "ringkas_revisi"]) assert.equal(checkAction(db, A, k, n1.id, { bulan: "2026-12" }).ok, false);
 });
 
 test("createAction: batas kartu per pertanyaan; claim hanya sekali; batal", () => {

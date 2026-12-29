@@ -2,9 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openDb, createProject } from "../lib/db.ts";
 import {
-  cleanPillars, findActiveLink, isTokenShape, newReviewToken, normalizeHashtags, parseCaptionAlts, parsePillars,
+  ensureReviewLink, findActiveLink, isTokenShape, newReviewToken, normalizeHashtags,
   recordClientDecision, revisionCounts, revisionState, saveContentEdit,
 } from "../lib/content.ts";
+import { postText } from "../lib/socialSchedule.ts";
 
 function setup() {
   const db = openDb(":memory:");
@@ -17,17 +18,6 @@ function setup() {
   db.prepare("INSERT INTO review_links (project_id, month, token, expires_at) VALUES (?, '2026-12', ?, ?)").run(p.id, token, "2027-01-01T00:00:00.000Z");
   return { db, p, q, add, token, now: new Date("2026-12-11T00:00:00Z") };
 }
-
-test("pilar: normalisasi, batas, JSON rusak", () => {
-  assert.deepEqual(cleanPillars([{ name: "  Produk ", goal: "jual", share: 40.4 }, { name: "", goal: "x", share: 10 }, { name: "Edu", goal: null, share: 250 }]), [
-    { name: "Produk", goal: "jual", share: 40 },
-    { name: "Edu", goal: "", share: 100 },
-  ]);
-  assert.deepEqual(parsePillars("{rusak"), []);
-  assert.deepEqual(parsePillars('{"a":1}'), []);
-  assert.equal(cleanPillars(Array.from({ length: 20 }, (_, i) => ({ name: `P${i}`, goal: "", share: 5 }))).length, 8);
-  assert.deepEqual(parseCaptionAlts('["a"," ",3,"b"]'), ["a", "b"]);
-});
 
 test("hashtag: #, tanpa spasi, unik tanpa beda huruf, maks 30", () => {
   assert.deepEqual(normalizeHashtags(["kopi", "#Kopi", "##kopi malang", "", "#KopiMalang"]), ["#kopi", "#kopimalang"]);
@@ -98,7 +88,7 @@ test("migrasi: kolom baru ditambahkan ke DB lama, aman dijalankan ulang", async 
 test("suntingan tim dari form lama tidak menimpa keputusan klien", () => {
   const { db, p, add, token, now } = setup();
   const id = add(p.id, "2026-12-05", "review_klien");
-  const edit = { id, caption: "caption baru", publishDate: null, hook: null, script: null, hashtags: null, cta: null, shotList: null, revisionTodo: null };
+  const edit = { id, idea: "Ide baru", platform: "TikTok", publishDate: "2026-12-06", caption: "caption baru" };
   // Tim membuka form saat status review_klien, lalu klien menyetujui.
   recordClientDecision(db, { token, contentId: id, decision: "setuju", author: null, body: null, now });
   // Tim menyimpan caption tanpa mengubah status: isi tersimpan, status klien dipertahankan, bukan konflik.
@@ -110,4 +100,34 @@ test("suntingan tim dari form lama tidak menimpa keputusan klien", () => {
   // Dari form terbaru, perubahan status berlaku.
   assert.deepEqual(saveContentEdit(db, { ...edit, seenStatus: "disetujui", status: "terbit" }), { found: true, status: "terbit", conflict: false });
   assert.deepEqual(saveContentEdit(db, { ...edit, id: 99999, seenStatus: "draf", status: "draf" }), { found: false });
+});
+
+test("simpan konten: caption dan hashtag lama digabung tanpa mengubah teks yang tayang; isian lama lain tidak disentuh", () => {
+  const { db, p, add } = setup();
+  const id = add(p.id, "2026-12-05", "disetujui");
+  db.prepare("UPDATE content_items SET caption='Halo\n\nKopi', hashtags='#kopi #malang', hook='Lihat', script='Naskah' WHERE id=?").run(id);
+  const read = () => db.prepare("SELECT caption, hashtags, hook, script FROM content_items WHERE id=?").get(id) as { caption: string; hashtags: string | null; hook: string; script: string };
+  const text = postText(read());
+  assert.equal(text, "Halo\n\nKopi\n\n#kopi #malang");
+  // Browser mengirim baris baru sebagai CRLF.
+  saveContentEdit(db, { id, seenStatus: "disetujui", status: "disetujui", idea: "x", platform: "Instagram Feed", publishDate: "2026-12-05", caption: text.replace(/\n/g, "\r\n") });
+  const after = read();
+  assert.equal(after.hashtags, null);
+  assert.equal(postText(after), text);
+  assert.deepEqual([after.hook, after.script], ["Lihat", "Naskah"]);
+});
+
+test("tautan klien: dipakai ulang selama berlaku, per proyek dan bulan", () => {
+  const { db, p, q, token, now } = setup();
+  const user = Number(db.prepare("INSERT INTO users (name, email, password_hash, agency, role) VALUES ('Ana', 'a@test.id', 'x', 'NRT', 'staff')").run().lastInsertRowid);
+  const link = (over: object) => ensureReviewLink(db, { projectId: p.id, month: "2026-12", userId: user, days: 14, now, ...over });
+  assert.equal(link({}), token);
+  assert.notEqual(link({ month: "2027-01" }), token);
+  assert.notEqual(link({ projectId: q.id }), token);
+  db.prepare("UPDATE review_links SET revoked=1 WHERE token=?").run(token);
+  const next = link({});
+  assert.notEqual(next, token);
+  assert.equal(link({}), next);
+  assert.notEqual(link({ now: new Date(now.getTime() + 15 * 86_400_000) }), next, "kedaluwarsa: dibuat baru");
+  assert.equal(findActiveLink(db, next, now)?.month, "2026-12");
 });

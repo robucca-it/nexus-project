@@ -1,65 +1,8 @@
-// Logika alur konten (strategi, paket konten, approval klien) yang tidak
+// Logika alur konten (caption, tautan pratinjau, persetujuan klien) yang tidak
 // bergantung pada Next.js, supaya bisa diuji langsung dengan node --test.
 import crypto from "node:crypto";
 import type { DB } from "./db.ts";
 import { m, plural } from "./i18n.ts";
-
-export type Pillar = { name: string; goal: string; share: number };
-
-const MAX_PILLARS = 8;
-
-/** Baca kolom JSON pilar dengan aman (data lama/rusak -> []). */
-export function parsePillars(json: string | null | undefined): Pillar[] {
-  if (!json) return [];
-  try {
-    const v = JSON.parse(json);
-    if (!Array.isArray(v)) return [];
-    return cleanPillars(v.map((p) => ({ name: p?.name, goal: p?.goal, share: p?.share })));
-  } catch {
-    return [];
-  }
-}
-
-/** Normalisasi pilar dari form atau AI: buang baris kosong, potong panjang, jepit porsi 0-100. */
-export function cleanPillars(rows: { name: unknown; goal: unknown; share: unknown }[]): Pillar[] {
-  const out: Pillar[] = [];
-  for (const r of rows) {
-    const name = typeof r.name === "string" ? r.name.trim().slice(0, 60) : "";
-    if (!name) continue;
-    const goal = typeof r.goal === "string" ? r.goal.trim().slice(0, 300) : "";
-    const n = Number(r.share);
-    const share = Number.isFinite(n) ? Math.min(100, Math.max(0, Math.round(n))) : 0;
-    out.push({ name, goal, share });
-    if (out.length === MAX_PILLARS) break;
-  }
-  return out;
-}
-
-export function pillarsFromForm(fd: FormData): Pillar[] {
-  const names = fd.getAll("pillar_name");
-  const goals = fd.getAll("pillar_goal");
-  const shares = fd.getAll("pillar_share");
-  return cleanPillars(names.map((name, i) => ({ name, goal: goals[i], share: shares[i] })));
-}
-
-/** Daftar teks satu-item-per-baris <-> array. */
-export function toLines(items: string[] | null | undefined): string | null {
-  const t = (items ?? []).map((s) => s.trim()).filter(Boolean);
-  return t.length ? t.join("\n") : null;
-}
-export function fromLines(text: string | null | undefined): string[] {
-  return (text ?? "").split("\n").map((s) => s.trim()).filter(Boolean);
-}
-
-export function parseCaptionAlts(json: string | null | undefined): string[] {
-  if (!json) return [];
-  try {
-    const v = JSON.parse(json);
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.trim() !== "") : [];
-  } catch {
-    return [];
-  }
-}
 
 /** Hashtag dirapikan: diawali #, tanpa spasi, unik, maks 30 (batas Instagram). */
 export function normalizeHashtags(tags: string[]): string[] {
@@ -88,25 +31,6 @@ export const CAPTION_RULES: Record<string, string> = {
   "Instagram Story": "teks di layar, paling banyak 15 kata, tanpa hashtag",
   TikTok: "1-2 kalimat dengan gaya percakapan; kata yang mungkin dicari orang ditulis di awal",
 };
-
-/** Platform kedua untuk konten yang sama, bila visualnya bisa dipakai ulang; null = tidak ada. */
-export function crossPlatform(platform: string, mimes: string[]): string | null {
-  if (platform === "Instagram Feed" || platform === "Instagram Reels") return "TikTok";
-  if (platform !== "TikTok") return null;
-  return mimes.length > 0 && mimes.every((m) => m.startsWith("image/")) ? "Instagram Feed" : "Instagram Reels";
-}
-
-export type CrossCaption = { platform: string; caption: string; hashtags: string };
-export function parseCross(json: string | null | undefined): CrossCaption | null {
-  if (!json) return null;
-  try {
-    const v = JSON.parse(json);
-    return typeof v?.platform === "string" && Object.hasOwn(CAPTION_RULES, v.platform) && typeof v.caption === "string" && v.caption.trim() !== ""
-      ? { platform: v.platform, caption: v.caption, hashtags: typeof v.hashtags === "string" ? v.hashtags : "" } : null;
-  } catch {
-    return null;
-  }
-}
 
 // ---------- Revisi ----------
 export type RevisionState = { count: number; limit: number | null; over: boolean; label: string };
@@ -156,6 +80,19 @@ export function findActiveLink(conn: DB, token: unknown, now = new Date()): Revi
   return row;
 }
 
+/** Tautan klien untuk konten satu bulan: yang masih berlaku dipakai lagi, supaya klien cukup menyimpan satu tautan. */
+export function ensureReviewLink(conn: DB, p: { projectId: number; month: string; userId: number; days: number; now?: Date }): string {
+  const now = p.now ?? new Date();
+  return conn.transaction(() => {
+    const active = conn.prepare("SELECT token FROM review_links WHERE project_id=? AND month=? AND revoked=0 AND expires_at>? ORDER BY id DESC").pluck().get(p.projectId, p.month, now.toISOString()) as string | undefined;
+    if (active) return active;
+    const token = newReviewToken();
+    conn.prepare("INSERT INTO review_links (project_id, month, token, created_by, expires_at) VALUES (?, ?, ?, ?, ?)")
+      .run(p.projectId, p.month, token, p.userId, new Date(now.getTime() + p.days * 86_400_000).toISOString());
+    return token;
+  }).immediate();
+}
+
 export type Decision = "setuju" | "revisi";
 export type DecisionResult = { ok: true; status: "disetujui" | "revisi" } | { ok: false; error: string };
 
@@ -193,16 +130,13 @@ export type ContentEdit = {
   id: number;
   /** Status yang terlihat di form saat halaman dibuka. */
   seenStatus: string;
-  /** Status yang dipilih di form. */
+  /** Status yang diminta tombol yang ditekan. */
   status: string;
+  idea: string;
+  platform: string;
+  publishDate: string;
+  /** Teks utuh yang tayang, termasuk hashtag. */
   caption: string | null;
-  publishDate: string | null;
-  hook: string | null;
-  script: string | null;
-  hashtags: string | null;
-  cta: string | null;
-  shotList: string | null;
-  revisionTodo: string | null;
 };
 export type ContentEditResult = { found: false } | { found: true; status: string; conflict: boolean };
 
@@ -218,12 +152,9 @@ export function saveContentEdit(conn: DB, e: ContentEdit): ContentEditResult {
     if (cur === undefined) return { found: false };
     const stale = cur !== e.seenStatus;
     const status = stale ? cur : e.status;
-    conn
-      .prepare(
-        `UPDATE content_items SET status=?, caption=?, publish_date=COALESCE(?, publish_date), hook=?, script=?, hashtags=?, cta=?,
-           shot_list=?, revision_todo=? WHERE id=?`,
-      )
-      .run(status, e.caption, e.publishDate, e.hook, e.script, e.hashtags, e.cta, e.shotList, e.revisionTodo, e.id);
+    // Form menampilkan caption dan hashtag sebagai satu teks, jadi kolom hashtag lama dikosongkan supaya tidak tampil dua kali.
+    conn.prepare("UPDATE content_items SET status=?, idea=?, platform=?, publish_date=?, caption=?, hashtags=NULL WHERE id=?")
+      .run(status, e.idea, e.platform, e.publishDate, e.caption, e.id);
     return { found: true, status, conflict: stale && e.status !== e.seenStatus && e.status !== cur };
   });
   return tx.immediate();
