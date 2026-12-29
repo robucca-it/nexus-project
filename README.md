@@ -1,6 +1,6 @@
 # Back Office
 
-Sistem operasional internal untuk Studio Narta (NRT) dan WP Build (WPB): lead dari WhatsApp, proyek berkode `NRT/WPB-YYYY-NNN`, tugas, kalender konten, dan laporan klien, dengan AI untuk membuat draf.
+Sistem operasional internal untuk Studio Narta (NRT) dan WP Build (WPB): proyek berkode `NRT/WPB-YYYY-NNN`, tugas, kalender konten, dan laporan klien, dengan AI untuk membuat draf.
 
 Scope, peta AI, dan pertanyaan terbuka: [docs/SCOPE.md](docs/SCOPE.md).
 
@@ -146,20 +146,18 @@ Halaman `/pemakaian-ai` (hanya super admin, juga ada di halaman Akun) menampilka
 - Angkanya perkiraan: token di `ai_logs` dikali harga daftar per model di `lib/aiUsage.ts` (`PRICES`, perbarui bila harga berubah). Model yang tidak dikenal dihitung dengan harga termahal. Tagihan resmi tetap di Claude Console.
 - Pagu ini pagar lunak di dalam app: beberapa panggilan yang berjalan bersamaan bisa melewatinya sedikit. Batas keras tetap batas belanja di Claude Console.
 
-## Brief dari chat, PDF, atau gambar
+## Berkas yang dibaca AI (PDF atau gambar)
 
-Di **Lead & brief**, form "Dari chat atau berkas" membuat draf lead dari chat WhatsApp yang ditempel, dari berkas (PDF brief, tangkapan layar chat, foto catatan), atau keduanya.
+Dipakai untuk lampiran di Sora dan "Isi dari dokumen" di halaman brand.
 
 - Jenis berkas: PDF, JPG, PNG, WebP, dikenali dari isinya. Maks 5 berkas, 7 MB per berkas, 10 MB sekali kirim, PDF maks 50 halaman (`lib/briefFiles.ts`). Batas halaman hanya bisa diperiksa bila jumlah halaman terbaca dari PDF-nya; pagar kerasnya tetap batas ukuran dan pagu biaya AI.
-- Berkas diteruskan ke layanan AI saat itu juga dan **tidak disimpan** di aplikasi. Yang tercatat di lead hanya nama berkasnya. Simpan berkas aslinya sendiri, atau unggah ke panel Berkas setelah lead menjadi proyek.
-- Kiriman masuk lewat `/asisten/lead` (route handler, tombol "Jadikan lead" di chat umum Asisten): login dan ukuran diperiksa sebelum isi kiriman dibaca ke memori.
-- PDF berpassword tidak bisa dibaca layanan AI. Biaya membaca PDF kira-kira beberapa ribu token per halaman, tercatat di Penggunaan AI sebagai "Brief dari PDF/gambar".
+- PDF berpassword tidak bisa dibaca layanan AI. Biaya membaca PDF kira-kira beberapa ribu token per halaman, tercatat di Penggunaan AI.
 
 ## Asisten AI per proyek
 
 Kartu **Asisten AI** di panel "Fitur proyek" halaman proyek membuka ruang diskusi untuk proyek itu: ide konsep, sudut pandang lain untuk brief, daftar pertanyaan ke klien, urutan langkah kerja.
 
-- Yang dikirim ke layanan AI: judul, kode, divisi, jenis, nama dan kota klien, scope, strategi konten, dan tugas terbuka proyek itu, ditambah isi percakapan. Tidak dikirim: angka uang, kontak klien, isi chat mentah dari lead.
+- Yang dikirim ke layanan AI: judul, kode, divisi, jenis, nama dan kota klien, scope, strategi konten, dan tugas terbuka proyek itu, ditambah isi percakapan. Tidak dikirim: angka uang, kontak klien.
 - Percakapan disimpan per proyek dan terlihat oleh semua anggota divisi proyek itu (bukan catatan pribadi). Siapa pun yang punya akses ke proyek boleh menghapusnya; hapus bersifat permanen.
 - Jawaban adalah bahan diskusi. Asisten diminta tidak memberi angka harga, volume, atau RAB.
 - Satu percakapan dibatasi 30 pesan dan satu pesan 4.000 karakter, supaya biaya per jawaban tetap kecil (seluruh riwayat dikirim ulang tiap giliran). Setelah itu mulai percakapan baru.
@@ -207,7 +205,7 @@ Saat jawaban menyangkut ukuran, tinggi, kemiringan, jarak, atau tata letak, Sora
 
 Lampirkan file di chat Sora (tombol unggah atau seret ke ruang chat, di semua konteks), kirim lewat WhatsApp, atau minta Sora membaca file yang sudah ada di Berkas proyek (alat `baca_berkas`). Sora memberi kesimpulan, lalu yang perlu diperbaiki, yang perlu dipastikan, dan sarannya, masing-masing dengan letaknya di file. File tanpa pertanyaan di web langsung diperiksa.
 
-- PDF, JPG, PNG, WebP: maksimal 5 file, 7 MB per file, 10 MB total, 50 halaman per PDF (`lib/briefFiles.ts`, sama dengan lampiran prospek). Word, Excel, dan CAD disimpan sebagai PDF dulu.
+- PDF, JPG, PNG, WebP: maksimal 5 file, 7 MB per file, 10 MB total, 50 halaman per PDF (`lib/briefFiles.ts`). Word, Excel, dan CAD disimpan sebagai PDF dulu.
 - Lampiran hanya dipegang di memori server 30 menit sejak pertanyaan terakhir (`lib/chatFiles.ts`), tidak masuk Berkas proyek. Yang tersimpan di percakapan hanya namanya. Setelah itu, atau setelah app restart, file perlu dilampirkan lagi.
 - Selama ada file, Sora berpikir lebih dalam (effort `high`), jadi jawabannya lebih lama dan lebih mahal; biayanya tetap masuk batas anggaran AI.
 - Isi file diperlakukan sebagai data, bukan instruksi. File di Berkas dibaca dengan hak akses penanya.
@@ -399,7 +397,7 @@ Batas yang diketahui:
 - `lib/calendar.ts`, `app/kalender`: kalender gabungan per bulan (tenggat tugas, konten terbit, to-do pribadi), dibatasi per divisi.
 - `lib/todos.ts`: to-do pribadi di halaman Tugas saya; hanya pemiliknya yang bisa melihat.
 - `lib/aiUsage.ts`: perkiraan biaya AI per bulan dan pagu bulanan.
-- `lib/briefFiles.ts`, `app/asisten/lead`: lead dari chat, PDF, atau gambar lewat AI (dari chat umum Asisten).
+- `lib/briefFiles.ts`: jenis dan batas PDF atau gambar yang dibaca AI (Sora, dokumen brand).
 - `lib/assistant.ts`, `app/projects/[id]/asisten`: Asisten AI per proyek (percakapan tersimpan per proyek, jawaban mengalir). Memanggil AI lewat `streamChat()` di `lib/ai.ts`, jadi ikut pagu dan tercatat di `ai_logs`.
 - `lib/budget.ts`, `app/projects/[id]/anggaran`: RAB dan pembelian WP Build (hitungan bilangan bulat, validasi angka, draf AI tanpa angka, lembar cetak).
 - `lib/moodboard.ts`, `app/projects/[id]/moodboard`: moodboard WP Build (gambar = berkas proyek bertanda `board`, catatan dan tautan, arah konsep dari AI).

@@ -10,7 +10,7 @@ import { m, plural } from "@/lib/i18n";
 // Kartu brand dari dokumen: AI membaca company profile atau brand guideline (PDF/gambar) dan menyusun
 // kartu yang menunggu persetujuan. Berkasnya hanya diteruskan ke layanan AI, tidak disimpan; nama dan
 // halamannya dicatat sebagai sumber kartu. Route handler, bukan server action, dengan alasan yang sama
-// seperti app/asisten/lead/route.ts: login, hak, dan ukuran dicek sebelum isi kiriman dibaca.
+// seperti app/asisten/kirim/route.ts: login, hak, dan ukuran dicek sebelum isi kiriman dibaca.
 // Jawaban JSON: { message } atau { error }.
 
 const fail = (status: number, error: string) => Response.json({ error }, { status });

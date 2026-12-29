@@ -120,7 +120,7 @@ export function waBaseUrl(conn: DB): string | null {
 
 /**
  * Markdown jawaban Sora ke format WhatsApp: **tebal** -> *tebal*, judul -> *judul*,
- * [teks](url) -> teks (url), dan tautan internal (/leads, /projects/3) jadi alamat lengkap.
+ * [teks](url) -> teks (url), dan tautan internal (/tasks, /projects/3) jadi alamat lengkap.
  */
 export function toWhatsApp(md: string, baseUrl: string | null): string {
   const abs = (href: string) => (href.startsWith("/") && baseUrl ? `${baseUrl}${href}` : href);
@@ -129,7 +129,7 @@ export function toWhatsApp(md: string, baseUrl: string | null): string {
     .replace(/\*\*(.+?)\*\*/g, "*$1*")
     .replace(/__(.+?)__/g, "_$1_")
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t: string, h: string) => `${t} (${abs(h)})`)
-    .replace(/(^|[\s(])(\/(?:leads|projects|asisten|persetujuan|tasks|kalender|invoice|petty-cash|brands)(?:[/?][^\s)]*)?)/g, (_, p: string, h: string) => `${p}${abs(h)}`)
+    .replace(/(^|[\s(])(\/(?:projects|asisten|persetujuan|tasks|kalender|invoice|petty-cash|brands)(?:[/?][^\s)]*)?)/g, (_, p: string, h: string) => `${p}${abs(h)}`)
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }

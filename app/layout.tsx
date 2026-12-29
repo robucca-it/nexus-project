@@ -35,7 +35,6 @@ const NAV: NavItem[] = [
   { href: "/", label: "Dashboard", icon: "dashboard", color: "#0071e3" },
   { href: "/brands", label: m("Brand", "Brands"), icon: "brand", color: "#ff2d55" },
   { href: "/projects", label: m("Proyek", "Projects"), icon: "projects", color: "#ff9500" },
-  { href: "/leads", label: m("Prospek & brief", "Leads & briefs"), icon: "leads", color: "#5856d6" },
   { href: "/tasks", label: m("Tugas saya", "My tasks"), icon: "tasks", color: "#28a745" },
   { href: "/kalender", label: m("Kalender", "Calendar"), icon: "calendar", color: "#ff3b30" },
   { href: "/invoice", label: m("Invoice", "Invoices"), icon: "receipt", color: "#ff9500" },

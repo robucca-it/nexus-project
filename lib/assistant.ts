@@ -184,7 +184,7 @@ const clip = (s: string | null | undefined, max: number) => (s ? (s.length > max
 
 /**
  * Ringkasan proyek untuk AI: hanya yang tercatat di aplikasi. Sengaja tanpa uang,
- * tanpa kontak klien, dan tanpa isi chat mentah dari lead.
+ * dan tanpa kontak klien.
  */
 export function projectContext(conn: DB, projectId: number): string | null {
   const p = conn

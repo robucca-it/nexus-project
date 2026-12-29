@@ -140,39 +140,27 @@ test("alat usulkan_perubahan lewat runTool", () => {
   assert.equal(runTool(db, A, ch, "usulkan_perubahan", { jenis: "ubah_tugas", tugas_id: 999 }, "2026-12-17").error, true);
 });
 
-// ---------------------------------------------------------------- PR 3: lead, konten, pembelian, invoice, petty cash, brand
+// ---------------------------------------------------------------- PR 3: konten, pembelian, invoice, petty cash, brand
 
 function seed3() {
   const base = seed();
   const { db, n1, w1 } = base;
-  const lead = Number(db.prepare("INSERT INTO leads (agency, client_name, status) VALUES ('NRT', 'Teh Senja', 'baru')").run().lastInsertRowid);
-  const loose = Number(db.prepare("INSERT INTO leads (agency, client_name, status) VALUES (NULL, 'Belum dipilah', 'baru')").run().lastInsertRowid);
-  const wlead = Number(db.prepare("INSERT INTO leads (agency, client_name, status) VALUES ('WPB', 'Pabrik', 'baru')").run().lastInsertRowid);
   const content = Number(db.prepare("INSERT INTO content_items (project_id, publish_date, platform, idea, status) VALUES (?, '2026-12-20', 'IG', 'Reels kopi', 'ide')").run(n1.id).lastInsertRowid);
   const buy = Number(db.prepare("INSERT INTO purchases (project_id, item, status) VALUES (?, 'Besi 10mm', 'rencana')").run(w1.id).lastInsertRowid);
-  return { ...base, lead, loose, wlead, content, buy };
+  return { ...base, content, buy };
 }
 
-test("lead: tambah dan ubah, divisi, lead belum dipilah", () => {
-  const { db, A, AD, WA, S, lead, loose, wlead, chat } = seed3();
+test("prospek: jenisnya sudah dihapus; usulan lama gagal rapi dan riwayatnya tanpa tautan mati", () => {
+  const { db, A, AD, chat } = seed3();
   const ch = chat(A.id);
-  const add = createChange(db, A, ch, "tambah_lead", { nama_klien: "Kopi Baru", layanan: "SMM", budget: "sekitar 5 juta" });
-  assert.ok(add.ok);
-  assert.ok(approveChange(db, AD, add.id).ok);
-  assert.deepEqual(db.prepare("SELECT agency, services, budget_text, owner_id FROM leads WHERE client_name='Kopi Baru'").get(), { agency: "NRT", services: "SMM", budget_text: "sekitar 5 juta", owner_id: A.id });
-  assert.equal(createChange(db, S, chat(S.id), "tambah_lead", { nama_klien: "X" }).ok, false, "super admin wajib isi divisi");
-  assert.equal(createChange(db, A, ch, "ubah_lead", { lead_id: wlead, status: "deal" }).ok, false, "lead WPB tidak terlihat");
-  assert.equal(createChange(db, A, ch, "ubah_lead", { lead_id: lead, status: "aneh" }).ok, false);
-  const up = createChange(db, A, ch, "ubah_lead", { lead_id: lead, status: "dihubungi", ringkasan: "Sudah telepon" });
-  assert.ok(up.ok);
-  assert.equal(approveChange(db, WA, up.id).ok, false);
-  assert.ok(approveChange(db, AD, up.id).ok);
-  assert.deepEqual(db.prepare("SELECT status, summary FROM leads WHERE id=?").get(lead), { status: "dihubungi", summary: "Sudah telepon" });
-  const pick = createChange(db, A, ch, "ubah_lead", { lead_id: loose, status: "dihubungi" });
-  assert.ok(pick.ok);
-  assert.equal(getChange(db, pick.id)!.agency, "NRT", "lead belum dipilah ikut divisi pengusul");
-  assert.ok(approveChange(db, AD, pick.id).ok);
-  assert.equal(db.prepare("SELECT agency FROM leads WHERE id=?").pluck().get(loose), "NRT");
+  assert.equal(createChange(db, A, ch, "tambah_lead", { nama_klien: "Kopi Baru" }).ok, false);
+  const old = (status: string, href: string | null) => Number(db.prepare(
+    "INSERT INTO assistant_changes (chat_id, message_id, agency, owner_only, kind, payload, summary, detail, status, href, created_by) VALUES (?, ?, 'NRT', 0, 'tambah_lead', '{\"agency\":\"NRT\",\"client_name\":\"Kopi Baru\"}', 'Tambah prospek: Kopi Baru', '', ?, ?, ?)",
+  ).run(ch.chatId, ch.messageId, status, href, A.id).lastInsertRowid);
+  const waiting = old("menunggu", null);
+  assert.match((approveChange(db, AD, waiting) as { error: string }).error, /tidak lagi didukung/);
+  assert.equal(getChange(db, waiting)!.status, "gagal");
+  assert.equal(getChange(db, old("disetujui", "/leads/7"))!.href, null);
 });
 
 test("konten: status klien tidak bisa diusulkan, konflik dicek", () => {

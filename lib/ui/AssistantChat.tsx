@@ -41,12 +41,10 @@ type Props = {
   cancelChange?: (fd: FormData) => Promise<void>;
   /** Batas lampiran (PDF/gambar) yang dibaca Sora. */
   limits: FileLimits;
-  /** Hanya di chat umum: jadikan chat WA yang ditempel atau brief terlampir sebuah lead. */
-  lead?: boolean;
 };
 
-// Tautan internal di jawaban (mis. "/leads/12") dibuat bisa diklik. Hanya jalur aplikasi sendiri.
-const LINK_RE = /(\/(?:leads|projects)\/\d+(?:\/[a-z-]+)?)/g;
+// Tautan internal di jawaban (mis. "/projects/12") dibuat bisa diklik. Hanya jalur aplikasi sendiri.
+const LINK_RE = /(\/projects\/\d+(?:\/[a-z-]+)?)/g;
 function withLinks(body: string) {
   return body.split(LINK_RE).map((part, i) => (i % 2 ? <Link key={i} href={part}>{part}</Link> : part));
 }
@@ -71,7 +69,7 @@ async function readEvents(res: Response, onEvent: (ev: { t: string; v?: string; 
 
 // Percakapan dengan Asisten. Pesan yang sudah tersimpan datang dari server (props);
 // komponen ini hanya memegang giliran yang sedang berjalan, lalu meminta server memuat ulang.
-export function AssistantChat({ chatId, projectId, brandId, messages, full, maxChars, placeholder, initialText, cards, run, cancel, pdfs, sketches, changes, approve, reject, cancelChange, limits, lead }: Props) {
+export function AssistantChat({ chatId, projectId, brandId, messages, full, maxChars, placeholder, initialText, cards, run, cancel, pdfs, sketches, changes, approve, reject, cancelChange, limits }: Props) {
   const t = useT();
   const router = useRouter();
   const [text, setText] = useState(initialText ?? "");
@@ -88,37 +86,6 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
     e.target.value = "";
     setFiles(r.files);
     setError(r.problem);
-  }
-
-  async function makeLead() {
-    const raw = text.trim();
-    if (pending) return;
-    if (files.length === 0 && raw.length < 20) {
-      setError(t("Tempel percakapan WhatsApp (minimal 20 karakter) atau lampirkan file brief.", "Paste a WhatsApp conversation (at least 20 characters) or attach a brief file."));
-      return;
-    }
-    setError(null);
-    const label = [raw ? (raw.length > 300 ? `${raw.slice(0, 300)}…` : raw) : null, files.length ? t(`Lampiran: ${files.map((f) => f.name).join(", ")}`, `Attachments: ${files.map((f) => f.name).join(", ")}`) : null].filter(Boolean).join("\n\n");
-    setPending({ question: t(`Buat prospek\n\n${label}`, `Create lead\n\n${label}`), answer: "", status: files.length ? t("Membaca file", "Reading files") : t("Membaca percakapan", "Reading conversation") });
-    const fd = new FormData();
-    fd.set("raw", raw);
-    if (chatId) fd.set("chat_id", String(chatId));
-    for (const f of files) fd.append("files", f, f.name);
-    let failed: string;
-    try {
-      const res = await fetch("/asisten/lead", { method: "POST", body: fd });
-      const out = (await res.json().catch(() => null)) as { id?: number; chatId?: number; error?: string } | null;
-      if (res.ok && out?.chatId) {
-        if (chatId === null) router.replace(`/asisten?c=${out.chatId}`);
-        else router.refresh();
-        return;
-      }
-      failed = out?.error ?? t("Prospek gagal dibuat. Silakan coba lagi.", "The lead could not be created. Please try again.");
-    } catch {
-      failed = navigator.onLine ? t("Server tidak dapat dihubungi. Coba lagi beberapa saat lagi.", "The server is unavailable. Try again shortly.") : t("Anda sedang luring.", "You are offline.");
-    }
-    setError(failed);
-    setPending(null);
   }
 
   useEffect(() => {
@@ -225,17 +192,12 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
           </label>
           <div className="chat-say">
             <label className="sr" htmlFor="chat-text">{t("Pesan untuk Sora", "Message Sora")}</label>
-            <textarea id="chat-text" ref={box} value={text} onChange={(e) => setText(e.target.value)} rows={1} maxLength={lead ? 20000 : maxChars} disabled={!!pending}
+            <textarea id="chat-text" ref={box} value={text} onChange={(e) => setText(e.target.value)} rows={1} maxLength={maxChars} disabled={!!pending}
               placeholder={placeholder}
               onKeyDown={(e) => {
                 // Enter mengirim hanya di perangkat ber-mouse; di layar sentuh Enter tetap baris baru (kirim lewat tombol).
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(hover: hover) and (pointer: fine)").matches) { e.preventDefault(); void send(); }
               }} />
-            {lead && (
-              <button type="button" className="ghost" disabled={!!pending} onClick={() => void makeLead()} title={t("Buat prospek dari chat atau brief", "Create a lead from a chat or brief")}>
-                <Icon name="leads" /><span className="sl">{t("Buat prospek", "Create lead")}</span>
-              </button>
-            )}
             <button disabled={!!pending || (!text.trim() && !files.length)} aria-busy={!!pending || undefined}>
               {pending ? <span className="spin" aria-hidden="true" /> : <Icon name="arrowRight" />}<span className="sl">{t("Kirim", "Send")}</span>
             </button>

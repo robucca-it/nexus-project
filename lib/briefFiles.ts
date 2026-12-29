@@ -1,4 +1,4 @@
-// Berkas (PDF atau gambar) yang dibaca AI untuk mengisi lead atau menyusun kartu brand. Berkas hanya
+// Berkas (PDF atau gambar) yang dibaca Sora atau dipakai menyusun kartu brand. Berkas hanya
 // diteruskan ke layanan AI pada saat itu dan tidak disimpan di aplikasi (tabel files milik proyek).
 import { fmtBytes } from "./util.ts";
 import { m } from "./i18n.ts";

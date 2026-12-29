@@ -23,15 +23,6 @@ const ARCHIVED = ["selesai", "batal", "ditahan"];
 export const ARCHIVED_SQL = `('${ARCHIVED.join("','")}')`;
 export const isArchived = (status: string) => ARCHIVED.includes(status);
 
-export const LEAD_STATUSES = {
-  baru: m("Baru", "New"),
-  dihubungi: m("Dihubungi", "Contacted"),
-  penawaran: m("Penawaran dikirim", "Proposal sent"),
-  deal: m("Berhasil", "Won"),
-  batal: m("Batal", "Lost"),
-} as const;
-export type LeadStatus = keyof typeof LEAD_STATUSES;
-
 export const TASK_STATUSES = {
   todo: m("Belum dimulai", "To do"),
   dikerjakan: m("Sedang dikerjakan", "In progress"),
