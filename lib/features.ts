@@ -25,7 +25,7 @@ export const FEATURES: readonly Feature[] = [
   { slug: "model", label: m("Model 3D", "3D model"), note: m("Model GLB yang dapat diputar di peramban, dengan ringkasan ukuran.", "GLB models you can rotate in the browser, with a size summary."), agencies: ["WPB"], icon: "cube", color: "#5856d6" },
   { slug: "tur", label: m("Tur virtual 360°", "360° virtual tour"), note: m("Panorama per ruang dan satu tautan tur untuk klien.", "Panoramas by room and a single tour link for the client."), agencies: ["WPB"], icon: "pano", color: "#34c759" },
   { slug: "anggaran", label: m("Anggaran", "Budget"), note: m("RAB dan daftar pembelian; semua angka diisi oleh tim.", "BOQ and procurement list; all figures are entered by the team."), agencies: ["WPB"], icon: "receipt", color: "#ff9500" },
-  { slug: "konten", label: m("Perencanaan konten", "Content planning"), note: m("Tambah konten, persetujuan klien, dan unggah terjadwal.", "Add content, client approval, and scheduled posts."), agencies: ["NRT"], icon: "post", color: "#ff2d55" },
+  { slug: "konten", label: "Schedule Content", note: m("Tambah konten, persetujuan klien, dan unggah terjadwal.", "Add content, client approval, and scheduled posts."), agencies: ["NRT"], icon: "post", color: "#ff2d55" },
   // Presentasi (/projects/[id]/presentasi) disembunyikan dari menu atas permintaan Hans 2026-12-20;
   // halaman, data, dan draf dari Asisten tetap ada.
   { slug: "generate", label: m("Pembuatan media", "Media generation"), note: m("Gambar dan video dari deskripsi atau gambar acuan; hasil tersimpan di Berkas.", "Images and videos from a description or reference image; results are saved to Files."), agencies: BOTH, icon: "sparkle", color: "#af52de", ai: true },

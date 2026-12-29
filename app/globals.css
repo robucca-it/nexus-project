@@ -168,7 +168,7 @@ details.item > summary .grow { flex: 1 1 260px; }
 details.item[open] > summary { border-bottom: 1px dashed var(--line); }
 details.item .body { padding: 4px 0 18px 42px; }
 ul.fb { margin: 8px 0; font-size: 14px; }
-/* Perencanaan konten */
+/* Schedule Content */
 .cap-h { display: flex; align-items: flex-end; gap: 8px; margin-top: 14px; } .cap-h label { flex: 1; margin: 0; } .cap-h + textarea { margin-top: 8px; }
 .kt-act { margin-top: 14px; } .kt-act .grow { flex: 1; }
 .kt-old summary { cursor: pointer; font-size: 14px; } .kt-old dl { margin: 10px 0 0; font-size: 14px; } .kt-old dt { color: var(--muted); } .kt-old dd { margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -1786,7 +1786,7 @@ dialog.mside { display: none; }
 @media (max-width: 599px) { .kpis.fit:has(> :last-child:nth-child(3)) { grid-template-columns: 1fr 1fr; } .kpis.fit > :first-child:nth-last-child(3) { grid-column: 1 / -1; } }
 @media (max-width: 860px) { .dch-plot { height: 180px; } .soc-a { padding: 16px; } }
 
-/* Unggah terjadwal di Perencanaan konten */
+/* Unggah terjadwal di Schedule Content */
 .sch h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
 .sch form > .muted { margin: 0; }
 .sch-s { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 14px; }

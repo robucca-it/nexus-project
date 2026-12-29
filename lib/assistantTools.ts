@@ -71,7 +71,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "daftar_konten",
-    description: "Konten satu proyek Studio Narta di satu bulan: id, tanggal, platform, pilar, status, ide. Pakai untuk mencari konten_id sebelum usulkan_perubahan ubah_konten. Konten baru ditambahkan tim di halaman Perencanaan konten.",
+    description: "Konten satu proyek Studio Narta di satu bulan: id, tanggal, platform, pilar, status, ide. Pakai untuk mencari konten_id sebelum usulkan_perubahan ubah_konten. Konten baru ditambahkan tim di halaman Schedule Content.",
     input_schema: {
       type: "object",
       properties: { kode_proyek: { type: "string", description: "Boleh kosong di chat proyek." }, bulan: { type: "string", description: "YYYY-MM." } },
