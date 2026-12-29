@@ -322,7 +322,7 @@ Di Perencanaan konten, konten berstatus **Disetujui** punya kotak "Unggah terjad
 
 ### Kotak komentar
 
-Media sosial > **Komentar** (`/media-sosial/komentar`) mengumpulkan komentar yang belum ditangani dari semua akun yang dipasangkan. Butuh paket Repliz Standard ke atas. Kode: `lib/socialComments.ts`, tabel `social_comments`.
+Media sosial > **Komentar** (`/media-sosial/komentar`) mengumpulkan komentar yang belum ditangani dari semua akun yang dipasangkan; dibuka lewat ikon di pojok kanan atas. Butuh paket Repliz Standard ke atas. Kode: `lib/socialComments.ts`, tabel `social_comments`.
 
 - **AI menyiapkan, tim mengirim.** "Siapkan draf balasan" meminta Sora menulis draf untuk satu klien (paling banyak 20 komentar per tekan). Pertanyaan yang jawabannya tidak ada di data, keluhan, dan spam tidak diberi draf, hanya catatan. Tidak ada balasan yang terkirim tanpa tombol **Kirim balasan**.
 - **Tidak dobel.** Komentar diklaim di database sebelum Repliz dipanggil dan POST tidak pernah diulang sendiri. Bila jawaban Repliz tidak jelas, status komentarnya diperiksa dulu di Repliz (komentar yang sudah dibalas berubah menjadi `resolved`).

@@ -87,8 +87,8 @@ export default async function CommentsPage({ searchParams }: { searchParams: Sea
         {names.size > 1 && <NavSelect icon="filter" active={group !== null} label={t("Filter klien", "Filter by client")} value={at({})}
           options={[{ href: at({ klien: null }), label: t("Semua klien", "All clients") }, ...[...names].map(([k, label]) => ({ href: at({ klien: k }), label }))]} />}
         {connected && all.length > 0 && <form action={reloadComments}>{hidden}<Submit className="icsel" aria-label={t("Perbarui komentar", "Refresh comments")} title={t("Perbarui komentar", "Refresh comments")}><Icon name="turnRight" /></Submit></form>}
+        <SocialTabs t={t} now="komentar" waiting={waiting} />
       </PageHeader>
-      <SocialTabs t={t} now="komentar" waiting={waiting} />
       <Flash searchParams={searchParams} />
       {error && <div className="alert err">{t(error)}</div>}
       <nav className="seg soc-tabs" aria-label={t("Status komentar", "Comment status")}>
