@@ -217,19 +217,13 @@ function best(s: Sheet, m: ReportSocial, p: ReportTop, images: Images, x: number
   return cy + 13;
 }
 
-function insights(s: Sheet, r: ClientReport, note: string | null, next: string[] | null, x: number, y: number, w: number): number {
+function insights(s: Sheet, r: ClientReport, note: string | null, x: number, y: number, w: number): number {
   const list = reportInsights(r.data, t);
   let cy = y;
   if (note || list.length) { s.at("Poin utama", x, y, w, { font: XB, size: 14, spacing: -0.35 }); cy += 23; }
   if (note) cy = para(s, note, x, cy, w, { size: 9, lead: 12.5 }) + 4;
   for (const i of list) { tick(s.doc, x, cy + 2.6); cy = para(s, i.text, x + 17, cy, w - 17, { size: 9, lead: 12.5 }) + 4.5; }
-  if (!next) return cy;
-  const o = { font: R, size: 8.8, lead: 12.4 }, items = next.map((n, i) => lines(s, next.length > 1 ? `${i + 1}. ${n}` : n, w - 24, o));
-  const h = 33 + items.flat().length * o.lead - 4;
-  s.doc.roundedRect(x, cy + 3, w, h, 8).lineWidth(0.9).fillAndStroke("#fff", INK);
-  s.at("Langkah berikutnya", x + 12, cy + 12, w, { font: B, size: 8.8 });
-  items.flat().forEach((l, i) => s.at(l, x + 12, cy + 25.5 + i * o.lead, w - 24, o));
-  return cy + 3 + h;
+  return cy;
 }
 
 const heading = (s: Sheet, text: string, need = 60) => { room(s, need); s.at(text, X, s.y, CW, { font: XB, size: 14, spacing: -0.35 }); s.y += 24; };
@@ -309,12 +303,11 @@ export function reportPdf(r: ClientReport, profile: InvoiceProfile, images: Imag
     rule(d, X, end + 12, CW);
     y = end + 28;
   } else y += 18;
-  // Baris terakhir poster. Bila catatan atau langkahnya terlalu panjang untuk sisa halaman, barisnya pindah utuh.
+  // Baris terakhir poster. Bila catatannya terlalu panjang untuk sisa halaman, barisnya pindah utuh.
   const lw = m?.top.length ? CW * 0.47 : 0, ix = lw ? X + lw + 18 : X, iw = lw ? CW - lw - 18 : CW;
-  const tall = 23 + (text.note ? s.wrap(text.note, iw, { font: R, size: 9 }).length * 12.5 + 4 : 0) + reportInsights(r.data, t).reduce((h, i) => h + s.wrap(i.text, iw - 17, { font: R, size: 9 }).length * 12.5 + 4.5, 0)
-    + (text.next ? 36 + text.next.reduce((h, n) => h + s.wrap(`1. ${n}`, iw - 24, { font: R, size: 8.8 }).length * 12.4, 0) : 0);
+  const tall = 23 + (text.note ? s.wrap(text.note, iw, { font: R, size: 9 }).length * 12.5 + 4 : 0) + reportInsights(r.data, t).reduce((h, i) => h + s.wrap(i.text, iw - 17, { font: R, size: 9 }).length * 12.5 + 4.5, 0);
   if (y + Math.max(tall, lw ? 188 : 0) > FOOT - 6) { sheet(s); y = s.y; }
-  const end = Math.max(lw ? best(s, m!, m!.top[0], images, X, y, lw - 18) : y, insights(s, r, text.note, text.next, ix, y, iw));
+  const end = Math.max(lw ? best(s, m!, m!.top[0], images, X, y, lw - 18) : y, insights(s, r, text.note, ix, y, iw));
   if (lw) rule(d, X + lw, y, 0.9, INK, end - y);
   s.y = end + 26;
   if (m && (m.accounts.length > 1 || m.top.length > 1)) { room(s, 150); details(s, m, images); }

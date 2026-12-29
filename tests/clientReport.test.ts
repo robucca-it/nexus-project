@@ -184,10 +184,10 @@ test("bagian akun, warna tetap, dan hari terkuat", () => {
 
 test("teks poster: yang pendek ditempatkan, yang panjang tetap utuh di bawah", () => {
   const p = posterText(reportSections(BODY, true));
-  assert.deepEqual([p.lead, p.note, p.next], ["Bulan ini berjalan baik.", "Konten resep paling banyak direspons.", ["Lanjutkan seri resep.", "Foto menu baru."]]);
-  assert.deepEqual(p.rest.map((x) => x.title), ["Konten terbit"]);
-  const long = posterText(reportSections(BODY.replace("Bulan ini berjalan baik.", "Panjang sekali. ".repeat(30)).replace("Foto menu baru.", "x ".repeat(100)), true));
-  assert.deepEqual([long.lead, long.next, long.rest.map((x) => x.title)], [null, null, ["Ringkasan", "Konten terbit", "Rencana bulan depan"]]);
+  assert.deepEqual([p.lead, p.note], ["Bulan ini berjalan baik.", "Konten resep paling banyak direspons."]);
+  assert.deepEqual(p.rest.map((x) => x.title), ["Konten terbit", "Rencana bulan depan"]);
+  const long = posterText(reportSections(BODY.replace("Bulan ini berjalan baik.", "Panjang sekali. ".repeat(30)), true));
+  assert.deepEqual([long.lead, long.rest.map((x) => x.title)], [null, ["Ringkasan", "Konten terbit", "Rencana bulan depan"]]);
 });
 
 test("laporan yang disimpan sebelum desain poster tetap terbuka di web dan PDF", async () => {

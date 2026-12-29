@@ -290,16 +290,15 @@ export function ReportPoster(r: PosterProps) {
           </section>
         </>
       )}
-      {(post || insights.length > 0 || text.note || text.next) && (
+      {(post || insights.length > 0 || text.note) && (
         <section className="po-row">
           {social && post && <TopPost id={r.id} social={social} posts={posts} p={post} pick={setPost} days={r.days} />}
           <div>
-            {(insights.length > 0 || text.note) && <h3>{t("Poin utama", "Key insights")}</h3>}
+            <h3>{t("Poin utama", "Key insights")}</h3>
             {text.note && <p className="po-note">{text.note}</p>}
             <ul className="po-ins">
               {insights.map((x) => <li key={x.text}>{x.focus ? <button type="button" onClick={() => go(x.focus!)}><Icon name="check" /><span>{x.text}</span><Icon name="arrowRight" /></button> : <div><Icon name="check" /><span>{x.text}</span></div>}</li>)}
             </ul>
-            {text.next && <div className="po-next"><b>{t("Langkah berikutnya", "Next steps")}</b>{text.next.length > 1 ? <ol>{text.next.map((x, i) => <li key={i}>{x}</li>)}</ol> : <p>{text.next[0]}</p>}</div>}
           </div>
         </section>
       )}

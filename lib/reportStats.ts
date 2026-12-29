@@ -193,12 +193,10 @@ const prose = (s: ReportSection | undefined, max: number) => {
   return text && text.length <= max ? text : null;
 };
 
-/** Bagian teks yang pendek menempati tempatnya di poster (pembuka, catatan, langkah berikutnya); sisanya tampil utuh di bawah. */
-export function posterText(sections: ReportSection[]): { lead: string | null; note: string | null; next: string[] | null; rest: ReportSection[] } {
+/** Bagian teks yang pendek menempati tempatnya di poster (pembuka, catatan); sisanya tampil utuh di bawah. */
+export function posterText(sections: ReportSection[]): { lead: string | null; note: string | null; rest: ReportSection[] } {
   const first = sections[0] && !sections[0].chart && (!sections[0].title || /ringkasan|summary/i.test(sections[0].title)) ? sections[0] : undefined;
-  const chart = sections.find((s) => s.chart), plan = sections.findLast((s) => /rencana|langkah|next/i.test(s.title ?? ""));
+  const chart = sections.find((s) => s.chart);
   const lead = prose(first, 260), note = prose(chart, 260);
-  const items = plan?.blocks.flatMap((b) => (b.t === "daftar" ? b.items : [b.text])) ?? [];
-  const next = items.length && items.length <= 4 && items.every((i) => i.length <= 140) ? items : null;
-  return { lead, note, next, rest: sections.filter((s) => s.blocks.length && !(lead && s === first) && !(note && s === chart) && !(next && s === plan)) };
+  return { lead, note, rest: sections.filter((s) => s.blocks.length && !(lead && s === first) && !(note && s === chart)) };
 }
