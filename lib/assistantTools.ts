@@ -24,6 +24,7 @@ import { LEAD_STATUSES } from "./config.ts";
 import { BRAND_CATEGORIES } from "./brands.ts";
 import { attachInvoicePdf, createPdf, readPdf } from "./pdfDocs.ts";
 import { createSketch, readSketch } from "./sketch.ts";
+import { readSocial } from "./socialInsight.ts";
 
 export type ToolUser = { id: number; name: string; agency: Agency | "ALL"; role?: "admin" | "staff" };
 /**
@@ -75,6 +76,15 @@ export const TOOLS: ToolDef[] = [
       type: "object",
       properties: { kode_proyek: { type: "string", description: "Boleh kosong di chat proyek." }, bulan: { type: "string", description: "YYYY-MM." } },
       required: ["bulan"],
+    },
+  },
+  {
+    name: "insight_media_sosial",
+    description:
+      "Angka media sosial klien dari Instagram, TikTok, dan platform lain yang tersambung (Studio Narta): pengikut, tayangan, interaksi, konten terbit, dan konten terbaik. Dengan kode_proyek (atau di chat proyek): satu klien di satu bulan. Tanpa kode_proyek di chat umum: ringkasan semua akun 30 hari terakhir. Pakai untuk pertanyaan performa dan sebelum memberi saran ide konten.",
+    input_schema: {
+      type: "object",
+      properties: { kode_proyek: { type: "string", description: "Boleh kosong di chat proyek." }, bulan: { type: "string", description: "YYYY-MM. Bawaan: bulan ini." } },
     },
   },
   {
@@ -342,6 +352,7 @@ export const TOOL_LABELS: Record<string, string> = {
   daftar_tugas: m("Memeriksa tugas", "Checking tasks"),
   kalender: m("Memeriksa kalender", "Checking the calendar"),
   daftar_konten: m("Memeriksa konten", "Checking content"),
+  insight_media_sosial: m("Membaca insight media sosial", "Reading social media insights"),
   siapkan_draf: m("Menyiapkan kartu draf", "Preparing a draft card"),
   usulkan_perubahan: m("Menyiapkan usulan perubahan", "Preparing a suggested change"),
   usulkan_memori: m("Menyiapkan usulan pengetahuan brand", "Preparing a brand knowledge suggestion"),
@@ -504,6 +515,8 @@ function execTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, input: un
         : `Belum ada konten ${p.code} di ${month}.`;
       break;
     }
+    case "insight_media_sosial":
+      return readSocial(conn, u, chat, i);
     case "siapkan_draf": {
       if (chat.whatsapp && i.jenis === "media") return fail("Di WhatsApp, gambar dan video dibuat lewat alat buat_media.");
       const p = target();

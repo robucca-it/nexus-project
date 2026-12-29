@@ -284,7 +284,7 @@ Kartu **Presentasi** di panel "Fitur proyek" halaman proyek (kedua divisi) beris
 
 ## Media sosial (Repliz)
 
-Menu **Media sosial** (Studio Narta dan super admin) menampilkan insight akun yang tersambung di [Repliz](https://repliz.com) dan jadwal unggahnya. Tanpa AI.
+Menu **Media sosial** (Studio Narta dan super admin) menampilkan insight akun yang tersambung di [Repliz](https://repliz.com) dan jadwal unggahnya. Halaman ini tanpa AI; Sora membaca angkanya (lihat "Insight untuk Sora dan laporan").
 
 1. Di Repliz, buka Settings > Public API dan salin Access Key + Secret Key. Insight akun butuh paket Standard; insight per konten butuh **Gold**. Paket Repliz tidak diperpanjang otomatis; masa berlakunya tampil di halaman Akun.
 2. Super admin mengisinya di halaman **Akun**. Kunci diuji dulu, lalu disimpan terenkripsi (AES-256-GCM, kunci turunan `SESSION_SECRET`) dan tidak pernah ditampilkan lagi. Bila `SESSION_SECRET` diganti, kunci Repliz perlu diisi ulang.
@@ -304,6 +304,15 @@ Di Perencanaan konten, konten berstatus **Disetujui** punya kotak "Unggah terjad
 - **Pengiriman.** Tugas latar tiap menit (`instrumentation.ts`) menitipkan jadwal ke Repliz 5 menit sebelum jam tayang, lalu mengikuti hasilnya. Berhasil: status konten menjadi Dipublikasikan dan tautannya tersimpan. Gagal atau batal otomatis: alasannya tampil di konten dan di Media sosial > Jadwal unggah, dan admin yang menjadwalkan mendapat notifikasi di perangkat yang mengaktifkannya.
 - **Tidak dobel.** POST ke Repliz tidak pernah diulang begitu saja: bila jawabannya tidak jelas, daftar jadwal Repliz diperiksa dulu. Server mati lebih dari 60 menit melewati jam tayang: jadwal dinyatakan gagal, bukan tayang terlambat.
 - **Tautan visual** `/api/unggahan/{token acak}/{n}.jpg` terbuka tanpa login hanya selama Repliz memegang jadwalnya; salinan gambarnya dihapus setelah selesai. Rutenya di `pages/api` karena route handler di `app/` tidak bisa mengirim `Content-Length`.
+
+### Insight untuk Sora dan laporan
+
+Kode: `lib/socialInsight.ts` (angka bulanan, konten terbaik, alat `insight_media_sosial`) dan `lib/crossPost.ts`.
+
+- **Laporan klien** (proyek Studio Narta) memuat bagian "Performa media sosial". Daftar angkanya ditulis kode; AI hanya menulis pembacaannya. Angka lain di tulisan AI yang tidak ada di data disebut di pesan hasil supaya tim memeriksanya. Tanpa data, laporan tetap memakai penanda "[isi data insight]".
+- **Angka bulanan** berasal dari angka harian yang tersimpan; hari yang belum tercatat disebut ("12 dari 31 hari tercatat"). Instagram tidak memberi tayangan harian, jadi yang ditulis angka 30 hari terakhir bila rentangnya sebagian besar di bulan itu. Buat laporan dalam beberapa hari pertama bulan berikutnya.
+- **Konten terbaik**: konten 90 hari terakhir dengan interaksi minimal 1,2 kali median akunnya sendiri; akun dengan kurang dari 5 konten dilewati. Kalender dan paket konten memakainya sebagai contoh pola. Klien dengan lebih dari satu brand dilewati, karena akun dipasangkan ke klien dan kontennya tidak diketahui milik brand mana.
+- **Caption per platform**: paket konten juga berisi caption untuk platform kedua (Instagram ke TikTok dan sebaliknya). Tombol "Buat konten" menjadikannya konten draf tersendiri dengan salinan visualnya; klien tetap menyetujuinya. Hashtag dari AI maksimal 5, sesuai batas aplikasi Instagram dan TikTok.
 
 ## Generate gambar dan video
 

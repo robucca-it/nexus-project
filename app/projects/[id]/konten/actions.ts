@@ -8,6 +8,7 @@ import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
 import { AiError, writeMediaPrompt } from "@/lib/ai";
 import { brandContext } from "@/lib/brands";
+import { crossPost } from "@/lib/crossPost";
 import { attachResult, contentBrief, contentItem } from "@/lib/contentMedia";
 import { createJob, defaultModel, fitRatio, mediaUsage } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
@@ -15,7 +16,7 @@ import { createRepliz, readKey } from "@/lib/repliz";
 import { cancelPost, schedulePost } from "@/lib/socialSchedule";
 import { objectStore, StoreError } from "@/lib/storage";
 import { intOrNull, str } from "@/lib/util";
-import { m } from "@/lib/i18n";
+import { m, plural } from "@/lib/i18n";
 
 // Alur konten hanya untuk proyek Studio Narta; semua anggota divisi proyek (dan super admin) boleh memakainya.
 async function gate(fd: FormData) {
@@ -100,6 +101,20 @@ export async function attachContentMedia(fd: FormData) {
   const month = str(fd, "month", 7);
   if (!r.ok) back(p.id, month, intOrNull(fd, "content_id"), "err", r.error);
   back(p.id, month, r.contentId, "ok", m("Dilampirkan ke konten.", "Attached to the content item."));
+}
+
+/** Jadikan caption platform kedua sebagai konten sendiri (draf), dengan salinan visualnya. */
+export async function createCrossPost(fd: FormData) {
+  const { user, p } = await gate(fd);
+  const conn = db();
+  const it = contentItem(conn, p.id, intOrNull(fd, "content_id") ?? 0);
+  if (!it) redirect(`/projects/${p.id}/konten`);
+  const month = it.publish_date.slice(0, 7);
+  const r = await crossPost(conn, objectStore(), { projectId: p.id, contentId: it.id, userId: user.id });
+  if (!r.ok) back(p.id, month, it.id, "err", r.error);
+  back(p.id, month, r.id, r.missing ? "err" : "ok", r.missing
+    ? m(`Konten ${r.platform} dibuat, tetapi ${r.missing} lampiran belum tersalin. Unggah kembali di bawah.`, `${r.platform} content created, but ${r.missing} ${plural(r.missing, "attachment")} could not be copied. Upload again below.`)
+    : m(`Konten ${r.platform} dibuat sebagai draf.`, `${r.platform} content created as a draft.`));
 }
 
 // ---------- Unggah terjadwal (admin; hak akses diperiksa lagi di lib/socialSchedule.ts) ----------

@@ -35,6 +35,8 @@ export type ObjectStore = {
   put(key: string, body: Uint8Array, o: { mime: string; filename: string }): Promise<void>;
   /** Seperti `put`, tetapi isi dialirkan dari berkas di disk (`size` byte) tanpa dimuat ke memori. */
   putFile(key: string, path: string, size: number, o: { mime: string; filename: string }): Promise<void>;
+  /** Salin objek di dalam bucket tanpa melewati server; jenis berkas dan nama unduhannya ikut. false = asalnya tidak ada. */
+  copy(from: string, to: string): Promise<boolean>;
   /** Isi objek, atau null bila tidak ada. Seluruh isi dimuat ke memori: hanya untuk objek kecil. */
   get(key: string): Promise<Uint8Array | null>;
   /**
@@ -159,6 +161,20 @@ export function createStore(cfg: StoreConfig): ObjectStore {
         throw new StoreError(unreachable("PUT"), { cause: e });
       }
       if (!r.ok) throw new StoreError(refused(`PUT ${r.status}`));
+    },
+    async copy(from, to) {
+      urlOf(from); // memeriksa bentuk kuncinya
+      let r: Response, text: string;
+      try {
+        r = await client.fetch(urlOf(to), { method: "PUT", headers: { "x-amz-copy-source": `/${cfg.bucket}/${from}` }, signal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS) });
+        text = await r.text();
+      } catch (e) {
+        throw new StoreError(unreachable("COPY"), { cause: e });
+      }
+      if (r.status === 404) return false;
+      // CopyObject bisa menjawab 200 dengan isi <Error> bila penyalinannya gagal di tengah jalan.
+      if (!r.ok || /<Error[\s>]/.test(text)) throw new StoreError(refused(`COPY ${r.status}`));
+      return true;
     },
     async get(key) {
       const r = await call("GET", key);

@@ -77,6 +77,37 @@ export function normalizeHashtags(tags: string[]): string[] {
   return out;
 }
 
+// ---------- Caption per platform ----------
+/** Hashtag dari AI: Instagram dan TikTok hanya menghitung lima hashtag per konten sejak akhir 2025. */
+export const AI_HASHTAGS = 5;
+
+/** Gaya caption per platform untuk prompt AI. */
+export const CAPTION_RULES: Record<string, string> = {
+  "Instagram Feed": "kalimat pertama harus kuat berdiri sendiri karena sisanya tersembunyi di balik \"selengkapnya\"; setelah itu boleh bercerita dalam paragraf pendek",
+  "Instagram Reels": "1-3 kalimat pendek yang melengkapi video, bukan mengulang naskahnya",
+  "Instagram Story": "teks di layar, paling banyak 15 kata, tanpa hashtag",
+  TikTok: "1-2 kalimat dengan gaya percakapan; kata yang mungkin dicari orang ditulis di awal",
+};
+
+/** Platform kedua untuk konten yang sama, bila visualnya bisa dipakai ulang; null = tidak ada. */
+export function crossPlatform(platform: string, mimes: string[]): string | null {
+  if (platform === "Instagram Feed" || platform === "Instagram Reels") return "TikTok";
+  if (platform !== "TikTok") return null;
+  return mimes.length > 0 && mimes.every((m) => m.startsWith("image/")) ? "Instagram Feed" : "Instagram Reels";
+}
+
+export type CrossCaption = { platform: string; caption: string; hashtags: string };
+export function parseCross(json: string | null | undefined): CrossCaption | null {
+  if (!json) return null;
+  try {
+    const v = JSON.parse(json);
+    return typeof v?.platform === "string" && Object.hasOwn(CAPTION_RULES, v.platform) && typeof v.caption === "string" && v.caption.trim() !== ""
+      ? { platform: v.platform, caption: v.caption, hashtags: typeof v.hashtags === "string" ? v.hashtags : "" } : null;
+  } catch {
+    return null;
+  }
+}
+
 // ---------- Revisi ----------
 export type RevisionState = { count: number; limit: number | null; over: boolean; label: string };
 
