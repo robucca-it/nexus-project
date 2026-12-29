@@ -9,6 +9,7 @@ import { Icon } from "./Icon";
 import { ActionCards, type Card } from "./ActionCards";
 import { ChangeCards, type ChangeCard } from "./ChangeCards";
 import { PdfCards, type PdfCard } from "./PdfCards";
+import { SketchCards, type SketchCard } from "./SketchCards";
 import { PickedFiles } from "./PickedFiles";
 import { addFiles, type FileLimits } from "./pickFiles";
 import { useT } from "./Lang";
@@ -32,6 +33,7 @@ type Props = {
   cancel?: (fd: FormData) => Promise<void>;
   /** PDF buatan Sora, dikelompokkan seperti `cards`. */
   pdfs?: Record<number, PdfCard[]>;
+  sketches?: Record<number, SketchCard[]>;
   /** Kartu usulan perubahan (menunggu persetujuan), dikelompokkan seperti `cards`. */
   changes?: Record<number, ChangeCard[]>;
   approve?: (fd: FormData) => Promise<void>;
@@ -69,7 +71,7 @@ async function readEvents(res: Response, onEvent: (ev: { t: string; v?: string; 
 
 // Percakapan dengan Asisten. Pesan yang sudah tersimpan datang dari server (props);
 // komponen ini hanya memegang giliran yang sedang berjalan, lalu meminta server memuat ulang.
-export function AssistantChat({ chatId, projectId, brandId, messages, full, maxChars, placeholder, initialText, cards, run, cancel, pdfs, changes, approve, reject, cancelChange, limits, lead }: Props) {
+export function AssistantChat({ chatId, projectId, brandId, messages, full, maxChars, placeholder, initialText, cards, run, cancel, pdfs, sketches, changes, approve, reject, cancelChange, limits, lead }: Props) {
   const t = useT();
   const router = useRouter();
   const [text, setText] = useState(initialText ?? "");
@@ -184,10 +186,11 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
               {newDay && <ChatDay>{t.day(m.day)}</ChatDay>}
               <Bubble name={m.role === "assistant" ? "Sora" : m.author ?? t("Akun dihapus", "Deleted account")} ai={m.role === "assistant"} photo={m.photo} mine={m.mine}
                 first={newDay || m.role !== prev?.role || m.author === null || m.author !== prev.author} text={m.role === "assistant" ? withLinks(m.body) : m.body} time={m.time} dateTime={`${m.day}T${m.time}`} />
-              {(pdfs?.[m.id] || cards?.[m.id] || changes?.[m.id]) && (
+              {(sketches?.[m.id] || pdfs?.[m.id] || cards?.[m.id] || changes?.[m.id]) && (
                 <div className="msg tmsg assistant under">
                   <span className="av-gap" aria-hidden="true" />
                   <div className="under-c">
+                    {sketches?.[m.id] && <SketchCards cards={sketches[m.id]} />}
                     {pdfs?.[m.id] && <PdfCards cards={pdfs[m.id]} />}
                     {cards?.[m.id] && run && cancel && <ActionCards cards={cards[m.id]} run={run} cancel={cancel} />}
                     {changes?.[m.id] && approve && reject && cancelChange && <ChangeCards cards={changes[m.id]} approve={approve} reject={reject} cancel={cancelChange} back="chat" />}

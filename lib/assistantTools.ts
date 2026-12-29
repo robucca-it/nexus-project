@@ -1,6 +1,6 @@
 // Alat untuk Asisten (tool use Claude). AI memilih alat dan isiannya; servernya yang
 // menjalankan, selalu dengan akun yang sedang login, jadi AI tidak bisa memperluas akses.
-// buat_pdf menyimpan dokumen di percakapan itu sendiri (lib/pdfDocs.ts), tanpa menyentuh data lain.
+// buat_pdf dan buat_gambar menyimpan hasilnya di percakapan itu sendiri (lib/pdfDocs.ts, lib/sketch.ts), tanpa menyentuh data lain.
 // Invoice yang diminta admin divisinya langsung dibuat (invoiceNow); perubahan lain menunggu persetujuan.
 // Selebihnya hanya MEMBACA, kecuali siapkan_draf yang membuat KARTU konfirmasi: draf baru
 // dibuat setelah orang menekan "Jalankan" (lib/assistantActions.ts). Tidak bergantung pada Next.js.
@@ -23,6 +23,7 @@ import { CHANGES, CHANGE_KINDS, approveChange, createChange, getChange, mayDecid
 import { LEAD_STATUSES } from "./config.ts";
 import { BRAND_CATEGORIES } from "./brands.ts";
 import { attachInvoicePdf, createPdf, readPdf } from "./pdfDocs.ts";
+import { createSketch, readSketch } from "./sketch.ts";
 
 export type ToolUser = { id: number; name: string; agency: Agency | "ALL"; role?: "admin" | "staff" };
 /**
@@ -213,6 +214,67 @@ export const TOOLS: ToolDef[] = [
     input_schema: { type: "object", properties: { id: { type: "integer" } } },
   },
   {
+    name: "buat_gambar",
+    description:
+      "Gambar 2D sesuai skala (tampak samping, potongan, denah, tata letak) untuk menjelaskan jawabanmu: ukuran, posisi, jarak, atau kemiringan. Tampil di bawah jawabanmu; di WhatsApp dikirim sebagai foto. Bukan gambar kerja, bukan ilustrasi atau foto. Kamu mengirim koordinat, aplikasi yang menggambar. Gambar bentuk aslinya: ramp, tangga, atau jalur yang berbelok atau berbentuk U digambar melipat seperti di tampak sumbernya (jalur belakang memakai garis putus), dengan panah arah naik dan denah sebagai tampak kedua. Jangan membentangkannya menjadi lurus. x ke kanan, y ke atas, semua angka dalam satuan yang sama dan ukuran sebenarnya. Gambar seperlunya, umumnya 5 sampai 25 elemen per tampak: bentuk utama dulu, lalu ukuran yang penting saja.",
+    input_schema: {
+      type: "object",
+      properties: {
+        judul: { type: "string" },
+        tampak: {
+          type: "array",
+          description: "1 sampai 3 gambar, mis. Tampak samping lalu Denah.",
+          items: {
+            type: "object",
+            properties: {
+              nama: { type: "string" },
+              satuan: { type: "string", enum: ["m", "cm", "mm"], description: "Satuan semua koordinat dan nilai. Bawaan m." },
+              elemen: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    jenis: { type: "string", enum: ["garis", "bidang", "lingkaran", "ukuran", "kemiringan", "teks"], description: "bidang = poligon tertutup. ukuran = garis ukur dengan angka. kemiringan = derajat, rasio, dan persen dari dua titik, dihitung aplikasi; jangan menghitungnya sendiri." },
+                    titik: { type: "array", items: { type: "array", items: { type: "number" } }, description: "garis (min. 2) dan bidang (min. 3): [[x,y], ...]." },
+                    gaya: { type: "string", enum: ["tebal", "tipis", "putus"], description: "garis. putus = tersembunyi atau rencana." },
+                    panah: { type: "boolean", description: "garis: true = kepala panah di titik terakhir, untuk arah naik atau alur." },
+                    isian: { type: "string", enum: ["padat", "arsir", "kosong"], description: "bidang dan lingkaran. arsir = bagian yang terpotong." },
+                    warna: { type: "string", enum: ["biasa", "redup", "usulan", "masalah"], description: "redup = konteks sekitar, usulan = yang kamu usulkan (hijau), masalah = yang tidak sesuai (merah)." },
+                    label: { type: "string", description: "bidang dan lingkaran: nama singkat tanpa ukuran, mis. Bordes." },
+                    pusat: { type: "array", items: { type: "number" } },
+                    jari: { type: "number" },
+                    dari: { type: "array", items: { type: "number" }, description: "ukuran dan kemiringan: [x,y]." },
+                    ke: { type: "array", items: { type: "number" } },
+                    arah: { type: "string", enum: ["datar", "tegak", "searah"], description: "ukuran: jarak mendatar, tinggi, atau panjang miring." },
+                    sisi: { type: "string", enum: ["atas", "bawah", "kiri", "kanan", "dalam"], description: "ukuran: letak garis ukur di luar gambar. datar = atas/bawah, tegak = kiri/kanan, dalam = tepat di titiknya." },
+                    nilai: { type: "number", description: "ukuran: angkanya. Harus sama dengan jarak dari-ke." },
+                    di: { type: "array", items: { type: "number" }, description: "teks: [x,y]." },
+                    teks: { type: "string", description: "teks: maksimal 80 huruf, sependek mungkin." },
+                    asal: { type: "string", enum: ["data", "hitungan", "dugaan"], description: "Wajib untuk ukuran dan untuk teks berangka. data = tertulis di file atau data aplikasi, atau disebut pengguna. hitungan = kamu hitung dari data. dugaan = belum pasti, termasuk posisi yang tidak tertulis dan angka peraturan yang kamu ingat." },
+                    sumber: { type: "string", description: "Singkat: letaknya (mis. Hal 25, Detail A) atau rumusnya (mis. 1,60 + 1,78)." },
+                  },
+                  required: ["jenis"],
+                },
+              },
+            },
+            required: ["nama", "elemen"],
+          },
+        },
+        catatan: {
+          type: "array",
+          description: "Paling banyak 8 hal yang perlu dibaca bersama gambar, mis. angka yang bertentangan. Jangan mengulang jawabanmu.",
+          items: { type: "object", properties: { teks: { type: "string" }, asal: { type: "string", enum: ["data", "hitungan", "dugaan"] }, sumber: { type: "string" } }, required: ["teks", "asal", "sumber"] },
+        },
+      },
+      required: ["judul", "tampak"],
+    },
+  },
+  {
+    name: "baca_gambar",
+    description: "Daftar gambar 2D di percakapan ini (tanpa id), atau isian lengkap satu gambar (dengan id). Pakai sebelum merevisi: ubah isiannya lalu panggil buat_gambar lagi; versi lama tetap ada.",
+    input_schema: { type: "object", properties: { id: { type: "integer" } } },
+  },
+  {
     name: "cari_pengetahuan",
     description:
       "Cari kata kunci di semua pengetahuan yang boleh dilihat pengguna: judul dan scope proyek, strategi konten (brief, audiens, tone, batasan, pilar), catatan moodboard, lead, dan judul kartu Brand Memory resmi (isi kartu lewat baca_brand). Pakai untuk pertanyaan seperti \"pernah ada proyek kafe?\" atau \"tone brand mana yang playful?\".",
@@ -286,6 +348,8 @@ export const TOOL_LABELS: Record<string, string> = {
   buat_pdf: m("Membuat PDF", "Creating the PDF"),
   pdf_invoice: m("Menyiapkan PDF invoice", "Preparing the invoice PDF"),
   baca_pdf: m("Membaca PDF", "Reading the PDF"),
+  buat_gambar: m("Menggambar", "Drawing"),
+  baca_gambar: m("Membaca gambar", "Reading the drawing"),
   cari_pengetahuan: m("Mencari di basis pengetahuan", "Searching the knowledge base"),
   baca_brand: m("Membaca Brand Memory", "Reading Brand Memory"),
   daftar_lead: m("Memeriksa prospek", "Checking leads"),
@@ -484,6 +548,18 @@ function execTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, input: un
     }
     case "baca_pdf": {
       const r = readPdf(conn, chat, i.id);
+      if (!r.ok) return fail(r.error);
+      text = r.text;
+      break;
+    }
+    case "buat_gambar": {
+      const r = createSketch(conn, u, chat, i);
+      if (!r.ok) return fail(r.error);
+      text = `Gambar "${r.title}" (id ${r.id}) sudah jadi dan ${chat.whatsapp ? "dikirim sebagai foto di chat WhatsApp ini, tepat setelah jawabanmu" : "tampil di bawah jawabanmu"}.${r.computed}`;
+      break;
+    }
+    case "baca_gambar": {
+      const r = readSketch(conn, chat, i.id);
       if (!r.ok) return fail(r.error);
       text = r.text;
       break;

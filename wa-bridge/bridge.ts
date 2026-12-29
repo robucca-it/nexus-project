@@ -40,7 +40,7 @@ type ToApp =
   | { t: "msg"; id: string; jid: string; alt: string | null; group: string | null; text: string | null; file: { name: string | null; kind: Attached["kind"] } | null }
   | { t: "file"; id: string; b64: string | null }
   | { t: "sent"; id: string; ok: boolean };
-type Reply = { text: string | null; files: { name: string; b64: string }[] };
+type Reply = { text: string | null; files: { name: string; b64: string }[]; photos: { title: string; b64: string }[] };
 type Send = { jid: string; text: string; mention: string | null; media: { kind: "image" | "video"; url: string; mime: string } | null };
 type FromApp = { t: "ack"; id: string } | ({ t: "reply"; id: string } & Reply) | ({ t: "send"; id: string } & Send) | { t: "logout" };
 
@@ -171,7 +171,7 @@ process.on("message", (raw) => {
   if (m.t === "ack") {
     pending.get(m.id)?.accept();
   } else if (m.t === "reply") {
-    pending.get(m.id)?.done({ text: m.text, files: m.files });
+    pending.get(m.id)?.done({ text: m.text, files: m.files, photos: m.photos });
     pending.delete(m.id);
   } else if (m.t === "send") {
     void deliver(m.id, m);
@@ -185,7 +185,7 @@ function ask(jid: string, alt: string | null, group: string | null, text: string
   return new Promise((resolve) => {
     const timer = setTimeout(() => {
       pending.delete(id);
-      resolve({ text: "Sora terlalu lama menjawab. Silakan coba lagi.", files: [] });
+      resolve({ text: "Sora terlalu lama menjawab. Silakan coba lagi.", files: [], photos: [] });
     }, REPLY_TIMEOUT_MS);
     pending.set(id, {
       accept: () => {
@@ -222,6 +222,14 @@ async function handle(m: WAMessage) {
   });
   if (accepted) await sock.sendPresenceUpdate("paused", jid).catch(() => {});
   if (reply.text) await sock.sendMessage(jid, { text: reply.text }, group ? { quoted: m } : {});
+  for (const f of reply.photos) {
+    try {
+      await sock.sendMessage(jid, { image: Buffer.from(f.b64, "base64"), mimetype: "image/png", caption: f.title });
+    } catch (e) {
+      console.error("[wa] gagal mengirim gambar:", e instanceof Error ? e.message : e);
+      await sock.sendMessage(jid, { text: "Gambar gagal dikirim ke WhatsApp. Minta Sora menggambarnya lagi, atau buka percakapan ini di web." });
+    }
+  }
   for (const f of reply.files) {
     try {
       await sock.sendMessage(jid, { document: Buffer.from(f.b64, "base64"), mimetype: "application/pdf", fileName: f.name });

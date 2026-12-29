@@ -21,6 +21,8 @@ import { chatActions } from "@/lib/assistantActions";
 import type { Card } from "@/lib/ui/ActionCards";
 import { chatPdfs, pdfHref } from "@/lib/pdfDocs";
 import type { PdfCard } from "@/lib/ui/PdfCards";
+import { chatSketches } from "@/lib/sketch";
+import type { SketchCard } from "@/lib/ui/SketchCards";
 import { getT, pageTitle } from "@/lib/i18nServer";
 
 export const generateMetadata = pageTitle("Sora");
@@ -60,6 +62,13 @@ export default async function AssistantPage({ searchParams }: { searchParams: Se
     for (const d of chatPdfs(conn, chat.id)) {
       const at = messages.find((m) => m.role === "assistant" && m.id > d.message_id)?.id ?? d.message_id;
       (pdfs[at] ??= []).push({ id: d.id, title: d.title, href: pdfHref(d) });
+    }
+  }
+  const sketches: Record<number, SketchCard[]> = {};
+  if (chat) {
+    for (const d of chatSketches(conn, chat.id)) {
+      const at = messages.find((m) => m.role === "assistant" && m.id > d.message_id)?.id ?? d.message_id;
+      (sketches[at] ??= []).push({ id: d.id, spec: d.spec });
     }
   }
   const ask = one(sp.tanya)?.slice(0, 500);
@@ -118,7 +127,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Se
       <AssistantChat key={`${chat?.id ?? scopeKey}:${messages.length}`} chatId={chat?.id ?? null}
         projectId={chat ? null : scope.kind === "proyek" ? scope.projectId : null} brandId={chat ? null : scope.kind === "brand" ? scope.brandId : null}
         messages={messages.map(({ authorId, at, ...x }) => ({ ...x, mine: authorId === user.id, day: at.slice(0, 10), time: at.slice(11) }))} full={messages.length + 2 > MAX_CHAT_MESSAGES} maxChars={MAX_MESSAGE_CHARS}
-        initialText={chat ? undefined : ask} cards={cards} run={runActionAction} cancel={cancelActionAction} pdfs={pdfs}
+        initialText={chat ? undefined : ask} cards={cards} run={runActionAction} cancel={cancelActionAction} pdfs={pdfs} sketches={sketches}
         changes={changes} approve={approveChangeAction} reject={rejectChangeAction} cancelChange={cancelChangeAction}
         limits={BRIEF_LIMITS} lead={scope.kind === "umum"}
         placeholder={scope.kind === "proyek" ? t("Tanyakan tentang proyek ini", "Ask about this project") : scope.kind === "brand" ? t("Tanyakan tentang brand ini", "Ask about this brand") : t("Tanyakan apa saja", "Ask anything")} />

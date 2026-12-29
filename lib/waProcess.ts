@@ -5,7 +5,7 @@
 // Proses anak berbicara lewat IPC (tanpa port, tanpa token):
 //   anak -> app: {t:"qr", qr} | {t:"open", me} | {t:"close"} | {t:"logout"} | {t:"msg", id, jid, alt, group, text, file}
 //                {t:"file", id, b64} (setelah ack, bila file bisa dibaca) | {t:"sent", id, ok}
-//   app -> anak: {t:"ack", id} | {t:"reply", id, text, files: [{name, b64}]} | {t:"logout"}
+//   app -> anak: {t:"ack", id} | {t:"reply", id, text, files: [{name, b64}], photos: [{title, b64}]} | {t:"logout"}
 //                {t:"send", id, jid, text, mention, media} (gambar/video yang selesai dibuat, lib/waMedia.ts)
 // Isi pesan tidak dicatat ke log.
 import { randomUUID } from "node:crypto";
@@ -192,8 +192,8 @@ async function onMessage(child: ChildProcess, model: Msg) {
       });
     } catch (e) {
       console.error("[wa]", e);
-      reply = { text: "Sora gagal menjawab. Silakan coba lagi.", files: [] };
+      reply = { text: "Sora gagal menjawab. Silakan coba lagi.", files: [], photos: [] };
     }
-    if (child.connected) child.send({ t: "reply", id: model.id, text: reply?.text ?? null, files: (reply?.files ?? []).map((f) => ({ name: f.name, b64: f.body.toString("base64") })) });
+    if (child.connected) child.send({ t: "reply", id: model.id, text: reply?.text ?? null, files: (reply?.files ?? []).map((f) => ({ name: f.name, b64: f.body.toString("base64") })), photos: (reply?.photos ?? []).map((f) => ({ title: f.title, b64: f.body.toString("base64") })) });
   }
 }

@@ -774,3 +774,16 @@ CREATE TABLE IF NOT EXISTS assistant_docs (
 CREATE INDEX IF NOT EXISTS assistant_docs_chat_idx ON assistant_docs(chat_id);
 CREATE INDEX IF NOT EXISTS assistant_docs_message_idx ON assistant_docs(message_id);
 CREATE INDEX IF NOT EXISTS assistant_docs_invoice_idx ON assistant_docs(invoice_id);
+
+-- Gambar 2D buatan Sora (lib/sketch.ts). Yang disimpan isiannya (JSON); gambarnya ditata ulang setiap kali dibuka.
+CREATE TABLE IF NOT EXISTS assistant_sketches (
+  id INTEGER PRIMARY KEY,
+  chat_id INTEGER NOT NULL REFERENCES assistant_chats(id) ON DELETE CASCADE,
+  message_id INTEGER NOT NULL REFERENCES assistant_messages(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  spec TEXT NOT NULL,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS assistant_sketches_chat_idx ON assistant_sketches(chat_id);
+CREATE INDEX IF NOT EXISTS assistant_sketches_message_idx ON assistant_sketches(message_id);
