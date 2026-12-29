@@ -1805,9 +1805,11 @@ details.item .body:is(.sch, .cross) { padding-top: 0; }
 .sch-f :is(input, select, button) { height: 40px; }
 @media (max-width: 860px) { .sch-f :is(input, select, button) { height: 44px; } .sch-f { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .sch-f > :first-child, .sch-f > button { grid-column: 1 / -1; } }
 
-/* Media sosial: tab dan kotak komentar */
+/* Media sosial: pindah halaman dan kotak komentar */
 .seg.soc-tabs { display: flex; width: fit-content; }
-.soc-n1 { margin-left: 6px; padding: 1px 7px; border-radius: var(--radius-full); background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.soc-nav { display: flex; gap: 8px; }
+@media (max-width: 860px) { .soc-nav a[aria-current=page] { display: none; } }
+.soc-n1 { position: absolute; top: -5px; right: -5px; min-width: 20px; padding: 1px 5px; text-align: center; border-radius: var(--radius-full); background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--bg); }
 .cmts { list-style: none; margin: 0; padding: 0; }
 .cmt { padding: 16px 0; border-top: 1px solid var(--line); }
 .cmt:first-child { border-top: 0; padding-top: 4px; }
