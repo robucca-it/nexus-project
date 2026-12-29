@@ -6,6 +6,7 @@ import { todayWIB } from "@/lib/util";
 import { busyChats as busy, chatContext, saveReply, startTurn, undoTurn, type Scope } from "@/lib/assistant";
 import { MAX_BRIEF_FILES, MAX_BRIEF_TOTAL_BYTES, checkBriefFiles, type BriefFile } from "@/lib/briefFiles";
 import { CHECK_REQUEST, READ_FILE_TOOL, dropFiles, filesNote, holdFiles, readStoredFile, webFiles, withFiles } from "@/lib/chatFiles";
+import { REPORT_TOOL, sendReport } from "@/lib/clientReport";
 import { db } from "@/lib/db";
 import { objectStore } from "@/lib/storage";
 import { fmtBytes } from "@/lib/util";
@@ -100,9 +101,9 @@ export async function POST(req: Request) {
           const store = objectStore();
           const read: BriefFile[] = [];
           const tools = {
-            defs: [...TOOLS, READ_FILE_TOOL],
+            defs: [...TOOLS, REPORT_TOOL, READ_FILE_TOOL],
             maxRounds: MAX_TOOL_ROUNDS,
-            run: (name: string, input: unknown) => name === READ_FILE_TOOL.name ? readStoredFile(conn, store, user, input, read) : runTool(conn, user, chat, name, input, today),
+            run: (name: string, input: unknown) => name === READ_FILE_TOOL.name ? readStoredFile(conn, store, user, input, read) : name === REPORT_TOOL.name ? sendReport(conn, user, chat, input) : runTool(conn, user, chat, name, input, today),
             onTool: (name: string) => send({ t: "tool", v: TOOL_LABELS[name] ?? m("Memeriksa data", "Checking data") }),
           };
           const r = await streamChat("assistant_chat", user.id, `${ctx.context}\n${filesNote(turns)}`, turns, (v) => send({ t: "d", v }), ctx.brand?.text ?? null, ctx.kind, tools, t.lang);

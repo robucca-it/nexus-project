@@ -167,7 +167,7 @@ export const TOOLS: ToolDef[] = [
   {
     name: "buat_pdf",
     description:
-      "Buat dokumen PDF A4 berkop surat divisi dengan gaya yang sama seperti invoice: penawaran, surat, notulen, berita acara, brief, proposal singkat, laporan, dan sejenisnya. PDF langsung jadi dan tampil sebagai kartu Unduh di bawah jawabanmu; tidak ada data yang berubah dan tidak ada yang dikirim. Bukan untuk invoice atau bukti pembayaran (lihat pdf_invoice). Tulis isinya lengkap dan siap pakai, tanpa Markdown; jangan mengarang fakta, nama, nomor, atau syarat. Total dihitung aplikasi, jadi jangan menulis total di teks.",
+      "Buat dokumen PDF A4 berkop surat divisi dengan gaya yang sama seperti invoice: penawaran, surat, notulen, berita acara, brief, proposal singkat, laporan umum, dan sejenisnya (laporan bulanan klien: pdf_laporan). PDF langsung jadi dan tampil sebagai kartu Unduh di bawah jawabanmu; tidak ada data yang berubah dan tidak ada yang dikirim. Bukan untuk invoice atau bukti pembayaran (lihat pdf_invoice). Tulis isinya lengkap dan siap pakai, tanpa Markdown; jangan mengarang fakta, nama, nomor, atau syarat. Total dihitung aplikasi, jadi jangan menulis total di teks.",
     input_schema: {
       type: "object",
       properties: {
@@ -357,6 +357,7 @@ export const TOOL_LABELS: Record<string, string> = {
   usulkan_perubahan: m("Menyiapkan usulan perubahan", "Preparing a suggested change"),
   usulkan_memori: m("Menyiapkan usulan pengetahuan brand", "Preparing a brand knowledge suggestion"),
   buat_pdf: m("Membuat PDF", "Creating the PDF"),
+  pdf_laporan: m("Menyiapkan laporan klien", "Preparing the client report"),
   pdf_invoice: m("Menyiapkan PDF invoice", "Preparing the invoice PDF"),
   baca_pdf: m("Membaca PDF", "Reading the PDF"),
   buat_gambar: m("Menggambar", "Drawing"),

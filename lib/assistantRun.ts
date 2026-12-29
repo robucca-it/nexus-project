@@ -6,7 +6,7 @@ import { getKurs, rp } from "./money.ts";
 import type { DB } from "./db.ts";
 import { m, plural } from "./i18n.ts";
 import {
-  AiError, contentPackage, draftConcepts, draftDeck, draftPurchaseList, draftRabStructure, draftReport, planContent, planStrategy, planTasks,
+  AiError, contentPackage, draftConcepts, draftDeck, draftPurchaseList, draftRabStructure, planContent, planStrategy, planTasks,
   summarizeRevisions,
 } from "./ai.ts";
 import { checkAction, claimAction, finishAction, getAction, type ActionRow } from "./assistantActions.ts";
@@ -16,7 +16,8 @@ import { brandContext } from "./brands.ts";
 import { insertPurchaseDraft, insertRabDraft } from "./budget.ts";
 import { AI_HASHTAGS, cleanPillars, crossPlatform, normalizeHashtags, parsePillars, toLines } from "./content.ts";
 import { attachmentsFor } from "./files.ts";
-import { bestPosts, bestText, clientAccounts, insertNumbers, performanceBlock, socialMonth, strayNumbers } from "./socialInsight.ts";
+import { redraftReport } from "./reportDraft.ts";
+import { bestPosts, bestText } from "./socialInsight.ts";
 import { insertDeckDraft } from "./decks.ts";
 import { insertConcepts } from "./moodboard.ts";
 import { addDays, dateInMonth, todayWIB } from "./util.ts";
@@ -57,24 +58,7 @@ async function execute(conn: DB, u: Who, a: ActionRow): Promise<Done> {
     }
     case "laporan": {
       const period = i.periode!;
-      const tasks = conn.prepare("SELECT title, status FROM tasks WHERE project_id=? AND (due_date IS NULL OR substr(due_date,1,7)=?)").all(p.id, period) as { title: string; status: string }[];
-      const content = conn
-        .prepare("SELECT publish_date, platform, idea, status FROM content_items WHERE project_id=? AND substr(publish_date,1,7)=? ORDER BY publish_date")
-        .all(p.id, period) as { publish_date: string; platform: string; idea: string; status: string }[];
-      const month = p.agency === "NRT" ? socialMonth(conn, clientAccounts(conn, u, p.client_id), period) : null;
-      const data = {
-        title: p.title, clientName: p.client, period,
-        doneTasks: tasks.filter((t) => t.status === "selesai").map((t) => t.title),
-        openTasks: tasks.filter((t) => t.status !== "selesai").map((t) => t.title),
-        content: content.map((c) => `${c.publish_date} ${c.platform} [${c.status}] ${c.idea}`),
-        performance: month && performanceBlock(month),
-      };
-      const r = await draftReport(data, u.id);
-      const stray = strayNumbers(r.body, JSON.stringify(data));
-      const body = data.performance ? insertNumbers(r.body, data.performance) : r.body;
-      conn
-        .prepare("INSERT INTO reports (project_id, period, body) VALUES (?, ?, ?) ON CONFLICT(project_id, period) DO UPDATE SET body=excluded.body, created_at=datetime('now')")
-        .run(p.id, period, body);
+      const { stray } = await redraftReport(conn, u, p.id, period);
       return { ok: true, message: stray.length
         ? m(`Draf laporan ${period} selesai. Periksa angka yang tidak ada di data: ${stray.join("; ")}.`, `Draft report for ${period} is ready. Check these figures, which are not in the data: ${stray.join("; ")}.`)
         : m(`Draf laporan ${period} selesai. Tinjau sebelum dikirim.`, `Draft report for ${period} is ready. Review it before sending.`), href: `${base}#laporan` };

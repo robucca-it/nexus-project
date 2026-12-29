@@ -5,7 +5,9 @@ import { AGENCIES, type Agency } from "./config.ts";
 import { hideCodes } from "./projectNames.ts";
 import { getInvoice, getProfile } from "./invoices.ts";
 import { getPdf, type PdfRow } from "./pdfDocs.ts";
+import { getReport, reportTitle } from "./clientReport.ts";
 import { invoicePdf, specPdf } from "./pdfRender.ts";
+import { reportPdf } from "./pdfReport.ts";
 import { objectStore } from "./storage.ts";
 
 type PdfUser = { id: number; agency: Agency | "ALL" };
@@ -28,4 +30,10 @@ export async function docFile(conn: DB, u: PdfUser, id: number): Promise<PdfFile
   return d && { name: fileName(`${AGENCIES[d.agency]} ${d.title} ${d.spec.date}`), body: await specPdf(d.agency, { ...d.spec, project: d.spec.project && hideCodes(conn, d.agency, d.spec.project) }, getProfile(conn, d.agency)) };
 }
 
-export const pdfFile = (conn: DB, u: PdfUser, r: PdfRow) => (r.invoice_id ? invoiceFile(conn, u, r.invoice_id) : docFile(conn, u, r.id));
+/** Laporan klien; aksesnya mengikuti divisi proyeknya. */
+export async function reportFile(conn: DB, u: PdfUser, id: number): Promise<PdfFile | null> {
+  const r = getReport(conn, u, id);
+  return r && { name: fileName(reportTitle(r)), body: await reportPdf(r, getProfile(conn, r.agency)) };
+}
+
+export const pdfFile = (conn: DB, u: PdfUser, r: PdfRow) => (r.invoice_id ? invoiceFile(conn, u, r.invoice_id) : r.report_id ? reportFile(conn, u, r.report_id) : docFile(conn, u, r.id));

@@ -185,17 +185,27 @@ export function attachInvoicePdf(conn: DB, u: PdfUser, chat: PdfChat, nomor: unk
   return { ok: true, title };
 }
 
-export type PdfRow = { id: number; chat_id: number; message_id: number; agency: Agency; title: string; invoice_id: number | null };
+/** Kartu ke PDF laporan klien (lib/clientReport.ts). Pemanggil sudah memastikan laporannya boleh dilihat. */
+export function attachReportPdf(conn: DB, u: PdfUser, chat: PdfChat, reportId: number, title: string, agency: Agency): { ok: true } | Fail {
+  if (full(conn, chat)) return no(`Maksimal ${MAX_PDF_PER_TURN} PDF per pertanyaan.`);
+  const bound = chatAgency(conn, chat);
+  if (bound && bound !== agency) return no(OTHER_DIVISION);
+  conn.prepare("INSERT INTO assistant_docs (chat_id, message_id, agency, title, spec, report_id, created_by) VALUES (?, ?, ?, ?, '{}', ?, ?)")
+    .run(chat.chatId, chat.messageId, agency, title, reportId, u.id);
+  return { ok: true };
+}
+
+export type PdfRow = { id: number; chat_id: number; message_id: number; agency: Agency; title: string; invoice_id: number | null; report_id: number | null };
 
 /** PDF di satu percakapan (pemanggil sudah memastikan percakapan boleh dilihat). */
 export function chatPdfs(conn: DB, chatId: number): PdfRow[] {
-  return conn.prepare("SELECT id, chat_id, message_id, agency, title, invoice_id FROM assistant_docs WHERE chat_id=? ORDER BY id").all(chatId) as PdfRow[];
+  return conn.prepare("SELECT id, chat_id, message_id, agency, title, invoice_id, report_id FROM assistant_docs WHERE chat_id=? ORDER BY id").all(chatId) as PdfRow[];
 }
-export const pdfHref = (d: PdfRow) => (d.invoice_id ? `/invoice/${d.invoice_id}/pdf` : `/asisten/pdf/${d.id}`);
+export const pdfHref = (d: PdfRow) => (d.invoice_id ? `/invoice/${d.invoice_id}/pdf` : d.report_id ? `/laporan/${d.report_id}/pdf` : `/asisten/pdf/${d.id}`);
 
 /** Satu dokumen, atau null bila tidak ada, bukan divisinya, atau percakapannya tidak boleh dilihat (tidak dibedakan). */
 export function getPdf(conn: DB, u: PdfUser, id: number): { agency: Agency; title: string; spec: PdfSpec } | null {
-  const r = conn.prepare("SELECT chat_id, agency, title, spec FROM assistant_docs WHERE id=? AND spec IS NOT NULL").get(id) as
+  const r = conn.prepare("SELECT chat_id, agency, title, spec FROM assistant_docs WHERE id=? AND spec IS NOT NULL AND report_id IS NULL").get(id) as
     { chat_id: number; agency: Agency; title: string; spec: string } | undefined;
   if (!r || !canSee(u, r.agency) || !getChat(conn, u, r.chat_id)) return null;
   return { agency: r.agency, title: r.title, spec: JSON.parse(r.spec) as PdfSpec };
@@ -204,13 +214,14 @@ export function getPdf(conn: DB, u: PdfUser, id: number): { agency: Agency; titl
 /** Isi PDF percakapan ini untuk direvisi AI: daftar bila id kosong, isian lengkap bila terisi. */
 export function readPdf(conn: DB, chat: PdfChat, id: unknown): { ok: true; text: string } | Fail {
   const rows = chatPdfs(conn, chat.chatId);
-  if (id === undefined || id === null) return { ok: true, text: rows.length ? rows.map((r) => `- id ${r.id}: ${r.title}${r.invoice_id ? " (invoice)" : ""}`).join("\n") : "Belum ada PDF di percakapan ini." };
+  if (id === undefined || id === null) return { ok: true, text: rows.length ? rows.map((r) => `- id ${r.id}: ${r.title}${r.invoice_id ? " (invoice)" : r.report_id ? " (laporan klien)" : ""}`).join("\n") : "Belum ada PDF di percakapan ini." };
   const r = rows.find((x) => x.id === id);
   if (!r) return no("PDF itu tidak ada di percakapan ini.");
   if (r.invoice_id) {
     const inv = getInvoice(conn, r.invoice_id);
     return { ok: true, text: `Ini PDF invoice ${inv?.code ?? ""}. Isinya diubah di menu Invoice, bukan lewat buat_pdf.` };
   }
+  if (r.report_id) return { ok: true, text: `Ini PDF "${r.title}". Teksnya diubah di halaman proyek, bagian Laporan klien; untuk menyusun ulang drafnya pakai siapkan_draf jenis laporan.` };
   const s = JSON.parse(conn.prepare("SELECT spec FROM assistant_docs WHERE id=?").pluck().get(r.id) as string) as PdfSpec;
   // Dikembalikan dalam bentuk isian buat_pdf supaya bisa dipakai ulang apa adanya.
   return {

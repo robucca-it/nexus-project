@@ -12,6 +12,7 @@ import { findLinkCode, groupChat, linkByCode, setGroupChat, setWaChat, toWhatsAp
 import type { DB } from "./db.ts";
 import { pick } from "./i18n.ts";
 import { hideCodes } from "./projectNames.ts";
+import { REPORT_TOOL, sendReport } from "./clientReport.ts";
 import { chatPdfs } from "./pdfDocs.ts";
 import { pdfFile, type PdfFile } from "./pdfFile.ts";
 import { chatSketches } from "./sketch.ts";
@@ -156,7 +157,7 @@ export async function answerWhatsApp(conn: DB, msg: { jid: string; alt: string |
   try {
     const chat = { kind: ctx.kind, chatId: turn.chatId, messageId: turn.messageId, projectId: null, brandId: null, brandRead: null, whatsapp: true };
     const today = todayWIB();
-    const tools = { defs: [...TOOLS, READ_FILE_TOOL, MEDIA_TOOL], maxRounds: MAX_TOOL_ROUNDS, run: (name: string, args: unknown) => name === MEDIA_TOOL.name ? makeMedia(conn, { store: objectStore(), provider: mediaProvider() }, user, media, args) : name === READ_FILE_TOOL.name ? readStoredFile(conn, objectStore(), user, args, read) : runTool(conn, user, chat, name, args, today), onTool: () => {} };
+    const tools = { defs: [...TOOLS, REPORT_TOOL, READ_FILE_TOOL, MEDIA_TOOL], maxRounds: MAX_TOOL_ROUNDS, run: (name: string, args: unknown) => name === MEDIA_TOOL.name ? makeMedia(conn, { store: objectStore(), provider: mediaProvider() }, user, media, args) : name === READ_FILE_TOOL.name ? readStoredFile(conn, objectStore(), user, args, read) : name === REPORT_TOOL.name ? sendReport(conn, user, chat, args) : runTool(conn, user, chat, name, args, today), onTool: () => {} };
     const r = await streamChat("assistant_chat", user.id, context, turns, () => {}, ctx.brand?.text ?? null, ctx.kind, tools);
     saveReply(conn, turn.chatId, r.truncated ? `${r.text}\n\n(Jawaban terpotong karena terlalu panjang. Minta Sora melanjutkan bila perlu.)` : r.text);
     // Kartu draf (Jalankan) dan usulan (Setujui) hanya bisa ditekan di web.

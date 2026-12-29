@@ -23,7 +23,8 @@ import { deleteSummary, mayDeleteProject } from "@/lib/projectDelete";
 import { brandOptionsFor } from "@/lib/brands";
 import { setProjectBrandAction } from "../../brands/actions";
 import { getT } from "@/lib/i18nServer";
-import { hideCodes } from "@/lib/projectNames";
+import { projectReports } from "@/lib/clientReport";
+import { ReportView } from "@/lib/ui/ReportView";
 
 type Project = {
   id: number; code: string; agency: string; title: string; kind: keyof typeof PROJECT_KINDS; status: string;
@@ -47,9 +48,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const tasks = conn
     .prepare("SELECT * FROM tasks WHERE project_id=? ORDER BY status='selesai', due_date IS NULL, due_date, id")
     .all(p.id) as { id: number; title: string; status: string; assignee_id: number | null; due_date: string | null; ai_generated: number }[];
-  const reports = conn
-    .prepare("SELECT id, period, body FROM reports WHERE project_id=? ORDER BY period DESC")
-    .all(p.id) as { id: number; period: string; body: string }[];
+  const reports = projectReports(conn, user, p.id);
   const files = listFiles(conn, p.id);
   const storageOn = objectStore() !== null;
   // Sebelum penyimpanan diatur, panel Berkas hanya terlihat super admin (berisi petunjuk pengaturan).
@@ -220,13 +219,23 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       <div className="panel" id="laporan">
         <h2>{t("Laporan klien", "Client reports")}</h2>
         <AskAssistant projectId={p.id} text={t(`Susun draf laporan klien periode ${thisMonth}.`, `Draft the client report for ${thisMonth}.`)}>{t("Buat draf laporan", "Draft report")}</AskAssistant>
-        {reports.map((r) => (
-          <form key={r.id} action={saveReport} style={{ marginTop: 12 }}>
-            <input type="hidden" name="id" value={r.id} />
-            <label htmlFor={`rp${r.id}`}>{t("Periode ", "Period ")}{r.period}</label>
-            <textarea id={`rp${r.id}`} name="body" defaultValue={hideCodes(conn, p.agency, r.body)} rows={14} />
-            <div className="actions"><Submit className="small ghost" pendingText={t("Menyimpan…", "Saving…")}>{t("Simpan laporan", "Save report")}</Submit></div>
-          </form>
+        {reports.map((r, n) => (
+          <details key={r.id} className="rp-m" open={n === 0}>
+            <summary><Icon name="chevron" /><b>{t.month(r.period)}</b></summary>
+            <div className="rp-act">
+              <a className="btn small" href={`/laporan/${r.id}/pdf?unduh=1`} download><Icon name="download" />{t("Unduh PDF", "Download PDF")}</a>
+              <a className="btn ghost small" href={`/laporan/${r.id}/pdf`} target="_blank" rel="noopener">{t("Buka PDF", "Open PDF")}</a>
+            </div>
+            <ReportView t={t} r={r} />
+            <details className="rp-e">
+              <summary>{t("Ubah teks laporan", "Edit report text")}</summary>
+              <form action={saveReport} key={r.body}>
+                <input type="hidden" name="id" value={r.id} />
+                <textarea name="body" aria-label={t(`Teks laporan ${t.month(r.period)}`, `Report text for ${t.month(r.period)}`)} defaultValue={r.body} rows={14} />
+                <div className="actions"><Submit className="small ghost" pendingText={t("Menyimpan…", "Saving…")}>{t("Simpan laporan", "Save report")}</Submit></div>
+              </form>
+            </details>
+          </details>
         ))}
       </div>
 
