@@ -146,18 +146,18 @@ export function strayNumbers(text: string, facts: string): string[] {
 
 export type BestPost = Post & { platform: string; ratio: number };
 
-/** Klien dengan lebih dari satu brand: akunnya dipasangkan ke klien, jadi tidak diketahui kontennya milik brand mana. */
-const manyBrands = (conn: DB, clientId: number) =>
-  (conn.prepare(
-    "SELECT COUNT(*) FROM (SELECT brand_id FROM projects WHERE client_id=? AND agency='NRT' AND brand_id IS NOT NULL UNION SELECT id FROM brands WHERE client_id=? AND agency='NRT')",
-  ).pluck().get(clientId, clientId) as number) > 1;
+/** Brand Studio Narta milik klien. Lebih dari satu: akunnya dipasangkan ke klien, jadi tidak diketahui kontennya milik brand mana. */
+export const clientBrands = (conn: DB, clientId: number) =>
+  conn.prepare(
+    "SELECT brand_id FROM projects WHERE client_id=? AND agency='NRT' AND brand_id IS NOT NULL UNION SELECT id FROM brands WHERE client_id=? AND agency='NRT'",
+  ).pluck().all(clientId, clientId) as number[];
 
 /**
  * Konten 90 hari terakhir yang interaksinya jauh di atas konten biasa di akunnya sendiri. Dibandingkan dengan median
  * akun, bukan angka mentah, supaya akun besar tidak selalu menang. Kosong bila datanya belum cukup.
  */
 export function bestPosts(conn: DB, u: Viewer, clientId: number, now = new Date()): BestPost[] {
-  if (manyBrands(conn, clientId)) return [];
+  if (clientBrands(conn, clientId).length > 1) return [];
   const since = new Date(now.getTime() - BEST_DAYS * DAY).toISOString();
   const read = conn.prepare(
     `SELECT account_id, type, caption, url, posted_at, views, interactions, stats_at FROM social_posts

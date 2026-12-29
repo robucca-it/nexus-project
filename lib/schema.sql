@@ -869,3 +869,28 @@ CREATE TABLE IF NOT EXISTS social_schedules (
 CREATE UNIQUE INDEX IF NOT EXISTS social_schedules_active_idx ON social_schedules(content_id) WHERE status IN ('terjadwal','mengirim','dikirim');
 CREATE INDEX IF NOT EXISTS social_schedules_content_idx ON social_schedules(content_id, id);
 CREATE INDEX IF NOT EXISTS social_schedules_status_idx ON social_schedules(status, publish_at);
+
+-- Komentar di akun media sosial yang dipasangkan ke klien (lib/socialComments.ts). Hanya komentar yang belum ditangani
+-- yang diambil dari Repliz. reply_state: mengirim (diklaim sebelum memanggil Repliz) -> terkirim | ragu (hasilnya tidak diketahui).
+CREATE TABLE IF NOT EXISTS social_comments (
+  id INTEGER PRIMARY KEY,
+  account_id INTEGER NOT NULL REFERENCES social_accounts(id) ON DELETE CASCADE,
+  repliz_id TEXT NOT NULL UNIQUE,
+  author TEXT NOT NULL,
+  body TEXT NOT NULL,
+  is_reply INTEGER NOT NULL DEFAULT 0 CHECK (is_reply IN (0,1)),
+  post_text TEXT,
+  post_url TEXT,
+  commented_at TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'menunggu' CHECK (status IN ('menunggu','selesai')),
+  -- Draf AI dan catatan bila perlu jawaban tim. NULL keduanya = belum pernah disiapkan.
+  draft TEXT,
+  note TEXT,
+  reply TEXT,
+  reply_state TEXT CHECK (reply_state IN ('mengirim','ragu','terkirim')),
+  error TEXT,
+  handled_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  handled_at TEXT,
+  CHECK (reply_state IS NULL OR reply IS NOT NULL)
+);
+CREATE INDEX IF NOT EXISTS social_comments_status_idx ON social_comments(status, account_id, commented_at);

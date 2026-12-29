@@ -9,6 +9,7 @@ import {
   POST_SORTS, maySeeSocial, pairRows, plansPosts, platformName, socialAccounts, socialClients, socialPosts, socialStatus, socialTotals,
   type Metric, type PostSort, type SocialAccount,
 } from "@/lib/social";
+import { listComments } from "@/lib/socialComments";
 import { scheduleBoard } from "@/lib/socialSchedule";
 import { AutoRefresh } from "@/lib/ui/AutoRefresh";
 import { DayChart } from "@/lib/ui/DayChart";
@@ -18,6 +19,7 @@ import { NavSelect } from "@/lib/ui/NavSelect";
 import { Empty, PageHeader } from "@/lib/ui/Page";
 import { PostThumb } from "@/lib/ui/PostThumb";
 import { SocialKpis, count, signed } from "@/lib/ui/SocialKpis";
+import { SocialTabs } from "@/lib/ui/SocialTabs";
 import { ScheduleTag, wibTime } from "@/lib/ui/ScheduleTag";
 import { Spark } from "@/lib/ui/Spark";
 import { Submit } from "@/lib/ui/Submit";
@@ -126,6 +128,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Searc
           : t("Ringkas performa media sosial semua klien, dan sebutkan yang perlu diperhatikan.", "Summarize the social media performance of all clients, and point out what needs attention."))}`}><Icon name="sparkle" /><span className="icx-t">{t("Tanya Sora", "Ask Sora")}</span></Link>}
         {status.connected && all.length > 0 && <form action={refreshSocial}><Submit className="icsel" disabled={status.running} aria-label={t("Perbarui insight", "Refresh insights")} title={t("Perbarui insight", "Refresh insights")}><Icon name="turnRight" /></Submit></form>}
       </PageHeader>
+      {all.length > 0 && <SocialTabs t={t} now="insight" waiting={listComments(conn, all, "menunggu", 0).total} />}
       {status.running && <AutoRefresh ms={4000} />}
       <Flash searchParams={searchParams} />
       {status.error && <div className="alert err">{t(status.error)}</div>}

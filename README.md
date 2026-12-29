@@ -305,6 +305,15 @@ Di Perencanaan konten, konten berstatus **Disetujui** punya kotak "Unggah terjad
 - **Tidak dobel.** POST ke Repliz tidak pernah diulang begitu saja: bila jawabannya tidak jelas, daftar jadwal Repliz diperiksa dulu. Server mati lebih dari 60 menit melewati jam tayang: jadwal dinyatakan gagal, bukan tayang terlambat.
 - **Tautan visual** `/api/unggahan/{token acak}/{n}.jpg` terbuka tanpa login hanya selama Repliz memegang jadwalnya; salinan gambarnya dihapus setelah selesai. Rutenya di `pages/api` karena route handler di `app/` tidak bisa mengirim `Content-Length`.
 
+### Kotak komentar
+
+Media sosial > **Komentar** (`/media-sosial/komentar`) mengumpulkan komentar yang belum ditangani dari semua akun yang dipasangkan. Butuh paket Repliz Standard ke atas. Kode: `lib/socialComments.ts`, tabel `social_comments`.
+
+- **AI menyiapkan, tim mengirim.** "Siapkan draf balasan" meminta Sora menulis draf untuk satu klien (paling banyak 20 komentar per tekan). Pertanyaan yang jawabannya tidak ada di data, keluhan, dan spam tidak diberi draf, hanya catatan. Tidak ada balasan yang terkirim tanpa tombol **Kirim balasan**.
+- **Tidak dobel.** Komentar diklaim di database sebelum Repliz dipanggil dan POST tidak pernah diulang sendiri. Bila jawaban Repliz tidak jelas, status komentarnya diperiksa dulu di Repliz (komentar yang sudah dibalas berubah menjadi `resolved`).
+- **Pembaruan.** Tiap 10 menit (`instrumentation.ts`) atau lewat tombol perbarui; hanya komentar `pending`, paling banyak 500 terbaru. Yang dibalas atau diabaikan langsung di Repliz ikut tertutup di sini. Komentar selesai dihapus setelah 90 hari.
+- Status "Selesai tanpa balasan" hanya mengubah status di Repliz; tidak ada yang terbit di platform.
+
 ### Insight untuk Sora dan laporan
 
 Kode: `lib/socialInsight.ts` (angka bulanan, konten terbaik, alat `insight_media_sosial`) dan `lib/crossPost.ts`.
