@@ -5,7 +5,7 @@ import { kindOf, seatsAt } from "./benda3d.ts";
 import { carry, gap, level, movable, placed, rests, tidy, type Edits, type Move } from "./edit3d.ts";
 import type { Editor } from "./editor3d";
 import type { Box, Inspector } from "./inspect3d";
-import { pointIn } from "./stageFull";
+import { pointIn } from "./stageFull.ts";
 
 /** `move` = letak benda utama terhadap file desain. `near` = benda atau dinding terdekat; 0 cm = bersentuhan atau bertumpuk. */
 export type HoldState = { move: Move | undefined; near: { id: number; cm: number } | null };
@@ -114,7 +114,7 @@ export function createMover({ canvas, camera, inspector, editor, unit, quick, ch
     return hit && hit.applyAxisAngle(UP, box.angle).add(a.fromArray(box.center));
   };
   const down = (e: PointerEvent) => {
-    if (e.target !== canvas) return;
+    if (!on || e.target !== canvas) return; // di luar mode pindah semua seretan milik kamera
     if (drag) return e.stopPropagation(); // jari kedua selama menyeret diabaikan
     if (e.button !== 0) return;
     const line = aim(e);
