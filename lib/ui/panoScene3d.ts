@@ -8,6 +8,8 @@ export type PanoHandle = { show(src: string): void; reset(): void; dispose(): vo
 type Callbacks = { onLoading(): void; onReady(info: { ratio: number }): void; onError(message: string): void };
 
 const FOV = { min: 35, max: 95, start: 75 };
+// Bujur 0 menghadap tepi kiri-kanan gambar; bagian tengahnya, arah kamera di mesin render, ada di 180.
+const START_LON = 180;
 
 export function mountPano(canvas: HTMLCanvasElement, cb: Callbacks): PanoHandle {
   let renderer: THREE.WebGLRenderer;
@@ -27,7 +29,7 @@ export function mountPano(canvas: HTMLCanvasElement, cb: Callbacks): PanoHandle 
   const material = new THREE.MeshBasicMaterial({ color: 0x000000 });
   scene.add(new THREE.Mesh(geometry, material));
 
-  let dead = false, lon = 0, lat = 0, ticket = 0;
+  let dead = false, lon = START_LON, lat = 0, ticket = 0;
   const draw = () => {
     if (dead) return;
     lat = Math.max(-85, Math.min(85, lat));
@@ -105,7 +107,7 @@ export function mountPano(canvas: HTMLCanvasElement, cb: Callbacks): PanoHandle 
 
   const loader = new THREE.TextureLoader();
   const reset = () => {
-    lon = 0;
+    lon = START_LON;
     lat = 0;
     zoom(FOV.start);
   };
