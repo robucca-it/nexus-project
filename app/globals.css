@@ -1793,3 +1793,14 @@ dialog.mside { display: none; }
 .kpis.fit:has(> :last-child:nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 599px) { .kpis.fit:has(> :last-child:nth-child(3)) { grid-template-columns: 1fr 1fr; } .kpis.fit > :first-child:nth-last-child(3) { grid-column: 1 / -1; } }
 @media (max-width: 860px) { .dch-plot { height: 180px; } .soc-a { padding: 16px; } }
+
+/* Unggah terjadwal di Perencanaan konten */
+details.item .body.sch { padding-top: 0; }
+.sch h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.sch form > .muted { margin: 0; }
+.sch-s { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 14px; }
+.sch-s p { flex-basis: 100%; margin: 0; }
+.sch-f { display: grid; grid-template-columns: minmax(0, 1fr) 160px 120px auto; gap: 12px; align-items: end; }
+.sch-s + form { margin-top: 12px; }
+.sch-f :is(input, select, button) { height: 40px; }
+@media (max-width: 860px) { .sch-f :is(input, select, button) { height: 44px; } .sch-f { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .sch-f > :first-child, .sch-f > button { grid-column: 1 / -1; } }

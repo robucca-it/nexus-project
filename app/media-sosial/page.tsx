@@ -9,6 +9,7 @@ import {
   POST_SORTS, maySeeSocial, pairRows, plansPosts, platformName, socialAccounts, socialClients, socialPosts, socialStatus, socialTotals,
   type Metric, type PostSort, type SocialAccount,
 } from "@/lib/social";
+import { scheduleBoard } from "@/lib/socialSchedule";
 import { AutoRefresh } from "@/lib/ui/AutoRefresh";
 import { DayChart } from "@/lib/ui/DayChart";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
@@ -17,6 +18,7 @@ import { NavSelect } from "@/lib/ui/NavSelect";
 import { Empty, PageHeader } from "@/lib/ui/Page";
 import { PostThumb } from "@/lib/ui/PostThumb";
 import { SocialKpis, count, signed } from "@/lib/ui/SocialKpis";
+import { ScheduleTag, wibTime } from "@/lib/ui/ScheduleTag";
 import { Spark } from "@/lib/ui/Spark";
 import { Submit } from "@/lib/ui/Submit";
 import { pairAccounts, refreshSocial } from "./actions";
@@ -92,6 +94,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Searc
   const sort: PostSort = typeof sp.urut === "string" && Object.hasOwn(POST_SORTS, sp.urut) ? (sp.urut as PostSort) : "interaksi";
   const scope = one ? [one] : shown;
   const posts = socialPosts(conn, scope.map((a) => a.id), sort);
+  const board = scheduleBoard(conn, scope.map((a) => a.id));
   const byId = new Map(all.map((a) => [a.id, a]));
   const totals = socialTotals(conn, scope);
   // Di bawah paket Gold tidak ada daftar konten; konten yang sempat tersimpan tetap tampil.
@@ -154,6 +157,27 @@ export default async function SocialPage({ searchParams }: { searchParams: Searc
                   ) : a.connected && !a.statsError && STAT_PLATFORMS.has(a.platform) && <p className="muted">{t("Menunggu insight pertama.", "Waiting for the first insights.")}</p>}
                 </Link>
               ))}
+            </section>
+          )}
+          {board.length > 0 && (
+            <section className="panel" id="jadwal" aria-label={t("Jadwal unggah", "Scheduled posts")}>
+              <h2>{t("Jadwal unggah", "Scheduled posts")}</h2>
+              <table className="rt">
+                <thead><tr><th>{t("Konten", "Post")}</th><th>{t("Akun", "Account")}</th><th>{t("Tayang (WIB)", "Publish time (WIB)")}</th><th>Status</th></tr></thead>
+                <tbody>
+                  {board.map((s) => {
+                    const a = byId.get(s.account_id)!;
+                    return (
+                      <tr key={s.id}>
+                        <td className="pri">{s.project_id ? <Link href={`/projects/${s.project_id}/konten?m=${s.month}&open=${s.content_id}#c${s.content_id}`}>{s.idea}</Link> : s.idea}<div className="muted">{t(TYPES[s.type])}</div></td>
+                        <td data-l={t("Akun", "Account")} className="nl">{handle(a)}<div className="muted">{platformName(a.platform)}</div></td>
+                        <td data-l={t("Tayang (WIB)", "Publish time (WIB)")} className="nl num">{wibTime(s.publish_at, t)}</td>
+                        <td data-l="Status" className="nl"><ScheduleTag t={t} status={s.status} />{s.post_url && <div><a href={s.post_url} target="_blank" rel="noreferrer">{t("Lihat unggahan", "View post")}</a></div>}{s.error && <div className={s.status === "gagal" ? "overdue" : "muted"}>{t(s.error)}</div>}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </section>
           )}
           <section className="panel" aria-label={t("Konten 30 hari terakhir", "Posts from the last 30 days")}>

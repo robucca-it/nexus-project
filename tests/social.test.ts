@@ -143,7 +143,7 @@ test("paket tanpa insight konten: angka akun tetap masuk dan alasannya dicatat",
   const [a] = socialAccounts(conn, NRT, "2026-12-29");
   assert.equal(a.stats?.followers, 1000);
   assert.equal(a.statsError, null);
-  assert.equal(a.postsError, "Paket Repliz saat ini tidak mencakup data ini.");
+  assert.equal(a.postsError, "Paket Repliz saat ini tidak mencakup fitur ini.");
   assert.equal(socialStatus(conn).error, null);
 });
 

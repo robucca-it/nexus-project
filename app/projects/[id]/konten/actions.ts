@@ -1,6 +1,7 @@
 "use server";
 
 import { getKurs, rp } from "@/lib/money";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
@@ -10,6 +11,8 @@ import { brandContext } from "@/lib/brands";
 import { attachResult, contentBrief, contentItem } from "@/lib/contentMedia";
 import { createJob, defaultModel, fitRatio, mediaUsage } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
+import { createRepliz, readKey } from "@/lib/repliz";
+import { cancelPost, schedulePost } from "@/lib/socialSchedule";
 import { objectStore, StoreError } from "@/lib/storage";
 import { intOrNull, str } from "@/lib/util";
 import { m } from "@/lib/i18n";
@@ -97,4 +100,32 @@ export async function attachContentMedia(fd: FormData) {
   const month = str(fd, "month", 7);
   if (!r.ok) back(p.id, month, intOrNull(fd, "content_id"), "err", r.error);
   back(p.id, month, r.contentId, "ok", m("Dilampirkan ke konten.", "Attached to the content item."));
+}
+
+// ---------- Unggah terjadwal (admin; hak akses diperiksa lagi di lib/socialSchedule.ts) ----------
+
+export async function scheduleContent(fd: FormData) {
+  const { user, p } = await gate(fd);
+  const conn = db();
+  const it = contentItem(conn, p.id, intOrNull(fd, "content_id") ?? 0);
+  if (!it) redirect(`/projects/${p.id}/konten`);
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+  const date = str(fd, "date", 10);
+  const r = await schedulePost(conn, objectStore(), user, {
+    contentId: it.id, accountId: intOrNull(fd, "account_id") ?? 0, date, time: str(fd, "time", 5),
+    origin: `${/^(localhost|127\.0\.0\.1)(:|$)/.test(host) ? "http" : "https"}://${host}`,
+  });
+  if (!r.ok) back(p.id, it.publish_date.slice(0, 7), it.id, "err", r.error);
+  back(p.id, date!.slice(0, 7), it.id, "ok", m("Unggahan dijadwalkan.", "Post scheduled."));
+}
+
+export async function cancelSchedule(fd: FormData) {
+  const { user, p } = await gate(fd);
+  const conn = db();
+  const it = contentItem(conn, p.id, intOrNull(fd, "content_id") ?? 0);
+  if (!it) redirect(`/projects/${p.id}/konten`);
+  const key = readKey(conn);
+  const r = await cancelPost(conn, key && createRepliz(key), user, it.id);
+  back(p.id, it.publish_date.slice(0, 7), it.id, r.ok ? "ok" : "err", r.ok ? m("Jadwal dibatalkan.", "Schedule cancelled.") : r.error);
 }

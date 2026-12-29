@@ -23,7 +23,7 @@ function dots(items: CalItem[]): string[] {
 // (?d=) tanpa memanggil server, jadi tombol kembali dari proyek membuka hari yang sama.
 export function MonthView({ items, month, today, mine }: { items: CalItem[]; month: string; today: string; mine: boolean }) {
   const t = useT();
-  const [picked, setPicked] = useState(useSearchParams().get("d"));
+  const [picked, setPicked] = useState(useSearchParams()?.get("d") ?? null);
   const url = (m: string) => `/kalender?m=${m}${mine ? "&saya=1" : ""}`;
   const thisMonth = today.slice(0, 7);
   const dates = monthWeeks(month).flat();

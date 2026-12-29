@@ -1,5 +1,5 @@
 // Media sosial: menyimpan insight akun dari Repliz (lib/repliz.ts) dan membacanya untuk halaman Media sosial.
-// Hanya membaca dari Repliz; tidak ada yang diunggah atau diubah di akun klien. Tanpa AI.
+// Bagian ini hanya membaca dari Repliz; unggahan ada di lib/socialSchedule.ts. Tanpa AI.
 import { canAccess, type Viewer } from "./access.ts";
 import { getSetting, setSetting, type DB } from "./db.ts";
 import { m, pick } from "./i18n.ts";
@@ -42,6 +42,9 @@ export function socialStatus(conn: DB): SocialStatus {
 
 /** Insight per konten hanya ada di paket Gold. Paket yang belum diketahui dicoba dulu. */
 export const plansPosts = (plan: string | null) => !plan || !["free", "standard", "premium"].includes(plan);
+
+/** Unggahan terjadwal ada di paket Premium dan Gold. */
+export const plansSchedule = (plan: string | null) => !plan || !["free", "standard"].includes(plan);
 
 async function refreshPlanAndAccounts(conn: DB, api: ReplizApi) {
   const me = await api.me();

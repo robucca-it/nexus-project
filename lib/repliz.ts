@@ -1,5 +1,5 @@
-// Klien API Repliz (media sosial): hanya membaca. Kunci API bisa mengunggah ke semua akun klien, jadi disimpan
-// terenkripsi di tabel settings dan tidak pernah ditampilkan lagi. Tidak bergantung pada Next.js.
+// Klien API Repliz (media sosial): membaca insight dan menjadwalkan unggahan. Kunci API bisa mengunggah ke semua
+// akun klien, jadi disimpan terenkripsi di tabel settings dan tidak pernah ditampilkan lagi. Tidak bergantung pada Next.js.
 //
 // Kontrak yang dipakai (docs.repliz.com/api, dibaca 2026-12-29), semua dengan Basic auth accessKey:secretKey:
 //   GET /public/me                                -> { plan, expiredAt }                         semua paket
@@ -7,6 +7,9 @@
 //   GET /public/account/{id}/statistic            -> bentuknya berbeda per platform (accountStats)               Standard+
 //   GET /public/content?accountId&nextToken       -> { docs: [{ id, description, type, medias, url, createdAt }], nextToken }  Gold
 //   GET /public/content/{id}/statistic?accountId  -> bentuknya berbeda per platform (postStats)                  Gold
+//   POST /public/schedule { title, description, topic, type, medias, replies, accountId, scheduleAt } -> { scheduleId }  Premium+
+//   GET /public/schedule/{id}                     -> { _id, status: pending|process|success|error, postUrl, errorMessage }
+//   GET /public/schedule?page&limit&accountIds[]&fromDate&toDate, DELETE /public/schedule/{id}
 //   Galat: { code, message }. 401 = kunci salah.
 // Jawaban akun bisa memuat token platform klien: hanya kolom yang disebut di sini yang diambil, sisanya dibuang.
 import crypto from "node:crypto";
@@ -88,30 +91,53 @@ const ID = /^[A-Za-z0-9_.:=-]{1,200}$/;
 export type ReplizAccount = { id: string; platform: string; name: string; username: string | null; connected: boolean };
 export type ReplizPost = { id: string; type: string | null; caption: string | null; url: string | null; thumbnail: string | null; postedAt: string };
 
+export type ScheduleType = "image" | "video" | "reel" | "album" | "story";
+export type ScheduleInput = { accountId: string; type: ScheduleType; description: string; medias: { type: "image" | "video"; url: string }[]; scheduleAt: string; additionalInfo?: { isShareToFeed: boolean } };
+export type ReplizSchedule = { id: string; status: "pending" | "process" | "success" | "error"; description: string; scheduleAt: string; postUrl: string | null; error: string | null };
+
 export type ReplizApi = {
   me(): Promise<{ plan: string; expiresAt: string | null }>;
   accounts(): Promise<ReplizAccount[]>;
   accountStatistic(id: string): Promise<Json>;
   posts(accountId: string, next: string | null): Promise<{ posts: ReplizPost[]; next: string | null }>;
   postStatistic(accountId: string, postId: string): Promise<Json>;
+  /**
+   * Menitipkan unggahan ke Repliz. Tidak pernah diulang sendiri: galat dengan status 0 atau 5xx berarti
+   * hasilnya TIDAK diketahui, dan pemanggil harus memeriksa `schedules` sebelum mengirim lagi.
+   */
+  createSchedule(s: ScheduleInput): Promise<string>;
+  schedule(id: string): Promise<ReplizSchedule>;
+  schedules(accountId: string, from: string, to: string): Promise<ReplizSchedule[]>;
+  deleteSchedule(id: string): Promise<void>;
 };
+
+const SCHEDULE_STATUSES = ["pending", "process", "success", "error"] as const;
+function toSchedule(d: Json): ReplizSchedule | null {
+  const id = str(d._id ?? d.id, 200);
+  const status = SCHEDULE_STATUSES.find((x) => x === d.status);
+  const at = typeof d.scheduleAt === "string" ? Date.parse(d.scheduleAt) : NaN;
+  if (!ID.test(id) || !status || Number.isNaN(at)) return null;
+  return { id, status, description: typeof d.description === "string" ? d.description : "", scheduleAt: new Date(at).toISOString(), postUrl: https(d.postUrl), error: str(d.errorMessage, 300) || null };
+}
+const unreadable = () => new ReplizError(m("Jawaban Repliz tidak dapat dibaca.", "The Repliz response could not be read."));
 
 export function createRepliz(key: ReplizKey, fetchFn: typeof fetch = fetch, api = process.env.REPLIZ_TEST_ORIGIN || API): ReplizApi {
   const auth = `Basic ${Buffer.from(`${key.access}:${key.secret}`).toString("base64")}`;
 
-  async function get(path: string, query: Record<string, string> = {}): Promise<Json> {
+  async function call(method: "GET" | "POST" | "DELETE", path: string, query: Record<string, string> = {}, send?: Json): Promise<Json> {
+    const retries = method === "GET" ? 1 : 0; // hanya membaca yang aman diulang
+    const headers = { Authorization: auth, Accept: "application/json", ...(send ? { "Content-Type": "application/json" } : {}) };
     const url = `${api}/public${path}${Object.keys(query).length ? `?${new URLSearchParams(query)}` : ""}`;
     for (let attempt = 0; ; attempt++) {
       let r: Response, text: string;
       try {
-        r = await fetchFn(url, { headers: { Authorization: auth, Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS) });
+        r = await fetchFn(url, { method, headers, body: send && JSON.stringify(send), redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS) });
         text = await r.text();
       } catch {
-        if (attempt < 1) continue;
+        if (attempt < retries) continue;
         throw new ReplizError(m("Repliz tidak dapat dihubungi.", "Repliz is unavailable."));
       }
-      // Hanya membaca, jadi aman diulang sekali.
-      if ((r.status === 429 || r.status >= 502) && attempt < 1) {
+      if ((r.status === 429 || r.status >= 502) && attempt < retries) {
         await new Promise((ok) => setTimeout(ok, 2000));
         continue;
       }
@@ -119,15 +145,17 @@ export function createRepliz(key: ReplizKey, fetchFn: typeof fetch = fetch, api 
       try {
         body = obj(JSON.parse(text));
       } catch {
-        if (r.ok) throw new ReplizError(m("Jawaban Repliz tidak dapat dibaca.", "The Repliz response could not be read."), r.status);
+        if (r.ok && method !== "DELETE") throw unreadable();
       }
       if (r.ok) return body;
       if (r.status === 401) throw new ReplizError(m("Kunci API Repliz ditolak.", "The Repliz API key was rejected."), 401);
-      if (r.status === 402 || r.status === 403) throw new ReplizError(m("Paket Repliz saat ini tidak mencakup data ini.", "The current Repliz plan does not include this data."), r.status);
+      if (r.status === 402 || r.status === 403) throw new ReplizError(m("Paket Repliz saat ini tidak mencakup fitur ini.", "The current Repliz plan does not include this feature."), r.status);
       const detail = str(body.message, 200);
       throw new ReplizError(m(`Repliz menolak permintaan (${r.status})${detail ? `: ${detail}` : "."}`, `Repliz rejected the request (${r.status})${detail ? `: ${detail}` : "."}`), r.status);
     }
   }
+
+  const get = (path: string, query?: Record<string, string>) => call("GET", path, query);
 
   return {
     async me() {
@@ -163,6 +191,25 @@ export function createRepliz(key: ReplizKey, fetchFn: typeof fetch = fetch, api 
       return { posts, next: typeof b.nextToken === "string" && b.nextToken ? b.nextToken : null };
     },
     postStatistic: (accountId, postId) => get(`/content/${encodeURIComponent(postId)}/statistic`, { accountId }),
+    async createSchedule({ medias, ...s }) {
+      const b = await call("POST", "/schedule", {}, { title: "", topic: "", ...s, medias, replies: [] });
+      const id = str(b.scheduleId ?? b._id ?? b.id, 200);
+      if (!ID.test(id)) throw unreadable();
+      return id;
+    },
+    async schedule(id) {
+      const s = toSchedule(await get(`/schedule/${encodeURIComponent(id)}`));
+      if (!s) throw unreadable();
+      return s;
+    },
+    async schedules(accountId, from, to) {
+      const b = await get("/schedule", { page: "1", limit: "100", "accountIds[]": accountId, fromDate: from, toDate: to });
+      if (!Array.isArray(b.docs)) throw unreadable();
+      return list(b.docs).flatMap((d) => toSchedule(d) ?? []);
+    },
+    async deleteSchedule(id) {
+      await call("DELETE", `/schedule/${encodeURIComponent(id)}`);
+    },
   };
 }
 
