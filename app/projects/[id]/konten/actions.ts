@@ -9,9 +9,10 @@ import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
 import { AiError, writeCaption } from "@/lib/ai";
 import { brandContext } from "@/lib/brands";
+import { AI_HASHTAGS, CAPTION_EXAMPLES } from "@/lib/captionPrompt";
 import { isMonth } from "@/lib/calendar";
 import { CONTENT_PLATFORMS, CONTENT_STATUSES, REVIEW_LINK_DAYS, isKey } from "@/lib/config";
-import { AI_HASHTAGS, ensureReviewLink, isMove, moveContents, normalizeHashtags, saveContentEdit } from "@/lib/content";
+import { ensureReviewLink, isMove, moveContents, normalizeHashtags, saveContentEdit } from "@/lib/content";
 import { createRepliz, readKey } from "@/lib/repliz";
 import { bestPosts, bestText } from "@/lib/socialInsight";
 import { cancelPost, schedulePost } from "@/lib/socialSchedule";
@@ -70,10 +71,10 @@ export async function draftCaption(input: unknown): Promise<{ ok: true; caption:
   if (!v.success || !p || p.agency !== "NRT" || !canAccess(user, p.agency)) return { ok: false, error: m("Proyek tidak ditemukan.", "Project not found.") };
   const idea = v.data.idea.trim(), caption = v.data.caption.trim();
   if (!idea && !caption) return { ok: false, error: m("Isi ide terlebih dahulu.", "Enter an idea first.") };
-  const guide = conn.prepare("SELECT brief, audience, tone, guardrails FROM content_strategies WHERE project_id=?").get(p.id) as { brief: string; audience: string | null; tone: string | null; guardrails: string | null } | undefined;
+  const guide = conn.prepare("SELECT brief, audience, tone, guardrails, examples FROM content_strategies WHERE project_id=?").get(p.id) as { brief: string; audience: string | null; tone: string | null; guardrails: string | null; examples: string | null } | undefined;
   try {
     const r = await writeCaption({
-      clientName: p.client, platform: v.data.platform, idea, caption: caption || null, guide: guide ?? null,
+      clientName: p.client, platform: v.data.platform, idea, caption: caption || null, guide: guide ?? null, examples: guide?.examples ?? CAPTION_EXAMPLES,
       brand: p.brand_id ? (brandContext(conn, user, p.brand_id)?.text ?? null) : null, best: bestText(bestPosts(conn, user, p.client_id)),
     }, user.id);
     return { ok: true, caption: [r.caption.trim(), normalizeHashtags(r.hashtags).slice(0, AI_HASHTAGS).join(" ")].filter(Boolean).join("\n\n") };
@@ -131,9 +132,9 @@ export async function moveContent(fd: FormData) {
 export async function saveGuide(fd: FormData) {
   const { p } = await gate(fd);
   db().prepare(
-    `INSERT INTO content_strategies (project_id, brief, audience, tone, guardrails, updated_at) VALUES (?, ?, ?, ?, ?, datetime('now'))
-     ON CONFLICT(project_id) DO UPDATE SET brief=excluded.brief, audience=excluded.audience, tone=excluded.tone, guardrails=excluded.guardrails, ai_generated=0, updated_at=excluded.updated_at`,
-  ).run(p.id, str(fd, "brief", 8000) ?? "", str(fd, "audience", 1000), str(fd, "tone", 500), str(fd, "guardrails", 2000));
+    `INSERT INTO content_strategies (project_id, brief, audience, tone, guardrails, examples, updated_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+     ON CONFLICT(project_id) DO UPDATE SET brief=excluded.brief, audience=excluded.audience, tone=excluded.tone, guardrails=excluded.guardrails, examples=excluded.examples, ai_generated=0, updated_at=excluded.updated_at`,
+  ).run(p.id, str(fd, "brief", 8000) ?? "", str(fd, "audience", 1000), str(fd, "tone", 500), str(fd, "guardrails", 2000), str(fd, "examples", 3000) ?? "");
   back(p.id, str(fd, "month", 7), null, "ok", m("Arahan tersimpan.", "Guidance saved."));
 }
 

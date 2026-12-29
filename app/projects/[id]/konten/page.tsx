@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { isSuperAdmin, requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { isMonth, monthWeeks, shiftMonth } from "@/lib/calendar";
+import { CAPTION_EXAMPLES } from "@/lib/captionPrompt";
 import { db } from "@/lib/db";
 import { BOARD_COOKIE, BOARD_VIEWS, CONTENT_STATUSES, MAX_FILE_BYTES, isKey } from "@/lib/config";
 import { revisionCounts, revisionState } from "@/lib/content";
@@ -32,7 +33,7 @@ import { getT } from "@/lib/i18nServer";
 import { plural } from "@/lib/i18n";
 
 type Project = { id: number; agency: string; title: string; revision_limit: number | null; client: string; client_id: number };
-type Guide = { brief: string; audience: string | null; tone: string | null; guardrails: string | null };
+type Guide = { brief: string; audience: string | null; tone: string | null; guardrails: string | null; examples: string | null };
 type Item = {
   id: number; publish_date: string; publish_time: string | null; platform: string; pillar: string | null; idea: string; caption: string | null; hashtags: string | null; status: string;
   hook: string | null; script: string | null; cta: string | null; shot_list: string | null; revision_todo: string | null;
@@ -65,7 +66,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
   const openId = typeof sp.open === "string" ? Number(sp.open) : null;
   const url = (m: string) => `/projects/${p.id}/konten?m=${m}`;
 
-  const guide = conn.prepare("SELECT brief, audience, tone, guardrails FROM content_strategies WHERE project_id=?").get(p.id) as Guide | undefined;
+  const guide = conn.prepare("SELECT brief, audience, tone, guardrails, examples FROM content_strategies WHERE project_id=?").get(p.id) as Guide | undefined;
   const items = conn
     .prepare("SELECT * FROM content_items WHERE project_id=? AND substr(publish_date,1,7)=? ORDER BY publish_date, publish_time IS NULL, publish_time, id")
     .all(p.id, month) as Item[];
@@ -219,6 +220,8 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
         <summary><Icon name="chevron" />{t("Arahan caption untuk Sora", "Caption guidance for Sora")}<span className="muted">{t("Opsional", "Optional")}</span></summary>
         <form className="disc-b" action={saveGuide} key={JSON.stringify(guide ?? null)}>
           <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="month" value={month} />
+          <label htmlFor="g-e">{t("Contoh caption yang ditiru gayanya", "Example captions to match in style")}</label>
+          <textarea id="g-e" name="examples" rows={5} maxLength={3000} defaultValue={guide?.examples ?? CAPTION_EXAMPLES} placeholder={t("Satu caption per baris", "One caption per line")} />
           <div className="grid2">
             <div><label htmlFor="g-b">{t("Tentang klien", "About the client")}</label><textarea id="g-b" name="brief" rows={4} maxLength={8000} defaultValue={guide?.brief ?? ""} /></div>
             <div><label htmlFor="g-a">{t("Audiens", "Audience")}</label><textarea id="g-a" name="audience" rows={4} maxLength={1000} defaultValue={guide?.audience ?? ""} /></div>

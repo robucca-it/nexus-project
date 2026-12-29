@@ -5,6 +5,7 @@ import {
   ensureReviewLink, findActiveLink, isMove, isTokenShape, moveContents, newReviewToken, normalizeHashtags,
   recordClientDecision, revisionCounts, revisionState, saveContentEdit,
 } from "../lib/content.ts";
+import { CAPTION_EXAMPLES, captionPrompt } from "../lib/captionPrompt.ts";
 import { postText } from "../lib/socialSchedule.ts";
 import { finishClock, isClock, typeClock } from "../lib/util.ts";
 
@@ -155,4 +156,21 @@ test("isian jam: diketik bebas, disimpan sebagai HH:MM 24 jam", () => {
   // Menghapus dari belakang tidak tersangkut di titik dua.
   assert.deepEqual([typeClock("18:3"), typeClock("18:"), typeClock("1"), typeClock("0")], ["18:3", "18", "1", "0"]);
   for (const bad of ["2400", "1260", "25"]) assert.equal(isClock(finishClock(bad)), false, bad);
+});
+
+test("caption Sora: contoh menentukan gaya; tanpa contoh kembali ke gaya platform", () => {
+  const p = { clientName: "Kedai Seduh", platform: "Instagram Feed", idea: "Croissant baru", caption: null, guide: null, best: null };
+  const text = (x: Partial<Parameters<typeof captionPrompt>[0]> & { examples: string }) => { const r = captionPrompt({ ...p, ...x }); return `${r.rules}\n${r.data}`; };
+  const like = text({ examples: CAPTION_EXAMPLES });
+  assert.match(like, /Your daily coffee fix/);
+  assert.match(like, /Tanpa hashtag\./);
+  assert.match(like, /bahasa yang sama dengan contoh/);
+  assert.doesNotMatch(like, /ajakan yang jelas|selengkapnya/);
+  assert.match(text({ examples: "Ngopi dulu #kopi" }), /ikuti pola di contoh, paling banyak 5/);
+  // Caption yang sudah ditulis tim tidak diganti bahasanya.
+  assert.match(text({ caption: "Baru hari ini", examples: CAPTION_EXAMPLES }), /Pertahankan maksud, fakta, dan bahasa caption/);
+  const plain = text({ examples: "" });
+  assert.match(plain, /ajakan yang jelas/);
+  assert.match(plain, /selengkapnya/);
+  assert.doesNotMatch(plain, /Contoh caption/);
 });

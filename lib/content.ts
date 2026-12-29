@@ -20,18 +20,6 @@ export function normalizeHashtags(tags: string[]): string[] {
   return out;
 }
 
-// ---------- Caption per platform ----------
-/** Hashtag dari AI: Instagram dan TikTok hanya menghitung lima hashtag per konten sejak akhir 2025. */
-export const AI_HASHTAGS = 5;
-
-/** Gaya caption per platform untuk prompt AI. */
-export const CAPTION_RULES: Record<string, string> = {
-  "Instagram Feed": "kalimat pertama harus kuat berdiri sendiri karena sisanya tersembunyi di balik \"selengkapnya\"; setelah itu boleh bercerita dalam paragraf pendek",
-  "Instagram Reels": "1-3 kalimat pendek yang melengkapi video, bukan mengulang naskahnya",
-  "Instagram Story": "teks di layar, paling banyak 15 kata, tanpa hashtag",
-  TikTok: "1-2 kalimat dengan gaya percakapan; kata yang mungkin dicari orang ditulis di awal",
-};
-
 // ---------- Revisi ----------
 export type RevisionState = { count: number; limit: number | null; over: boolean; label: string };
 
