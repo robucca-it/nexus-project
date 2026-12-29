@@ -1,5 +1,7 @@
 // Ikon garis 24x24 (gaya SF Symbols sederhana). Warna mengikuti currentColor / --c.
 const PATHS = {
+  heart: <path d="M12 20.3S3.5 15.4 3.5 9.2A4.7 4.7 0 0 1 12 6.4a4.7 4.7 0 0 1 8.5 2.8c0 6.2-8.5 11.1-8.5 11.1z" />,
+  trend: <><path d="M3.5 17 9.3 11.2l3.6 3.6 7.6-7.6" /><path d="M15.3 7h5.2v5.2" /></>,
   mail: <><rect x="2.5" y="4.5" width="19" height="15" rx="3" /><path d="m3.5 6 7 5.6a2.4 2.4 0 0 0 3 0l7-5.6" /></>,
   lock: <><rect x="4.5" y="10" width="15" height="11" rx="2.5" /><path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3M12 14.5v2" /></>,
   eye: <><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></>,

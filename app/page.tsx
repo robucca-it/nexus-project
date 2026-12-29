@@ -21,6 +21,8 @@ import { avatarUrl } from "@/lib/avatars";
 import type { SearchParams } from "@/lib/ui/Flash";
 import { Icon } from "@/lib/ui/Icon";
 import { DueList } from "./DueList";
+import { SocialKpis } from "@/lib/ui/SocialKpis";
+import { socialAccounts, socialTotals } from "@/lib/social";
 import { getT } from "@/lib/i18nServer";
 
 // Dashboard sengaja TANPA AI: "apa yang terlambat/menunggu" adalah query pasti,
@@ -68,6 +70,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
     { key: "c", href: "/projects", n: projects.open.length, label: t("Proyek", "Projects"), aria: t("proyek aktif", "active projects"), line: line(projects.open.map((p) => p.due_date)) },
     { key: "d", href: "/tasks", n: mine.length, label: t("Tugas saya", "My tasks"), aria: t("tugas Anda yang belum selesai", "open tasks assigned to you"), line: line(mine.map((it) => it.due_date)) },
   ];
+
+  const social = socialAccounts(conn, user, today);
+  const socialSum = socialTotals(conn, social);
 
   const href = (p: { pic?: number | null; cs?: string; month?: boolean; closed?: boolean }) => {
     const q = new URLSearchParams();
@@ -177,6 +182,16 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
           </div>
         </div>
       </div>
+
+      {social.some((a) => a.stats) && (
+        <section aria-labelledby="ms-h">
+          <div className="sec-h">
+            <h2 id="ms-h">{t("Media sosial", "Social media")}</h2>
+            <Link href="/media-sosial">{t("Lihat semua", "See all")}<Icon name="chevron" /></Link>
+          </div>
+          <div className="kpis"><SocialKpis t={t} totals={socialSum} posts={socialSum.posts > 0 || social.some((a) => a.statsAt && !a.postsError)} /></div>
+        </section>
+      )}
 
       <div className="panel">
         <h2>{t("Konten ", "Content: ")}{t.month(month)}</h2>

@@ -11,7 +11,8 @@ import { BACKUP_KEEP_DAYS, backupStatus } from "@/lib/backup";
 import { db } from "@/lib/db";
 import { objectStore } from "@/lib/storage";
 import { addDays, todayWIB } from "@/lib/util";
-import { changeOwnPassword, deleteAvatar, logoutWaNumber, makeWaCode, startWaBridge, stopWaBridge, unlinkWa, uploadAvatar } from "./actions";
+import { changeOwnPassword, deleteAvatar, logoutWaNumber, makeWaCode, startWaBridge, removeReplizKey, saveReplizKey, stopWaBridge, unlinkWa, uploadAvatar } from "./actions";
+import { socialStatus } from "@/lib/social";
 import { getLink, linkedNumber, soraNumber, waEnabled } from "@/lib/whatsapp";
 import { waStatus } from "@/lib/waProcess";
 import { AutoRefresh } from "@/lib/ui/AutoRefresh";
@@ -122,6 +123,40 @@ async function WaSetupPanel() {
   );
 }
 
+/** Super admin: kunci API Repliz untuk menu Media sosial. Kunci yang tersimpan tidak pernah ditampilkan lagi. */
+async function ReplizPanel() {
+  const t = await getT();
+  const s = socialStatus(db());
+  // Paket Repliz tidak diperpanjang otomatis, jadi masa berlakunya harus terlihat sebelum habis.
+  const expiring = s.expiresAt !== null && s.expiresAt.slice(0, 10) <= addDays(todayWIB(), 5);
+  return (
+    <section className="panel" id="repliz" aria-label="Repliz">
+      <h2>{t("Media sosial (Repliz)", "Social media (Repliz)")}</h2>
+      {s.error && <div className="alert err">{t(s.error)}</div>}
+      {s.connected ? (
+        <>
+          <p className={expiring ? "overdue" : "muted"}>
+            {t("Terhubung", "Connected")}{s.plan ? t(`, paket ${s.plan[0].toUpperCase()}${s.plan.slice(1)}`, `, ${s.plan[0].toUpperCase()}${s.plan.slice(1)} plan`) : ""}{s.expiresAt ? t(`, berlaku sampai ${t.date(s.expiresAt, true)}`, `, valid until ${t.date(s.expiresAt, true)}`) : ""}.
+          </p>
+          <div className="actions">
+            <Link className="btn ghost small" href="/media-sosial">{t("Buka Media sosial", "Open Social media")}</Link>
+            <form action={removeReplizKey}><Submit className="ghost small" pendingText={t("Memutus…", "Disconnecting…")} confirmText={t("Putuskan Repliz? Insight yang tersimpan tetap ada.", "Disconnect Repliz? Saved insights are kept.")}>{t("Putuskan", "Disconnect")}</Submit></form>
+          </div>
+        </>
+      ) : (
+        <form action={saveReplizKey} autoComplete="off">
+          <p className="muted">{t("Kunci tersedia di Repliz, menu Settings > Public API.", "Find the keys in Repliz under Settings > Public API.")}</p>
+          <div className="grid2">
+            <div><label htmlFor="rk">Access Key</label><input id="rk" name="access" required maxLength={300} autoComplete="off" spellCheck={false} autoCapitalize="none" /></div>
+            <div><label htmlFor="rs">Secret Key</label><input id="rs" name="secret" type="password" required maxLength={300} autoComplete="new-password" /></div>
+          </div>
+          <div className="actions"><Submit pendingText={t("Menghubungkan…", "Connecting…")}>{t("Hubungkan", "Connect")}</Submit></div>
+        </form>
+      )}
+    </section>
+  );
+}
+
 export default async function AkunPage({ searchParams }: { searchParams: SearchParams }) {
   const t = await getT();
   const u = await requireUser();
@@ -159,6 +194,7 @@ export default async function AkunPage({ searchParams }: { searchParams: SearchP
       <PushPanel />
       <WaPanel userId={u.id} />
       {isSuperAdmin(u) && <WaSetupPanel />}
+      {isSuperAdmin(u) && <ReplizPanel />}
       {isSuperAdmin(u) && <BackupPanel />}
     </>
   );
