@@ -173,6 +173,13 @@ test("lead: tambah dan ubah, divisi, lead belum dipilah", () => {
   assert.equal(getChange(db, pick.id)!.agency, "NRT", "lead belum dipilah ikut divisi pengusul");
   assert.ok(approveChange(db, AD, pick.id).ok);
   assert.equal(db.prepare("SELECT agency FROM leads WHERE id=?").pluck().get(loose), "NRT");
+  // Prospek dihapus selagi usulannya menunggu: usulan gagal dengan pesan jelas dan tidak membuat ulang barisnya.
+  const late = createChange(db, A, ch, "ubah_lead", { lead_id: lead, status: "deal" });
+  assert.ok(late.ok);
+  db.prepare("DELETE FROM leads WHERE id=?").run(lead);
+  assert.match((approveChange(db, AD, late.id) as { error: string }).error, /sudah tidak ada/);
+  assert.equal(getChange(db, late.id)!.status, "gagal");
+  assert.equal(db.prepare("SELECT COUNT(*) FROM leads WHERE id=?").pluck().get(lead), 0);
 });
 
 test("konten: status klien tidak bisa diusulkan, konflik dicek", () => {

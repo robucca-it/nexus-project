@@ -7,7 +7,7 @@ import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { Empty, PageHeader, StatusTag } from "@/lib/ui/Page";
 import { Icon } from "@/lib/ui/Icon";
 import { Submit } from "@/lib/ui/Submit";
-import { createLeadManual } from "../actions";
+import { createLeadManual, deleteLead } from "../actions";
 import { getT } from "@/lib/i18nServer";
 
 export default async function LeadsPage({ searchParams }: { searchParams: SearchParams }) {
@@ -15,6 +15,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Search
   const user = await requireUser();
   const { baru } = await searchParams;
   const scope = scopeOf(user);
+  const isAdmin = user.role === "admin";
   // Lead yang agency-nya belum jelas terlihat semua divisi supaya bisa dipilah.
   const leads = db()
     .prepare("SELECT id, agency, client_name, services, status, ai_extracted, created_at FROM leads WHERE (? IS NULL OR agency IS NULL OR agency=?) ORDER BY id DESC LIMIT 200")
@@ -46,7 +47,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Search
       <div className="panel">
         {leads.length === 0 ? <Empty title={t("Belum ada prospek", "No leads yet")} /> : (
           <table className="rt">
-            <thead><tr><th>{t("Klien", "Client")}</th><th>{t("Divisi", "Division")}</th><th>{t("Layanan", "Services")}</th><th>Status</th><th>{t("Diterima", "Received")}</th></tr></thead>
+            <thead><tr><th>{t("Klien", "Client")}</th><th>{t("Divisi", "Division")}</th><th>{t("Layanan", "Services")}</th><th>Status</th><th>{t("Diterima", "Received")}</th>{isAdmin && <th><span className="sr">{t("Hapus", "Delete")}</span></th>}</tr></thead>
             <tbody>
               {leads.map((l) => (
                 <tr key={l.id}>
@@ -55,6 +56,14 @@ export default async function LeadsPage({ searchParams }: { searchParams: Search
                   <td data-l={t("Layanan", "Services")} className={l.services ? "nl" : "nil"}>{l.services || <span className="muted">-</span>}</td>
                   <td data-l="Status" className="nl st"><StatusTag status={l.status} label={t(LEAD_STATUSES[l.status] ?? l.status)} /></td>
                   <td data-l={t("Diterima", "Received")} className="num">{t.date(l.created_at)}</td>
+                  {isAdmin && (
+                    <td className="act">
+                      <form action={deleteLead}>
+                        <input type="hidden" name="id" value={l.id} />
+                        <Submit className="ib danger" aria-label={t(`Hapus prospek: ${l.client_name}`, `Delete lead: ${l.client_name}`)} title={t("Hapus prospek", "Delete lead")} confirmText={t(`Hapus "${l.client_name}"? Tindakan ini tidak dapat dibatalkan.`, `Delete "${l.client_name}"? This cannot be undone.`)}><Icon name="trash" /></Submit>
+                      </form>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

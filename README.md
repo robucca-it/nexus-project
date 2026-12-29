@@ -153,6 +153,7 @@ Di **Lead & brief**, form "Dari chat atau berkas" membuat draf lead dari chat Wh
 - Jenis berkas: PDF, JPG, PNG, WebP, dikenali dari isinya. Maks 5 berkas, 7 MB per berkas, 10 MB sekali kirim, PDF maks 50 halaman (`lib/briefFiles.ts`). Batas halaman hanya bisa diperiksa bila jumlah halaman terbaca dari PDF-nya; pagar kerasnya tetap batas ukuran dan pagu biaya AI.
 - Berkas diteruskan ke layanan AI saat itu juga dan **tidak disimpan** di aplikasi. Yang tercatat di lead hanya nama berkasnya. Simpan berkas aslinya sendiri, atau unggah ke panel Berkas setelah lead menjadi proyek.
 - Kiriman masuk lewat `/asisten/lead` (route handler, tombol "Jadikan lead" di chat umum Asisten): login dan ukuran diperiksa sebelum isi kiriman dibaca ke memori.
+- Hapus prospek: ikon tempat sampah di daftar, khusus admin, permanen. Proyek hasil konversinya tetap ada.
 - PDF berpassword tidak bisa dibaca layanan AI. Biaya membaca PDF kira-kira beberapa ribu token per halaman, tercatat di Penggunaan AI sebagai "Brief dari PDF/gambar".
 
 ## Asisten AI per proyek

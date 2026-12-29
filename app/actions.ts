@@ -146,6 +146,17 @@ export async function updateLead(fd: FormData) {
   redirect(`${back}?ok=Tersimpan`);
 }
 
+/** Hapus prospek permanen, khusus admin (sama seperti proyek). Proyek hasil konversinya tidak ikut terhapus. */
+export async function deleteLead(fd: FormData) {
+  const user = await requireUser();
+  const id = intOrNull(fd, "id");
+  if (!id || !canTouch(db(), user, "lead", id)) fail("/leads", m("Prospek tidak ditemukan.", "Lead not found."));
+  if (user.role !== "admin") fail("/leads", m("Hanya admin yang dapat menghapus prospek.", "Only admins can delete leads."));
+  db().prepare("DELETE FROM leads WHERE id=?").run(id);
+  console.info(`[hapus prospek] id ${id} dihapus oleh user ${user.id}`);
+  redirect(`/leads?ok=${encodeURIComponent(m("Prospek dihapus.", "Lead deleted."))}`);
+}
+
 export async function convertLead(fd: FormData) {
   const user = await requireUser();
   const id = intOrNull(fd, "id");
