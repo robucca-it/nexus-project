@@ -168,7 +168,7 @@ details.item > summary .grow { flex: 1 1 260px; }
 details.item[open] > summary { border-bottom: 1px dashed var(--line); }
 details.item .body { padding: 4px 0 18px 42px; }
 ul.fb { margin: 8px 0; font-size: 14px; }
-/* Perencanaan konten */
+/* Schedule Content */
 .cap-h { display: flex; align-items: flex-end; gap: 8px; margin-top: 14px; } .cap-h label { flex: 1; margin: 0; } .cap-h + textarea { margin-top: 8px; }
 .kt-act { margin-top: 14px; } .kt-act .grow { flex: 1; }
 .kt-old summary { cursor: pointer; font-size: 14px; } .kt-old dl { margin: 10px 0 0; font-size: 14px; } .kt-old dt { color: var(--muted); } .kt-old dd { margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -1786,11 +1786,12 @@ dialog.mside { display: none; }
 @media (max-width: 599px) { .kpis.fit:has(> :last-child:nth-child(3)) { grid-template-columns: 1fr 1fr; } .kpis.fit > :first-child:nth-last-child(3) { grid-column: 1 / -1; } }
 @media (max-width: 860px) { .dch-plot { height: 180px; } .soc-a { padding: 16px; } }
 
-/* Unggah terjadwal di Perencanaan konten */
+/* Unggah terjadwal di Schedule Content */
 .sch h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
 .sch form > .muted { margin: 0; }
 .sch-s { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 14px; }
 .sch-s p { flex-basis: 100%; margin: 0; }
+@media (min-width: 861px) { .kt-when { grid-template-columns: minmax(0, 1fr) 160px 120px; } }
 .sch-f { display: grid; grid-template-columns: minmax(0, 1fr) 160px 120px auto; gap: 12px; align-items: end; }
 .sch-s + form { margin-top: 12px; }
 .sch-f :is(input, select, button) { height: 40px; }
@@ -1960,7 +1961,7 @@ dialog.mside { display: none; }
 .kb-pick { position: sticky; bottom: var(--gap); z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 var(--gap) var(--gap); padding: 10px 10px 10px 16px; border-radius: var(--radius-lg); background: var(--pop); box-shadow: 0 12px 34px -10px light-dark(rgba(0,0,0,.35), #000), 0 0 0 1px var(--line); font-size: 14px; } .kb-pick .grow { flex: 1; } .kb-pick b { white-space: nowrap; } .shell:has(.kb-pick) .fab { opacity: 0; visibility: hidden; }
 
 /* Jendela konten (lib/ui/RouteDialog.tsx) */
-dialog.rdlg { width: min(720px, 100vw - 32px); max-height: min(900px, 100dvh - 32px); padding: 0; border: 0; border-radius: var(--radius-xl); overflow-y: auto; overscroll-behavior: contain; color: var(--ink); background: var(--pop); box-shadow: 0 24px 70px -16px rgba(0,0,0,.5), 0 0 0 1px var(--line); } dialog.rdlg textarea { field-sizing: content; min-height: 150px; max-height: 340px; } dialog.rdlg::backdrop { background: light-dark(rgba(0,0,0,.36), rgba(0,0,0,.62)); } dialog.rdlg[open] { animation: rooms .16s ease-out; }
+dialog.rdlg { width: min(720px, 100vw - 32px); max-height: min(900px, 100dvh - 32px); padding: 0; border: 0; border-radius: var(--radius-xl); overflow: hidden auto; overscroll-behavior: contain; color: var(--ink); background: var(--pop); box-shadow: 0 24px 70px -16px rgba(0,0,0,.5), 0 0 0 1px var(--line); } dialog.rdlg textarea { field-sizing: content; min-height: 150px; max-height: 340px; } dialog.rdlg::backdrop { background: light-dark(rgba(0,0,0,.36), rgba(0,0,0,.62)); } dialog.rdlg[open] { animation: rooms .16s ease-out; }
 .rdlg-in { padding: 0 24px 24px; } .rdlg-in > header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 -24px 14px; padding: 12px 14px 12px 24px; background: var(--pop); border-bottom: 1px solid var(--line); } .rdlg-in > header h2 { display: flex; align-items: center; gap: 10px; margin: 0; } .rdlg-in > header .ib { width: 40px; min-height: 40px; }
 .rdlg .body.att + form { margin-top: 18px; } .rdlg ul.fb { margin: 0 0 14px; padding: 12px 16px; border-radius: var(--radius-lg); background: var(--fill); list-style: none; } .rdlg .body + .body:is(.sch, .kt-old) { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); } .rdlg .att-list li:first-child { border-top: 0; }
 @media (prefers-reduced-motion: reduce) { .kb-wait, dialog.rdlg[open] { animation: none; } }
@@ -1970,7 +1971,7 @@ dialog.rdlg { width: min(720px, 100vw - 32px); max-height: min(900px, 100dvh - 3
   .panel.kb { padding-top: 14px; } .kb-bar { gap: 8px; padding: 0 14px 12px; } .kb-bar h2 { flex: 1 1 auto; font-size: 20px; } .kb-bar > .grow { display: none; } .chipx button.now { min-height: 36px; } .kb-bar .chipx a { height: 36px; } .seg button[aria-pressed=true] { color: var(--bg); box-shadow: none; }
   .kb-bar .seg { flex: 1 1 calc(100% - 112px); } .kb-bar .seg button { flex: 1; min-height: 38px; padding: 0 10px; justify-content: center; } .kb-b { width: 44px; padding: 0 !important; font-size: 0 !important; gap: 0 !important; } .kb-b, .kb-f summary, .kb-bar .kb-new { min-height: 44px; } .kb-f summary { width: 44px; height: 44px; } .kb-bar .kb-new { flex: 1 0 100%; justify-content: center; }
   .kb-link { flex-wrap: wrap; margin: 0 14px 12px; } .kb-link > span { flex: 1 1 70%; } .kb-link > button, .kb-link > form { flex: 1; } .kb-link form button { width: 100%; }
-  .kb-strip { grid-auto-columns: 44px; padding: 0 12px 12px; } .kb-plus { width: 44px; height: 44px; }
+  .kt-when input { height: 46px; } .kb-strip { grid-auto-columns: 44px; padding: 0 12px 12px; } .kb-plus { width: 44px; height: 44px; }
   .kb[data-view=papan] .kb-days { gap: 12px; min-height: 380px; padding: 14px 14px 18px; scroll-snap-type: x mandatory; scroll-padding-left: 14px; } .kb[data-view=papan] .kb-day { flex-basis: min(84%, 340px); }
   .kb[data-view=bulan] .kb-day { min-height: 64px; padding: 4px 2px; } .kb[data-view=bulan] header { justify-content: center; } .kb[data-view=bulan] :is(.kb-dn, .kb-plus) { display: none; } .kb[data-view=bulan] .n { min-width: 36px; min-height: 36px; font-size: 15px; } .kb-wd span { padding: 8px 0; text-align: center; }
   .kb[data-view=bulan]:not([data-pick]) ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; } .kb[data-view=bulan]:not([data-pick]) .kc > a { width: 7px; height: 7px; padding: 0; border-radius: var(--radius-full); background: var(--c, var(--t-gray)); box-shadow: none; pointer-events: none; overflow: hidden; text-indent: 99px; } .kb[data-view=bulan]:not([data-pick]) .kc :is(.kc-i, .kc-m) { display: none; }

@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { CONTENT_STATUSES, isKey } from "@/lib/config";
 import { findActiveLink } from "@/lib/content";
 import { CLIENT_VISIBLE_STATUSES, attachmentsFor, previewKind } from "@/lib/files";
+import { clock } from "@/lib/ui/ScheduleTag";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
 import { clientDecision } from "../actions";
 import { getT } from "@/lib/i18nServer";
@@ -19,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export const dynamic = "force-dynamic";
 
 type Item = {
-  id: number; publish_date: string; platform: string; idea: string; caption: string | null;
+  id: number; publish_date: string; publish_time: string | null; platform: string; idea: string; caption: string | null;
   hook: string | null; script: string | null; hashtags: string | null; cta: string | null; status: string;
 };
 
@@ -46,9 +47,9 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
     .get(link.project_id) as string;
   const items = conn
     .prepare(
-      `SELECT id, publish_date, platform, idea, caption, hook, script, hashtags, cta, status FROM content_items
+      `SELECT id, publish_date, publish_time, platform, idea, caption, hook, script, hashtags, cta, status FROM content_items
        WHERE project_id=? AND substr(publish_date,1,7)=? AND status IN (${CLIENT_VISIBLE_STATUSES.map((s) => `'${s}'`).join(",")})
-       ORDER BY publish_date, id`,
+       ORDER BY publish_date, publish_time IS NULL, publish_time, id`,
     )
     .all(link.project_id, link.month) as Item[];
   const waiting = items.filter((i) => i.status === "review_klien").length;
@@ -64,7 +65,7 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
       {items.map((c) => (
         <div className="panel" key={c.id} id={`k${c.id}`}>
           <div className="row" style={{ justifyContent: "space-between" }}>
-            <h2 style={{ margin: 0 }}>{c.publish_date} · {c.platform}</h2>
+            <h2 style={{ margin: 0 }}>{c.publish_date}{c.publish_time && ` · ${clock(c.publish_time, t)} WIB`} · {c.platform}</h2>
             <span className={`tag st-${c.status}`}>{t(isKey(CONTENT_STATUSES, c.status) ? CONTENT_STATUSES[c.status] : c.status)}</span>
           </div>
           <p><b>{c.idea}</b></p>

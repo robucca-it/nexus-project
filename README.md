@@ -46,7 +46,7 @@ Update otomatis: setiap merge ke `main` menjalankan `.github/workflows/ci-deploy
 
 ## Fitur proyek
 
-Semua fitur per proyek dibuka dari panel **Fitur proyek** di bagian atas halaman proyek: kartu berlabel dengan satu baris keterangan. Isi panel mengikuti divisi proyeknya. Proyek WP Build: Tinjauan gambar, Moodboard, Model 3D, Tur virtual 360°, Anggaran. Proyek Studio Narta: Perencanaan konten. Keduanya: Presentasi, Pembuatan media, dan Sora. Fitur WP Build tidak muncul di proyek Studio Narta, dan sebaliknya.
+Semua fitur per proyek dibuka dari panel **Fitur proyek** di bagian atas halaman proyek: kartu berlabel dengan satu baris keterangan. Isi panel mengikuti divisi proyeknya. Proyek WP Build: Tinjauan gambar, Moodboard, Model 3D, Tur virtual 360°, Anggaran. Proyek Studio Narta: Schedule Content. Keduanya: Presentasi, Pembuatan media, dan Sora. Fitur WP Build tidak muncul di proyek Studio Narta, dan sebaliknya.
 
 ## Berkas proyek
 
@@ -84,20 +84,23 @@ Yang perlu diketahui:
 - Unggahan yang gagal atau dibatalkan dibersihkan otomatis setelah sehari.
 - Backup database tidak memuat isi berkas proyek. Database yang dipulihkan dari backup lama bisa menunjuk berkas yang sudah dihapus.
 
-### Perencanaan konten
+### Schedule Content
 
-Alurnya empat langkah: **Tambah konten** (visual, ide, platform, tanggal, caption), **Kirim ke klien**, klien menekan Setujui di tautannya, lalu admin menekan **Jadwalkan**. Persetujuan yang datang lewat jalur lain dicatat dengan **Tandai disetujui**.
+Nama menu ini sama di kedua bahasa. Rute dan kuncinya tetap `konten`.
 
-- **Jadwal konten** (`lib/ui/ScheduleBoard.tsx`): satu bulan dengan tiga tampilan dari isi yang sama. Papan (strip tanggal dan satu kolom per hari), Kalender (kisi bulan), dan Daftar; pilihan terakhir diingat per perangkat lewat cookie `narta-jadwal`. Tombol + di tiap hari membuka form dengan tanggal terisi. **Pilih** mengirim atau menyetujui beberapa konten sekaligus (`moveContents`); konten yang sudah lewat tahapnya tidak ikut berubah.
+Alurnya empat langkah: **Tambah konten** (visual, ide, platform, tanggal, jam, caption), **Kirim ke klien**, klien menekan Setujui di tautannya, lalu admin menekan **Jadwalkan**. Persetujuan yang datang lewat jalur lain dicatat dengan **Tandai disetujui**.
+
+- **Jadwal konten** (`lib/ui/ScheduleBoard.tsx`): satu bulan dengan tiga tampilan dari isi yang sama. Papan (strip tanggal dan satu kolom per hari), Kalender (kisi bulan), dan Daftar; pilihan terakhir diingat per perangkat lewat cookie `narta-jadwal`. Tombol + di tiap hari membuka form dengan tanggal terisi; hari yang sudah lewat (WIB) tidak bisa ditambah, juga ditolak server. **Pilih** mengirim atau menyetujui beberapa konten sekaligus (`moveContents`); konten yang sudah lewat tahapnya tidak ikut berubah.
 - **Jendela konten** (`lib/ui/RouteDialog.tsx`) ditentukan alamat halaman: `?open=<id>` untuk mengubah, `?baru=<tanggal>` untuk menambah. Menutup jendela dengan isian yang belum disimpan meminta konfirmasi.
 - **Sora hanya membantu caption.** "Buat dengan Sora" atau "Perbaiki dengan Sora" (`writeCaption` di `lib/ai.ts`) mengisi kolom caption; tidak ada yang tersimpan sebelum tim menekan Tambah konten atau Simpan. Bahannya: ide, arahan di bagian bawah halaman, Brand Memory resmi, dan konten terbaik klien. Hashtag maksimal 5, sesuai batas aplikasi Instagram dan TikTok.
+- **Jam tayang** (`publish_time`, WIB) opsional: tampil di kartu, mengurutkan konten dalam sehari, terlihat klien, dan mengisi jam di Unggah terjadwal. Jam ini hanya rencana; konten baru tayang setelah admin menekan Jadwalkan. Mengubahnya setelah dijadwalkan membatalkan jadwal, sama seperti tanggal.
 - **Caption dan hashtag satu kolom.** Konten lama dengan kolom hashtag terpisah tampil tergabung dan disimpan tergabung; teks yang tayang tidak berubah.
 - **Tautan klien** per bulan dibuat otomatis saat Kirim ke klien dan dipakai ulang selama masih berlaku.
 - Strategi, kalender, paket konten, ringkasan revisi, dan visual AI di halaman ini dihapus 29 Des 2026. Datanya tetap di database; hook, naskah, CTA, dan daftar pengambilan gambar lama tampil di "Catatan lama".
 
 ### Lampiran konten
 
-Di halaman **Perencanaan konten** (Studio Narta), tiap konten bisa punya visual: gambar atau video yang tayang, diunggah dengan mesin Berkas yang sama (jadi baru tampil setelah penyimpanan diatur).
+Di halaman **Schedule Content** (Studio Narta), tiap konten bisa punya visual: gambar atau video yang tayang, diunggah dengan mesin Berkas yang sama (jadi baru tampil setelah penyimpanan diatur).
 
 - Lampiran adalah berkas proyek biasa yang ditautkan ke satu butir konten (`files.content_id`); ia juga tampil di panel Berkas proyek dengan tanda "lampiran konten".
 - Klien melihatnya di link pratinjau (`/review/[token]`) tanpa login: gambar dan video MP4/WebM tampil langsung, berkas lain sebagai tautan unduh. Jalur klien (`/review/[token]/berkas/[id]`) hanya membuka lampiran dari konten yang sedang tampil di link itu; link yang dicabut atau kedaluwarsa menutup semuanya, dan berkas proyek yang tidak dilampirkan ke konten tidak pernah terbuka lewat jalur ini.
@@ -323,7 +326,7 @@ Menu **Media sosial** (Studio Narta dan super admin) menampilkan insight akun ya
 
 ### Unggah terjadwal
 
-Di Perencanaan konten, konten berstatus **Disetujui** punya kotak "Unggah terjadwal": **admin** memilih akun klien itu, tanggal, dan jam (WIB), lalu menekan **Jadwalkan**. Tanpa tombol itu tidak ada yang tayang. Butuh paket Repliz Premium atau Gold dan penyimpanan berkas aktif. Kode: `lib/socialSchedule.ts`, tabel `social_schedules`.
+Di Schedule Content, konten berstatus **Disetujui** punya kotak "Unggah terjadwal": **admin** memilih akun klien itu, tanggal, dan jam (WIB), lalu menekan **Jadwalkan**. Tanpa tombol itu tidak ada yang tayang. Butuh paket Repliz Premium atau Gold dan penyimpanan berkas aktif. Kode: `lib/socialSchedule.ts`, tabel `social_schedules`.
 
 - **Yang tayang** = caption + hashtag seperti di halaman pratinjau klien, dan semua lampiran visual menurut urutan unggah. CTA, hook, dan naskah tidak ikut. Story tayang tanpa caption. Gambar disalin sebagai JPEG; batas platform (rasio, jumlah, ukuran, 2.200 karakter, 30 hashtag) diperiksa saat menjadwalkan. Durasi video tidak diperiksa.
 - **Diubah = batal.** Caption, hashtag, lampiran, tanggal, status, atau pasangan akun yang berubah setelah dijadwalkan membatalkan jadwalnya, juga bila sudah dititipkan ke Repliz selama belum tayang.
@@ -365,7 +368,7 @@ Kartu **Pembuatan media** (kedua divisi), Moodboard, dan Asisten membuat gambar 
 - **Alur Gemini**: dipanggil di latar belakang proses server (tanpa antrean). Hasil ditahan di memori sampai halaman yang terbuka menyimpannya ke bucket. Bila server restart di tengah jalan, permintaan itu ditandai gagal.
 - **Unduh SVG** (`lib/vectorize.ts`, `/files/[id]/svg`, `lib/ui/SvgDownload.tsx`): pratinjau gambar di Pembuatan media punya tombol yang menjiplak gambar menjadi bentuk vektor (VTracer, di server, tanpa AI dan tanpa biaya). Cocok untuk logo, ikon, dan ilustrasi berwarna rata; foto menjadi bergaya poster, gradasi menjadi warna rata, dan tulisan menjadi bentuk, bukan teks yang bisa diketik ulang. Gambar rumit dijiplak pada resolusi lebih kecil (paling banyak sekitar 12 ribu bentuk) supaya muat di memori server 1 GB. Dikerjakan bergiliran dengan Tandai bagian dan tidak disimpan ke Berkas.
 - **Alur Higgsfield** (`lib/higgsfield.ts`): permintaan masuk antrean Higgsfield; app menanyakan status saat halaman Pembuatan media atau Moodboard terbuka, lalu mengunduh hasil dari CDN mereka (tanpa kunci) ke bucket. Status `failed` dan `nsfw` (kredit dikembalikan), `canceled`, dan selesai tanpa URL dicatat gagal. Permintaan yang masih antre bisa dibatalkan.
-- **Alur Tripo** (`lib/tripo.ts`): tombol "Generate 3D" di halaman Model 3D mengirim deskripsi teks, atau satu gambar proyek bila dipilih (URL bertanda tangan 1 jam), ke antrean Tripo. Hasil GLB diunduh ke bucket dan langsung muncul sebagai model di halaman itu. Status `failed`, `banned`, `expired`, dan `cancelled` dicatat gagal (Tripo tidak menagih task gagal). Tripo tidak punya pembatalan. Kunci Tripo saja tidak mengaktifkan Generate, Moodboard, atau Perencanaan konten.
+- **Alur Tripo** (`lib/tripo.ts`): tombol "Generate 3D" di halaman Model 3D mengirim deskripsi teks, atau satu gambar proyek bila dipilih (URL bertanda tangan 1 jam), ke antrean Tripo. Hasil GLB diunduh ke bucket dan langsung muncul sebagai model di halaman itu. Status `failed`, `banned`, `expired`, dan `cancelled` dicatat gagal (Tripo tidak menagih task gagal). Tripo tidak punya pembatalan. Kunci Tripo saja tidak mengaktifkan Generate, Moodboard, atau Schedule Content.
 - **Hasil** diperiksa bahwa isinya memang gambar atau video, lalu muncul di panel Berkas. Hanya hasil yang tersimpan yang berstatus "Selesai".
 - **Pagu media** terpisah dari pagu AI teks: bawaan US$ 30 per bulan kalender WIB (tampil dan diisi dalam Rupiah), diubah super admin di `/pemakaian-ai`. Batas lain: US$ 5 per permintaan, 3 permintaan aktif per orang, 8 untuk seluruh aplikasi, deskripsi maks 2000 karakter.
 - **Angka biaya adalah perkiraan**: Nano Banana 3 US$ 0,05 per gambar; Seedream 5.0 Pro US$ 0,054 per gambar 1.5K (harga halaman model); Seedance 2.5 720p US$ 0,264 per detik, dari tagihan asli video uji 5 detik dengan suara (US$ 1,32, 21 Des 2026); harga 720p tidak tercantum di dokumentasi Higgsfield. Tripo 3.1 bertekstur US$ 0,30 per model dari gambar dan US$ 0,20 dari teks (halaman harga Tripo, 21 Des 2026). Tagihan resmi di Google Cloud Billing, dasbor API Higgsfield, dan platform Tripo.

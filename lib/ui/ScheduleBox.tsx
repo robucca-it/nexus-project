@@ -22,7 +22,7 @@ function Summary({ t, plan }: { t: T; plan: Extract<PostPlan, { ok: true }> }) {
 
 /** Unggah terjadwal satu konten. Staf melihat statusnya; hanya admin yang bisa menjadwalkan dan membatalkan. */
 export function ScheduleBox({ t, c, projectId, schedule: s, plan, accounts, all, admin, superAdmin, expiresAt }: {
-  t: T; c: { id: number; publish_date: string; platform: string; status: string }; projectId: number; schedule: ScheduleView | undefined; plan: PostPlan;
+  t: T; c: { id: number; publish_date: string; publish_time: string | null; platform: string; status: string }; projectId: number; schedule: ScheduleView | undefined; plan: PostPlan;
   accounts: SocialAccount[]; all: SocialAccount[]; admin: boolean; superAdmin: boolean; expiresAt: string | null;
 }) {
   const active = s && (ACTIVE as readonly string[]).includes(s.status);
@@ -51,14 +51,14 @@ export function ScheduleBox({ t, c, projectId, schedule: s, plan, accounts, all,
       {form && (!plan.ok ? <p className="overdue">{t(plan.error)}</p> : accounts.length === 0 ? (
         <p className="muted">{t(`Belum ada akun ${net} yang dipasangkan dengan klien ini.`, `No ${net} account is paired with this client.`)}{superAdmin && <> <Link href="/media-sosial">{t("Pasangkan akun", "Pair an account")}</Link></>}</p>
       ) : (
-        <form action={scheduleContent} key={`${s?.id ?? 0}:${c.publish_date}`}>
+        <form action={scheduleContent} key={`${s?.id ?? 0}:${c.publish_date}:${c.publish_time ?? ""}`}>
           <input type="hidden" name="project_id" value={projectId} /><input type="hidden" name="content_id" value={c.id} />
           <Summary t={t} plan={plan} />
           <div className="sch-f">
             <div><label htmlFor={`sa${c.id}`}>{t("Akun", "Account")}</label>
               <select id={`sa${c.id}`} name="account_id" defaultValue={s?.account_id ?? accounts[0].id}>{accounts.map((a) => <option key={a.id} value={a.id} disabled={!a.connected}>{handle(a)}{a.connected ? "" : t(" (terputus)", " (disconnected)")}</option>)}</select></div>
             <div><label htmlFor={`sd${c.id}`}>{t("Tanggal", "Date")}</label><input id={`sd${c.id}`} type="date" name="date" required defaultValue={c.publish_date} /></div>
-            <div><label htmlFor={`st${c.id}`}>{t("Jam (WIB)", "Time (WIB)")}</label><input id={`st${c.id}`} type="time" name="time" required /></div>
+            <div><label htmlFor={`st${c.id}`}>{t("Jam (WIB)", "Time (WIB)")}</label><input id={`st${c.id}`} type="time" name="time" required defaultValue={c.publish_time ?? ""} /></div>
             <Submit pendingText={t("Menyiapkan…", "Preparing…")}>{t("Jadwalkan", "Schedule")}</Submit>
           </div>
         </form>

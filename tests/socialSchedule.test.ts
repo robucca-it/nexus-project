@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { test } from "node:test";
 import sharp from "sharp";
 import assert from "./assertId.ts";
@@ -138,7 +139,7 @@ test("gambar disalin sebagai JPEG; rasio di luar batas Instagram ditolak tanpa m
 test("alur lengkap: dititipkan menjelang jam tayang, tautan visual hidup sementara, lalu terbit", async () => {
   const t = await setup();
   okay(await t.go());
-  assert.equal(t.conn.prepare("SELECT publish_date FROM content_items").pluck().get(), "2026-12-29");
+  assert.deepEqual(t.conn.prepare("SELECT publish_date, publish_time FROM content_items").get(), { publish_date: "2026-12-29", publish_time: "15:30" });
   const token = String(t.row().token);
   await runSchedules(t.conn, t.store, t.api, at(20));
   assert.equal(t.s.posts, 0);
@@ -165,11 +166,23 @@ test("alur lengkap: dititipkan menjelang jam tayang, tautan visual hidup sementa
   assert.equal(scheduleBoard(t.conn, [t.tt], at(40)).length, 0);
 });
 
+test("jadwal dari sebelum ada kolom jam tetap berjalan", async () => {
+  const t = await setup();
+  okay(await t.go());
+  const file = t.conn.prepare("SELECT id FROM files").pluck().get();
+  const old = crypto.createHash("sha256").update(JSON.stringify(["Instagram Feed", "Halo\nkopi\n\n#kopi #malang", [file], "2026-12-29"])).digest("hex");
+  t.conn.prepare("UPDATE content_items SET publish_time=NULL").run();
+  t.conn.prepare("UPDATE social_schedules SET fingerprint=?").run(old);
+  await runSchedules(t.conn, t.store, t.api, at(26));
+  assert.equal(t.row().status, "dikirim");
+});
+
 test("konten yang berubah setelah dijadwalkan tidak pernah tayang", async () => {
   const change: ((t: Awaited<ReturnType<typeof setup>>) => unknown)[] = [
     (t) => t.conn.prepare("UPDATE content_items SET caption='lain'").run(),
     (t) => t.conn.prepare("UPDATE content_items SET hashtags='#lain'").run(),
     (t) => t.conn.prepare("UPDATE content_items SET publish_date='2026-12-31'").run(),
+    (t) => t.conn.prepare("UPDATE content_items SET publish_time='16:00'").run(),
     (t) => t.conn.prepare("UPDATE content_items SET status='revisi'").run(),
     async (t) => t.attach("baru.png", "image/png", await png(500, 500)),
     (t) => t.conn.prepare("DELETE FROM content_items").run(),

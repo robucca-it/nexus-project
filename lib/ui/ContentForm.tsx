@@ -14,8 +14,8 @@ import { confirmWithRetry, OFFLINE, putFile, UploadError } from "./uploadClient"
 export const VISUAL_ACCEPT = "image/jpeg,image/png,image/webp,video/mp4,video/quicktime";
 
 /** Isian satu konten, dipakai form tambah dan form ubah. Sora hanya mengisi kolom caption; tim yang menyimpan. */
-export function ContentFields({ projectId, n, idea = "", date, platform = CONTENT_PLATFORMS[0], caption: saved = "" }: {
-  projectId: number; n: string; idea?: string; date: string; platform?: string; caption?: string;
+export function ContentFields({ projectId, n, idea = "", date, min, time = "", platform = CONTENT_PLATFORMS[0], caption: saved = "" }: {
+  projectId: number; n: string; idea?: string; date: string; /** Tanggal paling awal yang bisa dipilih. */ min?: string; time?: string; platform?: string; caption?: string;
 }) {
   const t = useT();
   const [caption, setCaption] = useState(saved);
@@ -46,9 +46,10 @@ export function ContentFields({ projectId, n, idea = "", date, platform = CONTEN
     <>
       <label htmlFor={`id${n}`}>{t("Ide", "Idea")}</label>
       <input id={`id${n}`} name="idea" required maxLength={500} defaultValue={idea} placeholder={t("Contoh: promo akhir tahun, dua gelas satu harga", "Example: year-end promo, two cups for the price of one")} />
-      <div className="grid2">
-        <div className="w6"><label htmlFor={`pl${n}`}>Platform</label><select id={`pl${n}`} name="platform" defaultValue={platform}>{platforms.map((x) => <option key={x}>{x}</option>)}</select></div>
-        <div className="w6"><label htmlFor={`dt${n}`}>{t("Tanggal tayang", "Publish date")}</label><input id={`dt${n}`} type="date" name="publish_date" required defaultValue={date} /></div>
+      <div className="grid2 kt-when">
+        <div><label htmlFor={`pl${n}`}>Platform</label><select id={`pl${n}`} name="platform" defaultValue={platform}>{platforms.map((x) => <option key={x}>{x}</option>)}</select></div>
+        <div className="w7"><label htmlFor={`dt${n}`}>{t("Tanggal tayang", "Publish date")}</label><input id={`dt${n}`} type="date" name="publish_date" required min={min} defaultValue={date} /></div>
+        <div className="w5"><label htmlFor={`jm${n}`}>{t("Jam (WIB)", "Time (WIB)")}</label><input id={`jm${n}`} type="time" name="publish_time" defaultValue={time} /></div>
       </div>
       <div className="cap-h">
         <label htmlFor={`cp${n}`}>Caption</label>
@@ -64,7 +65,7 @@ export function ContentFields({ projectId, n, idea = "", date, platform = CONTEN
 }
 
 /** Form Tambah konten: datanya disimpan dulu, lalu visualnya diunggah berurutan ke konten itu (urutan = urutan carousel). */
-export function AddContent({ projectId, date, maxBytes, storage }: { projectId: number; date: string; maxBytes: number; storage: boolean }) {
+export function AddContent({ projectId, date, today, maxBytes, storage }: { projectId: number; date: string; today: string; maxBytes: number; storage: boolean }) {
   const t = useT();
   const router = useRouter();
   const [files, setFiles] = useState<File[]>([]);
@@ -139,7 +140,7 @@ export function AddContent({ projectId, date, maxBytes, storage }: { projectId: 
           {files.length > 0 && <PickedFiles files={files} disabled={busy} onRemove={(i) => setFiles((xs) => xs.filter((_, n) => n !== i))} />}
         </div>
       )}
-      <ContentFields projectId={projectId} n="baru" date={date} />
+      <ContentFields projectId={projectId} n="baru" date={date} min={today} />
       {error && <p className="overdue" role="alert">{error}</p>}
       <div className="row fr" style={{ marginTop: 14 }}>
         <button disabled={busy} aria-busy={busy || undefined}>{busy && <span className="spin" aria-hidden="true" />}{status ?? t("Tambah konten", "Add content")}</button>

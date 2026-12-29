@@ -207,7 +207,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         <div className="panel" id="konten">
           <div className="ph2">
             <h2>{t("Konten media sosial", "Social media content")}</h2>
-            <Link className="btn ghost small" href={`/projects/${p.id}/konten?m=${thisMonth}`}>{t("Perencanaan konten", "Content planning")}<Icon name="chevron" /></Link>
+            <Link className="btn ghost small" href={`/projects/${p.id}/konten?m=${thisMonth}`}>Schedule Content<Icon name="chevron" /></Link>
           </div>
           <p className="row">
             {Object.entries(CONTENT_STATUSES).map(([k, v]) => <span key={k} className={`tag st-${k}`}>{t(v)} {contentCounts[k] ?? 0}</span>)}
