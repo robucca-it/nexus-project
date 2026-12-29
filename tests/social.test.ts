@@ -191,3 +191,14 @@ test("gangguan sesaat diulang sekali, lalu menyerah dengan pesan jelas", async (
   assert.equal(n, 2);
   await assert.rejects(fake({ "/public/me": new Response("<html>", { status: 200 }) }).me(), ReplizError);
 });
+
+test("paket Premium: insight akun diambil, insight konten tidak diminta sama sekali", async () => {
+  const { conn } = await paired();
+  const calls: Call[] = [];
+  await syncAll(conn, fake({ ...ROUTES, "/public/me": { plan: "premium", expiredAt: null } }, calls), { now: NOW });
+  assert.ok(calls.some((c) => c.url.pathname === "/public/account/a1/statistic"));
+  assert.ok(!calls.some((c) => c.url.pathname.startsWith("/public/content")));
+  const [a] = socialAccounts(conn, NRT, "2026-12-29");
+  assert.equal(a.postsError, null);
+  assert.equal(a.stats?.views, 9000);
+});

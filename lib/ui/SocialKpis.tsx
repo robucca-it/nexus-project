@@ -10,7 +10,7 @@ export function count(t: T, n: number | null | undefined): string {
 
 export const signed = (t: T, n: number) => (n > 0 ? `+${count(t, n)}` : count(t, n));
 
-/** Empat angka ringkasan media sosial, dipakai di halaman Media sosial dan Dashboard. */
+/** Angka ringkasan media sosial, dipakai di halaman Media sosial dan Dashboard. `posts` = jumlah konten diketahui (paket Gold). */
 export function SocialKpis({ t, totals, posts }: { t: T; totals: SocialTotals; posts: boolean }) {
   const C = (c: string, i = c) => ({ "--c": c, "--i": i }) as React.CSSProperties;
   const span = t("30 hari terakhir", "Last 30 days");
@@ -31,11 +31,13 @@ export function SocialKpis({ t, totals, posts }: { t: T; totals: SocialTotals; p
         <b className="kpi-v">{count(t, totals.interactions)}</b>
         <span className="kpi-s">{span}</span>
       </div>
-      <div className="kpi" style={C("#5856d6")}>
-        <span className="kpi-l"><Icon name="post" />{t("Konten terbit", "Published posts")}</span>
-        <b className="kpi-v">{posts ? count(t, totals.posts) : "-"}</b>
-        <span className="kpi-s">{span}</span>
-      </div>
+      {posts && (
+        <div className="kpi" style={C("#5856d6")}>
+          <span className="kpi-l"><Icon name="post" />{t("Konten terbit", "Published posts")}</span>
+          <b className="kpi-v">{count(t, totals.posts)}</b>
+          <span className="kpi-s">{span}</span>
+        </div>
+      )}
     </>
   );
 }

@@ -6,7 +6,7 @@ import { m, plural, type T } from "@/lib/i18n";
 import { getT, pageTitle } from "@/lib/i18nServer";
 import { STAT_PLATFORMS } from "@/lib/repliz";
 import {
-  POST_SORTS, maySeeSocial, pairRows, platformName, socialAccounts, socialClients, socialPosts, socialStatus, socialTotals,
+  POST_SORTS, maySeeSocial, pairRows, plansPosts, platformName, socialAccounts, socialClients, socialPosts, socialStatus, socialTotals,
   type Metric, type PostSort, type SocialAccount,
 } from "@/lib/social";
 import { AutoRefresh } from "@/lib/ui/AutoRefresh";
@@ -94,7 +94,9 @@ export default async function SocialPage({ searchParams }: { searchParams: Searc
   const posts = socialPosts(conn, scope.map((a) => a.id), sort);
   const byId = new Map(all.map((a) => [a.id, a]));
   const totals = socialTotals(conn, scope);
-  const postsKnown = totals.posts > 0 || scope.some((a) => a.statsAt && !a.postsError);
+  // Di bawah paket Gold tidak ada daftar konten; konten yang sempat tersimpan tetap tampil.
+  const gold = plansPosts(status.plan);
+  const postsKnown = totals.posts > 0 || (gold && scope.some((a) => a.statsAt && !a.postsError));
   const at = (over: { klien?: string | null; akun?: number | null; urut?: PostSort }) => {
     const q = new URLSearchParams();
     const k = over.klien === undefined ? group : over.klien;
@@ -130,7 +132,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Searc
         </div>
       ) : (
         <>
-          {!one && <section className="kpis" aria-label={t("Ringkasan", "Summary")}><SocialKpis t={t} totals={totals} posts={postsKnown} /></section>}
+          {!one && <section className="kpis fit" aria-label={t("Ringkasan", "Summary")}><SocialKpis t={t} totals={totals} posts={postsKnown} /></section>}
           {one ? <AccountDetail t={t} a={one} close={at({ akun: null })} /> : (
             <section className="soc" aria-label={t("Akun", "Accounts")}>
               {shown.map((a) => (
@@ -160,7 +162,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Searc
               {posts.length > 1 && <nav className="seg" aria-label={t("Urutkan", "Sort by")}>{(Object.keys(SORTS) as PostSort[]).map((k) => <Link key={k} href={at({ urut: k })} scroll={false} aria-current={k === sort ? "page" : undefined}>{t(SORTS[k])}</Link>)}</nav>}
             </div>
             {postErrors.map(([e, list]) => <p key={e} className="overdue">{list.map((a) => `${handle(a)} (${platformName(a.platform)})`).join(", ")}: {t(e)}</p>)}
-            {posts.length === 0 ? postErrors.length === 0 && <Empty title={t("Belum ada konten", "No posts yet")} /> : (
+            {posts.length === 0 ? postErrors.length === 0 && <Empty title={gold ? t("Belum ada konten", "No posts yet") : t("Insight per konten memerlukan paket Repliz Gold", "Post insights require the Repliz Gold plan")} /> : (
               <table className="rt soc-p">
                 <thead><tr><th>{t("Konten", "Post")}</th><th>{t("Akun", "Account")}</th><th>{t("Terbit", "Published")}</th><th className="r">{t("Tayangan", "Views")}</th><th className="r">{t("Suka", "Likes")}</th><th className="r">{t("Komentar", "Comments")}</th><th className="r">{t("Bagikan", "Shares")}</th><th className="r">{t("Simpan", "Saves")}</th><th className="r">{t("Interaksi", "Engagements")}</th></tr></thead>
                 <tbody>

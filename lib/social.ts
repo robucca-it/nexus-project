@@ -40,6 +40,9 @@ export function socialStatus(conn: DB): SocialStatus {
   };
 }
 
+/** Insight per konten hanya ada di paket Gold. Paket yang belum diketahui dicoba dulu. */
+export const plansPosts = (plan: string | null) => !plan || !["free", "standard", "premium"].includes(plan);
+
 async function refreshPlanAndAccounts(conn: DB, api: ReplizApi) {
   const me = await api.me();
   const accounts = await api.accounts();
@@ -151,8 +154,9 @@ export async function syncAll(conn: DB, api: ReplizApi, opts: { onlyNew?: boolea
     const rows = (conn.prepare(
       `SELECT id, repliz_id, platform FROM social_accounts WHERE gone=0 AND (client_id IS NOT NULL OR internal=1) AND (? = 0 OR stats_at IS NULL) ORDER BY id`,
     ).all(opts.onlyNew ? 1 : 0) as AccountRow[]).filter((a) => STAT_PLATFORMS.has(a.platform));
+    const withPosts = plansPosts(getSetting(conn, K_PLAN) || null);
     for (const a of rows) {
-      for (const [column, run] of [["stats_error", syncStats], ["posts_error", syncPosts]] as const) {
+      for (const [column, run] of [["stats_error", syncStats], ["posts_error", withPosts ? syncPosts : async () => {}]] as const) {
         try {
           await run(conn, api, a, now);
           conn.prepare(`UPDATE social_accounts SET ${column}=NULL WHERE id=?`).run(a.id);

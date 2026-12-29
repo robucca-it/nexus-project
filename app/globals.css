@@ -1789,4 +1789,7 @@ dialog.mside { display: none; }
 .soc-pair { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 0 32px; }
 .soc-pair label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 12px; margin: 0; padding: 8px 0; color: var(--ink); } .soc-pair label > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .soc-pair b { font-weight: 500; }
 @media (min-width: 861px) { section > .sec-h { display: flex; align-items: center; justify-content: space-between; margin: 8px 4px; } section > .sec-h h2 { margin: 0; } section > .sec-h > a { display: inline-flex; align-items: center; gap: 2px; font-size: 14px; } section > .sec-h > a svg { width: 16px; height: 16px; } }
+/* Tiga kartu bila jumlah konten tidak diketahui (paket di bawah Gold): baris tetap penuh. */
+.kpis.fit:has(> :last-child:nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 599px) { .kpis.fit:has(> :last-child:nth-child(3)) { grid-template-columns: 1fr 1fr; } .kpis.fit > :first-child:nth-last-child(3) { grid-column: 1 / -1; } }
 @media (max-width: 860px) { .dch-plot { height: 180px; } .soc-a { padding: 16px; } }
