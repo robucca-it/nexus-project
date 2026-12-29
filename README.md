@@ -284,7 +284,7 @@ Kartu **Presentasi** di panel "Fitur proyek" halaman proyek (kedua divisi) beris
 
 ## Media sosial (Repliz)
 
-Menu **Media sosial** (Studio Narta dan super admin) menampilkan insight akun yang tersambung di [Repliz](https://repliz.com). Hanya membaca, tanpa AI.
+Menu **Media sosial** (Studio Narta dan super admin) menampilkan insight akun yang tersambung di [Repliz](https://repliz.com) dan jadwal unggahnya. Tanpa AI.
 
 1. Di Repliz, buka Settings > Public API dan salin Access Key + Secret Key. Insight akun butuh paket Standard; insight per konten butuh **Gold**. Paket Repliz tidak diperpanjang otomatis; masa berlakunya tampil di halaman Akun.
 2. Super admin mengisinya di halaman **Akun**. Kunci diuji dulu, lalu disimpan terenkripsi (AES-256-GCM, kunci turunan `SESSION_SECRET`) dan tidak pernah ditampilkan lagi. Bila `SESSION_SECRET` diganti, kunci Repliz perlu diisi ulang.
@@ -294,6 +294,16 @@ Menu **Media sosial** (Studio Narta dan super admin) menampilkan insight akun ya
 - `-` berarti platform tidak memberi angka itu, bukan nol. Jangkauan tidak dijumlahkan antarakun.
 - X, WhatsApp, Telegram, Shopee, dan Google Business tidak punya insight di sini. Akun X tidak diambil karena memakan kredit Repliz.
 - Kode: `lib/repliz.ts` (API + penyeragaman angka per platform), `lib/social.ts` (penyimpanan, hak akses, kueri). Uji lokal tanpa akun Repliz: `REPLIZ_TEST_ORIGIN` diarahkan ke server tiruan.
+
+### Unggah terjadwal
+
+Di Perencanaan konten, konten berstatus **Disetujui** punya kotak "Unggah terjadwal": **admin** memilih akun klien itu, tanggal, dan jam (WIB), lalu menekan **Jadwalkan**. Tanpa tombol itu tidak ada yang tayang. Butuh paket Repliz Premium atau Gold dan penyimpanan berkas aktif. Kode: `lib/socialSchedule.ts`, tabel `social_schedules`.
+
+- **Yang tayang** = caption + hashtag seperti di halaman pratinjau klien, dan semua lampiran visual menurut urutan unggah. CTA, hook, dan naskah tidak ikut. Story tayang tanpa caption. Gambar disalin sebagai JPEG; batas platform (rasio, jumlah, ukuran, 2.200 karakter, 30 hashtag) diperiksa saat menjadwalkan. Durasi video tidak diperiksa.
+- **Diubah = batal.** Caption, hashtag, lampiran, tanggal, status, atau pasangan akun yang berubah setelah dijadwalkan membatalkan jadwalnya, juga bila sudah dititipkan ke Repliz selama belum tayang.
+- **Pengiriman.** Tugas latar tiap menit (`instrumentation.ts`) menitipkan jadwal ke Repliz 5 menit sebelum jam tayang, lalu mengikuti hasilnya. Berhasil: status konten menjadi Dipublikasikan dan tautannya tersimpan. Gagal atau batal otomatis: alasannya tampil di konten dan di Media sosial > Jadwal unggah, dan admin yang menjadwalkan mendapat notifikasi di perangkat yang mengaktifkannya.
+- **Tidak dobel.** POST ke Repliz tidak pernah diulang begitu saja: bila jawabannya tidak jelas, daftar jadwal Repliz diperiksa dulu. Server mati lebih dari 60 menit melewati jam tayang: jadwal dinyatakan gagal, bukan tayang terlambat.
+- **Tautan visual** `/api/unggahan/{token acak}/{n}.jpg` terbuka tanpa login hanya selama Repliz memegang jadwalnya; salinan gambarnya dihapus setelah selesai. Rutenya di `pages/api` karena route handler di `app/` tidak bisa mengirim `Content-Length`.
 
 ## Generate gambar dan video
 

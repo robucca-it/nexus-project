@@ -31,7 +31,7 @@ function Pending() {
 // Di tab bar, menyentuh tab yang sedang terbuka menggulir halaman ke atas, seperti aplikasi HP.
 export function NavLinks({ items, compact }: { items: NavItem[]; compact?: boolean }) {
   const t = useT();
-  const path = usePathname();
+  const path = usePathname() ?? "/";
   // Angka chat dibaca langsung dari sumbernya: layout tidak dirender ulang saat pindah halaman.
   const unread = unreadSum(useUnread().rooms);
   return items.map((item) => (item.href === "/chat" ? { ...item, badge: unread } : item)).map((it) => (

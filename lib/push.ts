@@ -93,6 +93,19 @@ export const sendPush: PushSend = async (conn, to, payload) => {
   }
 };
 
+/** Kabari satu pengguna di semua perangkatnya. Judul dan isi boleh dua bahasa. Kegagalan hanya dicatat. */
+export async function notifyUser(conn: DB, userId: number, n: { id: string; title: string; body: string; url: string }, send: PushSend = sendPush): Promise<void> {
+  const rows = conn.prepare("SELECT * FROM push_subs WHERE user_id=?").all(userId) as (PushDevice & { id: string; lang: string })[];
+  await Promise.all(rows.map(async (r) => {
+    const lang = parseLang(r.lang);
+    try {
+      if ((await send(conn, r, { ...n, title: pick(n.title, lang), body: pick(n.body, lang).slice(0, MAX_BODY), room: null, unread: 0 })) === "gone") dropPush(conn, userId, r.id);
+    } catch (e) {
+      console.error("[push]", new URL(r.endpoint).host, (e as { statusCode?: number }).statusCode ?? (e as Error).message);
+    }
+  }));
+}
+
 /** Beri tahu semua anggota ruang selain pengirim dan yang sedang aktif membacanya. Kegagalan hanya dicatat: pesannya sudah tersimpan. */
 export async function notifyChat(conn: DB, room: Room, msg: TeamMessage, send: PushSend = sendPush, now = Date.now()): Promise<void> {
   const rows = conn

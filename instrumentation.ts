@@ -1,11 +1,13 @@
 // Tugas latar belakang proses server (dipanggil Next.js sekali saat server mulai).
 // 1. Jembatan WhatsApp Sora (lib/waProcess.ts), bila dinyalakan super admin.
 // 2. Insight media sosial dari Repliz (lib/social.ts), tiap 6 jam bila tersambung.
-// 3. Backup harian database ke object storage (lib/backup.ts). Tanpa S3_* tidak dijalankan;
+// 3. Unggahan terjadwal ke media sosial (lib/socialSchedule.ts), diperiksa tiap menit.
+// 4. Backup harian database ke object storage (lib/backup.ts). Tanpa S3_* tidak dijalankan;
 //    backup lokal di server (cron) tidak terpengaruh.
 
 const FIRST_CHECK_MS = 60_000;
 const CHECK_EVERY_MS = 60 * 60_000;
+const MINUTE_MS = 60_000;
 
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs" || process.env.NEXT_PHASE === "phase-production-build") return;
@@ -24,6 +26,14 @@ export async function register() {
   setInterval(socialTick, CHECK_EVERY_MS).unref();
   const { objectStore } = await import("@/lib/storage");
   const store = objectStore();
+  const { tickSchedules } = await import("@/lib/socialSchedule");
+  setInterval(() => {
+    try {
+      tickSchedules(db(), store);
+    } catch (e) {
+      console.error("[jadwal unggah]", e);
+    }
+  }, MINUTE_MS).unref();
   if (!store) return;
   const { backupIfDue } = await import("@/lib/backup");
   // Diperiksa tiap jam; backupIfDue hanya bekerja bila hari ini (WIB) belum ada backup yang berhasil,

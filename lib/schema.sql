@@ -838,3 +838,34 @@ CREATE TABLE IF NOT EXISTS social_posts (
   UNIQUE (account_id, post_id)
 );
 CREATE INDEX IF NOT EXISTS social_posts_posted_idx ON social_posts(account_id, posted_at);
+
+-- Unggahan terjadwal ke media sosial (lib/socialSchedule.ts). Isi dibekukan saat admin menekan Jadwalkan;
+-- `fingerprint` membuktikan kontennya belum diubah sejak itu. publish_at dan sent_at dalam ISO UTC.
+--   terjadwal -> mengirim (diklaim sebelum memanggil Repliz) -> dikirim (dipegang Repliz) -> terbit | gagal; batal kapan saja.
+CREATE TABLE IF NOT EXISTS social_schedules (
+  id INTEGER PRIMARY KEY,
+  content_id INTEGER REFERENCES content_items(id) ON DELETE SET NULL,
+  account_id INTEGER NOT NULL REFERENCES social_accounts(id) ON DELETE CASCADE,
+  idea TEXT NOT NULL,
+  publish_at TEXT NOT NULL,
+  type TEXT NOT NULL CHECK (type IN ('image','video','reel','album','story')),
+  body TEXT NOT NULL,
+  -- [{ type, key, copy }]: objek di bucket; copy = salinan khusus unggahan ini, dihapus setelah selesai.
+  media TEXT NOT NULL CHECK (json_valid(media)),
+  token TEXT NOT NULL UNIQUE,
+  origin TEXT NOT NULL,
+  fingerprint TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'terjadwal' CHECK (status IN ('terjadwal','mengirim','dikirim','terbit','gagal','batal')),
+  attempts INTEGER NOT NULL DEFAULT 0,
+  sent_at TEXT,
+  repliz_id TEXT UNIQUE,
+  post_url TEXT,
+  error TEXT,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  CHECK (status <> 'dikirim' OR repliz_id IS NOT NULL)
+);
+-- Satu konten hanya boleh punya satu jadwal berjalan.
+CREATE UNIQUE INDEX IF NOT EXISTS social_schedules_active_idx ON social_schedules(content_id) WHERE status IN ('terjadwal','mengirim','dikirim');
+CREATE INDEX IF NOT EXISTS social_schedules_content_idx ON social_schedules(content_id, id);
+CREATE INDEX IF NOT EXISTS social_schedules_status_idx ON social_schedules(status, publish_at);

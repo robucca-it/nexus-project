@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getKurs, rp } from "@/lib/money";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { requireUser } from "@/lib/auth";
+import { isSuperAdmin, requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
 import { CONTENT_STATUSES, MAX_FILE_BYTES, isKey } from "@/lib/config";
@@ -24,6 +24,10 @@ import { imageOn, mediaUsage, videoOn } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { MediaPoller } from "@/lib/ui/MediaForm";
 import { pollMedia } from "../generate/actions";
+import { socialAccounts, socialStatus } from "@/lib/social";
+import { accountsFor, latestSchedules, mayPublish, networkOf, planPost } from "@/lib/socialSchedule";
+import { ScheduleBox } from "@/lib/ui/ScheduleBox";
+import { ScheduleTag, wibTime } from "@/lib/ui/ScheduleTag";
 import { attachContentMedia, generateContentMedia } from "./actions";
 import { ImagePreview } from "@/lib/ui/ImagePreview";
 import {
@@ -33,7 +37,7 @@ import {
 import { getT } from "@/lib/i18nServer";
 import { m, plural } from "@/lib/i18n";
 
-type Project = { id: number; code: string; agency: string; title: string; revision_limit: number | null; client: string };
+type Project = { id: number; code: string; agency: string; title: string; revision_limit: number | null; client: string; client_id: number };
 type Strategy = { brief: string; audience: string | null; tone: string | null; pillars: string; guardrails: string | null; open_questions: string | null; ai_generated: number; updated_at: string };
 type Item = {
   id: number; publish_date: string; platform: string; pillar: string | null; idea: string; caption: string | null; status: string;
@@ -64,7 +68,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
   const sp = await searchParams;
   const conn = db();
   const p = conn
-    .prepare("SELECT p.id, p.code, p.agency, p.title, p.revision_limit, c.name AS client FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.id=?")
+    .prepare("SELECT p.id, p.code, p.agency, p.title, p.revision_limit, c.name AS client, p.client_id FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.id=?")
     .get(Number(id)) as Project | undefined;
   if (!p || p.agency !== "NRT" || !canAccess(user, p.agency)) notFound();
 
@@ -80,6 +84,10 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
   const revs = revisionCounts(conn, items.map((i) => i.id));
   const attachments = attachmentsFor(conn, p.id, items.map((i) => i.id));
   const storageOn = objectStore() !== null;
+  const social = socialStatus(conn);
+  const schedules = latestSchedules(conn, items.map((i) => i.id));
+  const canSchedule = social.connected && storageOn && mayPublish(user);
+  const socials = canSchedule || schedules.size > 0 ? socialAccounts(conn, user) : [];
   const provider = mediaProvider();
   const genOn = storageOn && imageOn(provider);
   const vidOn = videoOn(provider);
@@ -176,6 +184,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
             const fb = feedback.filter((f) => f.content_id === c.id);
             const att = attachments.get(c.id) ?? [];
             const jobs = aiJobs.get(c.id) ?? [];
+            const sch = schedules.get(c.id);
             const attImages = att.filter((f) => /^image\/(jpeg|png|webp)$/.test(f.mime));
             return (
               <details key={c.id} id={`c${c.id}`} data-drop={c.idea} className="item" open={openId === c.id}>
@@ -184,6 +193,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
                   <span className="grow"><b>{c.idea}</b><span className="muted"> · {c.platform}{c.pillar ? ` · ${c.pillar}` : ""}{att.length > 0 ? t(` · ${att.length} lampiran`, ` · ${att.length} ${plural(att.length, "attachment")}`) : ""}</span></span>
                   {c.ai_generated || c.package_ai ? <span className="tag ai">AI</span> : null}
                   {rs.count > 0 && <span className={`tag${rs.over ? " over" : ""}`}>{t(rs.label)}</span>}
+                  {sch && (sch.status !== "batal" || sch.error) && (sch.status !== "terbit") && c.status !== "terbit" && <ScheduleTag t={t} status={sch.status}>{sch.status === "terjadwal" || sch.status === "dikirim" ? ` ${wibTime(sch.publish_at, t).split(" ").at(-1)}` : null}</ScheduleTag>}
                   <span className={`tag st-${c.status}`}>{t(isKey(CONTENT_STATUSES, c.status) ? CONTENT_STATUSES[c.status] : c.status)}</span>
                 </summary>
                 <form action={updateContent} className="body" key={c.status}>
@@ -251,6 +261,8 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
                       hint={t("Gambar atau video.", "Image or video.")} />}
                   </div>
                 )}
+                {(sch || (canSchedule && networkOf(c.platform))) && <ScheduleBox t={t} c={c} projectId={p.id} schedule={sch} plan={planPost(c, att)} accounts={accountsFor(socials, p.client_id, c.platform)}
+                  all={socials} admin={canSchedule} superAdmin={isSuperAdmin(user)} expiresAt={social.expiresAt} />}
                 {genOn && (
                   <div className="body ai-vis" id={`ai${c.id}`}>
                     <h3>{t("Visual AI", "AI visuals")}</h3>
