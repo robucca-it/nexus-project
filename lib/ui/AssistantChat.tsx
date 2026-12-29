@@ -44,7 +44,7 @@ type Props = {
 };
 
 // Tautan internal di jawaban (mis. "/projects/12") dibuat bisa diklik. Hanya jalur aplikasi sendiri.
-const LINK_RE = /(\/projects\/\d+(?:\/[a-z-]+)?)/g;
+const LINK_RE = /(\/projects\/\d+(?:\/[a-z-]+)?|\/persetujuan\b)/g;
 function withLinks(body: string) {
   return body.split(LINK_RE).map((part, i) => (i % 2 ? <Link key={i} href={part}>{part}</Link> : part));
 }

@@ -14,6 +14,7 @@ import { m } from "@/lib/i18n";
 export const generateMetadata = pageTitle(m("Persetujuan", "Approvals"));
 
 // Satu antrean untuk semua yang butuh persetujuan: usulan perubahan dari Sora dan kartu brand.
+// Tidak ada di menu; dibuka dari Dashboard, lonceng HP, halaman brand, dan tautan di chat.
 // Admin melihat usulan divisinya (super admin: semua); setiap orang melihat usulannya sendiri dan
 // to-do pribadinya. Kartu brand usulan staf tampil tanpa tombol.
 export default async function ApprovalsPage({ searchParams }: { searchParams: SearchParams }) {

@@ -24,6 +24,7 @@ import { DueList } from "./DueList";
 import { SocialKpis } from "@/lib/ui/SocialKpis";
 import { plansPosts, socialAccounts, socialStatus, socialTotals } from "@/lib/social";
 import { getT } from "@/lib/i18nServer";
+import { plural } from "@/lib/i18n";
 
 // Dashboard sengaja TANPA AI: "apa yang terlambat/menunggu" adalah query pasti,
 // lebih cepat, gratis, dan tidak bisa berhalusinasi.
@@ -110,6 +111,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
         <NotifSheet late={mineLate} approvals={approvals} />
       </header>
       <PushCard />
+      {/* Persetujuan tidak ada di menu (Hans 2026-12-29); di HP jalannya lewat lonceng. */}
+      {approvals > 0 && <Link href="/persetujuan" className="alert note d-only"><Icon name="check" />{t(`${approvals} usulan menunggu persetujuan Anda`, `${approvals} ${plural(approvals, "suggestion")} awaiting your approval`)}<Icon name="arrowRight" /></Link>}
       <section className="m-only" aria-labelledby="ov-h">
         <div className="sec-h">
           <h2 id="ov-h">{t("Ringkasan", "Overview")}</h2>

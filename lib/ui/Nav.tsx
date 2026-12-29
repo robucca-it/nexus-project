@@ -6,10 +6,9 @@ import { Icon, type IconName } from "./Icon";
 import { TabIcon, type TabIconName } from "./TabIcon";
 import { useT } from "./Lang";
 import { useUnread, unreadSum } from "./ChatUnread";
-import { m } from "../i18n";
 
 export type NavItem = {
-  href: string; label: string; icon: IconName; /** Ikon khusus tab bar HP. */ tab?: TabIconName; color: string; badge?: number; badgeLabel?: string;
+  href: string; label: string; icon: IconName; /** Ikon khusus tab bar HP. */ tab?: TabIconName; color: string; badge?: number;
   /** Pola tambahan (RegExp) yang juga menandai tautan ini aktif. */
   match?: string;
   /** Pola (RegExp) yang membuat tautan ini TIDAK aktif walau awalan alamatnya cocok. */
@@ -40,7 +39,7 @@ export function NavLinks({ items, compact }: { items: NavItem[]; compact?: boole
       {it.tab ? <TabIcon name={it.tab} /> : <Icon name={it.icon} />}
       {compact && <Pending />}
       <span className={compact ? "sr" : "lbl"}>{t(it.label)}</span>
-      {!!it.badge && <span className="badge" aria-label={`${it.badge} ${t(it.badgeLabel ?? m("belum dibaca", "unread"))}`}>{it.badge > 99 ? "99+" : it.badge}</span>}
+      {!!it.badge && <span className="badge" aria-label={`${it.badge} ${t("belum dibaca", "unread")}`}>{it.badge > 99 ? "99+" : it.badge}</span>}
     </Link>
   ));
 }
