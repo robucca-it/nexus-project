@@ -8,6 +8,7 @@ import { CONTENT_PLATFORMS } from "../config";
 import { Icon } from "./Icon";
 import { useT } from "./Lang";
 import { PickedFiles } from "./PickedFiles";
+import { TimeInput } from "./TimeInput";
 import { confirmWithRetry, OFFLINE, putFile, UploadError } from "./uploadClient";
 
 /** Jenis file yang bisa tayang di Instagram dan TikTok (lib/socialSchedule.ts planPost). */
@@ -49,7 +50,7 @@ export function ContentFields({ projectId, n, idea = "", date, min, time = "", p
       <div className="grid2 kt-when">
         <div><label htmlFor={`pl${n}`}>Platform</label><select id={`pl${n}`} name="platform" defaultValue={platform}>{platforms.map((x) => <option key={x}>{x}</option>)}</select></div>
         <div className="w7"><label htmlFor={`dt${n}`}>{t("Tanggal tayang", "Publish date")}</label><input id={`dt${n}`} type="date" name="publish_date" required min={min} defaultValue={date} /></div>
-        <div className="w5"><label htmlFor={`jm${n}`}>{t("Jam (WIB)", "Time (WIB)")}</label><input id={`jm${n}`} type="time" name="publish_time" defaultValue={time} /></div>
+        <div className="w5"><label htmlFor={`jm${n}`}>{t("Jam (WIB)", "Time (WIB)")}</label><TimeInput id={`jm${n}`} name="publish_time" defaultValue={time} /></div>
       </div>
       <div className="cap-h">
         <label htmlFor={`cp${n}`}>Caption</label>

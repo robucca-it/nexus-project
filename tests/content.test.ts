@@ -6,6 +6,7 @@ import {
   recordClientDecision, revisionCounts, revisionState, saveContentEdit,
 } from "../lib/content.ts";
 import { postText } from "../lib/socialSchedule.ts";
+import { finishClock, isClock, typeClock } from "../lib/util.ts";
 
 function setup() {
   const db = openDb(":memory:");
@@ -143,4 +144,15 @@ test("pindah status beberapa konten: hanya proyek, bulan, dan tahap yang sesuai"
   assert.equal(moveContents(db, { projectId: p.id, month: "2026-12", ids, to: "disetujui" }), 2);
   assert.equal(status(live), "terbit");
   assert.ok(isMove("disetujui") && !isMove("terbit") && !isMove("toString"));
+});
+
+test("isian jam: diketik bebas, disimpan sebagai HH:MM 24 jam", () => {
+  const type = (keys: string) => [...keys].reduce((v, k) => typeClock(v + k), "");
+  for (const [keys, want] of [["1830", "18:30"], ["18.30", "18:30"], ["18:30", "18:30"], ["930", "09:30"], ["9:05", "09:05"], ["2:30", "02:30"], ["9", "09:00"], ["18", "18:00"], ["1", "01:00"], ["18:3", "18:30"], ["0005", "00:05"], ["", ""], ["abc", ""]]) {
+    assert.equal(finishClock(type(keys)), want, `diketik ${keys}`);
+    assert.equal(finishClock(keys), want, `ditempel ${keys}`);
+  }
+  // Menghapus dari belakang tidak tersangkut di titik dua.
+  assert.deepEqual([typeClock("18:3"), typeClock("18:"), typeClock("1"), typeClock("0")], ["18:3", "18", "1", "0"]);
+  for (const bad of ["2400", "1260", "25"]) assert.equal(isClock(finishClock(bad)), false, bad);
 });
