@@ -17,10 +17,9 @@ import { ARCHIVED_SQL, TASK_STATUSES, isArchived, type Agency } from "./config.t
 import { upcomingTasks } from "./dashboard.ts";
 import { addDays } from "./util.ts";
 import { ACTIONS, ACTION_KINDS, createAction } from "./assistantActions.ts";
-import { proposeBrandCard, readBrand, readBudget, readFiles, readInvoices, readLeads, readPetty, searchKnowledge } from "./assistantKnowledge.ts";
+import { proposeBrandCard, readBrand, readBudget, readFiles, readInvoices, readPetty, searchKnowledge } from "./assistantKnowledge.ts";
 import { INVOICE_STATUSES, getInvoice, getProfile, profileReady } from "./invoices.ts";
 import { CHANGES, CHANGE_KINDS, approveChange, createChange, getChange, mayDecide } from "./assistantChanges.ts";
-import { LEAD_STATUSES } from "./config.ts";
 import { BRAND_CATEGORIES } from "./brands.ts";
 import { attachInvoicePdf, createPdf, readPdf } from "./pdfDocs.ts";
 import { createSketch, readSketch } from "./sketch.ts";
@@ -121,7 +120,7 @@ export const TOOLS: ToolDef[] = [
         deadline: { type: "string", description: "YYYY-MM-DD atau \"kosong\"." },
         pic: { type: "string", description: "Nama anggota tim, atau \"kosong\"." },
         scope: { type: "string" },
-        lead_id: { type: "integer" }, konten_id: { type: "integer" }, pembelian_id: { type: "integer" },
+        konten_id: { type: "integer" }, pembelian_id: { type: "integer" },
         divisi: { type: "string", enum: ["NRT", "WPB"] },
         nama_klien: { type: "string" }, kontak: { type: "string" }, telepon: { type: "string" }, kota: { type: "string" },
         ringkasan: { type: "string" }, layanan: { type: "string" }, budget: { type: "string" }, deadline_klien: { type: "string" }, info_kurang: { type: "string" },
@@ -281,7 +280,7 @@ export const TOOLS: ToolDef[] = [
   {
     name: "cari_pengetahuan",
     description:
-      "Cari kata kunci di semua pengetahuan yang boleh dilihat pengguna: judul dan scope proyek, strategi konten (brief, audiens, tone, batasan, pilar), catatan moodboard, lead, dan judul kartu Brand Memory resmi (isi kartu lewat baca_brand). Pakai untuk pertanyaan seperti \"pernah ada proyek kafe?\" atau \"tone brand mana yang playful?\".",
+      "Cari kata kunci di semua pengetahuan yang boleh dilihat pengguna: judul dan scope proyek, strategi konten (brief, audiens, tone, batasan, pilar), catatan moodboard, dan judul kartu Brand Memory resmi (isi kartu lewat baca_brand). Pakai untuk pertanyaan seperti \"pernah ada proyek kafe?\" atau \"tone brand mana yang playful?\".",
     input_schema: { type: "object", properties: { cari: { type: "string", description: "Kata kunci, minimal 2 huruf." } }, required: ["cari"] },
   },
   {
@@ -289,14 +288,6 @@ export const TOOLS: ToolDef[] = [
     description:
       "Pengetahuan resmi (Brand Memory yang sudah disetujui) satu brand. Hanya di chat umum, satu brand per jawaban. Kosongkan nama untuk daftar brand. Di chat proyek/brand, pengetahuan brand-nya sudah ada di <brand>.",
     input_schema: { type: "object", properties: { nama: { type: "string", description: "Nama brand." } } },
-  },
-  {
-    name: "daftar_lead",
-    description: "Lead (calon klien): status, layanan, budget dan deadline menurut klien, ringkasan, info yang masih kurang, dan proyek hasilnya.",
-    input_schema: {
-      type: "object",
-      properties: { cari: { type: "string", description: "Nama klien atau kata di ringkasan/layanan." }, status: { type: "string", enum: Object.keys(LEAD_STATUSES) } },
-    },
   },
   {
     name: "daftar_invoice",
@@ -358,7 +349,6 @@ export const TOOL_LABELS: Record<string, string> = {
   baca_gambar: m("Membaca gambar", "Reading the drawing"),
   cari_pengetahuan: m("Mencari di basis pengetahuan", "Searching the knowledge base"),
   baca_brand: m("Membaca Brand Memory", "Reading Brand Memory"),
-  daftar_lead: m("Memeriksa prospek", "Checking leads"),
   daftar_invoice: m("Memeriksa invoice", "Checking invoices"),
   petty_cash: m("Memeriksa kas kecil", "Checking petty cash"),
   anggaran_proyek: m("Memeriksa anggaran", "Checking the budget"),
@@ -573,7 +563,6 @@ function execTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, input: un
     }
     case "cari_pengetahuan":
     case "baca_brand":
-    case "daftar_lead":
     case "daftar_invoice":
     case "petty_cash":
     case "anggaran_proyek":
@@ -581,7 +570,6 @@ function execTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, input: un
       const r =
         name === "cari_pengetahuan" ? searchKnowledge(conn, u, chat, i)
         : name === "baca_brand" ? readBrand(conn, u, chat, i)
-        : name === "daftar_lead" ? readLeads(conn, u, i)
         : name === "daftar_invoice" ? readInvoices(conn, u, i)
         : name === "petty_cash" ? readPetty(conn, u, i, today)
         : name === "anggaran_proyek" ? readBudget(conn, u, chat, i)

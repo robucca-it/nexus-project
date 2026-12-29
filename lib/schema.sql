@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS clients (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Menu Prospek & brief dihapus 2026-12-29; tabel dan isinya sengaja dipertahankan.
 CREATE TABLE IF NOT EXISTS leads (
   id INTEGER PRIMARY KEY,
   agency TEXT CHECK (agency IN ('NRT','WPB')),

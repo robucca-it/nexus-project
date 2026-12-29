@@ -68,13 +68,13 @@ test("akun dihapus: tautan WA ikut hilang", () => {
 });
 
 test("format WhatsApp: tebal, judul, tautan", () => {
-  const md = "## Ringkasan\n\n**3 tugas** telat. Lihat [proyek](/projects/4) atau /leads/12.\n\n\n\nSelesai.";
+  const md = "## Ringkasan\n\n**3 tugas** telat. Lihat [proyek](/projects/4) atau /projects/12.\n\n\n\nSelesai.";
   assert.equal(
     toWhatsApp(md, "https://office.example.com"),
-    "*Ringkasan*\n\n*3 tugas* telat. Lihat proyek (https://office.example.com/projects/4) atau https://office.example.com/leads/12.\n\nSelesai.",
+    "*Ringkasan*\n\n*3 tugas* telat. Lihat proyek (https://office.example.com/projects/4) atau https://office.example.com/projects/12.\n\nSelesai.",
   );
   assert.equal(toWhatsApp("Buka /persetujuan", null), "Buka /persetujuan");
-  assert.equal(toWhatsApp("a/leads/1 dan https://x.id/leads/2", "https://o.id"), "a/leads/1 dan https://x.id/leads/2");
+  assert.equal(toWhatsApp("a/projects/1 dan https://x.id/projects/2", "https://o.id"), "a/projects/1 dan https://x.id/projects/2");
 });
 
 test("nomor asing didiamkan; kode dan perintah 'baru' dilayani", async () => {

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { openDb, createProject } from "../lib/db.ts";
 import { canAccess, canTouch, scopeOf } from "../lib/access.ts";
 
-test("akses divisi: staf hanya divisinya, ALL melihat keduanya, lead belum dipilah terlihat semua", () => {
+test("akses divisi: staf hanya divisinya, ALL melihat keduanya", () => {
   const nrt = { agency: "NRT" as const };
   const wpb = { agency: "WPB" as const };
   const all = { agency: "ALL" as const };
@@ -12,8 +12,7 @@ test("akses divisi: staf hanya divisinya, ALL melihat keduanya, lead belum dipil
   assert.ok(canAccess(nrt, "NRT"));
   assert.ok(!canAccess(nrt, "WPB"));
   assert.ok(canAccess(all, "WPB"));
-  assert.ok(!canAccess(nrt, null), "data tanpa agency hanya sah untuk lead");
-  assert.ok(canAccess(nrt, null, true));
+  assert.ok(!canAccess(nrt, null), "data tanpa agency ditolak");
 
   const db = openDb(":memory:");
   const c = Number(db.prepare("INSERT INTO clients (name) VALUES ('Klien')").run().lastInsertRowid);
@@ -27,8 +26,6 @@ test("akses divisi: staf hanya divisinya, ALL melihat keduanya, lead belum dipil
   const link = Number(
     db.prepare("INSERT INTO review_links (project_id, month, token, expires_at) VALUES (?, '2026-12', 'tok', '2030-01-01')").run(pn.id).lastInsertRowid,
   );
-  const leadNone = Number(db.prepare("INSERT INTO leads (client_name) VALUES ('a')").run().lastInsertRowid);
-  const leadWpb = Number(db.prepare("INSERT INTO leads (client_name, agency) VALUES ('b', 'WPB')").run().lastInsertRowid);
 
   assert.ok(canTouch(db, nrt, "project", pn.id));
   assert.ok(!canTouch(db, nrt, "project", pw.id));
@@ -37,10 +34,8 @@ test("akses divisi: staf hanya divisinya, ALL melihat keduanya, lead belum dipil
   assert.ok(!canTouch(db, wpb, "content", content));
   assert.ok(!canTouch(db, wpb, "review_link", link));
   assert.ok(!canTouch(db, nrt, "report", report));
-  assert.ok(canTouch(db, nrt, "lead", leadNone));
-  assert.ok(!canTouch(db, nrt, "lead", leadWpb));
-  for (const kind of ["project", "task", "content", "review_link", "report", "lead"] as const) {
-    assert.ok(canTouch(db, all, kind, kind === "lead" ? leadWpb : kind === "task" ? task : kind === "content" ? content : kind === "review_link" ? link : kind === "report" ? report : pw.id));
+  for (const kind of ["project", "task", "content", "review_link", "report"] as const) {
+    assert.ok(canTouch(db, all, kind, kind === "task" ? task : kind === "content" ? content : kind === "review_link" ? link : kind === "report" ? report : pw.id));
     assert.ok(!canTouch(db, all, kind, 99999), "baris yang tidak ada ditolak");
     assert.ok(!canTouch(db, all, kind, null));
   }

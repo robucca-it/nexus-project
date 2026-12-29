@@ -11,7 +11,7 @@
 import type { DB } from "./db.ts";
 import { m } from "./i18n.ts";
 import { hideCodes } from "./projectNames.ts";
-import { AGENCIES, CONTENT_STATUSES, LEAD_STATUSES, PURCHASE_STATUSES, TASK_STATUSES, isKey, type Agency } from "./config.ts";
+import { AGENCIES, CONTENT_STATUSES, PURCHASE_STATUSES, TASK_STATUSES, isKey, type Agency } from "./config.ts";
 import { isClock, isIsoDate, todayWIB } from "./util.ts";
 import { fmtQty, fmtRp, lineTotal, parsePrice, parseQty, savePurchase } from "./budget.ts";
 import { MAX_INVOICE_ITEMS, createInvoice, invoiceCode, type InvoiceInput, type ItemInput } from "./invoices.ts";
@@ -27,7 +27,7 @@ type Prepared = { agency: Agency | null; ownerOnly: boolean; targetId: number | 
 type Prep = { ok: true; p: Prepared } | { ok: false; error: string };
 type Applied = { ok: true; message: string; href: string } | { ok: false; error: string };
 
-type Table = "tasks" | "projects" | "leads" | "content_items" | "purchases";
+type Table = "tasks" | "projects" | "content_items" | "purchases";
 type Spec = {
   label: string;
   note: string;
@@ -294,7 +294,9 @@ const parse = (conn: DB, { creator_agency, ...r }: Raw): ChangeRow => {
   // Usulan lama menyimpan kode proyek. Usulan pribadi tidak punya divisi, jadi ikut divisi pembuatnya.
   const scope = r.agency ?? (creator_agency === "ALL" ? null : (creator_agency ?? ""));
   const clean = (v: string) => hideCodes(conn, scope, v);
-  return { ...r, summary: clean(r.summary), detail: clean(r.detail), reason: r.reason && clean(r.reason), result: r.result && clean(r.result), payload: j(r.payload) ?? {}, before: j(r.before) };
+  return { ...r, summary: clean(r.summary), detail: clean(r.detail), reason: r.reason && clean(r.reason), result: r.result && clean(r.result), payload: j(r.payload) ?? {}, before: j(r.before),
+    // Halaman prospek sudah dihapus; riwayat usulannya tetap tampil tanpa tautan.
+    href: r.href?.startsWith("/leads/") ? null : r.href };
 };
 const SELECT = `SELECT c.id, c.chat_id, c.message_id, c.agency, c.owner_only, c.kind, c.target_id, c.project_id, c.payload, c.before, c.summary, c.detail, c.reason,
   c.status, c.result, c.href, c.created_by, cu.name AS creator, cu.agency AS creator_agency, c.decided_by, du.name AS decider, c.created_at, c.decided_at
@@ -415,7 +417,7 @@ export function cancelChange(conn: DB, u: ChangeUser, id: number): Applied {
   return ok ? { ok: true, message: m("Usulan dibatalkan.", "Suggestion cancelled."), href: "" } : { ok: false, error: NOT_FOUND };
 }
 
-// ---------------------------------------------------------------- jenis lain (lead, konten, pembelian, invoice, petty cash)
+// ---------------------------------------------------------------- jenis lain (konten, pembelian, invoice, petty cash)
 
 /** Angka uang dari isian AI: bilangan bulat Rupiah, atau teks angka tanpa pemisah. */
 export function rupiah(v: unknown): string | null {
@@ -432,12 +434,6 @@ export function qtyText(v: unknown): string | null {
 const MONEY_NOTE = "Angka uang dan jumlah hanya yang ditulis pengguna; jangan menghitung atau mengarang angka.";
 const statusList = (o: Record<string, string>) => Object.keys(o).join(", ");
 
-type Lead = { id: number; agency: Agency | null; client_name: string; contact_name: string | null; phone: string | null; city: string | null; summary: string | null; services: string | null; budget_text: string | null; deadline_text: string | null; missing_info: string | null; status: string };
-const LEAD_FIELDS: [key: string, col: keyof Lead, label: string, max: number][] = [
-  ["nama_klien", "client_name", m("Klien", "Client"), 200], ["kontak", "contact_name", m("Kontak", "Contact"), 200], ["telepon", "phone", m("Telepon", "Phone"), 50], ["kota", "city", m("Kota", "City"), 100],
-  ["ringkasan", "summary", m("Ringkasan", "Summary"), 4000], ["layanan", "services", m("Layanan", "Services"), 500], ["budget", "budget_text", m("Anggaran menurut klien", "Budget per client"), 200],
-  ["deadline_klien", "deadline_text", m("Tenggat menurut klien", "Timeline per client"), 200], ["info_kurang", "missing_info", m("Informasi yang belum tersedia", "Missing information"), 2000],
-];
 const cut = (t: string | null, n = 120) => (t && t.length > n ? `${t.slice(0, n)}…` : show(t));
 
 type Content = { id: number; pid: number; project: string; agency: Agency; publish_date: string; publish_time: string | null; idea: string; caption: string | null; status: string };
@@ -454,68 +450,6 @@ const milliText = (q: number | null) => (q === null ? "" : String(q / 1000));
 
 function MORE_CHANGES(): Record<string, Spec> {
   return {
-    tambah_lead: {
-      label: m("Tambah prospek", "Add lead"),
-      note: "Isi `nama_klien`; opsional `kontak`, `telepon`, `kota`, `ringkasan`, `layanan`, `budget`, `deadline_klien` (keduanya teks kata klien), `info_kurang`, `divisi` (NRT/WPB; wajib untuk super admin).",
-      prepare(_conn, u, _chat, raw) {
-        const name = s(raw.nama_klien, 200);
-        if (!name) return { ok: false, error: "Isi nama klien." };
-        const div = s(raw.divisi, 3).toUpperCase() || (u.agency === "ALL" ? "" : u.agency);
-        if (!isKey(AGENCIES, div) || !canSee(u, div)) return { ok: false, error: "Isi divisi lead: NRT atau WPB (divisi pengguna)." };
-        const payload: Vals = { agency: div, client_name: name };
-        const detail = [`${L.client}: ${name}`, `${L.division}: ${AGENCIES[div]}`];
-        for (const [key, col, label, max] of LEAD_FIELDS.slice(1)) {
-          const v = s(raw[key], max);
-          if (v) { payload[col] = v; detail.push(`${label}: ${cut(v)}`); }
-        }
-        return { ok: true, p: { agency: div, ownerOnly: false, targetId: null, projectId: null, payload, before: null, summary: m(`Tambah prospek: ${name}`, `Add lead: ${name}`), detail } };
-      },
-      apply(conn, c) {
-        const v = c.payload;
-        const cols = ["agency", ...LEAD_FIELDS.map((f) => f[1])].filter((k) => k in v);
-        const id = conn.prepare(`INSERT INTO leads (${cols.join(", ")}, owner_id) VALUES (${cols.map(() => "?").join(", ")}, ?)`).run(...cols.map((k) => v[k]), c.created_by).lastInsertRowid;
-        return { ok: true, message: m("Prospek ditambahkan.", "Lead added."), href: `/leads/${id}` };
-      },
-    },
-
-    ubah_lead: {
-      label: m("Ubah prospek", "Edit lead"),
-      table: "leads",
-      note: `Isi \`lead_id\` (dari daftar_lead) dan yang berubah saja: \`status\` (${statusList(LEAD_STATUSES)}), \`nama_klien\`, \`kontak\`, \`telepon\`, \`kota\`, \`ringkasan\`, \`layanan\`, \`budget\`, \`deadline_klien\`, \`info_kurang\`, \`divisi\` (hanya untuk lead yang divisinya belum dipilah).`,
-      prepare(conn, u, _chat, raw) {
-        const id = typeof raw.lead_id === "number" && Number.isSafeInteger(raw.lead_id) ? raw.lead_id : 0;
-        const l = conn.prepare("SELECT id, agency, client_name, contact_name, phone, city, summary, services, budget_text, deadline_text, missing_info, status FROM leads WHERE id=?").get(id) as Lead | undefined;
-        if (!l || (l.agency !== null && !canSee(u, l.agency))) return { ok: false, error: "Lead tidak ditemukan. Pakai daftar_lead untuk melihat id-nya." };
-        const payload: Vals = {};
-        const detail: string[] = [];
-        let agency = l.agency;
-        if (l.agency === null) {
-          const div = s(raw.divisi, 3).toUpperCase() || (u.agency === "ALL" ? "" : u.agency);
-          if (!isKey(AGENCIES, div) || !canSee(u, div)) return { ok: false, error: "Lead ini belum punya divisi. Isi divisi: NRT atau WPB." };
-          agency = div;
-          payload.agency = div;
-          detail.push(`Divisi: - → ${AGENCIES[div]}`);
-        }
-        const st = s(raw.status, 20);
-        if (st) {
-          if (!isKey(LEAD_STATUSES, st)) return { ok: false, error: `Status lead: ${statusList(LEAD_STATUSES)}.` };
-          if (st !== l.status) { payload.status = st; detail.push(`Status: ${LEAD_STATUSES[l.status as keyof typeof LEAD_STATUSES] ?? l.status} → ${LEAD_STATUSES[st]}`); }
-        }
-        for (const [key, col, label, max] of LEAD_FIELDS) {
-          const v = has(raw, key) ? s(raw[key], max) : "";
-          if (v && v !== l[col]) { payload[col] = v; detail.push(`${label}: ${cut(l[col] as string | null)} → ${cut(v)}`); }
-        }
-        if (!Object.keys(payload).some((k) => k !== "agency")) return { ok: false, error: "Tidak ada yang berubah dari data sekarang." };
-        const before: Vals = {};
-        for (const k of Object.keys(payload)) before[k] = l[k as keyof Lead] as string | number | null;
-        return { ok: true, p: { agency, ownerOnly: false, targetId: l.id, projectId: null, payload, before, summary: m(`Ubah prospek ${l.id}: ${l.client_name}`, `Edit lead ${l.id}: ${l.client_name}`), detail } };
-      },
-      apply(conn, c) {
-        setColumns(conn, "leads", c.target_id!, c.payload, ["agency", "status", ...LEAD_FIELDS.map((f) => f[1])]);
-        return { ok: true, message: m("Prospek diperbarui.", "Lead updated."), href: `/leads/${c.target_id}` };
-      },
-    },
-
     ubah_konten: {
       label: m("Ubah konten", "Edit content"),
       table: "content_items",

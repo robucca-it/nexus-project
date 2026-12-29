@@ -32,7 +32,7 @@ const C = (kind: "umum" | "proyek" | "brand") => ({ kind, chatId: 0, messageId: 
 test("definisi alat: nama unik, skema objek", () => {
   assert.deepEqual(TOOLS.map((t) => t.name), [
     "cari_proyek", "detail_proyek", "daftar_tugas", "daftar_konten", "insight_media_sosial", "siapkan_draf", "usulkan_perubahan", "usulkan_memori",
-    "buat_pdf", "pdf_invoice", "baca_pdf", "buat_gambar", "baca_gambar", "cari_pengetahuan", "baca_brand", "daftar_lead", "daftar_invoice", "petty_cash", "anggaran_proyek", "daftar_berkas", "kalender",
+    "buat_pdf", "pdf_invoice", "baca_pdf", "buat_gambar", "baca_gambar", "cari_pengetahuan", "baca_brand", "daftar_invoice", "petty_cash", "anggaran_proyek", "daftar_berkas", "kalender",
   ]);
   for (const t of TOOLS) assert.equal(t.input_schema.type, "object");
 });
@@ -142,7 +142,7 @@ test("cari_pengetahuan: lintas menu, per divisi, tanpa isi kartu brand", () => {
   assert.equal(r.error, false);
   assert.ok(r.text.includes(n1.code) && r.text.includes(n2.code), "proyek NRT");
   assert.ok(!r.text.includes(w1.code) && !r.text.includes("Pabrik Rahasia"), "data WPB tidak terlihat");
-  assert.ok(r.text.includes("Teh Senja"), "lead");
+  assert.ok(!r.text.includes("Teh Senja"), "data prospek lama tidak dibaca Sora");
   assert.ok(r.text.includes("Robucca: Tone Robucca"), "judul kartu brand yang cocok");
   assert.ok(!r.text.includes("Hangat, santai"), "isi kartu brand tidak dimuat");
   assert.ok(runTool(db, S, CH("umum"), "cari_pengetahuan", { cari: "kopi" }, TODAY).text.includes(w1.code), "super admin lihat semua");
@@ -150,7 +150,7 @@ test("cari_pengetahuan: lintas menu, per divisi, tanpa isi kartu brand", () => {
   assert.match(runTool(db, A, CH("umum"), "cari_pengetahuan", { cari: "zzz" }, TODAY).text, /Tidak ada/);
 });
 
-test("cari_pengetahuan di chat terikat brand: brand lain dan lead tidak ikut", () => {
+test("cari_pengetahuan di chat terikat brand: brand lain tidak ikut", () => {
   const { db, A, robucca, n1, n2 } = seedKnowledge();
   const r = runTool(db, A, CH("proyek", n1.id, robucca), "cari_pengetahuan", { cari: "kopi" }, TODAY).text;
   assert.ok(r.includes(n1.code) && !r.includes(n2.code), "proyek brand lain disaring");
@@ -175,13 +175,8 @@ test("baca_brand: hanya chat umum, satu brand per jawaban, per divisi", () => {
   assert.equal(runTool(db, W, CH("umum"), "baca_brand", { nama: "Robucca" }, TODAY).error, true, "brand NRT tidak terlihat oleh WPB");
 });
 
-test("daftar_lead, daftar_invoice, petty_cash: disaring per divisi", () => {
+test("daftar_invoice, petty_cash: disaring per divisi", () => {
   const { db, A, W } = seedKnowledge();
-  const l = runTool(db, A, CH("umum"), "daftar_lead", {}, TODAY).text;
-  assert.ok(l.includes("Teh Senja") && !l.includes("Pabrik Rahasia"));
-  assert.match(runTool(db, A, CH("umum"), "daftar_lead", { status: "deal" }, TODAY).text, /Tidak ada lead/);
-  assert.equal(runTool(db, A, CH("umum"), "daftar_lead", { status: "aneh" }, TODAY).error, true);
-
   const i = runTool(db, A, CH("umum"), "daftar_invoice", {}, TODAY).text;
   assert.ok(i.includes("NRT-INV-0001-2026") && i.includes("Rp 3.000.000") && !i.includes("Pabrik Rahasia"));
   assert.ok(i.includes("Sisa tagihan invoice berstatus Terkirim di daftar ini: Rp 3.000.000"));

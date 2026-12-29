@@ -1,5 +1,5 @@
 // Alat baca tambahan untuk Asisten: pengetahuan (Brand Memory resmi, scope, strategi konten,
-// moodboard, lead) dan menu yang menyimpan angka (invoice, petty cash, RAB, pembelian, berkas).
+// moodboard) dan menu yang menyimpan angka (invoice, petty cash, RAB, pembelian, berkas).
 // Semua hanya MEMBACA, selalu dengan akun yang login dan disaring per divisi di SQL.
 //
 // Batas brand (PRD: pengetahuan antarbrand tidak boleh tercampur):
@@ -9,7 +9,7 @@
 //   Di chat yang terikat brand, hasil proyek dibatasi ke proyek brand itu dan proyek tanpa brand.
 // Angka uang dikutip apa adanya dari data; jumlah dan total dihitung kode (lib/budget.ts, lib/invoices.ts).
 import type { DB } from "./db.ts";
-import { AGENCIES, LEAD_STATUSES, PURCHASE_STATUSES, type Agency } from "./config.ts";
+import { AGENCIES, PURCHASE_STATUSES, type Agency } from "./config.ts";
 import { brandContext, listBrands, saveAiProposals, proposalTargets, BRAND_CATEGORIES } from "./brands.ts";
 import { INVOICE_STATUSES, getInvoice, listInvoices } from "./invoices.ts";
 import { PETTY_KINDS, categoryNamer, divisionNamer, listPetty, summarize } from "./pettyCash.ts";
@@ -48,7 +48,7 @@ function project(conn: DB, u: KnowledgeUser, chat: KnowledgeChat, code: string):
 
 // ---------------------------------------------------------------- pengetahuan
 
-/** Cari kata kunci di scope/judul proyek, strategi konten, catatan moodboard, ringkasan lead, dan nama kartu brand. */
+/** Cari kata kunci di scope/judul proyek, strategi konten, catatan moodboard, dan nama kartu brand. */
 export function searchKnowledge(conn: DB, u: KnowledgeUser, chat: KnowledgeChat, input: Record<string, unknown>): Result {
   const q = str(input.cari, 80);
   if (q.length < 2) return fail("Isi kata kunci minimal 2 huruf.");
@@ -90,17 +90,6 @@ export function searchKnowledge(conn: DB, u: KnowledgeUser, chat: KnowledgeChat,
     )
     .all(...pargs, L, L) as { code: string; title: string; body: string | null }[];
   if (notes.length) out.push(`Catatan moodboard:\n${notes.map((n) => `- ${n.code}: ${n.title}${n.body ? ` | ${cut(n.body, 250)}` : ""}`).join("\n")}`);
-
-  // Lead tidak terikat brand; tidak ikut di chat yang terikat brand.
-  if (!bound) {
-    const leads = conn
-      .prepare(
-        `SELECT id, client_name, status, summary FROM leads WHERE (agency IS NULL OR ? IS NULL OR agency=?)
-         AND (client_name LIKE ? ESCAPE '\\' OR summary LIKE ? ESCAPE '\\' OR services LIKE ? ESCAPE '\\') ORDER BY id DESC LIMIT 6`,
-      )
-      .all(ag, ag, L, L, L) as { id: number; client_name: string; status: string; summary: string | null }[];
-    if (leads.length) out.push(`Lead:\n${leads.map((l) => `- lead ${l.id}: ${l.client_name} [${LEAD_STATUSES[l.status as keyof typeof LEAD_STATUSES] ?? l.status}]${l.summary ? ` | ${cut(l.summary, 200)}` : ""}`).join("\n")}`);
-  }
 
   // Kartu brand: hanya nama brand dan judul kartu resmi yang cocok, isinya lewat baca_brand.
   const brands = conn
@@ -144,41 +133,6 @@ export function readBrand(conn: DB, u: KnowledgeUser, chat: KnowledgeChat, input
 }
 
 // ---------------------------------------------------------------- menu
-
-export function readLeads(conn: DB, u: KnowledgeUser, input: Record<string, unknown>): Result {
-  const ag = scopeOf(u);
-  const q = str(input.cari, 80);
-  const st = str(input.status, 20);
-  if (st && !(st in LEAD_STATUSES)) return fail(`Status lead: ${Object.keys(LEAD_STATUSES).join(", ")}.`);
-  const rows = conn
-    .prepare(
-      `SELECT l.id, l.agency, l.client_name, l.contact_name, l.city, l.status, l.services, l.budget_text, l.deadline_text, l.summary, l.missing_info,
-              date(l.created_at, '+7 hours') AS created_on, p.code AS project_code
-       FROM leads l LEFT JOIN projects p ON p.id=l.project_id
-       WHERE (l.agency IS NULL OR ? IS NULL OR l.agency=?) AND (? = '' OR l.status=?)
-         AND (? = '' OR l.client_name LIKE ? ESCAPE '\\' OR l.summary LIKE ? ESCAPE '\\' OR l.services LIKE ? ESCAPE '\\')
-       ORDER BY l.id DESC LIMIT 30`,
-    )
-    .all(ag, ag, st, st, q, like(q), like(q), like(q)) as {
-    id: number; agency: string | null; client_name: string; contact_name: string | null; city: string | null; status: string; services: string | null;
-    budget_text: string | null; deadline_text: string | null; summary: string | null; missing_info: string | null; created_on: string; project_code: string | null;
-  }[];
-  if (!rows.length) return ok("Tidak ada lead yang cocok.");
-  return ok(
-    rows
-      .map((l) =>
-        [
-          `- lead ${l.id} (${l.created_on}) ${l.client_name}${l.contact_name ? `, kontak ${l.contact_name}` : ""}${l.city ? `, ${l.city}` : ""} | ${l.agency ? AGENCIES[l.agency as Agency] : "divisi belum dipilah"} | ${LEAD_STATUSES[l.status as keyof typeof LEAD_STATUSES] ?? l.status}${l.project_code ? ` | jadi proyek ${l.project_code}` : ""}`,
-          l.services ? `  layanan: ${cut(l.services, 150)}` : "",
-          l.budget_text ? `  budget (kata klien): ${cut(l.budget_text, 80)}` : "",
-          l.deadline_text ? `  deadline (kata klien): ${cut(l.deadline_text, 80)}` : "",
-          l.summary ? `  ringkasan: ${cut(l.summary, 300)}` : "",
-          l.missing_info ? `  info kurang: ${cut(l.missing_info, 200)}` : "",
-        ].filter(Boolean).join("\n"),
-      )
-      .join("\n"),
-  );
-}
 
 export function readInvoices(conn: DB, u: KnowledgeUser, input: Record<string, unknown>): Result {
   const ag = scopeOf(u);

@@ -14,7 +14,6 @@ import { deleteProject, mayDeleteProject } from "@/lib/projectDelete";
 import { objectStore, StoreError } from "@/lib/storage";
 import {
   AGENCIES,
-  LEAD_STATUSES,
   PROJECT_KINDS,
   TASK_STATUSES,
   isKey,
@@ -100,93 +99,6 @@ export async function logout() {
   jar.delete(PUSH_COOKIE);
   await endSession();
   redirect("/login");
-}
-
-// ---------- Lead ----------
-export async function createLeadManual(fd: FormData) {
-  const user = await requireUser();
-  const name = str(fd, "client_name", 200);
-  if (!name) fail("/leads", m("Nama klien wajib diisi.", "Client name is required."));
-  const agency = str(fd, "agency", 3);
-  const info = db()
-    .prepare("INSERT INTO leads (agency, client_name, phone, summary, owner_id) VALUES (?, ?, ?, ?, ?)")
-    .run(isKey(AGENCIES, agency) ? agency : null, name, str(fd, "phone", 50), str(fd, "summary"), user.id);
-  redirect(`/leads/${info.lastInsertRowid}`);
-}
-
-export async function updateLead(fd: FormData) {
-  const user = await requireUser();
-  const id = intOrNull(fd, "id");
-  if (!id || !canTouch(db(), user, "lead", id)) fail("/leads", m("Prospek tidak ditemukan.", "Lead not found."));
-  const back = `/leads/${id}`;
-  const name = str(fd, "client_name", 200);
-  if (!name) fail(back, m("Nama klien wajib diisi.", "Client name is required."));
-  const agency = str(fd, "agency", 3);
-  const status = str(fd, "status", 30);
-  if (!isKey(LEAD_STATUSES, status)) fail(back, m("Status tidak valid.", "Invalid status."));
-  db()
-    .prepare(
-      `UPDATE leads SET agency=?, client_name=?, contact_name=?, phone=?, city=?, summary=?, services=?,
-         budget_text=?, deadline_text=?, missing_info=?, status=? WHERE id=?`,
-    )
-    .run(
-      isKey(AGENCIES, agency) ? agency : null,
-      name,
-      str(fd, "contact_name", 200),
-      str(fd, "phone", 50),
-      str(fd, "city", 100),
-      str(fd, "summary"),
-      str(fd, "services", 500),
-      str(fd, "budget_text", 200),
-      str(fd, "deadline_text", 200),
-      str(fd, "missing_info"),
-      status,
-      id,
-    );
-  redirect(`${back}?ok=Tersimpan`);
-}
-
-/** Hapus prospek permanen, khusus admin (sama seperti proyek). Proyek hasil konversinya tidak ikut terhapus. */
-export async function deleteLead(fd: FormData) {
-  const user = await requireUser();
-  const id = intOrNull(fd, "id");
-  if (!id || !canTouch(db(), user, "lead", id)) fail("/leads", m("Prospek tidak ditemukan.", "Lead not found."));
-  if (user.role !== "admin") fail("/leads", m("Hanya admin yang dapat menghapus prospek.", "Only admins can delete leads."));
-  db().prepare("DELETE FROM leads WHERE id=?").run(id);
-  console.info(`[hapus prospek] id ${id} dihapus oleh user ${user.id}`);
-  redirect(`/leads?ok=${encodeURIComponent(m("Prospek dihapus.", "Lead deleted."))}`);
-}
-
-export async function convertLead(fd: FormData) {
-  const user = await requireUser();
-  const id = intOrNull(fd, "id");
-  const kind = str(fd, "kind", 20);
-  const conn = db();
-  const lead = conn.prepare("SELECT * FROM leads WHERE id = ?").get(id) as Record<string, string | number | null> | undefined;
-  if (!lead || !canAccess(user, lead.agency as string | null, true)) fail("/leads", m("Prospek tidak ditemukan.", "Lead not found."));
-  const back = `/leads/${id}`;
-  if (lead.project_id) redirect(`/projects/${lead.project_id}`);
-  if (!isKey(AGENCIES, lead.agency)) fail(back, m("Pilih divisi terlebih dahulu.", "Select a division first."));
-  if (!canAccess(user, lead.agency)) fail(back, m("Prospek ini milik divisi lain.", "This lead belongs to another division."));
-  if (!isKey(PROJECT_KINDS, kind)) fail(back, m("Pilih jenis proyek.", "Select a project type."));
-  const agency = lead.agency;
-  const brandId = brandFor(user, agency, fd, back);
-  const projectId = conn.transaction(() => {
-    const client = conn
-      .prepare("INSERT INTO clients (name, contact_name, phone, city) VALUES (?, ?, ?, ?)")
-      .run(lead.client_name, lead.contact_name, lead.phone, lead.city);
-    const p = createProject(conn, {
-      agency,
-      clientId: Number(client.lastInsertRowid),
-      title: `${lead.client_name} - ${lead.services || "Proyek"}`.slice(0, 200),
-      kind,
-      scope: (lead.summary as string | null) ?? null,
-    });
-    if (brandId) setProjectBrand(conn, user, p.id, brandId);
-    conn.prepare("UPDATE leads SET status='deal', project_id=? WHERE id=?").run(p.id, id);
-    return p.id;
-  })();
-  redirect(`/projects/${projectId}`);
 }
 
 // ---------- Proyek ----------

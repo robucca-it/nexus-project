@@ -9,7 +9,6 @@ import { m } from "../i18n";
 const ITEMS: { href: string; label: string; icon: IconName; color: string }[] = [
   { href: "/tasks#todo", label: m("Tugas pribadi", "Personal task"), icon: "tasks", color: "#28a745" },
   { href: "/projects?baru=1#baru", label: m("Proyek", "Project"), icon: "projects", color: "#ff9500" },
-  { href: "/leads?baru=1#baru", label: m("Prospek", "Lead"), icon: "leads", color: "#5856d6" },
   { href: "/invoice/baru", label: m("Invoice", "Invoice"), icon: "receipt", color: "#ff2d55" },
   { href: "/petty-cash?baru=1#baru", label: m("Pengeluaran kas kecil", "Petty cash expense"), icon: "wallet", color: "#00a59d" },
 ];
