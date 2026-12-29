@@ -19,7 +19,7 @@ const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("id
 const dayOf = (at: string) => todayWIB(new Date(at));
 const monthName = (ym: string) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("id-ID", { month: "long", year: "numeric", timeZone: "UTC" });
 const handle = (a: { name: string; username: string | null }) => (a.username ? `@${a.username}` : a.name);
-const oneLine = (s: string | null, max: number) => {
+export const oneLine = (s: string | null, max: number) => {
   const t = [...(s ?? "").replace(/\s+/g, " ").trim()];
   return t.length > max ? `${t.slice(0, max).join("").trimEnd()}…` : t.join("");
 };
@@ -41,7 +41,10 @@ export type MonthAccount = {
   /** Instagram tidak memberi tayangan harian: dipakai angka 30 hari terakhir, bila rentangnya sebagian besar di bulan itu. */
   window: { until: string; views: number | null; interactions: number | null } | null;
   posts: { count: number; views: number | null; interactions: number | null };
+  /** Angka harian bulan itu, untuk grafik. */
+  daily: MonthDay[];
 };
+export type MonthDay = { date: string; followers: number | null; views: number | null; reach: number | null; interactions: number | null };
 export type SocialMonth = { month: string; days: number; accounts: MonthAccount[]; top: Post[]; takenAt: string | null };
 
 const add = (v: (number | null)[]) => { const x = v.filter((n) => n !== null); return x.length ? x.reduce((a, b) => a + b, 0) : null; };
@@ -52,7 +55,7 @@ export function socialMonth(conn: DB, accounts: SocialAccount[], month: string, 
   const first = `${month}-01`, end = dateInMonth(month, 31);
   if (accounts.length === 0 || first > today) return null;
   const last = end < today ? end : today;
-  const daily = conn.prepare("SELECT date, followers, views, interactions FROM social_days WHERE account_id=? AND date BETWEEN ? AND ? ORDER BY date");
+  const daily = conn.prepare("SELECT date, followers, views, reach, interactions FROM social_days WHERE account_id=? AND date BETWEEN ? AND ? ORDER BY date");
   const posted = conn.prepare(
     `SELECT account_id, type, caption, url, posted_at, views, interactions, stats_at FROM social_posts
      WHERE account_id=? AND gone=0 AND posted_at>=? AND posted_at<? ORDER BY interactions DESC NULLS LAST, posted_at DESC`,
@@ -60,7 +63,7 @@ export function socialMonth(conn: DB, accounts: SocialAccount[], month: string, 
   const from = new Date(`${first}T00:00:00+07:00`).toISOString(), to = new Date(Date.parse(`${end}T00:00:00+07:00`) + DAY).toISOString();
   const all: Post[] = [], out: MonthAccount[] = [], taken: string[] = [];
   for (const a of accounts) {
-    const rows = daily.all(a.id, first, last) as { date: string; followers: number | null; views: number | null; interactions: number | null }[];
+    const rows = daily.all(a.id, first, last) as MonthDay[];
     const sum = (k: "views" | "interactions"): Sum | null => {
       const v = rows.flatMap((r) => (r[k] === null ? [] : [r[k]]));
       return v.length ? { total: v.reduce((x, y) => x + y, 0), days: v.length } : null;
@@ -83,6 +86,7 @@ export function socialMonth(conn: DB, accounts: SocialAccount[], month: string, 
       id: a.id, platform: platformName(a.platform), handle: handle(a),
       followers: a1 ? { value: a1.followers!, date: a1.date, change: a0.date < a1.date ? a1.followers! - a0.followers! : null, since: a0.date } : null,
       views, interactions, window, posts: { count: posts.length, views: add(posts.map((p) => p.views)), interactions: add(posts.map((p) => p.interactions)) },
+      daily: rows,
     });
   }
   if (out.length === 0) return null;

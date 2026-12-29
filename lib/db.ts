@@ -31,6 +31,10 @@ const ADDED_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["content_items", "revision_todo", "TEXT"],
   // Caption AI untuk platform kedua ({ platform, caption, hashtags }); dikosongkan setelah dijadikan konten (lib/crossPost.ts).
   ["content_items", "cross_caption", "TEXT"],
+  // Angka laporan saat dibuat (JSON ReportData, lib/clientReport.ts). NULL = laporan lama: angkanya dibaca dari data tersimpan.
+  ["reports", "data", "TEXT"],
+  // Kartu ke PDF laporan klien (lib/pdfDocs.ts); spec-nya kosong ('{}').
+  ["assistant_docs", "report_id", "INTEGER REFERENCES reports(id) ON DELETE CASCADE"],
   // Sesi yang dibuat sebelum waktu ini (detik epoch) ditolak: diisi saat password diganti.
   ["users", "sessions_valid_after", "INTEGER NOT NULL DEFAULT 0"],
   // Versi foto profil yang diunggah (lihat tabel avatars); NULL = inisial.

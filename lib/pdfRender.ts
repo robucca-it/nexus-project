@@ -8,26 +8,27 @@ import { LOGOS } from "./logo.ts";
 import { computeTotals, type Invoice, type InvoiceProfile, type Totals } from "./invoices.ts";
 import { pdfText, type PdfSpec } from "./pdfDocs.ts";
 
-const W = 595.28, H = 841.89, MX = 46, TOP = 46, BAND = 34, CW = W - MX * 2, BOTTOM = H - BAND - 20;
-const INK = "#1b1d22", MUTED = "#6b7079", LINE = "#e6e7ea";
+const W = 595.28, H = 841.89, TOP = 46, BAND = 34, BOTTOM = H - BAND - 20;
+export const MX = 46, CW = W - MX * 2;
+export const INK = "#1b1d22", MUTED = "#6b7079", LINE = "#e6e7ea";
 const THEME = { WPB: { a: "#114463", a2: "#ff6d1a", tint: "#fff4ec" }, NRT: { a: "#1b1b1b", a2: "#c8102e", tint: "#fbf0f1" } } as const;
-const REG = "Helvetica", BOLD = "Helvetica-Bold";
+export const REG = "Helvetica", BOLD = "Helvetica-Bold";
 const NAME: Record<Agency, string> = { WPB: "WP Build", NRT: "Studio Narta" };
 
 const rp = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
 const pct = (bp: number, loc: string) => `${(bp / 100).toLocaleString(loc, { maximumFractionDigits: 2 })}%`;
-const longDate = (iso: string, loc: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(loc, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+export const longDate = (iso: string, loc: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(loc, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
-const LABEL = {
+export const LABEL = {
   id: { to: "Kepada", date: "Tanggal", due: "Jatuh tempo", no: "Nomor", project: "Proyek", desc: "Uraian", qty: "Jumlah", unit: "Satuan", price: "Harga satuan", amount: "Total", subtotal: "Subtotal", discount: "Diskon", tax: "Pajak", total: "Total", paid: "Dibayar", grand: "Total", note: "Catatan", pay: "Informasi pembayaran", contact: "Kontak", regards: "Hormat kami,", page: "Halaman", nobank: "Rekening belum diisi." },
   en: { to: "To", date: "Date", due: "Due date", no: "Reference no.", project: "Project", desc: "Description", qty: "Qty", unit: "Unit", price: "Unit price", amount: "Amount", subtotal: "Subtotal", discount: "Discount", tax: "Tax", total: "Total", paid: "Paid", grand: "Total", note: "Note", pay: "Payment information", contact: "Contact", regards: "Best regards,", page: "Page", nobank: "Payment details not set." },
 } as const;
 type Labels = { [K in keyof (typeof LABEL)["id"]]: string };
 
-type TextOpt = { font?: string; size?: number; color?: string; align?: "left" | "center" | "right"; lead?: number; spacing?: number };
+export type TextOpt = { font?: string; size?: number; color?: string; align?: "left" | "center" | "right"; lead?: number; spacing?: number };
 type Col = { label: string; w: number; align?: "left" | "center" | "right"; muted?: boolean };
 
-class Sheet {
+export class Sheet {
   y = TOP;
   readonly doc: PDFKit.PDFDocument;
   readonly c: (typeof THEME)[Agency];

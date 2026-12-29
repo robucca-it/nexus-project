@@ -12,6 +12,7 @@ import {
 import { listComments } from "@/lib/socialComments";
 import { scheduleBoard } from "@/lib/socialSchedule";
 import { AutoRefresh } from "@/lib/ui/AutoRefresh";
+import { niceTicks } from "@/lib/ticks";
 import { DayChart } from "@/lib/ui/DayChart";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
 import { Icon } from "@/lib/ui/Icon";
@@ -33,17 +34,6 @@ const TYPES: Record<string, string> = { image: m("Gambar", "Image"), video: "Vid
 
 const wib = (iso: string, t: T) => new Date(iso).toLocaleString(t.locale, { timeZone: "Asia/Jakarta", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const handle = (a: { name: string; username: string | null }) => (a.username ? `@${a.username}` : a.name);
-
-/** Garis bantu sumbu: 3 sampai 5 angka bulat yang mencakup seluruh nilai. */
-function niceTicks(min: number, max: number): number[] {
-  const raw = Math.max(1, (max - min) / 3);
-  const mag = 10 ** Math.floor(Math.log10(raw));
-  const step = Math.max(1, [1, 2, 5, 10].map((k) => k * mag).find((s) => s >= raw) ?? raw);
-  const from = Math.floor(min / step) * step;
-  const out = [from];
-  while (out[out.length - 1] < max) out.push(out[out.length - 1] + step);
-  return out;
-}
 
 function AccountDetail({ t, a, close }: { t: T; a: SocialAccount; close: string }) {
   const s = a.stats;

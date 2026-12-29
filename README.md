@@ -163,6 +163,16 @@ Sora membuat PDF A4 berkop surat divisi dengan gaya yang sama seperti invoice (p
 - Tampilan invoice ada di dua tempat: `lib/ui/InvoiceSheet.tsx` (layar dan cetak) dan `lib/pdfRender.ts` (PDF). Ubah keduanya bersamaan.
 - Hanya huruf Latin (huruf bawaan PDF); emoji dibuang.
 
+## Laporan klien
+
+Kode: `lib/clientReport.ts` (angka, pemecahan teks, alat Sora `pdf_laporan`), `lib/reportDraft.ts` (draf AI), `lib/ui/ReportView.tsx` + `ReportChart.tsx` (web), `lib/pdfReport.ts` (PDF). Ubah tampilan web dan PDF bersamaan.
+
+- **Angka** ditulis kode dan disimpan bersama laporannya saat draf dibuat (`reports.data`), jadi laporan yang sudah dikirim tidak berubah. Laporan lama tanpa simpanan itu dihitung dari angka harian saat dibuka. AI hanya menulis teksnya; angka di teks yang tidak ada di data disebut supaya tim memeriksanya.
+- **Teks** bisa diubah di "Ubah teks laporan". Baris `[Grafik media sosial]` menandai tempat grafik; bila terhapus, grafik tetap tampil di bagian "Performa media sosial".
+- Akun yang angkanya tidak diberikan platform tidak dihitung nol: indikator menyebut berapa akun yang terhitung.
+- **Lewat Sora** (web dan WhatsApp): "kirim laporan Robucca bulan ini". Laporan yang ada dikirim apa adanya; bila belum ada, drafnya disusun lalu dikirim dengan peringatan bahwa teksnya belum ditinjau. Di grup WhatsApp hanya laporan yang sudah ada yang dikirim, karena grup bisa berisi klien.
+- PDF hanya untuk pengguna yang masuk dan punya akses ke divisinya (`/laporan/{id}/pdf`). Tidak ada tautan publik.
+
 ## Gambar 2D dari Sora
 
 Saat jawaban menyangkut ukuran, tinggi, kemiringan, jarak, atau tata letak, Sora menyertakan gambar sesuai skala (alat `buat_gambar`). Di web gambarnya tampil di bawah jawaban: geser, perbesar, ketuk angka untuk melihat asalnya, buka layar penuh, atau unduh PNG. Di WhatsApp gambarnya dikirim sebagai foto setelah teks jawaban; di grup terbaca seluruh anggotanya.
@@ -318,7 +328,7 @@ Media sosial > **Komentar** (`/media-sosial/komentar`) mengumpulkan komentar yan
 
 Kode: `lib/socialInsight.ts` (angka bulanan, konten terbaik, alat `insight_media_sosial`) dan `lib/crossPost.ts`.
 
-- **Laporan klien** (proyek Studio Narta) memuat bagian "Performa media sosial". Daftar angkanya ditulis kode; AI hanya menulis pembacaannya. Angka lain di tulisan AI yang tidak ada di data disebut di pesan hasil supaya tim memeriksanya. Tanpa data, laporan tetap memakai penanda "[isi data insight]".
+- **Laporan klien** tampil di halaman proyek sebagai indikator, grafik harian interaktif, dan konten terbaik; PDF-nya memuat isi yang sama. Lihat "Laporan klien".
 - **Angka bulanan** berasal dari angka harian yang tersimpan; hari yang belum tercatat disebut ("12 dari 31 hari tercatat"). Instagram tidak memberi tayangan harian, jadi yang ditulis angka 30 hari terakhir bila rentangnya sebagian besar di bulan itu. Buat laporan dalam beberapa hari pertama bulan berikutnya.
 - **Konten terbaik**: konten 90 hari terakhir dengan interaksi minimal 1,2 kali median akunnya sendiri; akun dengan kurang dari 5 konten dilewati. Kalender dan paket konten memakainya sebagai contoh pola. Klien dengan lebih dari satu brand dilewati, karena akun dipasangkan ke klien dan kontennya tidak diketahui milik brand mana.
 - **Caption per platform**: paket konten juga berisi caption untuk platform kedua (Instagram ke TikTok dan sebaliknya). Tombol "Buat konten" menjadikannya konten draf tersendiri dengan salinan visualnya; klien tetap menyetujuinya. Hashtag dari AI maksimal 5, sesuai batas aplikasi Instagram dan TikTok.
