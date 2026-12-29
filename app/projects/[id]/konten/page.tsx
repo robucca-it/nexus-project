@@ -22,7 +22,7 @@ import { ImagePreview } from "@/lib/ui/ImagePreview";
 import { RouteDialog } from "@/lib/ui/RouteDialog";
 import { ScheduleBoard, type BoardCard } from "@/lib/ui/ScheduleBoard";
 import { ScheduleBox } from "@/lib/ui/ScheduleBox";
-import { ScheduleTag, wibTime } from "@/lib/ui/ScheduleTag";
+import { ScheduleTag, clock, wibTime } from "@/lib/ui/ScheduleTag";
 import { socialAccounts, socialStatus } from "@/lib/social";
 import { ACTIVE, accountsFor, latestSchedules, mayPublish, networkOf, planPost, postText } from "@/lib/socialSchedule";
 import { deleteFile } from "@/app/files/actions";
@@ -34,7 +34,7 @@ import { plural } from "@/lib/i18n";
 type Project = { id: number; agency: string; title: string; revision_limit: number | null; client: string; client_id: number };
 type Guide = { brief: string; audience: string | null; tone: string | null; guardrails: string | null };
 type Item = {
-  id: number; publish_date: string; platform: string; pillar: string | null; idea: string; caption: string | null; hashtags: string | null; status: string;
+  id: number; publish_date: string; publish_time: string | null; platform: string; pillar: string | null; idea: string; caption: string | null; hashtags: string | null; status: string;
   hook: string | null; script: string | null; cta: string | null; shot_list: string | null; revision_todo: string | null;
 };
 type Feedback = { content_id: number; kind: string; author: string | null; body: string | null; created_at: string };
@@ -67,7 +67,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
 
   const guide = conn.prepare("SELECT brief, audience, tone, guardrails FROM content_strategies WHERE project_id=?").get(p.id) as Guide | undefined;
   const items = conn
-    .prepare("SELECT * FROM content_items WHERE project_id=? AND substr(publish_date,1,7)=? ORDER BY publish_date, id")
+    .prepare("SELECT * FROM content_items WHERE project_id=? AND substr(publish_date,1,7)=? ORDER BY publish_date, publish_time IS NULL, publish_time, id")
     .all(p.id, month) as Item[];
   const ids = items.map((i) => i.id);
   const revs = revisionCounts(conn, ids);
@@ -130,10 +130,10 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
             {storageOn && <FileUpload projectId={p.id} contentId={c.id} maxBytes={MAX_FILE_BYTES} latestId={att.at(-1)?.id ?? 0} accept={VISUAL_ACCEPT} label={t("Tambah visual", "Add visual")} hint={t("Gambar atau video.", "Image or video.")} />}
           </div>
         )}
-        <form action={updateContent} className="body" data-guard key={[c.status, c.publish_date, c.platform, c.idea, text].join("|")}>
+        <form action={updateContent} className="body" data-guard key={[c.status, c.publish_date, c.publish_time, c.platform, c.idea, text].join("|")}>
           <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="content_id" value={c.id} /><input type="hidden" name="id" value={c.id} />
           <input type="hidden" name="status_seen" value={c.status} />
-          <ContentFields projectId={p.id} n={String(c.id)} idea={c.idea} date={c.publish_date} platform={c.platform} caption={text} />
+          <ContentFields projectId={p.id} n={String(c.id)} idea={c.idea} date={c.publish_date} time={c.publish_time ?? ""} platform={c.platform} caption={text} />
           {/* Simpan harus tombol pertama: itu yang ditekan browser saat Enter di kolom isian. */}
           <div className="row kt-act">
             <Submit className={c.status === "terbit" || (c.status === "disetujui" && !scheduling) ? "small" : "small ghost"}>{t("Simpan", "Save")}</Submit>
@@ -160,8 +160,8 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
   const base = `/projects/${p.id}/konten`;
   const from = `${month}-01`;
   const open = items.find((i) => i.id === openId);
-  // ?baru=1 atau ?baru=<tanggal di bulan ini> membuka jendela Tambah konten.
-  const adding = !open && typeof sp.baru === "string" ? (isIsoDate(sp.baru) && sp.baru.startsWith(month) ? sp.baru : today.startsWith(month) ? today : from) : null;
+  // ?baru=1 atau ?baru=<tanggal di bulan ini> membuka jendela Tambah konten; hari yang sudah lewat tidak bisa ditambah.
+  const adding = !open && typeof sp.baru === "string" && month >= today.slice(0, 7) ? (isIsoDate(sp.baru) && sp.baru.startsWith(month) && sp.baru >= today ? sp.baru : today.startsWith(month) ? today : from) : null;
   const jump = typeof sp.d === "string" && isIsoDate(sp.d) && sp.d.startsWith(month) ? sp.d : null;
   const jar = await cookies();
   const view = BOARD_VIEWS.find((v) => v === jar.get(BOARD_COOKIE)?.value) ?? "papan";
@@ -178,7 +178,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
     return {
       id: c.id, date: c.publish_date, idea: c.idea, platform: c.platform, status: c.status, statusLabel: label,
       image: att.find((f) => previewKind(f.mime) === "image")?.id ?? null, video: att.some((f) => previewKind(f.mime) === "video"), visuals: att.length,
-      time: sch && sch.status !== "batal" && sch.status !== "gagal" ? wibTime(sch.publish_at, t).split(" ").at(-1)! : null,
+      time: sch && sch.status !== "batal" && sch.status !== "gagal" ? wibTime(sch.publish_at, t).split(" ").at(-1)! : c.publish_time && clock(c.publish_time, t),
       tags: (
         <>
           <span className={`tag st-${c.status}`}>{label}</span>
@@ -210,7 +210,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
 
       {adding && (
         <RouteDialog key={`baru${adding}`} title={t("Tambah konten", "Add content")} closeHref={url(month)}>
-          <div data-drop={t("Visual konten baru", "Visual for new content")}><AddContent projectId={p.id} date={adding} maxBytes={MAX_FILE_BYTES} storage={storageOn} /></div>
+          <div data-drop={t("Visual konten baru", "Visual for new content")}><AddContent projectId={p.id} date={adding} today={today} maxBytes={MAX_FILE_BYTES} storage={storageOn} /></div>
         </RouteDialog>
       )}
       {open && <RouteDialog key={open.id} title={<>{t("Ubah konten", "Edit content")}<span className={`tag st-${open.status}`}>{t(statusLabel(open.status))}</span></>} closeHref={url(month)}><Flash searchParams={searchParams} />{editor(open)}</RouteDialog>}

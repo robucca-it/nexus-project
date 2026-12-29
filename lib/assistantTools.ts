@@ -504,10 +504,10 @@ function execTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, input: un
       const month = str(i.bulan, 7);
       if (!isMonth(month)) return fail("Format bulan harus YYYY-MM.");
       const rows = conn
-        .prepare("SELECT id, publish_date, platform, pillar, status, idea FROM content_items WHERE project_id=? AND substr(publish_date,1,7)=? ORDER BY publish_date, id LIMIT 60")
-        .all(p.id, month) as { id: number; publish_date: string; platform: string; pillar: string | null; status: string; idea: string }[];
+        .prepare("SELECT id, publish_date, publish_time, platform, pillar, status, idea FROM content_items WHERE project_id=? AND substr(publish_date,1,7)=? ORDER BY publish_date, publish_time IS NULL, publish_time, id LIMIT 60")
+        .all(p.id, month) as { id: number; publish_date: string; publish_time: string | null; platform: string; pillar: string | null; status: string; idea: string }[];
       text = rows.length
-        ? rows.map((c) => `- id ${c.id} | ${c.publish_date} | ${c.platform} | ${c.pillar ?? "-"} | ${c.status} | ${c.idea.length > 160 ? `${c.idea.slice(0, 160)}…` : c.idea}`).join("\n")
+        ? rows.map((c) => `- id ${c.id} | ${c.publish_date}${c.publish_time ? ` ${c.publish_time} WIB` : ""} | ${c.platform} | ${c.pillar ?? "-"} | ${c.status} | ${c.idea.length > 160 ? `${c.idea.slice(0, 160)}…` : c.idea}`).join("\n")
         : `Belum ada konten ${p.code} di ${month}.`;
       break;
     }

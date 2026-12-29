@@ -88,11 +88,12 @@ Yang perlu diketahui:
 
 Nama menu ini sama di kedua bahasa. Rute dan kuncinya tetap `konten`.
 
-Alurnya empat langkah: **Tambah konten** (visual, ide, platform, tanggal, caption), **Kirim ke klien**, klien menekan Setujui di tautannya, lalu admin menekan **Jadwalkan**. Persetujuan yang datang lewat jalur lain dicatat dengan **Tandai disetujui**.
+Alurnya empat langkah: **Tambah konten** (visual, ide, platform, tanggal, jam, caption), **Kirim ke klien**, klien menekan Setujui di tautannya, lalu admin menekan **Jadwalkan**. Persetujuan yang datang lewat jalur lain dicatat dengan **Tandai disetujui**.
 
-- **Jadwal konten** (`lib/ui/ScheduleBoard.tsx`): satu bulan dengan tiga tampilan dari isi yang sama. Papan (strip tanggal dan satu kolom per hari), Kalender (kisi bulan), dan Daftar; pilihan terakhir diingat per perangkat lewat cookie `narta-jadwal`. Tombol + di tiap hari membuka form dengan tanggal terisi. **Pilih** mengirim atau menyetujui beberapa konten sekaligus (`moveContents`); konten yang sudah lewat tahapnya tidak ikut berubah.
+- **Jadwal konten** (`lib/ui/ScheduleBoard.tsx`): satu bulan dengan tiga tampilan dari isi yang sama. Papan (strip tanggal dan satu kolom per hari), Kalender (kisi bulan), dan Daftar; pilihan terakhir diingat per perangkat lewat cookie `narta-jadwal`. Tombol + di tiap hari membuka form dengan tanggal terisi; hari yang sudah lewat (WIB) tidak bisa ditambah, juga ditolak server. **Pilih** mengirim atau menyetujui beberapa konten sekaligus (`moveContents`); konten yang sudah lewat tahapnya tidak ikut berubah.
 - **Jendela konten** (`lib/ui/RouteDialog.tsx`) ditentukan alamat halaman: `?open=<id>` untuk mengubah, `?baru=<tanggal>` untuk menambah. Menutup jendela dengan isian yang belum disimpan meminta konfirmasi.
 - **Sora hanya membantu caption.** "Buat dengan Sora" atau "Perbaiki dengan Sora" (`writeCaption` di `lib/ai.ts`) mengisi kolom caption; tidak ada yang tersimpan sebelum tim menekan Tambah konten atau Simpan. Bahannya: ide, arahan di bagian bawah halaman, Brand Memory resmi, dan konten terbaik klien. Hashtag maksimal 5, sesuai batas aplikasi Instagram dan TikTok.
+- **Jam tayang** (`publish_time`, WIB) opsional: tampil di kartu, mengurutkan konten dalam sehari, terlihat klien, dan mengisi jam di Unggah terjadwal. Jam ini hanya rencana; konten baru tayang setelah admin menekan Jadwalkan. Mengubahnya setelah dijadwalkan membatalkan jadwal, sama seperti tanggal.
 - **Caption dan hashtag satu kolom.** Konten lama dengan kolom hashtag terpisah tampil tergabung dan disimpan tergabung; teks yang tayang tidak berubah.
 - **Tautan klien** per bulan dibuat otomatis saat Kirim ke klien dan dipakai ulang selama masih berlaku.
 - Strategi, kalender, paket konten, ringkasan revisi, dan visual AI di halaman ini dihapus 29 Des 2026. Datanya tetap di database; hook, naskah, CTA, dan daftar pengambilan gambar lama tampil di "Catatan lama".

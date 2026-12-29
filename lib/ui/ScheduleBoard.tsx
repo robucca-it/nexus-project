@@ -14,7 +14,7 @@ export type BoardCard = {
   id: number; date: string; idea: string; platform: string; status: string; statusLabel: string;
   /** Gambar pertama konten; `video` bila visual pertamanya video. */
   image: number | null; video: boolean; visuals: number;
-  /** Jam tayang (WIB) bila sudah dijadwalkan. */
+  /** Jam tayang (WIB): dari jadwal unggah, atau yang direncanakan. */
   time: string | null; tags: React.ReactNode;
 };
 export type BoardDay = { date: string; n: number; short: string; long: string };
@@ -52,7 +52,8 @@ export function ScheduleBoard({ projectId, base, month, title, prev, next, today
 
   const shown = cards.filter((c) => (!platform || c.platform === platform) && (!status || c.status === status));
   const options = (key: (c: BoardCard) => [string, string]) => [...new Map(cards.map(key))];
-  const add = (date?: string) => `${base}?m=${month}&baru=${date ?? (today.startsWith(month) ? today : `${month}-01`)}`;
+  // Hari yang sudah lewat tidak punya tombol tambah; dari bulan lalu, Tambah konten membuka hari ini.
+  const add = (date = month > today ? `${month}-01` : today) => `${base}?m=${date.slice(0, 7)}&baru=${date}`;
 
   const measure = useCallback(() => {
     const el = board.current;
@@ -167,7 +168,7 @@ export function ScheduleBoard({ projectId, base, month, title, prev, next, today
               <header>
                 {view === "bulan" ? <button type="button" className="n" onClick={() => show("papan", d.date)} title={t("Buka di papan", "Open in board")}>{d.n}</button> : <b className="n">{d.n}</b>}
                 <span className="kb-dn"><b>{d.long}</b><small>{t(`${own.length} konten`, `${own.length} ${plural(own.length, "item")}`)}</small></span>
-                <Link className="kb-plus" href={add(d.date)} scroll={false} aria-label={plus} title={plus}><Icon name="plus" /></Link>
+                {d.date >= today && <Link className="kb-plus" href={add(d.date)} scroll={false} aria-label={plus} title={plus}><Icon name="plus" /></Link>}
               </header>
               {own.length > 0 ? (
                 <ul>
@@ -190,7 +191,7 @@ export function ScheduleBoard({ projectId, base, month, title, prev, next, today
                     </li>
                   ))}
                 </ul>
-              ) : view === "papan" && !picked && (
+              ) : view === "papan" && !picked && d.date >= today && (
                 <Link className="kb-empty" href={add(d.date)} scroll={false}><Icon name="calendar" />{t("Jadwalkan konten", "Schedule content")}<Busy /></Link>
               )}
             </section>

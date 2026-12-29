@@ -81,20 +81,20 @@ test("migrasi: kolom baru ditambahkan ke DB lama, aman dijalankan ulang", async 
   openDb(file).close();
   const db = openDb(file);
   const cols = (db.prepare("PRAGMA table_info(content_items)").all() as { name: string }[]).map((c) => c.name);
-  for (const c of ["hook", "script", "caption_alts", "hashtags", "cta", "shot_list", "package_ai", "revision_todo"]) assert.ok(cols.includes(c), c);
+  for (const c of ["hook", "script", "caption_alts", "hashtags", "cta", "shot_list", "package_ai", "revision_todo", "publish_time"]) assert.ok(cols.includes(c), c);
   assert.equal((db.prepare("SELECT package_ai FROM content_items").get() as { package_ai: number }).package_ai, 0);
 });
 
 test("suntingan tim dari form lama tidak menimpa keputusan klien", () => {
   const { db, p, add, token, now } = setup();
   const id = add(p.id, "2026-12-05", "review_klien");
-  const edit = { id, idea: "Ide baru", platform: "TikTok", publishDate: "2026-12-06", caption: "caption baru" };
+  const edit = { id, idea: "Ide baru", platform: "TikTok", publishDate: "2026-12-06", publishTime: "10:00", caption: "caption baru" };
   // Tim membuka form saat status review_klien, lalu klien menyetujui.
   recordClientDecision(db, { token, contentId: id, decision: "setuju", author: null, body: null, now });
   // Tim menyimpan caption tanpa mengubah status: isi tersimpan, status klien dipertahankan, bukan konflik.
   assert.deepEqual(saveContentEdit(db, { ...edit, seenStatus: "review_klien", status: "review_klien" }), { found: true, status: "disetujui", conflict: false });
-  const row = db.prepare("SELECT status, caption FROM content_items WHERE id=?").get(id) as { status: string; caption: string };
-  assert.deepEqual(row, { status: "disetujui", caption: "caption baru" });
+  const row = db.prepare("SELECT status, caption, publish_time FROM content_items WHERE id=?").get(id);
+  assert.deepEqual(row, { status: "disetujui", caption: "caption baru", publish_time: "10:00" });
   // Tim mencoba mengubah status dari form lama: ditolak sebagai konflik.
   assert.deepEqual(saveContentEdit(db, { ...edit, seenStatus: "review_klien", status: "terbit" }), { found: true, status: "disetujui", conflict: true });
   // Dari form terbaru, perubahan status berlaku.
@@ -110,7 +110,7 @@ test("simpan konten: caption dan hashtag lama digabung tanpa mengubah teks yang 
   const text = postText(read());
   assert.equal(text, "Halo\n\nKopi\n\n#kopi #malang");
   // Browser mengirim baris baru sebagai CRLF.
-  saveContentEdit(db, { id, seenStatus: "disetujui", status: "disetujui", idea: "x", platform: "Instagram Feed", publishDate: "2026-12-05", caption: text.replace(/\n/g, "\r\n") });
+  saveContentEdit(db, { id, seenStatus: "disetujui", status: "disetujui", idea: "x", platform: "Instagram Feed", publishDate: "2026-12-05", publishTime: null, caption: text.replace(/\n/g, "\r\n") });
   const after = read();
   assert.equal(after.hashtags, null);
   assert.equal(postText(after), text);

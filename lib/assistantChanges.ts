@@ -12,7 +12,7 @@ import type { DB } from "./db.ts";
 import { m } from "./i18n.ts";
 import { hideCodes } from "./projectNames.ts";
 import { AGENCIES, CONTENT_STATUSES, LEAD_STATUSES, PROJECT_STATUSES, PURCHASE_STATUSES, TASK_STATUSES, isKey, type Agency } from "./config.ts";
-import { isIsoDate, todayWIB } from "./util.ts";
+import { isClock, isIsoDate, todayWIB } from "./util.ts";
 import { fmtQty, fmtRp, lineTotal, parsePrice, parseQty, savePurchase } from "./budget.ts";
 import { MAX_INVOICE_ITEMS, createInvoice, invoiceCode, type InvoiceInput, type ItemInput } from "./invoices.ts";
 import { PETTY_KINDS, categoryByName, categoryNamer, createPetty, listCategories } from "./pettyCash.ts";
@@ -49,6 +49,7 @@ const L = {
   client: m("Klien", "Client"),
   division: m("Divisi", "Division"),
   date: m("Tanggal", "Date"),
+  time: m("Jam", "Time"),
   idea: m("Ide", "Idea"),
   item: m("Barang", "Item"),
   qty: m("Jumlah", "Quantity"),
@@ -452,7 +453,7 @@ const LEAD_FIELDS: [key: string, col: keyof Lead, label: string, max: number][] 
 ];
 const cut = (t: string | null, n = 120) => (t && t.length > n ? `${t.slice(0, n)}…` : show(t));
 
-type Content = { id: number; pid: number; project: string; agency: Agency; publish_date: string; idea: string; caption: string | null; status: string };
+type Content = { id: number; pid: number; project: string; agency: Agency; publish_date: string; publish_time: string | null; idea: string; caption: string | null; status: string };
 /** Status konten yang boleh diusulkan. "disetujui" dan "revisi" adalah keputusan klien lewat link review. */
 const CONTENT_SETTABLE = ["ide", "draf", "review_klien", "terbit"] as const;
 
@@ -532,11 +533,11 @@ function MORE_CHANGES(): Record<string, Spec> {
       label: m("Ubah konten", "Edit content"),
       table: "content_items",
       projectRequired: true,
-      note: `Isi \`konten_id\` (dari daftar_konten) dan yang berubah saja: \`tanggal\`, \`ide\`, \`caption\`, \`status\` (${CONTENT_SETTABLE.join(", ")}; disetujui/revisi hanya dari klien).`,
+      note: `Isi \`konten_id\` (dari daftar_konten) dan yang berubah saja: \`tanggal\`, \`jam\` (HH:MM, WIB), \`ide\`, \`caption\`, \`status\` (${CONTENT_SETTABLE.join(", ")}; disetujui/revisi hanya dari klien).`,
       prepare(conn, u, _chat, raw) {
         const id = typeof raw.konten_id === "number" && Number.isSafeInteger(raw.konten_id) ? raw.konten_id : 0;
         const k = conn
-          .prepare("SELECT c.id, p.id AS pid, p.title AS project, p.agency, c.publish_date, c.idea, c.caption, c.status FROM content_items c JOIN projects p ON p.id=c.project_id WHERE c.id=?")
+          .prepare("SELECT c.id, p.id AS pid, p.title AS project, p.agency, c.publish_date, c.publish_time, c.idea, c.caption, c.status FROM content_items c JOIN projects p ON p.id=c.project_id WHERE c.id=?")
           .get(id) as Content | undefined;
         if (!k || !canSee(u, k.agency)) return { ok: false, error: "Konten tidak ditemukan. Pakai daftar_konten untuk melihat id-nya." };
         const payload: Vals = {};
@@ -545,6 +546,11 @@ function MORE_CHANGES(): Record<string, Spec> {
           const d = s(raw.tanggal, 10);
           if (!isIsoDate(d)) return { ok: false, error: "Tanggal harus YYYY-MM-DD." };
           if (d !== k.publish_date) { payload.publish_date = d; detail.push(`${L.date}: ${k.publish_date} → ${d}`); }
+        }
+        if (has(raw, "jam")) {
+          const j = s(raw.jam, 5);
+          if (!isClock(j)) return { ok: false, error: "Jam harus HH:MM (24 jam, WIB)." };
+          if (j !== k.publish_time) { payload.publish_time = j; detail.push(`${L.time}: ${k.publish_time ?? "-"} → ${j} WIB`); }
         }
         const idea = typeof raw.ide === "string" ? raw.ide.trim().slice(0, 2000) : "";
         if (idea && idea !== k.idea) { payload.idea = idea; detail.push(`${L.idea}: ${cut(k.idea)} → ${cut(idea, 300)}`); }
@@ -561,7 +567,7 @@ function MORE_CHANGES(): Record<string, Spec> {
         return { ok: true, p: { agency: k.agency, ownerOnly: false, targetId: k.id, projectId: k.pid, payload, before, summary: m(`Ubah konten ${k.project} ${k.publish_date}: ${cut(k.idea, 60)}`, `Edit content ${k.project} ${k.publish_date}: ${cut(k.idea, 60)}`), detail } };
       },
       apply(conn, c) {
-        setColumns(conn, "content_items", c.target_id!, c.payload, ["publish_date", "idea", "caption", "status"]);
+        setColumns(conn, "content_items", c.target_id!, c.payload, ["publish_date", "publish_time", "idea", "caption", "status"]);
         const month = String(c.payload.publish_date ?? c.before?.publish_date ?? "").slice(0, 7);
         return { ok: true, message: m("Konten diperbarui.", "Content updated."), href: `/projects/${c.project_id}/konten${month ? `?m=${month}` : ""}` };
       },

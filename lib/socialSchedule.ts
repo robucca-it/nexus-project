@@ -20,7 +20,7 @@ import { notifyUser, type PushSend } from "./push.ts";
 import { ReplizError, createRepliz, readKey, type ReplizApi, type ReplizSchedule, type ScheduleType } from "./repliz.ts";
 import { plansSchedule, socialAccounts, socialStatus, type SocialAccount } from "./social.ts";
 import { StoreError, type ObjectStore } from "./storage.ts";
-import { fmtBytes, isIsoDate } from "./util.ts";
+import { fmtBytes, isClock, isIsoDate } from "./util.ts";
 
 const MIN = 60_000;
 const MB = 1024 * 1024;
@@ -48,12 +48,12 @@ export const networkOf = (platform: string): "instagram" | "tiktok" | null => (/
 
 // ---------- Isi unggahan ----------
 
-type Content = { id: number; project_id: number; client_id: number; platform: string; idea: string; caption: string | null; hashtags: string | null; status: string; publish_date: string };
+type Content = { id: number; project_id: number; client_id: number; platform: string; idea: string; caption: string | null; hashtags: string | null; status: string; publish_date: string; publish_time: string | null };
 type Source = { id: number; name: string; mime: string; size_bytes: number };
 
 const contentOf = (conn: DB, id: number) =>
   conn.prepare(
-    "SELECT c.id, c.project_id, p.client_id, c.platform, c.idea, c.caption, c.hashtags, c.status, c.publish_date FROM content_items c JOIN projects p ON p.id=c.project_id WHERE c.id=? AND p.agency='NRT'",
+    "SELECT c.id, c.project_id, p.client_id, c.platform, c.idea, c.caption, c.hashtags, c.status, c.publish_date, c.publish_time FROM content_items c JOIN projects p ON p.id=c.project_id WHERE c.id=? AND p.agency='NRT'",
   ).get(id) as Content | undefined;
 
 /** Teks yang tayang: sama dengan yang disetujui klien di halaman pratinjau (caption lalu hashtag). */
@@ -62,8 +62,9 @@ export function postText(c: { caption: string | null; hashtags: string | null })
   return [caption, normalizeHashtags((c.hashtags ?? "").split(/[\s,]+/)).join(" ")].filter(Boolean).join("\n\n");
 }
 
+// Jam hanya ikut bila terisi, supaya jadwal yang dibuat sebelum kolom jam ada tetap cocok.
 const fingerprint = (c: Content, files: Source[]) =>
-  crypto.createHash("sha256").update(JSON.stringify([c.platform, postText(c), files.map((f) => f.id), c.publish_date])).digest("hex");
+  crypto.createHash("sha256").update(JSON.stringify([c.platform, postText(c), files.map((f) => f.id), c.publish_date, ...(c.publish_time ? [c.publish_time] : [])])).digest("hex");
 
 const kindOf = (mime: string): "image" | "video" | null => (/^image\/(jpeg|png|webp)$/.test(mime) ? "image" : /^video\/(mp4|quicktime)$/.test(mime) ? "video" : null);
 
@@ -148,7 +149,7 @@ type Actor = Viewer & { id: number; role: string };
 
 /** Jam tayang WIB menjadi ISO UTC, atau null bila tidak sah. */
 export function publishAt(date: string | null, time: string | null): string | null {
-  if (!date || !time || !isIsoDate(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
+  if (!date || !time || !isIsoDate(date) || !isClock(time)) return null;
   return new Date(`${date}T${time}:00+07:00`).toISOString();
 }
 
@@ -206,10 +207,10 @@ export async function schedulePost(
       const again = read();
       if (!again || again.c.status !== "disetujui" || fingerprint(again.c, again.files) !== fingerprint(c, files)) return no(m("Konten baru saja diubah. Periksa kembali, lalu jadwalkan ulang.", "This content was just changed. Review it and schedule again."));
       if (active.get(c.id)) return no(busy);
-      conn.prepare("UPDATE content_items SET publish_date=? WHERE id=?").run(p.date, c.id);
+      conn.prepare("UPDATE content_items SET publish_date=?, publish_time=? WHERE id=?").run(p.date, p.time, c.id);
       conn.prepare(
         "INSERT INTO social_schedules (content_id, account_id, idea, publish_at, type, body, media, token, origin, fingerprint, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-      ).run(c.id, account.id, c.idea, at, plan.type, plan.text, JSON.stringify(media), token, p.origin, fingerprint({ ...c, publish_date: p.date! }, files), u.id);
+      ).run(c.id, account.id, c.idea, at, plan.type, plan.text, JSON.stringify(media), token, p.origin, fingerprint({ ...c, publish_date: p.date!, publish_time: p.time }, files), u.id);
       return { ok: true };
     })();
     if (!saved.ok) await dropCopies(store, media);

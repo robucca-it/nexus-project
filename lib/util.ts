@@ -15,6 +15,9 @@ export function isIsoDate(s: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
 
+/** "HH:MM" 24 jam. */
+export const isClock = (s: string): boolean => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+
 /** Tanggal ke-`day` dalam bulan "YYYY-MM", dijepit ke hari terakhir bulan itu. */
 export function dateInMonth(month: string, day: number): string {
   const [y, m] = month.split("-").map(Number);

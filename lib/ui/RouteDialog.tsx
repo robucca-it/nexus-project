@@ -30,6 +30,12 @@ export function RouteDialog({ title, closeHref, children }: { title: React.React
   return (
     <dialog ref={ref} className="rdlg" aria-labelledby="rdlg-h"
       onClose={(e) => { if (e.target === e.currentTarget) router.replace(closeHref, { scroll: false }); }}
+      // Esc ditangani di sini, bukan lewat "cancel": Chrome tetap menutup paksa pada Esc kedua, dan pada Esc pertama di kolom tanggal atau jam.
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || e.defaultPrevented || e.nativeEvent.isComposing || (e.target as Element).closest("dialog") !== e.currentTarget) return;
+        e.preventDefault();
+        if (!e.repeat) ask();
+      }}
       onCancel={(e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); ask(); }} // pemilih file juga mengirim "cancel"
       onPointerDown={(e) => { if (e.target === e.currentTarget) ask(); }}>
       <div className="rdlg-in">

@@ -16,7 +16,7 @@ import { createRepliz, readKey } from "@/lib/repliz";
 import { bestPosts, bestText } from "@/lib/socialInsight";
 import { cancelPost, schedulePost } from "@/lib/socialSchedule";
 import { objectStore } from "@/lib/storage";
-import { intOrNull, isIsoDate, str } from "@/lib/util";
+import { intOrNull, isClock, isIsoDate, str, todayWIB } from "@/lib/util";
 import { m, plural } from "@/lib/i18n";
 
 // Alur konten hanya untuk proyek Studio Narta; semua anggota divisi proyek (dan super admin) boleh memakainya.
@@ -42,14 +42,18 @@ const itemOf = (projectId: number, id: number | null) =>
 
 const isPlatform = (v: unknown): v is string => (CONTENT_PLATFORMS as readonly unknown[]).includes(v);
 const NEED = m("Ide, tanggal, dan platform wajib diisi.", "Idea, date, and platform are required.");
+const BAD_TIME = m("Jam tayang tidak valid.", "The publish time is not valid.");
 
 /** Konten baru dari form Tambah konten. Visualnya diunggah browser setelah ini (lib/ui/ContentForm.tsx). */
 export async function createContent(fd: FormData): Promise<{ ok: true; id: number; date: string } | { ok: false; error: string }> {
   const { p } = await gate(fd);
   const idea = str(fd, "idea", 500), date = str(fd, "publish_date", 10), platform = str(fd, "platform", 40);
   if (!idea || !date || !isIsoDate(date) || !isPlatform(platform)) return { ok: false, error: NEED };
-  const id = Number(db().prepare("INSERT INTO content_items (project_id, publish_date, platform, idea, caption, status) VALUES (?, ?, ?, ?, ?, 'draf')")
-    .run(p.id, date, platform, idea, str(fd, "caption", 5000)).lastInsertRowid);
+  if (date < todayWIB()) return { ok: false, error: m("Tanggal tayang sudah lewat. Pilih hari ini atau setelahnya.", "The publish date has passed. Choose today or later.") };
+  const time = str(fd, "publish_time", 5);
+  if (time && !isClock(time)) return { ok: false, error: BAD_TIME };
+  const id = Number(db().prepare("INSERT INTO content_items (project_id, publish_date, publish_time, platform, idea, caption, status) VALUES (?, ?, ?, ?, ?, ?, 'draf')")
+    .run(p.id, date, time, platform, idea, str(fd, "caption", 5000)).lastInsertRowid);
   revalidatePath("/", "layout");
   return { ok: true, id, date };
 }
@@ -90,8 +94,10 @@ export async function updateContent(fd: FormData) {
   const to = str(fd, "to", 30);
   // Platform lama di luar daftar tetap boleh disimpan apa adanya.
   if (!idea || !date || !isIsoDate(date) || !platform || (!isPlatform(platform) && platform !== it.platform)) back(p.id, it.publish_date.slice(0, 7), it.id, "err", NEED);
+  const time = str(fd, "publish_time", 5);
+  if (time && !isClock(time)) back(p.id, it.publish_date.slice(0, 7), it.id, "err", BAD_TIME);
   const month = date.slice(0, 7);
-  const r = saveContentEdit(conn, { id: it.id, seenStatus: seen, status: to && ["draf", "review_klien", "disetujui", "terbit"].includes(to) ? to : seen, idea, platform, publishDate: date, caption: str(fd, "caption", 5000) });
+  const r = saveContentEdit(conn, { id: it.id, seenStatus: seen, status: to && ["draf", "review_klien", "disetujui", "terbit"].includes(to) ? to : seen, idea, platform, publishDate: date, publishTime: time, caption: str(fd, "caption", 5000) });
   revalidatePath("/", "layout");
   if (!r.found) redirect(`/projects/${p.id}/konten?m=${month}`);
   if (r.conflict) {

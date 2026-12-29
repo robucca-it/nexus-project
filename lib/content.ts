@@ -148,6 +148,8 @@ export type ContentEdit = {
   idea: string;
   platform: string;
   publishDate: string;
+  /** "HH:MM" WIB; null = belum ditentukan. */
+  publishTime: string | null;
   /** Teks utuh yang tayang, termasuk hashtag. */
   caption: string | null;
 };
@@ -166,8 +168,8 @@ export function saveContentEdit(conn: DB, e: ContentEdit): ContentEditResult {
     const stale = cur !== e.seenStatus;
     const status = stale ? cur : e.status;
     // Form menampilkan caption dan hashtag sebagai satu teks, jadi kolom hashtag lama dikosongkan supaya tidak tampil dua kali.
-    conn.prepare("UPDATE content_items SET status=?, idea=?, platform=?, publish_date=?, caption=?, hashtags=NULL WHERE id=?")
-      .run(status, e.idea, e.platform, e.publishDate, e.caption, e.id);
+    conn.prepare("UPDATE content_items SET status=?, idea=?, platform=?, publish_date=?, publish_time=?, caption=?, hashtags=NULL WHERE id=?")
+      .run(status, e.idea, e.platform, e.publishDate, e.publishTime, e.caption, e.id);
     return { found: true, status, conflict: stale && e.status !== e.seenStatus && e.status !== cur };
   });
   return tx.immediate();

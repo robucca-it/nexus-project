@@ -172,10 +172,11 @@ test("konten: status klien tidak bisa diusulkan, konflik dicek", () => {
   const { db, A, AD, content, chat } = seed3();
   const ch = chat(A.id);
   assert.match((createChange(db, A, ch, "ubah_konten", { konten_id: content, status: "disetujui" }) as { error: string }).error, /hanya dari klien/);
-  const r = createChange(db, A, ch, "ubah_konten", { konten_id: content, tanggal: "2026-12-22", caption: "Ngopi dulu", status: "draf" });
+  assert.match((createChange(db, A, ch, "ubah_konten", { konten_id: content, jam: "25:00" }) as { error: string }).error, /HH:MM/);
+  const r = createChange(db, A, ch, "ubah_konten", { konten_id: content, tanggal: "2026-12-22", jam: "09:30", caption: "Ngopi dulu", status: "draf" });
   assert.ok(r.ok);
   assert.ok(approveChange(db, AD, r.id).ok);
-  assert.deepEqual(db.prepare("SELECT publish_date, caption, status FROM content_items WHERE id=?").get(content), { publish_date: "2026-12-22", caption: "Ngopi dulu", status: "draf" });
+  assert.deepEqual(db.prepare("SELECT publish_date, publish_time, caption, status FROM content_items WHERE id=?").get(content), { publish_date: "2026-12-22", publish_time: "09:30", caption: "Ngopi dulu", status: "draf" });
   const r2 = createChange(db, A, ch, "ubah_konten", { konten_id: content, status: "review_klien" });
   db.prepare("UPDATE content_items SET status='revisi' WHERE id=?").run(content);
   assert.ok(r2.ok);
