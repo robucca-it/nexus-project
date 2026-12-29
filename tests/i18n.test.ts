@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { LANGS as LANG_NAMES, type Lang, m, makeT, parseLang, pick, pickDeep } from "../lib/i18n.ts";
-import { AGENCIES, CONTENT_STATUSES, PROJECT_KINDS, PROJECT_STATUSES, TASK_STATUSES } from "../lib/config.ts";
+import { AGENCIES, CONTENT_STATUSES, PROJECT_KINDS, TASK_STATUSES } from "../lib/config.ts";
 import { BRAND_CATEGORIES, entryTitle } from "../lib/brands.ts";
 
 const LANGS = Object.keys(LANG_NAMES) as Lang[];
@@ -42,7 +42,7 @@ test("pickDeep membersihkan isi permintaan AI, objek dan larik", () => {
 });
 
 test("semua label status punya teks di kedua bahasa", () => {
-  for (const labels of [AGENCIES, PROJECT_KINDS, PROJECT_STATUSES, TASK_STATUSES, CONTENT_STATUSES]) {
+  for (const labels of [AGENCIES, PROJECT_KINDS, TASK_STATUSES, CONTENT_STATUSES]) {
     for (const v of Object.values(labels)) for (const l of LANGS) {
       assert.ok(pick(v, l).trim());
       assert.doesNotMatch(pick(v, l), MARK);

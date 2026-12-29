@@ -12,7 +12,7 @@ function seed() {
   const budi = user("Budi", "NRT");
   const wawan = user("Wawan", "WPB");
   const c = Number(db.prepare("INSERT INTO clients (name) VALUES ('Kopi Senja')").run().lastInsertRowid);
-  const n1 = createProject(db, { agency: "NRT", clientId: c, title: "SMM Kopi Senja", kind: "retainer", year: 2026, dueDate: "2026-12-30" });
+  const n1 = createProject(db, { agency: "NRT", clientId: c, title: "SMM Kopi Senja", kind: "retainer", year: 2026 });
   const n2 = createProject(db, { agency: "NRT", clientId: c, title: "Foto 50% diskon_", kind: "proyek", year: 2026 });
   const w1 = createProject(db, { agency: "WPB", clientId: c, title: "Kafe Rahasia", kind: "proyek", year: 2026 });
   db.prepare("UPDATE projects SET status='selesai' WHERE id=?").run(n2.id);
@@ -37,13 +37,13 @@ test("definisi alat: nama unik, skema objek", () => {
   for (const t of TOOLS) assert.equal(t.input_schema.type, "object");
 });
 
-test("cari_proyek: hanya divisi sendiri, saring status, kata kunci aman", () => {
+test("cari_proyek: hanya divisi sendiri, saring arsip, kata kunci aman", () => {
   const { db, A, S, n1, w1 } = seed();
   const all = runTool(db, A, C("umum"), "cari_proyek", {}, TODAY);
-  assert.ok(all.text.includes(n1.code) && !all.text.includes(w1.code) && !all.text.includes("Foto 50%"), "proyek selesai disembunyikan, WPB tidak terlihat");
-  assert.ok(runTool(db, A, C("umum"), "cari_proyek", { semua_status: true }, TODAY).text.includes("Foto 50% diskon_"));
+  assert.ok(all.text.includes(n1.code) && !all.text.includes(w1.code) && !all.text.includes("Foto 50%"), "proyek arsip disembunyikan, WPB tidak terlihat");
+  assert.ok(runTool(db, A, C("umum"), "cari_proyek", { termasuk_arsip: true }, TODAY).text.includes("Foto 50% diskon_"));
   // % dan _ diperlakukan huruf biasa, bukan wildcard.
-  assert.match(runTool(db, A, C("umum"), "cari_proyek", { cari: "%", semua_status: true }, TODAY).text, /Foto 50%/);
+  assert.match(runTool(db, A, C("umum"), "cari_proyek", { cari: "%", termasuk_arsip: true }, TODAY).text, /Foto 50%/);
   assert.match(runTool(db, A, C("umum"), "cari_proyek", { cari: "50_" }, TODAY).text, /Tidak ada proyek/);
   assert.match(runTool(db, A, C("umum"), "cari_proyek", { cari: "Rahasia" }, TODAY).text, /Tidak ada proyek/);
   assert.ok(runTool(db, S, C("umum"), "cari_proyek", { cari: "Rahasia" }, TODAY).text.includes(w1.code), "super admin melihat semua");
@@ -69,7 +69,7 @@ test("detail_proyek dan daftar_tugas: proyek divisi lain = tidak ditemukan", () 
 test("kalender: to-do pribadi hanya di chat umum", () => {
   const { db, A } = seed();
   const umum = runTool(db, A, C("umum"), "kalender", { bulan: "2026-12" }, TODAY).text;
-  assert.ok(umum.includes("Bayar listrik pribadi") && umum.includes("Foto produk") && umum.includes("Deadline proyek"));
+  assert.ok(umum.includes("Bayar listrik pribadi") && umum.includes("Foto produk"));
   assert.ok(!umum.includes("denah rahasia"));
   for (const kind of ["proyek", "brand"] as const) assert.ok(!runTool(db, A, C(kind), "kalender", { bulan: "2026-12" }, TODAY).text.includes("Bayar listrik"), `chat ${kind} tanpa to-do`);
   assert.equal(runTool(db, A, C("umum"), "kalender", { bulan: "Desember" }, TODAY).error, true);

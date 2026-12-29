@@ -57,13 +57,12 @@ test("konten bulanan: hanya bulan itu, tanpa status ide, patuh divisi", () => {
   assert.deepEqual(contentOfMonth(db, "NRT", "2026-12").map((c) => c.status), ["terbit"]);
 });
 
-test("kartu proyek: aktif dan arsip terpisah, tenggat terdekat dulu, jumlah tugas benar, patuh divisi", () => {
+test("kartu proyek: aktif dan arsip terpisah, terbaru dulu, jumlah tugas benar, patuh divisi", () => {
   const { db, n, w, rani, t } = setup();
   t(n.id, "a", rani, null, "selesai");
   t(n.id, "b", rani, null, "todo");
-  db.prepare("UPDATE projects SET due_date='2026-12-20' WHERE id=?").run(w.id);
   const open = projectCards(db, null, false);
-  assert.deepEqual(open.map((p) => p.id), [w.id, n.id]); // tanpa tenggat di akhir
+  assert.deepEqual(open.map((p) => p.id), [w.id, n.id]);
   assert.deepEqual([open[1].tasks, open[1].done], [2, 1]);
   assert.deepEqual(projectCards(db, "NRT", false).map((p) => p.id), [n.id]);
   assert.deepEqual(projectCards(db, null, true), []);
@@ -71,6 +70,8 @@ test("kartu proyek: aktif dan arsip terpisah, tenggat terdekat dulu, jumlah tuga
   db.prepare("UPDATE projects SET status='batal' WHERE id=?").run(w.id);
   assert.equal(projectCards(db, null, true).length, 2);
   assert.deepEqual(projectCards(db, "WPB", true).map((p) => p.id), [w.id]);
+  db.prepare("UPDATE projects SET status='ditahan' WHERE id=?").run(w.id);
+  assert.deepEqual([projectCards(db, "WPB", true).length, projectCards(db, "WPB", false).length], [1, 0], "ditahan (data lama) ikut arsip");
 });
 
 test("tugas saya: hanya milik sendiri yang terbuka, tanpa tenggat di akhir, patuh divisi", () => {

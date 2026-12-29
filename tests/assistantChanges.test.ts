@@ -17,7 +17,7 @@ function seed() {
   const WA = { id: user("Wawan", "WPB", "admin"), name: "Wawan", agency: "WPB" as const, role: "admin" as const };
   const S = { id: user("Hans", "ALL", "admin"), name: "Hans", agency: "ALL" as const, role: "admin" as const };
   const c = Number(db.prepare("INSERT INTO clients (name) VALUES ('Robucca')").run().lastInsertRowid);
-  const n1 = createProject(db, { agency: "NRT", clientId: c, title: "SMM Robucca", kind: "retainer", year: 2026, dueDate: "2026-12-30" });
+  const n1 = createProject(db, { agency: "NRT", clientId: c, title: "SMM Robucca", kind: "retainer", year: 2026 });
   const w1 = createProject(db, { agency: "WPB", clientId: c, title: "Kafe", kind: "proyek", year: 2026 });
   const task = Number(db.prepare("INSERT INTO tasks (project_id, title, status, due_date, assignee_id) VALUES (?, 'Foto produk', 'todo', '2026-12-10', ?)").run(n1.id, A.id).lastInsertRowid);
   const wtask = Number(db.prepare("INSERT INTO tasks (project_id, title) VALUES (?, 'Denah')").run(w1.id).lastInsertRowid);
@@ -82,13 +82,20 @@ test("tambah tugas dan ubah proyek: validasi isian, akses divisi, super admin", 
   assert.ok(approveChange(db, S, add.id).ok, "super admin boleh menyetujui");
   assert.equal(db.prepare("SELECT COUNT(*) FROM tasks WHERE title='Shooting reels' AND due_date='2026-12-20' AND assignee_id=?").pluck().get(S.id), 1);
 
-  assert.equal(createChange(db, A, ch, "ubah_proyek", { status: "draf" }).ok, false, "tidak ada yang berubah");
-  const up = createChange(db, A, ch, "ubah_proyek", { status: "berjalan", deadline: "kosong" });
+  assert.equal(createChange(db, A, ch, "ubah_proyek", { status: "selesai", deadline: "2026-12-31" }).ok, false, "proyek tidak punya status atau tenggat");
+  const up = createChange(db, A, ch, "ubah_proyek", { judul: "SMM Robucca 2027", scope: "Kelola Instagram" });
   assert.ok(up.ok);
-  assert.match(getChange(db, up.id)!.detail, /DP belum diterima/);
-  assert.match(getChange(db, up.id)!.detail, /Tenggat: 2026-12-30 → -/);
+  assert.match(getChange(db, up.id)!.detail, /Judul: SMM Robucca → SMM Robucca 2027/);
   assert.ok(approveChange(db, AD, up.id).ok);
-  assert.deepEqual(db.prepare("SELECT status, due_date FROM projects WHERE id=?").get(n1.id), { status: "berjalan", due_date: null });
+  const row = () => db.prepare("SELECT title, scope, status FROM projects WHERE id=?").get(n1.id);
+  assert.deepEqual(row(), { title: "SMM Robucca 2027", scope: "Kelola Instagram", status: "berjalan" });
+
+  // Usulan lama yang masih menunggu dan berisi status: ditolak utuh, bukan disetujui tanpa efek.
+  const old = createChange(db, A, ch, "ubah_proyek", { judul: "Judul lain" });
+  assert.ok(old.ok);
+  db.prepare("UPDATE assistant_changes SET payload=?, before=? WHERE id=?").run(JSON.stringify({ title: "Judul lain", status: "selesai" }), JSON.stringify({ title: "SMM Robucca 2027", status: "berjalan" }), old.id);
+  assert.equal(approveChange(db, AD, old.id).ok, false);
+  assert.deepEqual(row(), { title: "SMM Robucca 2027", scope: "Kelola Instagram", status: "berjalan" });
 });
 
 test("to-do pribadi: hanya chat umum, disetujui pemiliknya, admin tidak melihat", () => {

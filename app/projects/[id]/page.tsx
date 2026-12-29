@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { isSuperAdmin, requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
-import { type Agency, CONTENT_STATUSES, MAX_FILE_BYTES, PROJECT_KINDS, PROJECT_STATUSES, TASK_STATUSES, isKey } from "@/lib/config";
+import { type Agency, CONTENT_STATUSES, MAX_FILE_BYTES, PROJECT_KINDS, TASK_STATUSES, isArchived, isKey } from "@/lib/config";
 import { listFiles } from "@/lib/files";
 import { objectStore } from "@/lib/storage";
 import { todayWIB } from "@/lib/util";
@@ -17,7 +17,7 @@ import { FileUpload } from "@/lib/ui/FileUpload";
 import { AskAssistant } from "@/lib/ui/AskAssistant";
 import { deleteFile } from "../../files/actions";
 import {
-  addTask, deleteProjectAction, deleteTask, saveReport, updateProject, updateTask,
+  addTask, archiveProject, deleteProjectAction, deleteTask, saveReport, updateProject, updateTask,
 } from "../../actions";
 import { deleteSummary, mayDeleteProject } from "@/lib/projectDelete";
 import { brandOptionsFor } from "@/lib/brands";
@@ -28,8 +28,7 @@ import { ReportPoster } from "@/lib/ui/ReportPoster";
 
 type Project = {
   id: number; code: string; agency: string; title: string; kind: keyof typeof PROJECT_KINDS; status: string;
-  scope: string | null; dp_received: number; revision_limit: number | null; start_date: string | null;
-  due_date: string | null; client: string; brand_id: number | null; brand: string | null;
+  scope: string | null; client: string; brand_id: number | null; brand: string | null;
 };
 
 export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
@@ -65,12 +64,12 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const canDelete = mayDeleteProject(user);
   const toDelete = canDelete ? deleteSummary(conn, p.id) : [];
   const doneCount = tasks.filter((tk) => tk.status === "selesai").length;
-  const overdue = !!p.due_date && p.due_date < today && p.status !== "selesai" && p.status !== "batal";
+  const archived = isArchived(p.status);
 
   return (
     <>
       <PageHeader back={{ href: "/projects", label: t("Proyek", "Project") }} title={p.title}
-        sub={<><AgencyTag agency={p.agency} /><span>{p.client}</span></>} />
+        sub={<><AgencyTag agency={p.agency} /><span>{p.client}</span>{archived && <span className="tag dot t-gray">{t("Diarsipkan", "Archived")}</span>}</>} />
       <Flash searchParams={searchParams} />
 
       {/* Pintu ke semua fitur proyek ini. Sengaja berupa kartu berketerangan, bukan tombol kecil di kepala halaman: fitur per divisi harus terlihat tanpa dicari. */}
@@ -85,9 +84,6 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
 
       <div className="panel">
         <dl className="facts">
-          <div><dt>Status</dt><dd><StatusTag status={p.status} label={t(isKey(PROJECT_STATUSES, p.status) ? PROJECT_STATUSES[p.status] : p.status)} /></dd></div>
-          <div><dt>{t("Uang muka (DP)", "Down payment")}</dt><dd>{p.dp_received ? <span className="tag dot t-green">{t("Diterima", "Received")}</span> : <span className="tag over">{t("Belum diterima", "Not received")}</span>}</dd></div>
-          <div><dt>{t("Tenggat", "Due date")}</dt><dd className={overdue ? "overdue" : undefined}>{t.date(p.due_date, true)}{overdue ? t(" · terlambat", " · overdue") : ""}</dd></div>
           <div><dt>{t("Jenis", "Type")}</dt><dd>{t(PROJECT_KINDS[p.kind])}</dd></div>
           <div><dt>{t("Tugas", "Tasks")}</dt><dd className="num">{doneCount}/{tasks.length}{t(" selesai", " completed")}</dd></div>
           <div><dt>{t("Brand", "Brands")}</dt><dd>{p.brand_id && p.brand ? <Link href={`/brands/${p.brand_id}`}>{p.brand}</Link> : <span className="muted">{t("Belum ditentukan", "Not set")}</span>}</dd></div>
@@ -96,21 +92,10 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
 
       <details className="disc chev" id="ubah" open={buka === "ubah"}>
         <summary><Icon name="chevron" />{t("Ubah detail proyek", "Edit project details")}</summary>
-        <form className="disc-b" action={updateProject} key={`${p.status}|${p.dp_received}`}>
+        <form className="disc-b" action={updateProject}>
           <input type="hidden" name="id" value={p.id} />
-          <div className="grid3">
-            <div><label htmlFor="f-title">{t("Judul", "Title")}</label><input id="f-title" name="title" defaultValue={p.title} /></div>
-            <div className="w6"><label htmlFor="f-status">Status</label>
-              <select id="f-status" name="status" defaultValue={p.status}>{Object.entries(PROJECT_STATUSES).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></div>
-            <div className="w6"><label htmlFor="f-rev">{t("Batas revisi", "Revision limit")}</label><input id="f-rev" type="number" min={0} inputMode="numeric" name="revision_limit" defaultValue={p.revision_limit ?? ""} /></div>
-            <div className="w6"><label htmlFor="f-start">{t("Mulai", "Start date")}</label><input id="f-start" type="date" name="start_date" defaultValue={p.start_date ?? ""} /></div>
-            <div className="w6"><label htmlFor="f-due">{t("Tenggat", "Due date")}</label><input id="f-due" type="date" name="due_date" defaultValue={p.due_date ?? ""} /></div>
-          </div>
+          <label htmlFor="f-title">{t("Judul", "Title")}</label><input id="f-title" name="title" defaultValue={p.title} />
           <label htmlFor="f-scope">{t("Lingkup pekerjaan", "Scope of work")}</label><textarea id="f-scope" name="scope" defaultValue={p.scope ?? ""} />
-          <div className="actions">
-            <label className="check"><input type="checkbox" name="dp_received" defaultChecked={!!p.dp_received} />{t(" Uang muka (DP) sudah diterima", " Down payment received")}</label>
-            <label className="check"><input type="checkbox" name="override_dp" />{t(" Lanjutkan tanpa DP (sudah disetujui)", " Proceed without down payment (approved)")}</label>
-          </div>
           <div className="actions"><Submit pendingText={t("Menyimpan…", "Saving…")}>{t("Simpan", "Save")}</Submit></div>
         </form>
         {/* Form terpisah: brand diperiksa di lib/brands.ts (divisi sama, brand aktif, boleh dilihat). */}
@@ -123,6 +108,13 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
             {p.brand_id && !brandOptions.some((b) => b.id === p.brand_id) && <option value={p.brand_id}>{p.brand ?? t("Brand", "Brands")}{t(" (diarsipkan)", " (archived)")}</option>}
           </select>
           <Submit className="small" pendingText={t("Menyimpan…", "Saving…")}>{t("Simpan brand", "Save brand")}</Submit>
+        </form>
+        <form className="disc-b" action={archiveProject}>
+          <input type="hidden" name="id" value={p.id} />
+          <input type="hidden" name="archived" value={archived ? "0" : "1"} />
+          {archived
+            ? <Submit className="small ghost" pendingText={t("Mengaktifkan…", "Reactivating…")}>{t("Aktifkan kembali proyek", "Reactivate project")}</Submit>
+            : <Submit className="small ghost" pendingText={t("Mengarsipkan…", "Archiving…")}>{t("Arsipkan proyek", "Archive project")}</Submit>}
         </form>
       </details>
 
@@ -245,7 +237,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           <form className="disc-b" action={deleteProjectAction}>
             <input type="hidden" name="id" value={p.id} />
             <p>{t("Proyek ", "Project ")}<b>{p.title}</b>{t(" beserta seluruh isinya akan dihapus permanen", " and all of its contents will be permanently deleted")}{toDelete.length > 0 ? <>: {toDelete.map((r) => `${r.n} ${t(r.label)}`).join(", ")}</> : null}{t(", termasuk file dan tautan klien.", ", including files and client links.")}</p>
-            <p className="muted">{t("Jika proyek hanya dihentikan, ubah statusnya menjadi ", "If the project is only being stopped, change its status to ")}<b>{t("Batal", "Cancelled")}</b>{t(" atau ", " or ")}<b>{t("Ditahan", "On hold")}</b>{t(" saja.", " instead.")}</p>
+            {!archived && <p className="muted">{t("Jika proyek hanya dihentikan, arsipkan saja lewat ", "If the project is only being stopped, archive it instead under ")}<b>{t("Ubah detail proyek", "Edit project details")}</b>.</p>}
             <label htmlFor="f-del">{t("Ketik nama proyek untuk konfirmasi: ", "Type the project name to confirm: ")}<b>{p.title}</b></label>
             <input id="f-del" name="confirm_name" required autoComplete="off" spellCheck={false} style={{ maxWidth: 420 }} />
             <div className="actions"><Submit className="danger" pendingText={t("Menghapus…", "Deleting…")}><Icon name="trash" />{t("Hapus proyek permanen", "Permanently delete project")}</Submit></div>

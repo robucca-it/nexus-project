@@ -11,7 +11,7 @@
 import type { DB } from "./db.ts";
 import { m } from "./i18n.ts";
 import { hideCodes } from "./projectNames.ts";
-import { AGENCIES, CONTENT_STATUSES, LEAD_STATUSES, PROJECT_STATUSES, PURCHASE_STATUSES, TASK_STATUSES, isKey, type Agency } from "./config.ts";
+import { AGENCIES, CONTENT_STATUSES, LEAD_STATUSES, PURCHASE_STATUSES, TASK_STATUSES, isKey, type Agency } from "./config.ts";
 import { isClock, isIsoDate, todayWIB } from "./util.ts";
 import { fmtQty, fmtRp, lineTotal, parsePrice, parseQty, savePurchase } from "./budget.ts";
 import { MAX_INVOICE_ITEMS, createInvoice, invoiceCode, type InvoiceInput, type ItemInput } from "./invoices.ts";
@@ -74,10 +74,10 @@ const scopeOf = (u: ChangeUser) => (u.agency === "ALL" ? null : u.agency);
 const canSee = (u: ChangeUser, agency: string) => u.agency === "ALL" || u.agency === agency;
 const show = (v: string | number | null | undefined) => (v === null || v === undefined || v === "" ? "-" : String(v));
 
-type Proj = { id: number; code: string; title: string; agency: Agency; status: string; scope: string | null; start_date: string | null; due_date: string | null; dp_received: number };
+type Proj = { id: number; code: string; title: string; agency: Agency; scope: string | null };
 function projectFor(conn: DB, u: ChangeUser, chat: ChangeChat, code: string): Proj | null {
   const ag = scopeOf(u);
-  const cols = "id, code, title, agency, status, scope, start_date, due_date, dp_received";
+  const cols = "id, code, title, agency, scope";
   const r = code
     ? conn.prepare(`SELECT ${cols} FROM projects WHERE code=? COLLATE NOCASE AND (? IS NULL OR agency=?)`).get(code, ag, ag)
     : chat.projectId
@@ -109,7 +109,6 @@ function picField(conn: DB, raw: Record<string, unknown>, agency: Agency): { ok:
 
 const userName = (conn: DB, id: number | null) => (id === null ? "-" : ((conn.prepare("SELECT name FROM users WHERE id=?").pluck().get(id) as string | undefined) ?? `#${id}`));
 const taskLabel = (st: string | null) => (st && isKey(TASK_STATUSES, st) ? TASK_STATUSES[st] : show(st));
-const projLabel = (st: string | null) => (st && isKey(PROJECT_STATUSES, st) ? PROJECT_STATUSES[st] : show(st));
 
 export const CHANGES: Record<string, Spec> = {
   tambah_tugas: {
@@ -190,7 +189,7 @@ export const CHANGES: Record<string, Spec> = {
     label: m("Ubah proyek", "Edit project"),
     table: "projects",
     projectRequired: true,
-    note: "Isi yang berubah saja: `judul`, `status`, `mulai`, `deadline`, `scope`.",
+    note: "Isi yang berubah saja: `judul`, `scope`. Proyek tidak punya status, tanggal mulai, atau deadline; mengarsipkan proyek dilakukan tim di halaman proyek.",
     prepare(conn, u, chat, raw) {
       const p = projectFor(conn, u, chat, s(raw.kode_proyek, 40));
       if (!p) return { ok: false, error: "Proyek tidak ditemukan atau tidak bisa diakses pengguna ini. Isi kode_proyek." };
@@ -198,20 +197,6 @@ export const CHANGES: Record<string, Spec> = {
       const detail: string[] = [];
       const title = s(raw.judul, 200);
       if (title && title !== p.title) { payload.title = title; detail.push(`${L.title}: ${p.title} → ${title}`); }
-      const st = s(raw.status, 20);
-      if (st) {
-        if (!isKey(PROJECT_STATUSES, st)) return { ok: false, error: `Status proyek: ${Object.keys(PROJECT_STATUSES).join(", ")}.` };
-        if (st !== p.status) {
-          payload.status = st;
-          detail.push(`Status: ${projLabel(p.status)} → ${PROJECT_STATUSES[st]}`);
-          if (st === "berjalan" && !p.dp_received) detail.push(m("Perhatian: DP belum diterima. Menyetujui berarti proyek berjalan tanpa DP.", "Note: the down payment has not been received. Approving means the project proceeds without it."));
-        }
-      }
-      for (const [key, col, label] of [["mulai", "start_date", m("Mulai", "Start date")], ["deadline", "due_date", L.due]] as const) {
-        const d = dateField(raw, key, label);
-        if (!d.ok) return d;
-        if (d.v !== undefined && d.v !== p[col]) { payload[col] = d.v; detail.push(`${label}: ${show(p[col])} → ${show(d.v)}`); }
-      }
       if (has(raw, "scope")) {
         const scope = typeof raw.scope === "string" ? raw.scope.replace(/\r\n?/g, "\n").trim().slice(0, 8000) : "";
         if (scope && scope !== (p.scope ?? "")) { payload.scope = scope; detail.push(`${L.scope}: ${show(p.scope && p.scope.length > 120 ? `${p.scope.slice(0, 120)}…` : p.scope)} → ${scope.length > 300 ? `${scope.slice(0, 300)}…` : scope}`); }
@@ -222,7 +207,9 @@ export const CHANGES: Record<string, Spec> = {
       return { ok: true, p: { agency: p.agency, ownerOnly: false, targetId: p.id, projectId: p.id, payload, before, summary: m(`Ubah proyek ${p.title}`, `Edit project ${p.title}`), detail } };
     },
     apply(conn, c) {
-      setColumns(conn, "projects", c.target_id!, c.payload, ["title", "status", "start_date", "due_date", "scope"]);
+      // Usulan dari sebelum 2026-12-29 bisa berisi status atau tanggal, yang sudah tidak ada di proyek.
+      if (Object.keys(c.payload).some((k) => k !== "title" && k !== "scope")) return { ok: false, error: m("Status dan periode proyek sudah tidak digunakan. Minta usulan baru.", "Project status and dates are no longer used. Request a new proposal.") };
+      setColumns(conn, "projects", c.target_id!, c.payload, ["title", "scope"]);
       return { ok: true, message: m("Proyek diperbarui.", "Project updated."), href: `/projects/${c.target_id}` };
     },
   },

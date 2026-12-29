@@ -384,13 +384,13 @@ export const TaskPlanSchema = z.object({
     .array(
       z.object({
         title: z.string().describe("Tugas konkret, diawali kata kerja"),
-        offset_days: z.number().int().describe("Hari setelah tanggal mulai proyek untuk tenggat tugas ini"),
+        offset_days: z.number().int().describe("Hari setelah hari ini untuk tenggat tugas ini"),
       }),
     )
     .describe("5-15 tugas berurutan"),
 });
 export function planTasks(
-  p: { agency: string; kind: string; title: string; scope: string | null; startDate: string | null; dueDate: string | null },
+  p: { agency: string; kind: string; title: string; scope: string | null },
   userId: number,
 ) {
   const agencyName = p.agency === "NRT" ? "Studio Narta (creative studio)" : "WP Build (desain bangunan)";
@@ -399,7 +399,7 @@ export function planTasks(
     userId,
     TaskPlanSchema,
     `Pecah proyek ${agencyName} berikut menjadi tugas kerja internal tim kecil. Jangan memasukkan tugas terkait harga/pembayaran.
-Jenis: ${p.kind}. Mulai: ${p.startDate ?? "belum ditentukan"}. Tenggat: ${p.dueDate ?? "belum ditentukan"}.
+Jenis: ${p.kind}.
 ${wrap(`Judul: ${p.title}\nScope: ${p.scope ?? "(kosong)"}`)}`,
   );
 }

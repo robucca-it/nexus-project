@@ -16,7 +16,6 @@ import {
   AGENCIES,
   LEAD_STATUSES,
   PROJECT_KINDS,
-  PROJECT_STATUSES,
   TASK_STATUSES,
   isKey,
   type Agency,
@@ -202,8 +201,6 @@ export async function createProjectAction(fd: FormData) {
       title,
       kind,
       scope: str(fd, "scope"),
-      startDate: dateOrNull(fd, "start_date"),
-      dueDate: dateOrNull(fd, "due_date"),
     });
     if (brandId) setProjectBrand(conn, user, created.id, brandId);
     return created;
@@ -216,25 +213,18 @@ export async function updateProject(fd: FormData) {
   const id = intOrNull(fd, "id");
   if (!canTouch(db(), user, "project", id)) fail("/projects", m("Proyek tidak ditemukan.", "Project not found."));
   const back = `/projects/${id}`;
-  const status = str(fd, "status", 30);
-  if (!id || !isKey(PROJECT_STATUSES, status)) fail(back, m("Data tidak valid.", "Invalid data."));
-  const dp = fd.get("dp_received") === "on" ? 1 : 0;
-  // Aturan bisnis yang diusulkan (belum dikonfirmasi client): proyek tidak boleh "berjalan" sebelum DP diterima.
-  if (status === "berjalan" && !dp && fd.get("override_dp") !== "on")
-    fail(back, m("Uang muka (DP) belum diterima. Centang \"Lanjutkan tanpa DP\" jika sudah disetujui.", "The down payment has not been received. Select \"Proceed without down payment\" if this has been approved."));
-  db()
-    .prepare("UPDATE projects SET title=?, status=?, scope=?, dp_received=?, revision_limit=?, start_date=?, due_date=? WHERE id=?")
-    .run(
-      str(fd, "title", 200) ?? "(tanpa judul)",
-      status,
-      str(fd, "scope"),
-      dp,
-      intOrNull(fd, "revision_limit"),
-      dateOrNull(fd, "start_date"),
-      dateOrNull(fd, "due_date"),
-      id,
-    );
+  db().prepare("UPDATE projects SET title=?, scope=? WHERE id=?").run(str(fd, "title", 200) ?? "(tanpa judul)", str(fd, "scope"), id);
   redirect(`${back}?ok=Tersimpan`);
+}
+
+/** Arsipkan proyek (keluar dari dashboard, daftar aktif, dan tugas) atau aktifkan kembali. Tidak ada data yang dihapus. */
+export async function archiveProject(fd: FormData) {
+  const user = await requireUser();
+  const id = intOrNull(fd, "id");
+  if (!canTouch(db(), user, "project", id)) fail("/projects", m("Proyek tidak ditemukan.", "Project not found."));
+  const archive = fd.get("archived") === "1";
+  db().prepare("UPDATE projects SET status=? WHERE id=?").run(archive ? "selesai" : "berjalan", id);
+  redirect(`/projects/${id}?ok=${encodeURIComponent(archive ? m("Proyek diarsipkan.", "Project archived.") : m("Proyek diaktifkan kembali.", "Project reactivated."))}`);
 }
 
 /**

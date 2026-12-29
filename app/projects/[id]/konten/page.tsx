@@ -7,7 +7,7 @@ import { isMonth, monthWeeks, shiftMonth } from "@/lib/calendar";
 import { CAPTION_EXAMPLES } from "@/lib/captionPrompt";
 import { db } from "@/lib/db";
 import { BOARD_COOKIE, BOARD_VIEWS, CONTENT_STATUSES, MAX_FILE_BYTES, isKey } from "@/lib/config";
-import { revisionCounts, revisionState } from "@/lib/content";
+import { revisionCounts } from "@/lib/content";
 import { attachmentsFor, previewKind, type Attachment } from "@/lib/files";
 import { objectStore } from "@/lib/storage";
 import { isIsoDate, todayWIB } from "@/lib/util";
@@ -32,7 +32,7 @@ import { saveGuide, updateContent } from "./actions";
 import { getT } from "@/lib/i18nServer";
 import { plural } from "@/lib/i18n";
 
-type Project = { id: number; agency: string; title: string; revision_limit: number | null; client: string; client_id: number };
+type Project = { id: number; agency: string; title: string; client: string; client_id: number };
 type Guide = { brief: string; audience: string | null; tone: string | null; guardrails: string | null; examples: string | null };
 type Item = {
   id: number; publish_date: string; publish_time: string | null; platform: string; pillar: string | null; idea: string; caption: string | null; hashtags: string | null; status: string;
@@ -57,7 +57,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
   const sp = await searchParams;
   const conn = db();
   const p = conn
-    .prepare("SELECT p.id, p.agency, p.title, p.revision_limit, c.name AS client, p.client_id FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.id=?")
+    .prepare("SELECT p.id, p.agency, p.title, c.name AS client, p.client_id FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.id=?")
     .get(Number(id)) as Project | undefined;
   if (!p || p.agency !== "NRT" || !canAccess(user, p.agency)) notFound();
 
@@ -172,7 +172,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
     return { date, n: Number(date.slice(8)), short: name("short"), long: name("long") };
   });
   const cards: BoardCard[] = items.map((c) => {
-    const rs = revisionState(revs.get(c.id) ?? 0, p.revision_limit);
+    const rev = revs.get(c.id) ?? 0;
     const att = attachments.get(c.id) ?? [];
     const sch = schedules.get(c.id);
     const label = t(statusLabel(c.status));
@@ -184,7 +184,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
         <>
           <span className={`tag st-${c.status}`}>{label}</span>
           {sch && sch.status !== "terbit" && c.status !== "terbit" && (sch.status !== "batal" || sch.error) && <ScheduleTag t={t} status={sch.status} />}
-          {rs.count > 0 && <span className={`tag${rs.over ? " over" : ""}`}>{t(rs.label)}</span>}
+          {rev > 0 && <span className="tag">{t(`${rev}x revisi`, `${rev} ${plural(rev, "revision")}`)}</span>}
         </>
       ),
     };

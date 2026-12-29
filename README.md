@@ -159,7 +159,7 @@ Di **Lead & brief**, form "Dari chat atau berkas" membuat draf lead dari chat Wh
 
 Kartu **Asisten AI** di panel "Fitur proyek" halaman proyek membuka ruang diskusi untuk proyek itu: ide konsep, sudut pandang lain untuk brief, daftar pertanyaan ke klien, urutan langkah kerja.
 
-- Yang dikirim ke layanan AI: judul, kode, divisi, jenis, status, nama dan kota klien, tanggal, scope, strategi konten, dan tugas terbuka proyek itu, ditambah isi percakapan. Tidak dikirim: status DP dan angka uang, kontak klien, isi chat mentah dari lead.
+- Yang dikirim ke layanan AI: judul, kode, divisi, jenis, nama dan kota klien, scope, strategi konten, dan tugas terbuka proyek itu, ditambah isi percakapan. Tidak dikirim: angka uang, kontak klien, isi chat mentah dari lead.
 - Percakapan disimpan per proyek dan terlihat oleh semua anggota divisi proyek itu (bukan catatan pribadi). Siapa pun yang punya akses ke proyek boleh menghapusnya; hapus bersifat permanen.
 - Jawaban adalah bahan diskusi. Asisten diminta tidak memberi angka harga, volume, atau RAB.
 - Satu percakapan dibatasi 30 pesan dan satu pesan 4.000 karakter, supaya biaya per jawaban tetap kecil (seluruh riwayat dikirim ulang tiap giliran). Setelah itu mulai percakapan baru.
@@ -396,7 +396,7 @@ Batas yang diketahui:
 - `lib/db.ts`, `lib/schema.sql`: database dan pembuatan kode proyek.
 - `lib/projectNames.ts`: kode proyek (NRT-…/WPB-…) tidak pernah ditampilkan. Tampilkan nama proyek (`projectLabel` untuk pilihan); teks tersimpan atau buatan AI lewat `hideCodes`.
 - `lib/ai.ts`: semua panggilan AI (output terstruktur, log ke `ai_logs`).
-- `lib/calendar.ts`, `app/kalender`: kalender gabungan per bulan (tenggat tugas, konten terbit, tenggat proyek, to-do pribadi), dibatasi per divisi.
+- `lib/calendar.ts`, `app/kalender`: kalender gabungan per bulan (tenggat tugas, konten terbit, to-do pribadi), dibatasi per divisi.
 - `lib/todos.ts`: to-do pribadi di halaman Tugas saya; hanya pemiliknya yang bisa melihat.
 - `lib/aiUsage.ts`: perkiraan biaya AI per bulan dan pagu bulanan.
 - `lib/briefFiles.ts`, `app/asisten/lead`: lead dari chat, PDF, atau gambar lewat AI (dari chat umum Asisten).

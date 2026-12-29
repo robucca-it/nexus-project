@@ -5,7 +5,7 @@
 // divisi, hapus proyek, dan semua fitur berlaku apa adanya tanpa aturan khusus.
 // Tidak bergantung pada Next.js supaya bisa diuji langsung.
 import { createProject, getSetting, setSetting, type DB } from "./db.ts";
-import { AGENCIES, type Agency } from "./config.ts";
+import { AGENCIES, ARCHIVED_SQL, type Agency } from "./config.ts";
 
 const projectKey = (agency: Agency) => `general_project_${agency}`;
 const CLIENT_KEY = "general_client";
@@ -51,7 +51,7 @@ export type SwitchProject = { id: number; client: string; title: string; general
 export function switchableProjects(conn: DB, agency: Agency): SwitchProject[] {
   const general = findGeneralProject(conn, agency);
   const rows = conn
-    .prepare("SELECT p.id, p.title, c.name AS client FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.agency=? ORDER BY p.status IN ('selesai','batal'), p.id DESC LIMIT 300")
+    .prepare(`SELECT p.id, p.title, c.name AS client FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.agency=? ORDER BY p.status IN ${ARCHIVED_SQL}, p.id DESC LIMIT 300`)
     .all(agency) as { id: number; title: string; client: string }[];
   return rows.map((r) => ({ ...r, general: r.id === general })).sort((a, b) => Number(b.general) - Number(a.general));
 }
@@ -63,7 +63,7 @@ export function switchableProjects(conn: DB, agency: Agency): SwitchProject[] {
 export function defaultFeatureProject(conn: DB, agency: Agency, userId: number | null = null): number {
   const general = findGeneralProject(conn, agency);
   const latest = conn
-    .prepare("SELECT id FROM projects WHERE agency=? AND id IS NOT ? AND status NOT IN ('selesai','batal') ORDER BY id DESC LIMIT 1")
+    .prepare(`SELECT id FROM projects WHERE agency=? AND id IS NOT ? AND status NOT IN ${ARCHIVED_SQL} ORDER BY id DESC LIMIT 1`)
     .pluck()
     .get(agency, general) as number | undefined;
   return latest ?? general ?? ensureGeneralProject(conn, agency, userId);

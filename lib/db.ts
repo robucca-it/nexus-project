@@ -245,8 +245,6 @@ export function createProject(
     title: string;
     kind: "proyek" | "retainer";
     scope?: string | null;
-    startDate?: string | null;
-    dueDate?: string | null;
     year?: number;
   },
 ): { id: number; code: string } {
@@ -259,10 +257,10 @@ export function createProject(
     const code = formatProjectCode(p.agency, year, nextSeq(codes, p.agency, year));
     const info = conn
       .prepare(
-        `INSERT INTO projects (code, agency, client_id, title, kind, status, scope, start_date, due_date)
-         VALUES (?, ?, ?, ?, ?, 'draf', ?, ?, ?)`,
+        `INSERT INTO projects (code, agency, client_id, title, kind, status, scope)
+         VALUES (?, ?, ?, ?, ?, 'berjalan', ?)`,
       )
-      .run(code, p.agency, p.clientId, p.title, p.kind, p.scope ?? null, p.startDate ?? null, p.dueDate ?? null);
+      .run(code, p.agency, p.clientId, p.title, p.kind, p.scope ?? null);
     return { id: Number(info.lastInsertRowid), code };
   });
   return tx.immediate();

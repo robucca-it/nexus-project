@@ -13,7 +13,7 @@ import type { DB } from "./db.ts";
 import { m, pick } from "./i18n.ts";
 import { projectContext } from "./assistant.ts";
 import { isMonth, monthItems } from "./calendar.ts";
-import { PROJECT_STATUSES, TASK_STATUSES, type Agency } from "./config.ts";
+import { ARCHIVED_SQL, TASK_STATUSES, isArchived, type Agency } from "./config.ts";
 import { upcomingTasks } from "./dashboard.ts";
 import { addDays } from "./util.ts";
 import { ACTIONS, ACTION_KINDS, createAction } from "./assistantActions.ts";
@@ -43,18 +43,18 @@ const MAX_RESULT_CHARS = 12_000;
 export const TOOLS: ToolDef[] = [
   {
     name: "cari_proyek",
-    description: "Cari proyek yang boleh dilihat pengguna. Mengembalikan kode, judul, klien, status, deadline, dan brand. Pakai sebelum detail_proyek bila kode belum diketahui.",
+    description: "Cari proyek yang boleh dilihat pengguna. Mengembalikan kode, judul, klien, dan brand. Pakai sebelum detail_proyek bila kode belum diketahui.",
     input_schema: {
       type: "object",
       properties: {
         cari: { type: "string", description: "Kata kunci di kode, judul, atau nama klien. Kosongkan untuk semua." },
-        semua_status: { type: "boolean", description: "true = termasuk proyek selesai/batal/ditahan. Bawaan: hanya yang berjalan." },
+        termasuk_arsip: { type: "boolean", description: "true = termasuk proyek yang diarsipkan. Bawaan: hanya yang aktif." },
       },
     },
   },
   {
     name: "detail_proyek",
-    description: "Ringkasan satu proyek: divisi, jenis, status, klien, tanggal, scope, strategi konten, model 3D, dan tugas terbuka.",
+    description: "Ringkasan satu proyek: divisi, jenis, klien, scope, strategi konten, model 3D, dan tugas terbuka.",
     input_schema: { type: "object", properties: { kode: { type: "string", description: "Kode proyek, mis. NRT-2026-001." } }, required: ["kode"] },
   },
   {
@@ -117,9 +117,8 @@ export const TOOLS: ToolDef[] = [
         kode_proyek: { type: "string", description: "Boleh kosong di chat proyek." },
         tugas_id: { type: "integer", description: "Id tugas dari daftar_tugas." },
         judul: { type: "string" },
-        status: { type: "string", description: "Kode status, mis. todo, dikerjakan, review, selesai (tugas) atau draf, berjalan, selesai (proyek)." },
+        status: { type: "string", description: "Kode status, mis. todo, dikerjakan, review, selesai (tugas)." },
         deadline: { type: "string", description: "YYYY-MM-DD atau \"kosong\"." },
-        mulai: { type: "string", description: "YYYY-MM-DD atau \"kosong\"." },
         pic: { type: "string", description: "Nama anggota tim, atau \"kosong\"." },
         scope: { type: "string" },
         lead_id: { type: "integer" }, konten_id: { type: "integer" }, pembelian_id: { type: "integer" },
@@ -328,7 +327,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "kalender",
-    description: "Isi kalender satu bulan: deadline tugas, jadwal terbit konten, deadline proyek (dan to-do pribadi, hanya di chat umum).",
+    description: "Isi kalender satu bulan: deadline tugas dan jadwal terbit konten (dan to-do pribadi, hanya di chat umum).",
     input_schema: {
       type: "object",
       properties: {
@@ -371,7 +370,6 @@ export type ToolResult = { text: string; error: boolean };
 
 const str = (v: unknown, max = 100) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const scopeOf = (u: ToolUser) => (u.agency === "ALL" ? null : u.agency);
-const status = (s: string) => PROJECT_STATUSES[s as keyof typeof PROJECT_STATUSES] ?? s;
 const fail = (text: string): ToolResult => ({ text, error: true });
 const DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
@@ -439,17 +437,17 @@ function execTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, input: un
       const like = `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
       const rows = conn
         .prepare(
-          `SELECT p.code, p.title, p.status, p.due_date, c.name AS client, b.name AS brand
+          `SELECT p.code, p.title, p.status, c.name AS client, b.name AS brand
            FROM projects p JOIN clients c ON c.id=p.client_id LEFT JOIN brands b ON b.id=p.brand_id
-           WHERE (? IS NULL OR p.agency=?) AND (? = 1 OR p.status NOT IN ('selesai','batal','ditahan'))
+           WHERE (? IS NULL OR p.agency=?) AND (? = 1 OR p.status NOT IN ${ARCHIVED_SQL})
              AND (? = '' OR p.code LIKE ? ESCAPE '\\' OR p.title LIKE ? ESCAPE '\\' OR c.name LIKE ? ESCAPE '\\')
            ORDER BY p.id DESC LIMIT 31`,
         )
-        .all(ag, ag, i.semua_status === true ? 1 : 0, q, like, like, like) as { code: string; title: string; status: string; due_date: string | null; client: string; brand: string | null }[];
+        .all(ag, ag, i.termasuk_arsip === true ? 1 : 0, q, like, like, like) as { code: string; title: string; status: string; client: string; brand: string | null }[];
       if (!rows.length) return { text: q ? `Tidak ada proyek yang cocok dengan "${q}".` : "Belum ada proyek.", error: false };
       text = rows
         .slice(0, 30)
-        .map((r) => `- ${r.code}: ${r.title} | klien ${r.client} | ${status(r.status)} | deadline ${r.due_date ?? "-"}${r.brand ? ` | brand ${r.brand}` : ""}`)
+        .map((r) => `- ${r.code}: ${r.title} | klien ${r.client}${r.brand ? ` | brand ${r.brand}` : ""}${isArchived(r.status) ? " | diarsipkan" : ""}`)
         .join("\n");
       if (rows.length > 30) text += "\n(lebih dari 30 hasil; persempit kata kunci)";
       break;
@@ -492,7 +490,7 @@ function execTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, input: un
       // Percakapan dari grup WhatsApp, juga saat dilanjutkan di web: riwayatnya terbawa ke jawaban di grup.
       const inGroup = conn.prepare("SELECT 1 FROM wa_group_chats WHERE chat_id=?").get(chat.chatId) !== undefined;
       const items = monthItems(conn, { id: u.id, scope: ag }, month, today, i.hanya_saya === true).filter((x) => (chatKind === "umum" && !inGroup) || x.kind !== "todo");
-      const KIND = { task: "Tugas", content: "Konten", deadline: "Deadline proyek", todo: "To-do pribadi" } as const;
+      const KIND = { task: "Tugas", content: "Konten", todo: "To-do pribadi" } as const;
       text = items.length
         ? items.slice(0, 120).map((x) => `- ${x.date} ${KIND[x.kind]}: ${x.title} (${x.sub})${x.done ? " [selesai]" : x.late ? " [terlambat]" : ""}`).join("\n")
         : `Kalender ${month} kosong.`;

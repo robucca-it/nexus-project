@@ -1,9 +1,10 @@
 // Query untuk dashboard. Semua pasti (tanpa AI) dan dibatasi per divisi lewat `scope`
-// (null = semua agency). Proyek batal/ditahan/selesai tidak dihitung.
+// (null = semua agency). Proyek yang diarsipkan tidak dihitung.
 import type { DB } from "./db.ts";
 import { addDays } from "./util.ts";
+import { ARCHIVED_SQL, type PROJECT_KINDS } from "./config.ts";
 
-const ACTIVE = "p.status NOT IN ('batal','selesai','ditahan')";
+const ACTIVE = `p.status NOT IN ${ARCHIVED_SQL}`;
 
 export type UpcomingTask = {
   id: number; title: string; status: string; due_date: string; pid: number; code: string; project: string; agency: string;
@@ -63,19 +64,19 @@ export function contentOfMonth(conn: DB, scope: string | null, month: string): M
 }
 
 export type ProjectCard = {
-  id: number; code: string; agency: string; title: string; status: string; due_date: string | null; client: string; tasks: number; done: number;
+  id: number; agency: string; title: string; kind: keyof typeof PROJECT_KINDS; created_on: string; client: string; tasks: number; done: number;
 };
 
-/** Proyek untuk kartu di HP. `closed` = arsip (selesai atau batal); selain itu semua yang masih terbuka, tenggat terdekat dulu. */
+/** Proyek untuk tabel dan kartu HP, terbaru dulu. `closed` = yang diarsipkan. */
 export function projectCards(conn: DB, scope: string | null, closed: boolean): ProjectCard[] {
   return conn
     .prepare(
-      `SELECT p.id, p.code, p.agency, p.title, p.status, p.due_date, c.name AS client,
+      `SELECT p.id, p.agency, p.title, p.kind, date(p.created_at, '+7 hours') AS created_on, c.name AS client,
          (SELECT COUNT(*) FROM tasks t WHERE t.project_id=p.id) AS tasks,
          (SELECT COUNT(*) FROM tasks t WHERE t.project_id=p.id AND t.status='selesai') AS done
        FROM projects p JOIN clients c ON c.id=p.client_id
-       WHERE (p.status IN ('selesai','batal')) = ? AND (? IS NULL OR p.agency=?)
-       ORDER BY ${closed ? "" : "p.due_date IS NULL, p.due_date, "}p.code DESC LIMIT 300`,
+       WHERE (p.status IN ${ARCHIVED_SQL}) = ? AND (? IS NULL OR p.agency=?)
+       ORDER BY p.code DESC LIMIT 300`,
     )
     .all(closed ? 1 : 0, scope, scope) as ProjectCard[];
 }
@@ -88,7 +89,7 @@ export function myOpenTasks(conn: DB, userId: number, scope: string | null): MyT
     .prepare(
       `SELECT t.id, t.title, t.status, t.due_date, p.id AS pid, p.code, p.title AS project, p.agency, c.name AS client, t.assignee_id, NULL AS assignee, NULL AS assignee_avatar
        FROM tasks t JOIN projects p ON p.id=t.project_id JOIN clients c ON c.id=p.client_id
-       WHERE t.assignee_id=? AND t.status!='selesai' AND p.status NOT IN ('batal','selesai') AND (? IS NULL OR p.agency=?)
+       WHERE t.assignee_id=? AND t.status!='selesai' AND ${ACTIVE} AND (? IS NULL OR p.agency=?)
        ORDER BY t.due_date IS NULL, t.due_date, t.id`,
     )
     .all(userId, scope, scope) as MyTask[];

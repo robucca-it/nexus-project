@@ -1,24 +1,25 @@
-// Kalender gabungan: tenggat tugas, jadwal terbit konten, tenggat proyek, dan to-do pribadi
+// Kalender gabungan: tenggat tugas, jadwal terbit konten, dan to-do pribadi
 // dalam satu bulan. Semua pasti (tanpa AI) dan dibatasi per divisi lewat `scope` (null = semua).
 // Tidak bergantung pada Next.js supaya bisa diuji langsung.
 import type { DB } from "./db.ts";
 import { addDays } from "./util.ts";
 import { m } from "./i18n.ts";
+import { ARCHIVED_SQL } from "./config.ts";
 
-export type CalKind = "task" | "content" | "deadline" | "todo";
+export type CalKind = "task" | "content" | "todo";
 export type CalItem = {
   date: string; kind: CalKind; title: string;
   /** Keterangan pendek: nama proyek, platform, atau PIC. */
   sub: string;
   href: string;
-  /** Sudah beres (tugas selesai, konten terbit, proyek selesai, to-do dicentang). */
+  /** Sudah beres (tugas selesai, konten terbit, to-do dicentang). */
   done: boolean;
   /** Lewat tanggal dan belum beres. */
   late: boolean;
 };
 
 export const KIND_LABEL: Record<CalKind, string> = {
-  deadline: m("Tenggat proyek", "Project due date"), task: m("Tugas", "Task"), content: m("Publikasi konten", "Content publishing"), todo: m("Tugas pribadi", "Personal task"),
+  task: m("Tugas", "Task"), content: m("Publikasi konten", "Content publishing"), todo: m("Tugas pribadi", "Personal task"),
 };
 /** Kepala kolom kisi bulan, Senin dulu (lihat monthWeeks). */
 export const DAYS = [m("Sen", "Mon"), m("Sel", "Tue"), m("Rab", "Wed"), m("Kam", "Thu"), m("Jum", "Fri"), m("Sab", "Sat"), m("Min", "Sun")];
@@ -48,24 +49,24 @@ export function monthWeeks(month: string): { date: string; inMonth: boolean }[][
   return weeks;
 }
 
-const ORDER: Record<CalKind, number> = { deadline: 0, task: 1, content: 2, todo: 3 };
+const ORDER: Record<CalKind, number> = { task: 0, content: 1, todo: 2 };
 
 /**
- * Semua butir kalender dalam satu bulan. Proyek batal dan ditahan tidak ikut.
- * `mine` = hanya tugas yang ditugaskan ke orang ini dan to-do pribadinya (konten dan tenggat
- * proyek tidak punya pemilik perorangan, jadi disembunyikan).
+ * Semua butir kalender dalam satu bulan. Dari proyek yang diarsipkan hanya yang
+ * sudah beres yang tampil (riwayat). `mine` = hanya tugas yang ditugaskan ke orang ini dan to-do
+ * pribadinya (konten tidak punya pemilik perorangan, jadi disembunyikan).
  */
 export function monthItems(conn: DB, me: { id: number; scope: string | null }, month: string, today: string, mine = false): CalItem[] {
   const from = `${month}-01`;
   const to = `${shiftMonth(month, 1)}-01`;
-  const LIVE = "p.status NOT IN ('batal','ditahan')";
+  const LIVE = `p.status NOT IN ${ARCHIVED_SQL}`;
   const items: CalItem[] = [];
 
   const tasks = conn
     .prepare(
       `SELECT t.title, t.due_date, t.status, p.id AS pid, p.title AS project, u.name AS assignee
        FROM tasks t JOIN projects p ON p.id=t.project_id LEFT JOIN users u ON u.id=t.assignee_id
-       WHERE t.due_date >= ? AND t.due_date < ? AND ${LIVE} AND (? IS NULL OR p.agency=?) AND (? = 0 OR t.assignee_id=?)`,
+       WHERE t.due_date >= ? AND t.due_date < ? AND (${LIVE} OR t.status='selesai') AND (? IS NULL OR p.agency=?) AND (? = 0 OR t.assignee_id=?)`,
     )
     .all(from, to, me.scope, me.scope, mine ? 1 : 0, me.id) as { title: string; due_date: string; status: string; pid: number; project: string; assignee: string | null }[];
   for (const t of tasks) {
@@ -86,24 +87,12 @@ export function monthItems(conn: DB, me: { id: number; scope: string | null }, m
       .prepare(
         `SELECT c.idea, c.publish_date, c.platform, c.status, p.id AS pid, p.title AS project
          FROM content_items c JOIN projects p ON p.id=c.project_id
-         WHERE c.publish_date >= ? AND c.publish_date < ? AND ${LIVE} AND (? IS NULL OR p.agency=?)`,
+         WHERE c.publish_date >= ? AND c.publish_date < ? AND (${LIVE} OR c.status='terbit') AND (? IS NULL OR p.agency=?)`,
       )
       .all(from, to, me.scope, me.scope) as { idea: string; publish_date: string; platform: string; status: string; pid: number; project: string }[];
     for (const c of content) {
       const done = c.status === "terbit";
       items.push({ date: c.publish_date, kind: "content", title: c.idea, sub: `${c.project} · ${c.platform}`, href: `/projects/${c.pid}/konten?m=${month}`, done, late: !done && c.publish_date < today });
-    }
-
-    const projects = conn
-      .prepare(
-        `SELECT p.id, p.title, p.due_date, p.status, c.name AS client
-         FROM projects p JOIN clients c ON c.id=p.client_id
-         WHERE p.due_date >= ? AND p.due_date < ? AND ${LIVE} AND (? IS NULL OR p.agency=?)`,
-      )
-      .all(from, to, me.scope, me.scope) as { id: number; title: string; due_date: string; status: string; client: string }[];
-    for (const p of projects) {
-      const done = p.status === "selesai";
-      items.push({ date: p.due_date, kind: "deadline", title: p.title, sub: m(`Tenggat proyek · ${p.client}`, `Project due date · ${p.client}`), href: `/projects/${p.id}`, done, late: !done && p.due_date < today });
     }
   }
 

@@ -3,7 +3,7 @@
 import { modelContext } from "./model3d.ts";
 import type { DB } from "./db.ts";
 import { avatarUrl } from "./avatars.ts";
-import { AGENCIES, PROJECT_KINDS, PROJECT_STATUSES, TASK_STATUSES, type Agency } from "./config.ts";
+import { AGENCIES, PROJECT_KINDS, TASK_STATUSES, isArchived, type Agency } from "./config.ts";
 import { m, pick } from "./i18n.ts";
 import { hideCodes } from "./projectNames.ts";
 import type { ChatTurn } from "./ai.ts";
@@ -183,19 +183,18 @@ export function generalContext(u: { name: string; agency: Agency | "ALL" }): str
 const clip = (s: string | null | undefined, max: number) => (s ? (s.length > max ? `${s.slice(0, max)}…` : s) : "(kosong)");
 
 /**
- * Ringkasan proyek untuk AI: hanya yang tercatat di aplikasi. Sengaja tanpa uang (status DP),
+ * Ringkasan proyek untuk AI: hanya yang tercatat di aplikasi. Sengaja tanpa uang,
  * tanpa kontak klien, dan tanpa isi chat mentah dari lead.
  */
 export function projectContext(conn: DB, projectId: number): string | null {
   const p = conn
-    .prepare("SELECT p.code, p.agency, p.title, p.kind, p.status, p.scope, p.start_date, p.due_date, c.name AS client, c.city FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.id=?")
-    .get(projectId) as { code: string; agency: keyof typeof AGENCIES; title: string; kind: keyof typeof PROJECT_KINDS; status: string; scope: string | null; start_date: string | null; due_date: string | null; client: string; city: string | null } | undefined;
+    .prepare("SELECT p.code, p.agency, p.title, p.kind, p.status, p.scope, c.name AS client, c.city FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.id=?")
+    .get(projectId) as { code: string; agency: keyof typeof AGENCIES; title: string; kind: keyof typeof PROJECT_KINDS; status: string; scope: string | null; client: string; city: string | null } | undefined;
   if (!p) return null;
   const lines = [
     `Proyek: ${p.title} (${p.code})`,
-    `Divisi: ${AGENCIES[p.agency]}. Jenis: ${PROJECT_KINDS[p.kind]}. Status: ${PROJECT_STATUSES[p.status as keyof typeof PROJECT_STATUSES] ?? p.status}.`,
+    `Divisi: ${AGENCIES[p.agency]}. Jenis: ${PROJECT_KINDS[p.kind]}.${isArchived(p.status) ? " Proyek ini sudah diarsipkan." : ""}`,
     `Klien: ${p.client}${p.city ? `, ${p.city}` : ""}.`,
-    `Mulai: ${p.start_date ?? "belum ditentukan"}. Tenggat: ${p.due_date ?? "belum ditentukan"}.`,
     `Scope: ${clip(p.scope, 3000)}`,
   ];
   const s = conn.prepare("SELECT brief, audience, tone, pillars FROM content_strategies WHERE project_id=?").get(projectId) as { brief: string; audience: string | null; tone: string | null; pillars: string } | undefined;
@@ -257,7 +256,7 @@ export function chatContext(conn: DB, u: Viewer & { name: string; role: "admin" 
   const b = conn.prepare("SELECT name, agency FROM brands WHERE id=?").get(scope.brandId) as { name: string; agency: Agency } | undefined;
   if (!b || !(u.agency === "ALL" || u.agency === b.agency)) return null;
   const projects = brandProjects(conn, u, scope.brandId).slice(0, 20);
-  const list = projects.length ? projects.map((p) => `- ${p.code}: ${clip(p.title, 120)} [${PROJECT_STATUSES[p.status as keyof typeof PROJECT_STATUSES] ?? p.status}]`).join("\n") : "(belum ada)";
+  const list = projects.length ? projects.map((p) => `- ${p.code}: ${clip(p.title, 120)}${isArchived(p.status) ? " [diarsipkan]" : ""}`).join("\n") : "(belum ada)";
   const context = `Chat tingkat brand ${b.name}, tidak terikat satu proyek. Divisi: ${AGENCIES[b.agency]}.\nProyek brand ini:\n${list}`;
   return { context: pick(context, "id"), brand: brandContext(conn, u, scope.brandId), kind: "brand" };
 }

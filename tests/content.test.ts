@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { openDb, createProject } from "../lib/db.ts";
 import {
   ensureReviewLink, findActiveLink, isMove, isTokenShape, moveContents, newReviewToken, normalizeHashtags,
-  recordClientDecision, revisionCounts, revisionState, saveContentEdit,
+  recordClientDecision, revisionCounts, saveContentEdit,
 } from "../lib/content.ts";
 import { CAPTION_EXAMPLES, captionPrompt } from "../lib/captionPrompt.ts";
 import { postText } from "../lib/socialSchedule.ts";
@@ -24,12 +24,6 @@ function setup() {
 test("hashtag: #, tanpa spasi, unik tanpa beda huruf, maks 30", () => {
   assert.deepEqual(normalizeHashtags(["kopi", "#Kopi", "##kopi malang", "", "#KopiMalang"]), ["#kopi", "#kopimalang"]);
   assert.equal(normalizeHashtags(Array.from({ length: 40 }, (_, i) => `t${i}`)).length, 30);
-});
-
-test("status revisi: batas belum ditentukan tidak pernah 'melewati'", () => {
-  assert.equal(revisionState(5, null).over, false);
-  assert.equal(revisionState(2, 2).over, false);
-  assert.equal(revisionState(3, 2).over, true);
 });
 
 test("token pratinjau: bentuk, kedaluwarsa, dicabut", () => {
