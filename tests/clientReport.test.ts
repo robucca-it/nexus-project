@@ -1,11 +1,14 @@
 import { test } from "node:test";
+import sharp from "sharp";
 import assert from "./assertId.ts";
-import { CHART_MARK, getReport, projectReports, reportData, reportKpis, reportSections, sendReport, type DraftReport } from "../lib/clientReport.ts";
+import { CHART_MARK, getReport, projectReports, reportData, reportSections, sendReport, type DraftReport } from "../lib/clientReport.ts";
 import type { ToolChat, ToolUser } from "../lib/assistantTools.ts";
 import { createProject, openDb } from "../lib/db.ts";
 import { makeT } from "../lib/i18n.ts";
 import { chatPdfs, pdfHref, readPdf } from "../lib/pdfDocs.ts";
 import { pdfFile, reportFile } from "../lib/pdfFile.ts";
+import { accountName, accountRank, accountShares, posterText, reportInsights, reportKpis, reportSeries, weekdayAverages, type ReportAccount, type ReportData, type ReportSocial } from "../lib/reportStats.ts";
+import { isInternal, reportThumb } from "../lib/reportThumb.ts";
 import { clientAccounts, insertNumbers, performanceBlock, socialMonth } from "../lib/socialInsight.ts";
 import { niceTicks, tickLabels } from "../lib/ticks.ts";
 
@@ -68,9 +71,10 @@ test("indikator: akun tanpa angka tidak dihitung nol dan rentang 30 hari disebut
   const d = reportData(s.conn, s.nadia, { ...s.a.p, agency: "NRT", client_id: s.a.id }, "2026-12", NOW);
   assert.deepEqual(d.tasks, { done: 1, total: 2 });
   const k = Object.fromEntries(reportKpis(d, t).map((x) => [x.key, x]));
-  assert.deepEqual([k.followers.value, k.followers.note], [1280, "+270 bulan ini"]);
-  assert.deepEqual([k.views.value, k.views.note], [40600 + 9000, "Instagram: 30 hari terakhir"]);
-  assert.deepEqual([k.tasks.value, k.tasks.of], [1, 2]);
+  assert.deepEqual([k.followers.value, k.followers.change, k.followers.note], [1280, { up: true, text: "+270 (26,7%)" }, "1 dari 2 akun"]);
+  assert.deepEqual([k.views.value, k.views.change, k.views.note], [40600 + 9000, null, "Instagram: 30 hari terakhir"]);
+  assert.equal(k.rate.text, `${((706 / 49600) * 100).toFixed(1).replace(".", ",")}%`);
+  assert.deepEqual(reportKpis({ tasks: { done: 1, total: 2 }, social: null }, t).map((x) => x.text), ["1/2"]);
   assert.equal(d.social!.top[0].caption, "Resep es kopi ☕ gula aren");
   assert.equal(d.social!.accounts.find((a) => a.platform === "TikTok")!.daily.length, 28);
   assert.equal(reportData(s.conn, s.wawan, { id: s.b.p.id, agency: "WPB", client_id: s.b.id }, "2026-12", NOW).social, null);
@@ -140,4 +144,74 @@ test("angka sumbu", () => {
   assert.deepEqual(tickLabels([0, 5000, 12_500, 1_200_000], "id"), ["0", "5.000", "12,5 rb", "1,2 jt"]);
   assert.deepEqual(tickLabels([10_000, 12_500], "en"), ["10K", "12.5K"]);
   assert.deepEqual(tickLabels([12_800, 12_850, 12_900], "id"), ["12.800", "12.850", "12.900"]); // tidak dibulatkan
+});
+
+const days = (n: number, f: (i: number) => Partial<ReportAccount["daily"][number]>) => Array.from({ length: n }, (_, i) => ({ date: `2026-12-${String(i + 1).padStart(2, "0")}`, followers: null, views: null, reach: null, interactions: null, ...f(i) }));
+const acc = (platform: string, o: Partial<ReportAccount>): ReportAccount => ({ platform, handle: "@x", followers: null, views: null, interactions: null, window: null, daily: [], posts: { count: 0, interactions: 0 }, ...o } as ReportAccount);
+const social = (accounts: ReportAccount[], top: ReportSocial["top"] = []): ReportSocial => ({ days: 28, takenAt: null, accounts, top });
+
+test("dibanding bulan lalu: rata-rata harian, dan hanya bila harinya cukup", () => {
+  const change = (nowDays: number, prevDays: number | null) => reportKpis({ tasks: { done: 0, total: 0 }, social: social([acc("TikTok", { views: { total: 120 * nowDays, days: nowDays }, prev: { views: prevDays === null ? null : { total: 100 * prevDays, days: prevDays }, interactions: null } })]) }, t)[0].change;
+  assert.deepEqual(change(10, 30), { up: true, text: "+20%" });
+  assert.equal(change(6, 30), null);
+  assert.equal(change(10, 19), null);
+  assert.equal(change(10, null), null);
+});
+
+test("garis gabungan hanya memakai hari yang tercatat di semua akunnya", () => {
+  const s = social([acc("A", { daily: days(20, () => ({ views: 10 })) }), acc("B", { daily: days(20, (i) => ({ views: i === 3 ? null : 5 })) }), acc("C", { daily: days(4, () => ({ views: 1000 })) })]);
+  const all = reportSeries(s, "views");
+  assert.deepEqual(all.accounts, [0, 1]); // C hanya 4 hari: tidak memotong garisnya
+  assert.equal(all.points.length, 19);
+  assert.ok(all.points.every((p) => p.value === 15));
+  assert.equal(reportSeries(s, "views", 2).points.length, 4);
+  assert.deepEqual(reportSeries(s, "reach"), { points: [], accounts: [] });
+});
+
+test("bagian akun, warna tetap, dan hari terkuat", () => {
+  const s = social([
+    acc("A", { followers: { value: 100, date: "2026-12-28", since: "2026-12-01", change: null }, interactions: { total: 30, days: 28 }, daily: days(28, (i) => ({ views: i % 7 === 0 ? 50 : 10 })) }),
+    acc("B", { followers: { value: 300, date: "2026-12-28", since: "2026-12-01", change: -4 }, interactions: { total: 10, days: 28 } }), acc("C", {}),
+  ] as ReportAccount[]);
+  assert.deepEqual(accountShares(s, "followers").rows.map((r) => [r.value, r.pct]), [[100, 25], [300, 75], [null, 0]]);
+  assert.equal(accountShares(s, "reach").metric, "followers"); // jangkauan tidak dijumlah, tayangan tidak ada
+  assert.deepEqual(accountRank(s), [1, 0, 2]);
+  assert.deepEqual([accountName(s, 0), accountName({ ...s, accounts: [s.accounts[0], s.accounts[0]] }, 1)], ["A", "A @x"]);
+  assert.deepEqual([weekdayAverages(s, "followers")!.metric, weekdayAverages(s, "followers")!.best], ["views", 1]); // 1 Des 2026 = Selasa
+  assert.equal(weekdayAverages(social([acc("A", { daily: days(13, () => ({ views: 1 })) })]), "views"), null);
+  assert.deepEqual(reportInsights({ tasks: { done: 1, total: 2 }, social: s }, t).slice(0, 3).map((x) => x.text), ["Pengikut B berkurang 4 menjadi 300.", "A menyumbang 75% dari seluruh interaksi.", "Selasa adalah hari terkuat, rata-rata 50 tayangan."]);
+});
+
+test("teks poster: yang pendek ditempatkan, yang panjang tetap utuh di bawah", () => {
+  const p = posterText(reportSections(BODY, true));
+  assert.deepEqual([p.lead, p.note, p.next], ["Bulan ini berjalan baik.", "Konten resep paling banyak direspons.", ["Lanjutkan seri resep.", "Foto menu baru."]]);
+  assert.deepEqual(p.rest.map((x) => x.title), ["Konten terbit"]);
+  const long = posterText(reportSections(BODY.replace("Bulan ini berjalan baik.", "Panjang sekali. ".repeat(30)).replace("Foto menu baru.", "x ".repeat(100)), true));
+  assert.deepEqual([long.lead, long.next, long.rest.map((x) => x.title)], [null, null, ["Ringkasan", "Konten terbit", "Rencana bulan depan"]]);
+});
+
+test("laporan yang disimpan sebelum desain poster tetap terbuka di web dan PDF", async () => {
+  const s = seed();
+  const data = JSON.parse(JSON.stringify(reportData(s.conn, s.nadia, { ...s.a.p, agency: "NRT", client_id: s.a.id }, "2026-12", NOW))) as ReportData;
+  for (const a of data.social!.accounts) delete a.prev;
+  data.social!.top = data.social!.top.map(({ caption, account, date, url, views, interactions }) => ({ caption, account, date, url, views, interactions }));
+  const id = s.report(s.a.p.id, "2026-12", BODY, data);
+  assert.equal(getReport(s.conn, s.nadia, id)!.data.social!.top[0].post, 1); // dicari lewat tautannya
+  assert.ok((await reportFile(s.conn, s.nadia, id))!.body.length > 5000);
+});
+
+test("gambar konten: hanya milik laporan ini, disimpan sekali, alamat dalam ditolak", async () => {
+  const s = seed();
+  const id = s.report(s.a.p.id, "2026-12", BODY, reportData(s.conn, s.nadia, { ...s.a.p, agency: "NRT", client_id: s.a.id }, "2026-12", NOW));
+  s.conn.exec("UPDATE social_posts SET thumbnail='https://cdn.test/a.jpg'; INSERT INTO social_posts (account_id, post_id, type, posted_at, thumbnail) VALUES (2, 'lain', 'image', '2026-11-01', 'https://cdn.test/b.jpg')");
+  const r = getReport(s.conn, s.nadia, id)!, png = await sharp({ create: { width: 900, height: 600, channels: 3, background: "#123456" } }).png().toBuffer();
+  let calls = 0;
+  const get = async (url: string) => { calls++; assert.equal(url, "https://cdn.test/a.jpg"); return png; };
+  assert.equal(await reportThumb(s.conn, r, 2, get), null);
+  const image = (await reportThumb(s.conn, r, 1, get))!;
+  assert.deepEqual([(await sharp(image).metadata()).format, (await sharp(image).metadata()).width], ["jpeg", 560]);
+  assert.deepEqual(await reportThumb(s.conn, r, 1, get), image);
+  assert.equal(calls, 1);
+  for (const ip of ["127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fe80::1", "fd00::1", "::ffff:10.0.0.1"]) assert.equal(isInternal(ip), true, ip);
+  for (const ip of ["31.13.95.63", "2a03:2880:f10c::1", "172.32.0.1"]) assert.equal(isInternal(ip), false, ip);
 });

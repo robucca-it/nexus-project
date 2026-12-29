@@ -36,13 +36,14 @@ export class Sheet {
   private readonly agency: Agency;
   private readonly profile: InvoiceProfile;
 
-  constructor(agency: Agency, profile: InvoiceProfile, title: string) {
+  /** plain = tanpa garis kop di atas halaman; pemanggil menggambar latarnya sendiri dan menutup dengan done(). */
+  constructor(agency: Agency, profile: InvoiceProfile, title: string, plain = false) {
     this.agency = agency;
     this.profile = profile;
     this.c = THEME[agency];
     this.doc = new PDFDocument({ size: "A4", margin: 0, bufferPages: true, info: { Title: pdfText(title), Author: NAME[agency] } });
     this.doc.on("data", (b: Buffer) => this.chunks.push(b));
-    this.stripe();
+    if (!plain) this.stripe();
   }
 
   private stripe() {
@@ -279,6 +280,9 @@ export class Sheet {
       this.at(info[0] ?? "", MX + 90, y, CW, o);
       if (pageNo) this.at(pageNo, MX, y, CW, { ...o, align: "right" });
     }
+    return this.done();
+  }
+  done(): Promise<Buffer> {
     return new Promise((resolve, reject) => {
       this.doc.on("end", () => resolve(Buffer.concat(this.chunks)));
       this.doc.on("error", reject);

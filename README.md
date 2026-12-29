@@ -165,11 +165,16 @@ Sora membuat PDF A4 berkop surat divisi dengan gaya yang sama seperti invoice (p
 
 ## Laporan klien
 
-Kode: `lib/clientReport.ts` (angka, pemecahan teks, alat Sora `pdf_laporan`), `lib/reportDraft.ts` (draf AI), `lib/ui/ReportView.tsx` + `ReportChart.tsx` (web), `lib/pdfReport.ts` (PDF). Ubah tampilan web dan PDF bersamaan.
+Kode: `lib/clientReport.ts` (angka, pemecahan teks, alat Sora `pdf_laporan`), `lib/reportDraft.ts` (draf AI), `lib/reportStats.ts` (hitungan indikator, grafik, dan poin utama, dipakai web dan PDF), `lib/ui/ReportPoster.tsx` (web), `lib/pdfReport.ts` (PDF), `lib/posterArt.ts` (gambar gedung, vektor). Ubah tampilan web dan PDF bersamaan.
 
 - **Angka** ditulis kode dan disimpan bersama laporannya saat draf dibuat (`reports.data`), jadi laporan yang sudah dikirim tidak berubah. Laporan lama tanpa simpanan itu dihitung dari angka harian saat dibuka. AI hanya menulis teksnya; angka di teks yang tidak ada di data disebut supaya tim memeriksanya.
 - **Teks** bisa diubah di "Ubah teks laporan". Baris `[Grafik media sosial]` menandai tempat grafik; bila terhapus, grafik tetap tampil di bagian "Performa media sosial".
 - Akun yang angkanya tidak diberikan platform tidak dihitung nol: indikator menyebut berapa akun yang terhitung.
+- **Tampilan poster**: ketuk indikator untuk mengganti grafik, akun untuk menyaring seluruh laporan, titik di grafik atau gambar kecil untuk membuka kontennya, dan poin utama untuk menyorot asalnya. Teks yang pendek menempati tempatnya di poster (pembuka, catatan, langkah berikutnya); yang panjang tampil utuh di bawahnya.
+- **Poin utama** dihitung kode, bukan AI. Perbandingan dengan bulan lalu memakai rata-rata harian dan baru muncul bila tercatat minimal 7 hari bulan ini dan 20 hari bulan lalu di semua akun yang dihitung.
+- Repliz tidak memberi data gender dan umur pengikut, jadi laporan menampilkan bagian tiap akun dan rata-rata per hari dalam seminggu.
+- **Gambar konten** (`lib/reportThumb.ts`): alamat gambar platform kedaluwarsa, jadi salinan kecilnya disimpan di tabel `report_thumbs` saat pertama kali dibuka. Hanya konten di laporan itu, hanya https ke alamat publik. Bila gagal, tampil bidang warna.
+- Huruf PDF ada di `lib/fonts` (.ttf dari `@fontsource/inter`), karena pdfkit gagal menanam huruf gabungan dari berkas .woff2.
 - **Lewat Sora** (web dan WhatsApp): "kirim laporan Robucca bulan ini". Laporan yang ada dikirim apa adanya; bila belum ada, drafnya disusun lalu dikirim dengan peringatan bahwa teksnya belum ditinjau. Di grup WhatsApp hanya laporan yang sudah ada yang dikirim, karena grup bisa berisi klien.
 - PDF hanya untuk pengguna yang masuk dan punya akses ke divisinya (`/laporan/{id}/pdf`). Tidak ada tautan publik.
 
