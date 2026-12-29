@@ -5,6 +5,9 @@ import { routeDrop } from "./dropRules";
 import { Icon } from "./Icon";
 import { useT } from "./Lang";
 
+/** Naik ke lapisan teratas supaya tampil di atas <dialog> yang sedang terbuka. */
+const onTop = (el: HTMLElement | null) => { if (el?.isConnected && !el.matches(":popover-open")) el.showPopover?.(); };
+
 type Zone = { label: string; top: number; left: number; width: number; height: number };
 
 const inputsOf = (el: Element) => [...el.querySelectorAll<HTMLInputElement>("input[type=file]:enabled")];
@@ -106,11 +109,11 @@ export function DropFiles() {
   return (
     <>
       {zone && (
-        <div className="dropz" aria-hidden="true" style={{ top: zone.top, left: zone.left, width: zone.width, height: zone.height }}>
+        <div className="dropz" ref={onTop} popover="manual" aria-hidden="true" style={{ top: zone.top, left: zone.left, width: zone.width, height: zone.height }}>
           <span><Icon name="upload" /><b>{t("Lepaskan file di sini", "Drop files here")}</b>{zone.label && <small>{zone.label}</small>}</span>
         </div>
       )}
-      <div className="dropn" role="status">{note && <p>{note}<button type="button" className="ib" onClick={() => setNote(null)} aria-label={t("Tutup", "Dismiss")}><Icon name="close" /></button></p>}</div>
+      <div className="dropn" role="status">{note && <p ref={onTop} popover="manual">{note}<button type="button" className="ib" onClick={() => setNote(null)} aria-label={t("Tutup", "Dismiss")}><Icon name="close" /></button></p>}</div>
     </>
   );
 }

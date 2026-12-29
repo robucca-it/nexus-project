@@ -88,6 +88,8 @@ Yang perlu diketahui:
 
 Alurnya empat langkah: **Tambah konten** (visual, ide, platform, tanggal, caption), **Kirim ke klien**, klien menekan Setujui di tautannya, lalu admin menekan **Jadwalkan**. Persetujuan yang datang lewat jalur lain dicatat dengan **Tandai disetujui**.
 
+- **Jadwal konten** (`lib/ui/ScheduleBoard.tsx`): satu bulan dengan tiga tampilan dari isi yang sama. Papan (strip tanggal dan satu kolom per hari), Kalender (kisi bulan), dan Daftar; pilihan terakhir diingat per perangkat lewat cookie `narta-jadwal`. Tombol + di tiap hari membuka form dengan tanggal terisi. **Pilih** mengirim atau menyetujui beberapa konten sekaligus (`moveContents`); konten yang sudah lewat tahapnya tidak ikut berubah.
+- **Jendela konten** (`lib/ui/RouteDialog.tsx`) ditentukan alamat halaman: `?open=<id>` untuk mengubah, `?baru=<tanggal>` untuk menambah. Menutup jendela dengan isian yang belum disimpan meminta konfirmasi.
 - **Sora hanya membantu caption.** "Buat dengan Sora" atau "Perbaiki dengan Sora" (`writeCaption` di `lib/ai.ts`) mengisi kolom caption; tidak ada yang tersimpan sebelum tim menekan Tambah konten atau Simpan. Bahannya: ide, arahan di bagian bawah halaman, Brand Memory resmi, dan konten terbaik klien. Hashtag maksimal 5, sesuai batas aplikasi Instagram dan TikTok.
 - **Caption dan hashtag satu kolom.** Konten lama dengan kolom hashtag terpisah tampil tergabung dan disimpan tergabung; teks yang tayang tidak berubah.
 - **Tautan klien** per bulan dibuat otomatis saat Kirim ke klien dan dipakai ulang selama masih berlaku.

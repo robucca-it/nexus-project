@@ -11,7 +11,7 @@ import { AiError, writeCaption } from "@/lib/ai";
 import { brandContext } from "@/lib/brands";
 import { isMonth } from "@/lib/calendar";
 import { CONTENT_PLATFORMS, CONTENT_STATUSES, REVIEW_LINK_DAYS, isKey } from "@/lib/config";
-import { AI_HASHTAGS, ensureReviewLink, normalizeHashtags, saveContentEdit } from "@/lib/content";
+import { AI_HASHTAGS, ensureReviewLink, isMove, moveContents, normalizeHashtags, saveContentEdit } from "@/lib/content";
 import { createRepliz, readKey } from "@/lib/repliz";
 import { bestPosts, bestText } from "@/lib/socialInsight";
 import { cancelPost, schedulePost } from "@/lib/socialSchedule";
@@ -34,7 +34,7 @@ function back(projectId: number, month: string | null, contentId: number | null,
   if (month) q.set("m", month);
   if (contentId) q.set("open", String(contentId));
   q.set(kind, msg);
-  redirect(`/projects/${projectId}/konten?${q}${contentId ? `#c${contentId}` : ""}`);
+  redirect(`/projects/${projectId}/konten?${q}`);
 }
 
 const itemOf = (projectId: number, id: number | null) =>
@@ -44,14 +44,14 @@ const isPlatform = (v: unknown): v is string => (CONTENT_PLATFORMS as readonly u
 const NEED = m("Ide, tanggal, dan platform wajib diisi.", "Idea, date, and platform are required.");
 
 /** Konten baru dari form Tambah konten. Visualnya diunggah browser setelah ini (lib/ui/ContentForm.tsx). */
-export async function createContent(fd: FormData): Promise<{ ok: true; id: number; url: string } | { ok: false; error: string }> {
+export async function createContent(fd: FormData): Promise<{ ok: true; id: number; date: string } | { ok: false; error: string }> {
   const { p } = await gate(fd);
   const idea = str(fd, "idea", 500), date = str(fd, "publish_date", 10), platform = str(fd, "platform", 40);
   if (!idea || !date || !isIsoDate(date) || !isPlatform(platform)) return { ok: false, error: NEED };
   const id = Number(db().prepare("INSERT INTO content_items (project_id, publish_date, platform, idea, caption, status) VALUES (?, ?, ?, ?, ?, 'draf')")
     .run(p.id, date, platform, idea, str(fd, "caption", 5000)).lastInsertRowid);
   revalidatePath("/", "layout");
-  return { ok: true, id, url: `/projects/${p.id}/konten?m=${date.slice(0, 7)}&open=${id}` };
+  return { ok: true, id, date };
 }
 
 const CaptionInput = z.object({ projectId: z.number().int().positive(), platform: z.string().max(40), idea: z.string().max(500), caption: z.string().max(5000) });
@@ -105,15 +105,20 @@ export async function updateContent(fd: FormData) {
   back(p.id, month, it.id, "ok", to === "disetujui" ? m("Konten ditandai disetujui.", "Content marked as approved.") : m("Perubahan tersimpan.", "Changes saved."));
 }
 
-/** Kirim semua draf dan yang sudah direvisi di satu bulan untuk ditinjau klien. */
-export async function sendMonth(fd: FormData) {
+/** Kirim ke klien atau tandai disetujui untuk konten yang dipilih di papan. */
+export async function moveContent(fd: FormData) {
   const { user, p } = await gate(fd);
-  const month = str(fd, "month", 7);
-  if (!isMonth(month)) redirect(`/projects/${p.id}/konten`);
-  const n = db().prepare("UPDATE content_items SET status='review_klien' WHERE project_id=? AND substr(publish_date,1,7)=? AND status IN ('draf','revisi')").run(p.id, month).changes;
-  if (n) ensureReviewLink(db(), { projectId: p.id, month, userId: user.id, days: REVIEW_LINK_DAYS });
+  const conn = db();
+  const month = str(fd, "month", 7), to = str(fd, "to", 30);
+  if (!isMonth(month) || !isMove(to)) redirect(`/projects/${p.id}/konten`);
+  const ids = fd.getAll("ids").map(Number).filter(Number.isSafeInteger).slice(0, 500);
+  const n = moveContents(conn, { projectId: p.id, month, ids, to });
+  if (n === 0) back(p.id, month, null, "err", m("Tidak ada yang berubah: status konten yang dipilih sudah lewat tahap ini.", "Nothing changed: the selected content is already past this stage."));
+  if (to === "review_klien") ensureReviewLink(conn, { projectId: p.id, month, userId: user.id, days: REVIEW_LINK_DAYS });
   revalidatePath("/", "layout");
-  back(p.id, month, null, "ok", m(`${n} konten siap ditinjau. Salin tautan klien, lalu kirimkan kepada klien.`, `${n} ${plural(n, "content item")} ready for review. Copy the client link and send it to the client.`));
+  back(p.id, month, null, "ok", to === "disetujui"
+    ? m(`${n} konten ditandai disetujui.`, `${n} ${plural(n, "content item")} marked as approved.`)
+    : m(`${n} konten siap ditinjau. Salin tautan klien, lalu kirimkan kepada klien.`, `${n} ${plural(n, "content item")} ready for review. Copy the client link and send it to the client.`));
 }
 
 /** Arahan yang dibaca Sora saat menulis caption. Pilar dan catatan lama di baris yang sama tidak disentuh. */

@@ -93,6 +93,19 @@ export function ensureReviewLink(conn: DB, p: { projectId: number; month: string
   }).immediate();
 }
 
+/** Status asal yang boleh dipindahkan sekaligus dari papan. Konten yang sudah tayang atau sudah disetujui tidak ikut mundur. */
+const MOVES = { review_klien: ["ide", "draf", "revisi"], disetujui: ["ide", "draf", "revisi", "review_klien"] } as const;
+export type Move = keyof typeof MOVES;
+export const isMove = (v: unknown): v is Move => typeof v === "string" && Object.hasOwn(MOVES, v);
+
+/** Pindahkan status beberapa konten satu proyek dan bulan. Mengembalikan jumlah yang benar-benar berpindah. */
+export function moveContents(conn: DB, p: { projectId: number; month: string; ids: number[]; to: Move }): number {
+  return conn.prepare(
+    `UPDATE content_items SET status=? WHERE project_id=? AND substr(publish_date,1,7)=?
+     AND id IN (SELECT value FROM json_each(?)) AND status IN (SELECT value FROM json_each(?))`,
+  ).run(p.to, p.projectId, p.month, JSON.stringify(p.ids), JSON.stringify(MOVES[p.to])).changes;
+}
+
 export type Decision = "setuju" | "revisi";
 export type DecisionResult = { ok: true; status: "disetujui" | "revisi" } | { ok: false; error: string };
 
