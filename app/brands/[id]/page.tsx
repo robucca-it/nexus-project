@@ -5,26 +5,23 @@ import { isArchived } from "@/lib/config";
 import { db } from "@/lib/db";
 import {
   BRAND_CATEGORIES,
-  CORE_CATEGORIES,
   entryTitle,
   brandProjects,
   canManageBrand,
   clientOptions,
-  completeness,
   getBrand,
   linkableProjects,
   listEntries,
   type Actor,
   type Entry,
 } from "@/lib/brands";
-import { BRIEF_LIMITS } from "@/lib/briefFiles";
+import { DOC_LIMITS } from "@/lib/briefFiles";
 import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { Icon } from "@/lib/ui/Icon";
 import { Empty, PageHeader } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
-import { CardForm, FillRow } from "../CardForm";
 import { DocCards } from "../DocCards";
-import { EntryTag, FORM_SOURCES } from "../ui";
+import { EntryTag } from "../ui";
 import { reactivateBrandAction, setProjectBrandAction, updateBrandAction } from "../actions";
 import { getT } from "@/lib/i18nServer";
 import { projectLabel } from "@/lib/projectNames";
@@ -47,7 +44,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
   const projectTab = sp.tab === "proyek";
   const entries = listEntries(conn, user, brand.id);
   const projects = brandProjects(conn, user, brand.id);
-  const c = completeness(entries);
+  const verified = entries.filter((e) => e.verified && e.status !== "arsip").length;
   const pending = active ? entries.filter((e) => e.status === "draf" || e.status === "menunggu").length : 0;
   const base = `/brands/${brand.id}`;
 
@@ -58,7 +55,7 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
           <AgencyTag agency={brand.agency} />
           {brand.client && <span className="d-only">{brand.client}</span>}
           {!active && <span className="tag dot t-gray">{t("Diarsipkan", "Archived")}</span>}
-          <span className="num">{c.filled}{t(" dari ", " of ")}{c.total}{t(" kartu inti terverifikasi", " core cards verified")}</span>
+          <span className="num">{verified}{t(" kartu terverifikasi", verified === 1 ? " verified card" : " verified cards")}</span>
           {pending > 0 && (manage ? <Link href="/persetujuan" className="num">{pending}{t(" menunggu persetujuan", " pending approval")}</Link> : <span className="num">{pending}{t(" menunggu persetujuan", " pending approval")}</span>)}
         </>}>
         {manage && !editing && <Link href={`${base}?edit=1`} className="btn ghost small">{t("Ubah brand", "Edit brand")}</Link>}
@@ -101,66 +98,30 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
 
 async function Knowledge({ brandId, entries, active, manage }: { brandId: number; entries: Entry[]; active: boolean; manage: boolean }) {
   const t = await getT();
-  const live = entries.filter((e) => e.status !== "arsip");
+  const order = Object.keys(BRAND_CATEGORIES);
+  const live = entries.filter((e) => e.status !== "arsip").sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category));
   const archived = entries.filter((e) => e.status === "arsip");
-  const form = { brandId, canPublish: manage, sources: FORM_SOURCES };
-  const optional = Object.keys(BRAND_CATEGORIES).filter((k) => !CORE_CATEGORIES.includes(k));
-  const others = live
-    .filter((e) => !CORE_CATEGORIES.includes(e.category))
-    .sort((a, b) => optional.indexOf(a.category) - optional.indexOf(b.category));
-  const pair = (k: string): [string, string] => [k, categoryLabel(k)];
+  const groups = [{ title: t("Isi brand", "Brand content"), items: live }, { title: t("Diarsipkan", "Archived"), items: archived }].filter((g) => g.items.length > 0);
   return (
     <>
       {active && (
-        <details className="disc bm-dok" data-drop={t("Isi dari dokumen", "Import from documents")} key={`dok${entries.length}`}>
-          <summary><Icon name="upload" />{t("Isi dari dokumen", "Import from documents")}</summary>
-          <div className="disc-b"><DocCards brandId={brandId} done={manage ? "/persetujuan" : `/brands/${brandId}`} limits={BRIEF_LIMITS} /></div>
+        <section className="panel" data-drop={t("Isi dari dokumen", "Import from documents")} aria-labelledby="dok">
+          <div className="ph2"><h2 id="dok">{t("Isi dari dokumen", "Import from documents")}</h2></div>
+          <DocCards brandId={brandId} done={manage ? "/persetujuan" : `/brands/${brandId}`} limits={DOC_LIMITS} />
+        </section>
+      )}
+      {groups.map((g) => (
+        <details className="disc chev" key={g.title}>
+          <summary><Icon name="chevron" />{g.title}<span className="muted num">{g.items.length}{t(" kartu", g.items.length === 1 ? " card" : " cards")}</span></summary>
+          <div className="disc-b"><div className="bm-list">{g.items.map((e) => <Card key={e.id} e={e} brandId={brandId} />)}</div></div>
         </details>
-      )}
-      <div className="panel">
-        <div className="bm-list">
-          {CORE_CATEGORIES.map((k) => {
-            const items = live.filter((e) => e.category === k);
-            if (items.length) return items.map((e) => <Card key={e.id} e={e} brandId={brandId} editable={active} />);
-            const { hint } = BRAND_CATEGORIES[k];
-            const label = t(BRAND_CATEGORIES[k].label);
-            return (
-              <div key={k} className="bm-item">
-                {active
-                  ? <FillRow label={label}><CardForm {...form} category={{ key: k, label, hint }} /></FillRow>
-                  : <div className="bm-h"><b>{label}</b><span className="muted">{t("Kosong", "Empty")}</span></div>}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-      {others.length > 0 && (
-        <div className="panel">
-          <div className="ph2"><h2>{t("Kartu lainnya", "Other cards")}</h2><span className="muted num">{others.length}{t(" kartu", others.length === 1 ? " card" : " cards")}</span></div>
-          <div className="bm-list">{others.map((e) => <Card key={e.id} e={e} brandId={brandId} editable={active} />)}</div>
-        </div>
-      )}
-      {active && (
-        // key: setelah kartu tersimpan, form tertutup dan kosong lagi.
-        <details className="disc" key={entries.length}>
-          <summary><Icon name="plus" />{t("Tambah kartu", "Add card")}</summary>
-          <div className="disc-b">
-            <CardForm {...form} groups={[{ label: t("Opsional", "Optional"), items: optional.map(pair) }, { label: t("Inti", "Core"), items: CORE_CATEGORIES.map(pair) }]} />
-          </div>
-        </details>
-      )}
-      {archived.length > 0 && (
-        <details className="disc chev">
-          <summary><Icon name="chevron" />{t("Diarsipkan", "Archived")}<span className="muted">{archived.length}{t(" kartu", archived.length === 1 ? " card" : " cards")}</span></summary>
-          <div className="disc-b"><div className="bm-list">{archived.map((e) => <Card key={e.id} e={e} brandId={brandId} editable={false} />)}</div></div>
-        </details>
-      )}
+      ))}
     </>
   );
 }
 
 /** Satu kartu di daftar. Isinya = yang dibaca AI bila ada versi resmi; selain itu versi terbarunya. */
-async function Card({ e, brandId, editable }: { e: Entry; brandId: number; editable: boolean }) {
+async function Card({ e, brandId }: { e: Entry; brandId: number }) {
   const t = await getT();
   const shown = e.verified && e.status !== "ditolak" ? e.verified : e.head;
   const label = t(categoryLabel(e.category));
@@ -172,7 +133,6 @@ async function Card({ e, brandId, editable }: { e: Entry; brandId: number; edita
         {title !== label && <span className="muted">{label}</span>}
         <Link href={href}><b>{title}</b></Link>
         <EntryTag status={e.status} />
-        {editable && <Link href={`${href}?edit=1`} className="btn ghost small bm-edit" aria-label={t(`Ubah ${title}`, `Edit ${title}`)}>{t("Ubah", "Edit")}</Link>}
       </div>
       <p className="bm-body bm-clip">{shown.body}</p>
     </div>

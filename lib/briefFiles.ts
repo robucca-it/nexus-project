@@ -15,8 +15,19 @@ export const BRIEF_ACCEPT = "application/pdf,image/jpeg,image/png,image/webp";
 /** Batas yang sama untuk pemilih file di browser; server memeriksa ulang lewat checkBriefFiles. */
 export const BRIEF_LIMITS = { accept: BRIEF_ACCEPT, maxFiles: MAX_BRIEF_FILES, maxFileBytes: MAX_BRIEF_FILE_BYTES, maxTotalBytes: MAX_BRIEF_TOTAL_BYTES };
 
+// "Isi dari dokumen" di halaman brand menerima file jauh lebih besar: dikirim bertahap ke disk server lalu
+// ke Files API (lib/docFiles.ts), jadi batasnya mengikuti batas layanan AI per file, bukan memori server.
+export const MAX_DOC_BYTES = 500 * 1024 * 1024;
+/** Total halaman PDF sekali kirim. Biaya bertambah per halaman, bukan per MB. */
+export const MAX_DOC_PAGES = 100;
+/** Potongan unggahan: koneksi yang putus hanya mengulang potongan ini. */
+export const DOC_CHUNK_BYTES = 8 * 1024 * 1024;
+export const DOC_LIMITS = { accept: BRIEF_ACCEPT, maxFiles: MAX_BRIEF_FILES, maxFileBytes: MAX_DOC_BYTES, maxTotalBytes: MAX_DOC_BYTES };
+
 export type BriefMime = "application/pdf" | "image/jpeg" | "image/png" | "image/webp";
 export type BriefFile = { name: string; mime: BriefMime; data: Buffer };
+/** PDF besar: isinya dibaca layanan AI dari Files API, bukan dikirim di dalam permintaan. */
+export type RemoteFile = { name: string; mime: "application/pdf"; fileId: string };
 
 /** Jenis berkas dari isi (magic bytes), bukan dari nama atau jenis yang dikirim browser. */
 export function sniffBrief(b: Uint8Array): BriefMime | null {

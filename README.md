@@ -52,6 +52,8 @@ Fitur per proyek dibuka dari menu **Fitur** di sidebar (di HP: tombol menu di ka
 
 Klien adalah pihak yang membayar; brand adalah merek yang dikerjakan dan pengetahuannya dibaca Sora. Di formulir **Proyek baru**, brand mengikuti klien (`brandForClient` di `lib/brands.ts`): klien dengan satu brand memakai brand itu, klien tanpa brand mendapat brand kosong bernama sama di divisi proyeknya, dan klien dengan beberapa brand harus dipilih brand-nya. Staf juga bisa memicu pembuatan otomatis ini; membuat brand lewat tab **Brand** di menu Proyek, mengganti namanya, dan menyetujui isinya tetap hak admin. Proyek lama tanpa brand tidak diubah.
 
+Pengetahuan brand hanya masuk lewat **Isi dari dokumen** di halaman brand: file atau link Google Drive (`app/brands/[id]/dokumen`). Kartunya menunggu persetujuan admin, dan bisa dikoreksi atau diarsipkan di halaman kartunya. Tidak ada formulir kartu baru, dan Sora tidak bisa menambah pengetahuan brand dari percakapan. Kartu lama yang ditulis tim tetap dibaca AI sampai diganti dokumen atau diarsipkan.
+
 Nama klien diubah di **Ubah detail proyek** (tombol pensil di halaman proyek; `renameProjectClient` di `lib/clients.ts`) dan berlaku di semua proyek klien itu. Klien yang juga dipakai divisi lain hanya boleh diganti super admin. Nama brand dan invoice yang sudah dibuat tidak ikut berubah.
 
 ## Berkas proyek
@@ -156,7 +158,9 @@ Halaman `/pemakaian-ai` (hanya super admin, juga ada di halaman Akun) menampilka
 
 Dipakai untuk lampiran di Sora dan "Isi dari dokumen" di halaman brand.
 
-- Jenis berkas: PDF, JPG, PNG, WebP, dikenali dari isinya. Maks 5 berkas, 7 MB per berkas, 10 MB sekali kirim, PDF maks 50 halaman (`lib/briefFiles.ts`). Batas halaman hanya bisa diperiksa bila jumlah halaman terbaca dari PDF-nya; pagar kerasnya tetap batas ukuran dan pagu biaya AI.
+- Jenis berkas: PDF, JPG, PNG, WebP, dikenali dari isinya. Lampiran Sora: maks 5 berkas, 7 MB per berkas, 10 MB sekali kirim, PDF maks 50 halaman (`lib/briefFiles.ts`). Batas halaman hanya bisa diperiksa bila jumlah halaman terbaca dari PDF-nya; pagar kerasnya tetap batas ukuran dan pagu biaya AI.
+- "Isi dari dokumen": maks 5 berkas, total 500 MB dan 100 halaman PDF sekali kirim. Browser mengirim potongan 8 MB ke folder sementara di disk (`lib/docFiles.ts`, `<tmp>/narta-dokumen`), lalu PDF besar dititipkan ke Files API Anthropic (`lib/diskUpload.ts`) dan gambar besar diperkecil. Berkas dihapus dari server dan Files API setelah dibaca; bila AI gagal, berkas di server disimpan paling lama 2 jam supaya bisa dicoba lagi tanpa mengunggah ulang.
+- Link Google Drive, Docs, Slides, dan Sheets juga diterima di sana bila aksesnya "Siapa saja yang memiliki link" (`lib/gdrive.ts`, tanpa akun Google). Docs, Slides, dan Sheets diunduh sebagai PDF. Link folder tidak didukung.
 - PDF berpassword tidak bisa dibaca layanan AI. Biaya membaca PDF kira-kira beberapa ribu token per halaman, tercatat di Penggunaan AI.
 
 ## Asisten AI per proyek

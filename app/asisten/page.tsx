@@ -13,7 +13,7 @@ import { Icon } from "@/lib/ui/Icon";
 import { ChatRoom } from "@/lib/ui/ChatRoom";
 import { ProjectSelect } from "@/lib/ui/ProjectSelect";
 import { Submit } from "@/lib/ui/Submit";
-import { cancelActionAction, approveChangeAction, cancelChangeAction, rejectChangeAction, deleteChatAction, proposeMemoryAction, runActionAction } from "./actions";
+import { cancelActionAction, approveChangeAction, cancelChangeAction, rejectChangeAction, deleteChatAction, runActionAction } from "./actions";
 import { chatChanges } from "@/lib/assistantChanges";
 import { changeCard } from "@/lib/ui/changeCard";
 import type { ChangeCard } from "@/lib/ui/ChangeCards";
@@ -106,12 +106,6 @@ export default async function AssistantPage({ searchParams }: { searchParams: Se
   const pickContext = (icon: boolean) => <ProjectSelect current={scopeKey} options={contexts} icon={icon} label={t("Konteks percakapan", "Conversation context")} />;
   const manage = chat && (
     <>
-      {brand && messages.length >= 2 && (
-        <form action={proposeMemoryAction}>
-          <input type="hidden" name="chat_id" value={chat.id} />
-          <Submit className="act" title={t("Simpan ke Brand Memory", "Save to Brand Memory")}><Icon name="brand" /><span className="sl">{t("Usulkan memori", "Suggest memory")}</span></Submit>
-        </form>
-      )}
       <form action={deleteChatAction}>
         <input type="hidden" name="chat_id" value={chat.id} />
         <Submit className="act danger" aria-label={t("Hapus percakapan ini", "Delete this conversation")} title={t("Hapus percakapan", "Delete conversation")}

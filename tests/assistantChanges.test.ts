@@ -219,20 +219,3 @@ test("invoice: draf dengan nomor otomatis, tidak terkirim; petty cash per divisi
   assert.ok(approveChange(db, AD, id).ok);
   assert.deepEqual(db.prepare("SELECT agency, kind, amount, category, created_by FROM petty_cash").get(), { agency: "NRT", kind: "keluar", amount: 50000, category: "Parkir & tol", created_by: A.id });
 });
-
-test("usulkan_memori: masuk antrean brand sebagai draf, satu brand per jawaban", async () => {
-  const { db, A, AD, chat } = seed3();
-  const { createBrand, listEntries } = await import("../lib/brands.ts");
-  const b1 = createBrand(db, AD, { name: "Robucca", agency: "NRT", clientId: null });
-  const b2 = createBrand(db, AD, { name: "Lain", agency: "NRT", clientId: null });
-  assert.ok(b1.ok && b2.ok);
-  const ch = { ...chat(A.id), brandId: null, brandRead: null as number | null };
-  assert.equal(runTool(db, A, ch, "usulkan_memori", { brand: "Robucca", kategori: "aneh", judul: "x", isi: "y" }, "2026-12-21").error, true);
-  const r = runTool(db, A, ch, "usulkan_memori", { brand: "Robucca", kategori: "tone_of_voice", judul: "Tone", isi: "Hangat dan santai" }, "2026-12-21");
-  assert.equal(r.error, false, r.text);
-  const e = listEntries(db, AD, b1.id);
-  assert.equal(e.length, 1);
-  assert.equal(e[0].status, "draf");
-  assert.equal(runTool(db, A, ch, "usulkan_memori", { brand: "Lain", kategori: "tone_of_voice", judul: "T", isi: "Formal" }, "2026-12-21").error, true, "brand kedua di jawaban yang sama ditolak");
-  assert.equal(runTool(db, A, { ...chat(A.id), kind: "proyek" as const, brandId: null }, "usulkan_memori", { kategori: "tone_of_voice", judul: "T", isi: "x" }, "2026-12-21").error, true, "chat proyek tanpa brand");
-});

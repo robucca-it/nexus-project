@@ -22,7 +22,7 @@ export type Result<T = { id: number }> = ({ ok: true } & T) | { ok: false; error
 /**
  * Kategori kartu: Brand Knowledge (PRD 4.1) dan Learning Memory (PRD 4.3, learning). Kunci disimpan di
  * database; label boleh diganti kapan saja. Menambah kategori cukup di sini, tanpa migrasi. Urutan di
- * sini = urutan di prompt AI. hint = contoh isi di kolom kosong kategori inti.
+ * sini = urutan di prompt AI. hint = contoh isi, dibaca AI saat menyusun kartu dari dokumen.
  */
 export const BRAND_CATEGORIES: Record<string, { label: string; hint?: string; learning?: true }> = {
   overview: { label: m("Gambaran brand", "Brand overview"), hint: m("Profil brand, produk yang dijual, dan tahun berdiri", "What the brand is, what it sells, and since when") },
@@ -47,9 +47,6 @@ export const BRAND_CATEGORIES: Record<string, { label: string; hint?: string; le
   lesson: { label: m("Pembelajaran", "Lessons learned"), learning: true },
   rejected_concept: { label: m("Konsep yang ditolak", "Rejected concepts"), learning: true },
 };
-
-/** Kategori inti: selalu tampil di halaman brand walau kosong, sesuai urutan ini. Sisanya opsional. */
-export const CORE_CATEGORIES = ["overview", "positioning", "target_audience", "products", "tone_of_voice", "visual_identity", "marketing_objectives", "restrictions"];
 
 /** Asal informasi sebuah versi (FR-03). */
 export const SOURCE_KINDS = {
@@ -532,60 +529,12 @@ export function brandContext(conn: DB, u: Actor, brandId: number): BrandContext 
   return { brandId: b.id, name: b.name, text: neutralize(pick(lines.join("\n\n"), "id")), used: parts.length, omitted, missing };
 }
 
-// ---------------------------------------------------------------- usulan memori dari AI
+// ---------------------------------------------------------------- kartu dari dokumen
 
-/** Paling banyak usulan yang disimpan dari satu permintaan, supaya antrean tetap bisa ditinjau. */
-export const MAX_AI_PROPOSALS = 5;
-/** Untuk usulan dari dokumen: paling banyak satu kartu per kategori pengetahuan (tanpa pembelajaran). */
+/** Paling banyak satu kartu per kategori pengetahuan (tanpa pembelajaran). */
 export const DOC_CATEGORIES = Object.keys(BRAND_CATEGORIES).filter((k) => !BRAND_CATEGORIES[k].learning);
 
-export type ProposalTarget = { id: number; category: string; title: string; body: string };
-
-/**
- * Kartu resmi yang boleh diubah lewat usulan AI: hanya kartu yang versi terbarunya resmi (tidak
- * ada perubahan lain yang sedang menunggu), supaya usulan AI tidak menggantikan suntingan orang.
- */
-export function proposalTargets(conn: DB, u: Actor, brandId: number): ProposalTarget[] {
-  const b = brandFor(conn, u, brandId);
-  if (!b || b.archived_at) return [];
-  return conn
-    .prepare(
-      `SELECT e.id, e.category, r.title, r.body FROM brand_entries e JOIN brand_revisions r ON r.id=e.verified_revision_id
-       WHERE e.brand_id=? AND e.archived_at IS NULL AND e.head_revision_id=e.verified_revision_id ORDER BY e.id LIMIT 200`,
-    )
-    .all(brandId) as ProposalTarget[];
-}
-
-export type MemoryProposal = { entryId: number | null; category: string; title: string; body: string; reason: string | null };
-type SavedProposals = { created: number; revised: number; skipped: string[] };
-
-/**
- * Simpan usulan AI sebagai draf atau perubahan yang menunggu persetujuan (tidak pernah langsung
- * resmi). Usulan untuk kartu yang tidak ada di proposalTargets dilewati, bukan dialihkan.
- */
-export function saveAiProposals(conn: DB, u: Actor, brandId: number, proposals: MemoryProposal[], source: string): SavedProposals {
-  const out: SavedProposals = { created: 0, revised: 0, skipped: [] };
-  const targets = new Map(proposalTargets(conn, u, brandId).map((t) => [t.id, t]));
-  for (const p of proposals.slice(0, MAX_AI_PROPOSALS)) {
-    const input: RevisionInput = { title: p.title, body: p.body, sourceKind: "asisten_ai", sourceRef: source, note: p.reason, aiGenerated: true };
-    if (p.entryId !== null) {
-      const t = targets.get(p.entryId);
-      if (!t) {
-        out.skipped.push(m(`${p.title} (kartu sedang diubah atau tidak ditemukan)`, `${p.title} (the card is being edited or was not found)`));
-        continue;
-      }
-      const head = conn.prepare("SELECT head_revision_id FROM brand_entries WHERE id=?").pluck().get(t.id) as number;
-      const r = proposeRevision(conn, u, t.id, head, input);
-      if (r.ok) out.revised++;
-      else out.skipped.push(`${p.title} (${r.error})`);
-    } else {
-      const r = createEntry(conn, u, brandId, p.category, input);
-      if (r.ok) out.created++;
-      else out.skipped.push(`${p.title} (${r.error})`);
-    }
-  }
-  return out;
-}
+type SavedCards = { created: number; revised: number; skipped: string[] };
 
 /**
  * Simpan kartu yang disusun AI dari dokumen (company profile, brand guideline). Selalu menunggu
@@ -593,9 +542,9 @@ export function saveAiProposals(conn: DB, u: Actor, brandId: number, proposals: 
  * baru, kategori yang punya satu kartu resmi mendapat usulan perubahan. Kategori yang kartunya sedang
  * menunggu atau punya beberapa kartu dilewati, jadi dokumen yang sama aman diunggah dua kali.
  */
-export function saveDocumentCards(conn: DB, u: Actor, brandId: number, cards: { category: string; body: string; source: string }[]): SavedProposals {
-  const out: SavedProposals = { created: 0, revised: 0, skipped: [] };
-  return conn.transaction((): SavedProposals => {
+export function saveDocumentCards(conn: DB, u: Actor, brandId: number, cards: { category: string; body: string; source: string }[]): SavedCards {
+  const out: SavedCards = { created: 0, revised: 0, skipped: [] };
+  return conn.transaction((): SavedCards => {
     const seen = new Set<string>();
     for (const c of cards) {
       if (!DOC_CATEGORIES.includes(c.category) || seen.has(c.category)) continue;
@@ -688,11 +637,4 @@ export function clientOptions(conn: DB, u: Actor): { id: number; name: string }[
        ORDER BY c.name COLLATE NOCASE LIMIT 500`,
     )
     .all(scope, scope) as { id: number; name: string }[];
-}
-
-/** Kategori inti yang sudah punya kartu resmi. */
-export function completeness(entries: Entry[]): { filled: number; total: number; missing: string[] } {
-  const done = new Set(entries.filter((e) => e.verified && e.status !== "arsip").map((e) => e.category));
-  const missing = CORE_CATEGORIES.filter((k) => !done.has(k));
-  return { filled: CORE_CATEGORIES.length - missing.length, total: CORE_CATEGORIES.length, missing };
 }
