@@ -61,6 +61,7 @@ const PATHS = {
   near: <><circle cx="12" cy="12" r="3" /><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4" /></>,
   move: <><path d="M12 3v18M3 12h18" /><path d="m9 5.8 3-3 3 3M9 18.2l3 3 3-3M5.8 9l-3 3 3 3M18.2 9l3 3-3 3" /></>,
   turnLeft: <><path d="M4.5 4.5V10H10" /><path d="M5 10a8 8 0 1 1-1 5.5" /></>,
+  sync: <><path d="M20 11a8 8 0 0 0-14.3-4.2L4 8.8" /><path d="M4 4.3v4.5h4.5" /><path d="M4 13a8 8 0 0 0 14.3 4.2l1.7-2" /><path d="M20 19.7v-4.5h-4.5" /></>,
   turnRight: <><path d="M19.5 4.5V10H14" /><path d="M19 10a8 8 0 1 0 1 5.5" /></>,
   up: <path d="M12 19.5v-15m0 0L6.5 10M12 4.5l5.5 5.5" />,
   down: <path d="M12 4.5v15m0 0L6.5 14M12 19.5l5.5-5.5" />,

@@ -30,3 +30,21 @@ export function compact(n: number, lang: "id" | "en"): string {
   const [u, name] = Math.abs(n) >= 999_950 ? [1e6, lang === "id" ? " jt" : "M"] : [1e3, lang === "id" ? " rb" : "K"];
   return `${comma(String(Math.round((n * 10) / u) / 10))}${name}`;
 }
+
+/** Lengkung kubik monoton: melewati semua titik tanpa pernah melampaui nilai aslinya, jadi tidak ada puncak palsu. */
+export function smoothPath(pts: (readonly [number, number])[]): string {
+  const f = (v: number) => v.toFixed(2);
+  if (pts.length < 2) return pts.map(([x, y]) => `M${f(x)} ${f(y)}`).join("");
+  const slope = pts.slice(1).map(([x, y], i) => (y - pts[i][1]) / (x - pts[i][0]));
+  const tan = pts.map((_, i) => {
+    const a = slope[i - 1], b = slope[i];
+    if (a === undefined) return b;
+    if (b === undefined) return a;
+    return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+  });
+  return pts.map(([x, y], i) => {
+    if (i === 0) return `M${f(x)} ${f(y)}`;
+    const [px, py] = pts[i - 1], h = (x - px) / 3;
+    return `C${f(px + h)} ${f(py + tan[i - 1] * h)} ${f(x - h)} ${f(y - tan[i] * h)} ${f(x)} ${f(y)}`;
+  }).join("");
+}

@@ -317,7 +317,7 @@ Menu **Media sosial** (Studio Narta dan super admin) menampilkan insight akun ya
 2. Super admin mengisinya di halaman **Akun**. Kunci diuji dulu, lalu disimpan terenkripsi (AES-256-GCM, kunci turunan `SESSION_SECRET`) dan tidak pernah ditampilkan lagi. Bila `SESSION_SECRET` diganti, kunci Repliz perlu diisi ulang.
 3. Di Media sosial > **Akun dan klien**, super admin memasangkan tiap akun ke satu klien Studio Narta atau "Internal Studio Narta". Akun yang belum dipasangkan tidak diambil dan tidak terlihat staf.
 
-- Pengambilan: tiap 6 jam (`instrumentation.ts`), dan lewat tombol Perbarui (jeda 15 menit). Rentangnya 30 hari (28 hari untuk beberapa platform); angka harian disimpan di `social_days`, jadi riwayatnya terus bertambah.
+- Pengambilan: tiap 6 jam (`instrumentation.ts`), dan lewat ikon sinkronisasi di kanan atas (jeda 15 menit; waktu pembaruan terakhir tampil saat ikon disorot). Rentangnya 30 hari (28 hari untuk beberapa platform); angka harian disimpan di `social_days`, jadi riwayatnya terus bertambah.
 - `-` berarti platform tidak memberi angka itu, bukan nol. Jangkauan tidak dijumlahkan antarakun.
 - X, WhatsApp, Telegram, Shopee, dan Google Business tidak punya insight di sini. Akun X tidak diambil karena memakan kredit Repliz.
 - Kode: `lib/repliz.ts` (API + penyeragaman angka per platform), `lib/social.ts` (penyimpanan, hak akses, kueri). Uji lokal tanpa akun Repliz: `REPLIZ_TEST_ORIGIN` diarahkan ke server tiruan.

@@ -79,14 +79,16 @@ export default async function CommentsPage({ searchParams }: { searchParams: Sea
     if (over.selesai ?? done) q.set("tampil", "selesai");
     return `/media-sosial/komentar${q.size ? `?${q}` : ""}`;
   };
+  // Waktu pembaruan terakhir hanya ada di keterangan ikon sinkronisasi (permintaan Hans 2026-12-30).
+  const syncLabel = t("Perbarui komentar", "Refresh comments") + (syncedAt ? t(`, terakhir ${wibTime(syncedAt, t)} WIB`, `, last updated ${wibTime(syncedAt, t)} WIB`) : "");
   const hidden = <>{group && <input type="hidden" name="klien" value={group} />}{done && <input type="hidden" name="tampil" value="selesai" />}</>;
 
   return (
     <>
-      <PageHeader title={t("Media sosial", "Social media")} icon="trend" color="#ff2d55" sub={syncedAt ? t(`Diperbarui ${wibTime(syncedAt, t)} WIB`, `Updated ${wibTime(syncedAt, t)} WIB`) : undefined}>
+      <PageHeader title={t("Media sosial", "Social media")} icon="trend" color="#ff2d55">
         {names.size > 1 && <NavSelect icon="filter" active={group !== null} label={t("Filter klien", "Filter by client")} value={at({})}
           options={[{ href: at({ klien: null }), label: t("Semua klien", "All clients") }, ...[...names].map(([k, label]) => ({ href: at({ klien: k }), label }))]} />}
-        {connected && all.length > 0 && <form action={reloadComments}>{hidden}<Submit className="icsel" aria-label={t("Perbarui komentar", "Refresh comments")} title={t("Perbarui komentar", "Refresh comments")}><Icon name="turnRight" /></Submit></form>}
+        {connected && all.length > 0 && <form action={reloadComments}>{hidden}<Submit className="icsel sync" aria-label={syncLabel} title={syncLabel}><Icon name="sync" /></Submit></form>}
         <SocialTabs t={t} now="komentar" waiting={waiting} />
       </PageHeader>
       <Flash searchParams={searchParams} />
