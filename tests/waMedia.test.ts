@@ -4,6 +4,7 @@ import { createProject, openDb } from "../lib/db.ts";
 import { startTurn } from "../lib/assistant.ts";
 import { runTool, type ToolUser } from "../lib/assistantTools.ts";
 import { setMediaBudget } from "../lib/media.ts";
+import { approveRevision, createBrand, createEntry, type Actor } from "../lib/brands.ts";
 import type { MediaProvider, RemoteState } from "../lib/mediaProvider.ts";
 import type { ObjectStore } from "../lib/storage.ts";
 import { answerWhatsApp } from "../lib/waAnswer.ts";
@@ -38,7 +39,7 @@ function seed(o: { agency?: "NRT" | "WPB" | "ALL"; has?: (endpoint: string) => b
   const turn = (group: string | null = null, photo: MediaTurn["photo"] = null): MediaTurn => {
     const t = startTurn(db, { user, scope: { kind: "umum" }, chatId: null, text: "x" });
     assert.ok(t.ok);
-    return { chatId: t.chatId, group, photo, request: "buatkan poster kopi", made: [] };
+    return { chatId: t.chatId, group, photo, request: "buatkan poster kopi", chat: { kind: "umum", brandId: null, brandRead: null }, made: [] };
   };
   const make = (t: MediaTurn, input: Record<string, unknown>) => makeMedia(db, { store, provider }, user, t, { prompt: "a poster of iced coffee", media: "gambar", ...input });
   const out: { jid: string; text: string; mention: string | null; media: { kind: string; url: string } | null }[] = [];
@@ -205,4 +206,46 @@ test("media WA: siapkan_draf jenis media ditolak; foto tanpa teks dijawab; foto 
   assert.match((await answerWhatsApp(x.db, { jid: PN, alt: null, text: null, file: { ...file, fetch: async () => null } }))!.text, /tidak dapat dibaca/);
   await answerWhatsApp(x.db, { jid: PN, alt: null, text: "baru" });
   assert.equal(recentPhoto(x.user.id, null), null);
+});
+
+test("media WA: proyek ber-brand ditahan sampai Sora membaca brandnya; ruang Umum memakai brand yang sudah dibaca", async () => {
+  const x = seed();
+  const admin: Actor = { id: x.user.id, agency: "NRT", role: "admin" };
+  const brand = (name: string, body: string) => {
+    const b = createBrand(x.db, admin, { name, agency: "NRT", clientId: null });
+    assert.ok(b.ok);
+    const e = createEntry(x.db, admin, b.id, "visual_identity", { title: "Warna", body, sourceKind: "manual", sourceRef: null });
+    assert.ok(e.ok, JSON.stringify(e));
+    const rev = x.db.prepare("SELECT head_revision_id FROM brand_entries WHERE id=?").pluck().get(e.id) as number;
+    assert.ok(approveRevision(x.db, admin, rev).ok);
+    return b.id;
+  };
+  const rob = brand("Robucca", "Hijau botol #0B3D2E."), lain = brand("Kopi Lain", "Merah.");
+  const client = Number(x.db.prepare("INSERT INTO clients (name) VALUES ('PT R')").run().lastInsertRowid);
+  const p = createProject(x.db, { agency: "NRT", clientId: client, title: "SMM", kind: "retainer", year: 2026 });
+  x.db.prepare("UPDATE projects SET brand_id=? WHERE id=?").run(rob, p.id);
+
+  const t = x.turn();
+  const first = await x.make(t, { kode_proyek: p.code });
+  assert.ok(first.error);
+  assert.match(first.text, /memakai brand Robucca[\s\S]*#0B3D2E/);
+  // Panggilan kedua di putaran yang sama ditulis sebelum brandnya terbaca.
+  const same = await x.make(t, { kode_proyek: p.code });
+  assert.ok(same.error);
+  assert.doesNotMatch(same.text, /#0B3D2E/, "pengetahuannya tidak dikirim dua kali");
+  assert.equal(x.sent.length, 0, "belum ada yang ditagih");
+  t.chat.brandFresh = false;
+  const r = await x.make(t, { kode_proyek: p.code });
+  assert.equal(r.error, false, r.text);
+  assert.equal(x.db.prepare("SELECT brand_id FROM media_jobs").pluck().get(), rob);
+
+  // Jawaban yang sudah memakai brand lain tidak boleh mencampurnya.
+  const mix = x.turn();
+  mix.chat.brandRead = lain;
+  assert.match((await x.make(mix, { kode_proyek: p.code })).text, /pesan terpisah/);
+
+  const umum = x.turn();
+  umum.chat.brandRead = lain;
+  assert.equal((await x.make(umum, {})).error, false);
+  assert.equal(x.db.prepare("SELECT brand_id FROM media_jobs ORDER BY id DESC LIMIT 1").pluck().get(), lain);
 });

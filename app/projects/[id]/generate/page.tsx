@@ -13,6 +13,7 @@ import { MediaForm, MediaPoller } from "@/lib/ui/MediaForm";
 import { Empty } from "@/lib/ui/Page";
 import { Bubble, ChatDay } from "@/lib/ui/Bubble";
 import { ChatRoom } from "@/lib/ui/ChatRoom";
+import { brandChoices } from "@/lib/mediaBrand";
 import { BrandTag } from "@/lib/ui/BrandTag";
 import { ParticleRing } from "@/lib/ui/ParticleRing";
 import { ScrollEnd } from "@/lib/ui/ScrollEnd";
@@ -79,7 +80,7 @@ export default async function GeneratePage({ params, searchParams }: { params: P
         {on && <MediaForm action={generate} projectId={p.id} models={availableModels(provider).flatMap((row) => {
           const { key, label, kind, source, ratios, durations, audio, note } = row;
           return kind === "model" ? [] : [{ key, label, kind, source, pair: sourcePair(row), ratios, durations, audio, note }];
-        })} images={sourceImages(conn, p.id)} maxBytes={MAX_FILE_BYTES} sent={jobs[0]?.id ?? 0} maxPrompt={MAX_PROMPT} disabled={usage.over} />}
+        })} brands={brandChoices(conn, user, p.id)} images={sourceImages(conn, p.id)} maxBytes={MAX_FILE_BYTES} sent={jobs[0]?.id ?? 0} maxPrompt={MAX_PROMPT} disabled={usage.over} />}
       </div>
     </ChatRoom>
   );
@@ -87,7 +88,7 @@ export default async function GeneratePage({ params, searchParams }: { params: P
 
 async function Job({ j, projectId, me, canMark }: { j: MediaJob; projectId: number; me: number; canMark: boolean }) {
   const t = await getT();
-  const meta = [j.params.marked ? t("bagian yang ditandai", "marked area") : null, j.params.ratio, j.params.duration ? t(`${j.params.duration} detik`, `${j.params.duration} seconds`) : null, j.params.audio ? t("dengan suara", "with audio") : null, j.source_name ? t(`acuan: ${j.source_name}`, `reference: ${j.source_name}`) : null].filter(Boolean).join(" · ");
+  const meta = [j.params.marked ? t("bagian yang ditandai", "marked area") : null, j.params.ratio, j.params.duration ? t(`${j.params.duration} detik`, `${j.params.duration} seconds`) : null, j.params.audio ? t("dengan suara", "with audio") : null, j.source_name ? t(`acuan: ${j.source_name}`, `reference: ${j.source_name}`) : null, j.brand ? `brand ${j.brand}` : null].filter(Boolean).join(" · ");
   const wait = WAIT[j.status];
   const asked = j.request ?? j.prompt;
   const ai = { name: mediaModel(j.model)?.name ?? j.model, ai: true, time: j.finished_time };

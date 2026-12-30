@@ -9,6 +9,7 @@ import { IconSelect } from "./IconSelect";
 import { TypingTextarea } from "./TypingTextarea";
 import { useT } from "./Lang";
 import { m } from "../i18n";
+import type { BrandChoices } from "../mediaBrand";
 
 export type MediaModelView = { key: string; label: string; kind: "image" | "video"; source: boolean; pair: string | null; ratios: readonly string[] | null; durations: readonly number[] | null; audio: boolean; note: string };
 
@@ -32,8 +33,8 @@ const EXAMPLES = {
 // mengikuti jenis yang dipilih. Server tetap memeriksa semuanya.
 // Gambar acuan: diunggah lewat tombol unggah (BoardAttach) atau dipilih dari gambar proyek. Begitu ada unggahan,
 // jenis teks berpindah ke pasangannya yang mengolah gambar (`pair`) dan kembali saat lampiran dilepas atau terkirim.
-export function MediaForm({ action, projectId, models, images, maxBytes, sent, maxPrompt, disabled }: {
-  action: (fd: FormData) => void | Promise<void>; projectId: number; models: MediaModelView[]; images: { id: number; name: string }[]; maxBytes: number; sent: number; maxPrompt: number; disabled?: boolean;
+export function MediaForm({ action, projectId, models, brands, images, maxBytes, sent, maxPrompt, disabled }: {
+  action: (fd: FormData) => void | Promise<void>; projectId: number; models: MediaModelView[]; /** Hanya di ruang tanpa brand. */ brands: BrandChoices; images: { id: number; name: string }[]; maxBytes: number; sent: number; maxPrompt: number; disabled?: boolean;
 }) {
   const t = useT();
   const [key, setKey] = useState(models[0].key);
@@ -60,6 +61,10 @@ export function MediaForm({ action, projectId, models, images, maxBytes, sent, m
       <IconSelect key={String(att)} name="model" defaultValue={key} onChange={setKey} icon={m.kind === "video" ? "video" : "photo"} label="Model"
         options={models.filter((x) => !att || x.source).map((x) => ({ value: x.key, label: t(x.label), group: x.kind === "video" ? "Video" : t("Gambar", "Image") }))} />
       {canAttach && <BoardAttach projectId={projectId} maxBytes={maxBytes} sent={sent} label={t("Unggah gambar", "Upload image")} onState={(id, busy) => onAttach(busy || id !== null)} />}
+      {brands.options.length > 0 && (
+        <IconSelect key={`b${brands.last ?? 0}`} name="brand_id" defaultValue={String(brands.last ?? 0)} icon="brand" label="Brand"
+          options={[{ value: "0", label: t("Tanpa brand", "No brand") }, ...brands.options.map((b) => ({ value: String(b.id), label: b.name }))]} />
+      )}
       <Fragment key={m.key}>
       {m.source && !att && (
         <IconSelect name="source_file_id" required defaultValue="" icon="projects" label={t("Gambar proyek", "Project image")}

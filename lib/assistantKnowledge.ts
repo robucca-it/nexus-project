@@ -19,7 +19,7 @@ import { fmtBytes } from "./util.ts";
 
 export type KnowledgeUser = { id: number; agency: Agency | "ALL"; role?: "admin" | "staff" };
 /** brandId = brand percakapan ini (chat brand, atau brand proyek di chat proyek); brandRead = brand yang sudah dibaca di jawaban ini. */
-export type KnowledgeChat = { kind: "proyek" | "brand" | "umum"; projectId: number | null; brandId?: number | null; brandRead?: number | null };
+export type KnowledgeChat = { kind: "proyek" | "brand" | "umum"; projectId: number | null; brandId?: number | null; brandRead?: number | null; /** Baru dibaca di putaran alat ini (lib/mediaBrand.ts brandGate). */ brandFresh?: boolean };
 type Result = { text: string; error: boolean };
 
 const ok = (text: string): Result => ({ text, error: false });
@@ -129,6 +129,7 @@ export function readBrand(conn: DB, u: KnowledgeUser, chat: KnowledgeChat, input
   const ctx = brandContext(conn, actor(u), b.id);
   if (!ctx) return fail(`Brand "${name}" tidak ditemukan.`);
   chat.brandRead = b.id;
+  chat.brandFresh = true;
   return ok(`${ctx.text}\n\nKategori yang dikenal: ${Object.values(BRAND_CATEGORIES).map((c) => c.label).join(", ")}.`);
 }
 

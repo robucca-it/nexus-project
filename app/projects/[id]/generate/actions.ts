@@ -2,10 +2,11 @@
 
 import { getKurs, rp } from "@/lib/money";
 import { redirect } from "next/navigation";
-import { requireUser } from "@/lib/auth";
+import { requireUser, type SessionUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
-import { AiError, aiStatus, readMediaContext } from "@/lib/ai";
+import { AiError, aiStatus, brandDirection, readMediaContext } from "@/lib/ai";
+import { brandPrompt, imageBrand, mediaBrand } from "@/lib/mediaBrand";
 import { availableModels, cancelJob, createJob, editModelFor, MAX_PROMPT, mediaModel, mediaUsage, sourcePair, syncJobs } from "@/lib/media";
 import { applyContext, autoRatio, historyText, mediaHistory, needsContext, type Resolved } from "@/lib/mediaContext";
 import { parseMark } from "@/lib/markShape";
@@ -16,11 +17,11 @@ import { m } from "@/lib/i18n";
 
 // Generate dipakai kedua divisi; semua anggota divisi proyek (dan super admin) boleh memakainya.
 // Biayanya dibatasi pagu media bulanan, bukan per orang.
-async function gate(projectId: number | null): Promise<{ userId: number; projectId: number; path: string }> {
+async function gate(projectId: number | null): Promise<{ user: SessionUser; userId: number; projectId: number; path: string }> {
   const user = await requireUser();
   const p = projectId ? (db().prepare("SELECT id, agency FROM projects WHERE id=?").get(projectId) as { id: number; agency: string } | undefined) : undefined;
   if (!p || !canAccess(user, p.agency)) redirect("/projects");
-  return { userId: user.id, projectId: p.id, path: `/projects/${p.id}/generate` };
+  return { user, userId: user.id, projectId: p.id, path: `/projects/${p.id}/generate` };
 }
 
 function back(path: string, kind: "ok" | "err", msg: string): never {
@@ -40,25 +41,39 @@ export async function generate(fd: FormData) {
   const text = (str(fd, "prompt", 4000) ?? "").replace(/\r\n?/g, "\n").trim();
   const picked = str(fd, "ratio", 10);
   const ratio = picked === "auto" ? null : picked;
-  let ask: Extract<Resolved, { ok: true }> = { ok: true, model: row?.key ?? "", prompt: text, ratio: autoRatio(row, ratio), sourceFileId: intOrNull(fd, "source_file_id"), request: null };
+  const sourceFileId = intOrNull(fd, "source_file_id");
+  let ask: Extract<Resolved, { ok: true }> = { ok: true, model: row?.key ?? "", prompt: text, ratio: autoRatio(row, ratio), sourceFileId, request: null };
+
+  // Brand proyek ini, atau yang dipilih di ruang tanpa brand (Umum). Tanpa kunci Claude, ruang ini tetap jalan
+  // seperti semula: teks dikirim apa adanya, tanpa brand dan tanpa riwayat.
+  const ai = aiStatus().keySet;
+  const brand = ai ? mediaBrand(conn, g.user, g.projectId, intOrNull(fd, "brand_id")) : null;
+  // Masukan yang pasti ditolak createJob (terlalu pendek/panjang, anggaran habis) tidak perlu dibaca AI.
+  const worth = ai && text.length >= 3 && text.length <= MAX_PROMPT && !mediaUsage(conn).over;
+  const models = availableModels(provider);
 
   // Permintaan teks di ruang yang sudah berisi: baca riwayatnya dulu, supaya lanjutan mengubah gambar yang
-  // dimaksud. Masukan yang pasti ditolak createJob (terlalu pendek/panjang, anggaran habis) tidak perlu dibaca AI.
-  // Tanpa kunci Claude, ruang ini tetap jalan seperti semula: teks dikirim apa adanya.
+  // dimaksud. Setelah itu brand ditempelkan ke permintaan yang belum disusun AI bersama brand.
   const history = mediaHistory(conn, g.projectId, g.userId);
   const pair = row ? sourcePair(row) : null;
-  if (needsContext(row, history) && aiStatus().keySet && availableModels(provider).some((x) => x.key === pair) && text.length >= 3 && text.length <= MAX_PROMPT && !mediaUsage(conn).over) {
-    let plan;
-    try {
-      plan = await readMediaContext({ kind: row.kind === "video" ? "video" : "image", history: historyText(history), request: text }, g.userId);
-    } catch (e) {
-      // Tidak diteruskan tanpa konteks: hasilnya bisa tidak berhubungan dan tetap ditagih.
-      if (e instanceof AiError) back(g.path, "err", e.message);
-      throw e;
+  let branded = false;
+  try {
+    if (worth && needsContext(row, history) && models.some((x) => x.key === pair)) {
+      const plan = await readMediaContext({ kind: row.kind === "video" ? "video" : "image", history: historyText(history), request: text, brand: brand?.text ?? null }, g.userId);
+      const c = applyContext(history, row, plan, { text, ratio });
+      if (!c.ok) back(g.path, "err", c.error);
+      ask = c;
+      branded = c.request !== null;
     }
-    const c = applyContext(history, row, plan, { text, ratio });
-    if (!c.ok) back(g.path, "err", c.error);
-    ask = c;
+    if (worth && brand && !branded && row && models.some((x) => x.key === ask.model) && (!row.source || sourceFileId)) {
+      const b = await brandPrompt({ kind: row.kind, text: ask.prompt, brand, edit: ask.sourceFileId !== null, max: MAX_PROMPT }, (d) => brandDirection(d, g.userId));
+      if (!b.ok) back(g.path, "err", b.error);
+      ask = { ...ask, prompt: b.prompt, request: text };
+    }
+  } catch (e) {
+    // Tidak diteruskan tanpa konteks atau brand: hasilnya bisa tidak berhubungan dan tetap ditagih.
+    if (e instanceof AiError) back(g.path, "err", e.message);
+    throw e;
   }
 
   let r;
@@ -69,6 +84,7 @@ export async function generate(fd: FormData) {
       model: ask.model,
       prompt: ask.prompt,
       request: ask.request,
+      brandId: brand?.brandId,
       ratio: ask.ratio,
       duration: intOrNull(fd, "duration"),
       audio: fd.get("audio") === "1",
@@ -101,14 +117,23 @@ export async function editMarked(p: EditMarkedInput): Promise<{ ok: true } | { o
   const conn = db();
   // Moodboard hanya ada di WP Build.
   const board = p.board === true && conn.prepare("SELECT agency FROM projects WHERE id=?").pluck().get(g.projectId) === "WPB";
+  const text = p.text.replace(/\r\n?/g, "\n").trim();
+  const brand = aiStatus().keySet ? mediaBrand(conn, g.user, g.projectId, imageBrand(conn, g.projectId, p.fileId)) : null;
   try {
+    let prompt = text;
+    if (brand && text.length >= 3 && text.length <= MAX_PROMPT && !mediaUsage(conn).over) {
+      const b = await brandPrompt({ kind: "image", text, brand, edit: true, marked: true, max: MAX_PROMPT }, (d) => brandDirection(d, g.userId));
+      if (!b.ok) return no(b.error);
+      prompt = b.prompt;
+    }
     const r = await createJob(conn, store, provider, {
-      projectId: g.projectId, userId: g.userId, board, mark, sourceFileId: p.fileId,
-      model: editModelFor(conn, provider, g.projectId, p.fileId), prompt: p.text.replace(/\r\n?/g, "\n").trim(), request: p.text,
+      projectId: g.projectId, userId: g.userId, board, mark, sourceFileId: p.fileId, brandId: brand?.brandId,
+      model: editModelFor(conn, provider, g.projectId, p.fileId), prompt, request: p.text,
     });
     if (!r.ok) return no(r.error);
     return { ok: true };
   } catch (e) {
+    if (e instanceof AiError) return no(e.message);
     if (!(e instanceof StoreError)) throw e;
     console.error("[media tanda]", e);
     return no(m("Penyimpanan sedang mengalami gangguan. Coba lagi nanti.", "Storage is temporarily unavailable. Try again later."));

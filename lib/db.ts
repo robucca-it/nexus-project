@@ -69,6 +69,8 @@ const ADDED_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["media_jobs", "retried_at", "TEXT"],
   // Area yang ditandai di gambar acuan (lib/markShape.ts, JSON); hanya area itu yang berubah di hasilnya.
   ["media_jobs", "mark", "TEXT"],
+  // Brand yang menjadi acuan promptnya (lib/mediaBrand.ts). NULL = dibuat tanpa brand.
+  ["media_jobs", "brand_id", "INTEGER REFERENCES brands(id) ON DELETE SET NULL"],
   // Rekening & kontak yang dipakai invoice ini (lib/invoices.ts). NULL hanya selama divisinya belum punya profil.
   ["invoices", "profile_id", "INTEGER REFERENCES invoice_profiles(id)"],
   // Waktu pesan chat tim ditarik pengirimnya (lib/teamChat.ts `recallMessage`).

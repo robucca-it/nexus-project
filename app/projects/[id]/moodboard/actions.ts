@@ -7,7 +7,7 @@ import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
 import { addBoardNote, boardBrief, deleteBoardNote, MAX_BRIEF_NOTES, noteFromText } from "@/lib/moodboard";
 import { AiError, readMediaContext, writeMediaPrompt } from "@/lib/ai";
-import { brandContext } from "@/lib/brands";
+import { mediaBrand } from "@/lib/mediaBrand";
 import { createJob, defaultModel, fitRatio, mediaModel, mediaUsage } from "@/lib/media";
 import { applyContext, historyText, mediaHistory, needsContext } from "@/lib/mediaContext";
 import { mediaProvider } from "@/lib/mediaProvider";
@@ -80,7 +80,7 @@ async function generateConcept(fd: FormData) {
   // Acuan: gambar moodboard, atau lampiran kotak tulis (diunggah orang ini, belum dipakai di mana pun).
   const sourceFileId = intOrNull(fd, "source_file_id");
   if (sourceFileId && !conn.prepare(`SELECT 1 FROM files WHERE id=? AND project_id=? AND status='ready' AND (board=1 OR ${PENDING_ATTACH})`).get(sourceFileId, p.id, user.id)) back(path, "err", m("Gambar lampiran tidak ditemukan. Lampirkan kembali.", "The attached image was not found. Attach it again."));
-  const brand = p.brand_id ? brandContext(conn, user, p.brand_id) : null;
+  const brand = mediaBrand(conn, user, p.id);
 
   const purpose = "gambar konsep desain untuk moodboard tim (bahan diskusi, bukan gambar kerja). Gaya visualisasi arsitektur/interior yang realistis.";
   const picked = str(fd, "ratio", 10);
@@ -91,7 +91,7 @@ async function generateConcept(fd: FormData) {
     const history = request ? mediaHistory(conn, p.id, user.id, { board: true }) : [];
     const row = mediaModel(model);
     if (request && needsContext(row, history)) {
-      const plan = await readMediaContext({ kind: "image", history: historyText(history), request, project: { purpose, context: brief.text, brand: brand?.text ?? null } }, user.id);
+      const plan = await readMediaContext({ kind: "image", history: historyText(history), request, brand: brand?.text ?? null, project: { purpose, context: brief.text } }, user.id);
       // Gambar baru tanpa prompt: disusun seperti permintaan pertama, di bawah.
       if (plan.action === "ubah" || plan.prompt?.trim()) {
         const c = applyContext(history, row, plan, { text: request, ratio: asked });
@@ -111,7 +111,7 @@ async function generateConcept(fd: FormData) {
   let r;
   try {
     r = await createJob(conn, store, provider, {
-      projectId: p.id, userId: user.id, board: true, request,
+      projectId: p.id, userId: user.id, board: true, request, brandId: brand?.brandId,
       model: ask.model, prompt: ask.prompt, ratio: ask.ratio, sourceFileId: ask.sourceFileId,
     });
   } catch (e) {

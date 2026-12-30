@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { currentUser } from "@/lib/auth";
 import { AiError, isUnreadable, streamChat } from "@/lib/ai";
-import { MAX_TOOL_ROUNDS, TOOLS, TOOL_LABELS, runTool } from "@/lib/assistantTools";
+import { MAX_TOOL_ROUNDS, TOOLS, TOOL_LABELS, runTool, type ToolChat } from "@/lib/assistantTools";
 import { todayWIB } from "@/lib/util";
 import { busyChats as busy, chatContext, saveReply, startTurn, undoTurn, type Scope } from "@/lib/assistant";
 import { MAX_BRIEF_FILES, MAX_BRIEF_TOTAL_BYTES, checkBriefFiles, type BriefFile } from "@/lib/briefFiles";
@@ -97,12 +97,13 @@ export async function POST(req: Request) {
       void (async () => {
         try {
           const today = todayWIB();
-          const chat = { kind: ctx.kind, chatId: turn.chatId, messageId: turn.messageId, projectId: turn.scope.kind === "proyek" ? turn.scope.projectId : null, brandId: ctx.brand?.brandId ?? null, brandRead: null };
+          const chat: ToolChat = { kind: ctx.kind, chatId: turn.chatId, messageId: turn.messageId, projectId: turn.scope.kind === "proyek" ? turn.scope.projectId : null, brandId: ctx.brand?.brandId ?? null, brandRead: null };
           const store = objectStore();
           const read: BriefFile[] = [];
           const tools = {
             defs: [...TOOLS, REPORT_TOOL, READ_FILE_TOOL],
             maxRounds: MAX_TOOL_ROUNDS,
+            onRound: () => { chat.brandFresh = false; },
             run: (name: string, input: unknown) => name === READ_FILE_TOOL.name ? readStoredFile(conn, store, user, input, read) : name === REPORT_TOOL.name ? sendReport(conn, user, chat, input) : runTool(conn, user, chat, name, input, today),
             onTool: (name: string) => send({ t: "tool", v: TOOL_LABELS[name] ?? m("Memeriksa data", "Checking data") }),
           };
