@@ -1,5 +1,5 @@
-// Fitur per proyek dan divisi pemiliknya. Satu sumber untuk panel "Fitur proyek" di halaman
-// proyek dan menu per divisi di sidebar. Menambah fitur = menambah baris di sini.
+// Fitur per proyek dan divisi pemiliknya: sumber menu Fitur di sidebar. Menambah fitur = menambah baris di sini.
+// Sora bukan bagian dari daftar ini: punya menu sendiri dan tombol melayang (lib/ui/AssistantFab.tsx).
 import type { Agency } from "./config";
 import type { IconName } from "./ui/Icon";
 import { m } from "./i18n.ts";
@@ -11,9 +11,6 @@ export type Feature = {
   agencies: readonly Agency[];
   icon: IconName;
   color: string;
-  ai?: boolean;
-  /** Tidak dimunculkan di menu divisi di sidebar (sudah punya menu sendiri). */
-  noSidebar?: true;
 };
 
 const BOTH: readonly Agency[] = ["WPB", "NRT"];
@@ -28,9 +25,7 @@ export const FEATURES: readonly Feature[] = [
   { slug: "konten", label: "Schedule Content", note: m("Tambah konten, persetujuan klien, dan unggah terjadwal.", "Add content, client approval, and scheduled posts."), agencies: ["NRT"], icon: "post", color: "#ff2d55" },
   // Presentasi (/projects/[id]/presentasi) disembunyikan dari menu atas permintaan Hans 2026-12-20;
   // halaman, data, dan draf dari Asisten tetap ada.
-  { slug: "generate", label: m("Pembuatan media", "Media generation"), note: m("Gambar dan video dari deskripsi atau gambar acuan; hasil tersimpan di Berkas.", "Images and videos from a description or reference image; results are saved to Files."), agencies: BOTH, icon: "sparkle", color: "#af52de", ai: true },
-  // Menu sidebar-nya "Asisten" (global); dari proyek dibuka dengan konteks proyek itu.
-  { slug: "asisten", label: "Sora", note: m("Tanya jawab dan curah gagasan dengan konteks proyek ini.", "Q&A and brainstorming with this project's context."), agencies: BOTH, icon: "chat", color: "#30b0c7", ai: true, noSidebar: true },
+  { slug: "generate", label: m("Pembuatan media", "Media generation"), note: m("Gambar dan video dari deskripsi atau gambar acuan; hasil tersimpan di Berkas.", "Images and videos from a description or reference image; results are saved to Files."), agencies: BOTH, icon: "sparkle", color: "#af52de" },
 ];
 
 export const featuresFor = (agency: Agency): Feature[] => FEATURES.filter((f) => f.agencies.includes(agency));
@@ -39,7 +34,6 @@ export const findFeature = (agency: Agency, slug: unknown): Feature | undefined 
 
 /** Alamat fitur di satu proyek. Alur konten dibuka di bulan berjalan (`month` = "YYYY-MM"). */
 export function featureHref(projectId: number, f: Feature, month: string): string {
-  if (f.slug === "asisten") return `/asisten?proyek=${projectId}`;
   const base = `/projects/${projectId}/${f.slug}`;
   return f.slug === "konten" ? `${base}?m=${month}` : base;
 }
@@ -47,13 +41,19 @@ export function featureHref(projectId: number, f: Feature, month: string): strin
 /** Satu menu fitur di sidebar untuk semua divisi yang boleh dibuka user (urut seperti FEATURES). */
 export type SidebarFeature = { feature: Feature; href: string };
 export function sidebarFeatures(allowed: readonly Agency[]): SidebarFeature[] {
-  return FEATURES.filter((f) => !f.noSidebar).flatMap((f) => {
+  return FEATURES.flatMap((f) => {
     const own = f.agencies.filter((a) => allowed.includes(a));
     if (own.length === 0) return [];
     // Fitur milik satu divisi langsung ke divisinya; fitur bersama (mis. Generate) untuk admin
     // dibuka lewat /fitur/semua/<fitur>, yang memilih divisi terakhir dipakai.
     return [{ feature: f, href: `/fitur/${own.length === 1 ? own[0] : "semua"}/${f.slug}` }];
   });
+}
+
+/** Tautan menu fitur dari sebuah halaman: di halaman proyek, fiturnya dibuka untuk proyek itu (?p, lihat app/fitur). */
+export function featureLink(href: string, path: string): string {
+  const project = href.startsWith("/fitur/") && /^\/projects\/(\d{1,9})(?=\/|$)/.exec(path);
+  return project ? `${href}?p=${project[1]}` : href;
 }
 
 /** Divisi untuk /fitur/semua/<fitur>: divisi terakhir dipakai bila punya fitur itu, kalau tidak yang pertama. */

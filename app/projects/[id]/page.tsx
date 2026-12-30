@@ -12,7 +12,6 @@ import { Empty, PageHeader, StatusTag } from "@/lib/ui/Page";
 import { Icon } from "@/lib/ui/Icon";
 import { Submit } from "@/lib/ui/Submit";
 import { TaskRow } from "@/lib/ui/TaskRow";
-import { featureHref, featuresFor } from "@/lib/features";
 import { FileUpload } from "@/lib/ui/FileUpload";
 import { AskAssistant } from "@/lib/ui/AskAssistant";
 import { deleteFile } from "../../files/actions";
@@ -62,7 +61,6 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       .all(p.id, thisMonth) as { status: string; n: number }[]).map((r) => [r.status, r.n]),
   ) as Record<string, number>;
 
-  const mods = featuresFor(p.agency as Agency).map((f) => ({ href: featureHref(p.id, f, thisMonth), label: t(f.label), icon: f.icon, color: f.color, ai: f.ai }));
   const canDelete = mayDeleteProject(user);
   const toDelete = canDelete ? deleteSummary(conn, p.id) : [];
   const doneCount = tasks.filter((tk) => tk.status === "selesai").length;
@@ -73,16 +71,6 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       <PageHeader back={{ href: "/projects", label: t("Proyek", "Project") }} title={p.title}
         sub={<><AgencyTag agency={p.agency} /><span>{p.client}</span>{archived && <span className="tag dot t-gray">{t("Diarsipkan", "Archived")}</span>}</>} />
       <Flash searchParams={searchParams} />
-
-      {/* Pintu ke semua fitur proyek ini. Sengaja berupa kartu berketerangan, bukan tombol kecil di kepala halaman: fitur per divisi harus terlihat tanpa dicari. */}
-      <nav className="mods" aria-label={t("Fitur proyek", "Project features")}>
-        {mods.map((m) => (
-          <Link key={m.href} href={m.href} style={{ "--c": m.color } as React.CSSProperties}>
-            <Icon name={m.icon} />
-            <b>{m.ai && <Icon name="sparkle" />}{m.label}</b>
-          </Link>
-        ))}
-      </nav>
 
       <div className="panel">
         <dl className="facts">

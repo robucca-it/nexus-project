@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { FEATURES, divisionFor, featureHref, featuresFor, findFeature, sidebarFeatures } from "../lib/features.ts";
+import { FEATURES, divisionFor, featureHref, featureLink, featuresFor, findFeature, sidebarFeatures } from "../lib/features.ts";
 
 test("fitur per divisi: WP Build dan Studio Narta, yang bersama muncul di keduanya", () => {
-  assert.deepEqual(featuresFor("WPB").map((f) => f.slug), ["moodboard", "model", "tur", "anggaran", "generate", "asisten"]);
-  assert.deepEqual(featuresFor("NRT").map((f) => f.slug), ["konten", "generate", "asisten"]);
+  assert.deepEqual(featuresFor("WPB").map((f) => f.slug), ["moodboard", "model", "tur", "anggaran", "generate"]);
+  assert.deepEqual(featuresFor("NRT").map((f) => f.slug), ["konten", "generate"]);
   assert.equal(findFeature("NRT", "moodboard"), undefined, "fitur WP Build tidak bisa dibuka lewat divisi lain");
   assert.equal(findFeature("WPB", "konten"), undefined);
   assert.equal(findFeature("WPB", "presentasi"), undefined, "presentasi tidak ada di menu");
@@ -33,4 +33,12 @@ test("fitur bersama untuk admin dibuka di divisi terakhir dipakai", () => {
   assert.equal(divisionFor("generate", ["NRT", "WPB"], "XYZ"), "NRT");
   assert.equal(divisionFor("generate", ["WPB"], "NRT"), "WPB", "staf tidak bisa dialihkan ke divisi lain lewat cookie");
   assert.equal(divisionFor("moodboard", ["NRT"], "WPB"), undefined);
+});
+
+test("menu fitur di halaman proyek membuka fitur untuk proyek itu", () => {
+  assert.equal(featureLink("/fitur/NRT/konten", "/projects/12"), "/fitur/NRT/konten?p=12");
+  assert.equal(featureLink("/fitur/semua/generate", "/projects/12/konten"), "/fitur/semua/generate?p=12");
+  assert.equal(featureLink("/fitur/NRT/konten", "/projects"), "/fitur/NRT/konten");
+  assert.equal(featureLink("/fitur/NRT/konten", "/brands/12"), "/fitur/NRT/konten");
+  assert.equal(featureLink("/kalender", "/projects/12"), "/kalender");
 });
