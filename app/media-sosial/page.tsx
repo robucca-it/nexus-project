@@ -18,12 +18,13 @@ import { Flash, type SearchParams } from "@/lib/ui/Flash";
 import { Icon } from "@/lib/ui/Icon";
 import { NavSelect } from "@/lib/ui/NavSelect";
 import { Empty, PageHeader } from "@/lib/ui/Page";
+import { PlatformBadge, platformColor } from "@/lib/ui/PlatformBadge";
 import { PostThumb } from "@/lib/ui/PostThumb";
 import { SocialKpis, count, signed } from "@/lib/ui/SocialKpis";
 import { SocialTabs } from "@/lib/ui/SocialTabs";
 import { ScheduleTag, wibTime } from "@/lib/ui/ScheduleTag";
-import { Spark } from "@/lib/ui/Spark";
 import { Submit } from "@/lib/ui/Submit";
+import { TrendArea } from "@/lib/ui/TrendArea";
 import { pairAccounts, refreshSocial } from "./actions";
 
 export const generateMetadata = pageTitle(m("Media sosial", "Social media"));
@@ -66,6 +67,17 @@ function AccountDetail({ t, a, close }: { t: T; a: SocialAccount; close: string 
         </>
       )}
     </section>
+  );
+}
+
+/** Grafik di kaki kartu akun, dengan nama angkanya dan hari tertingginya. */
+function AccountTrend({ t, a, metric }: { t: T; a: SocialAccount; metric: Metric }) {
+  const top = a.days.reduce((x, d) => (d.value > x.value ? d : x));
+  return (
+    <div className="soc-t">
+      <p><span>{t(METRICS[metric])}</span>{top.value > 0 && <span>{t("Tertinggi", "Peak")} <b>{count(t, top.value)}</b>, {t.date(top.date)}</span>}</p>
+      <TrendArea id={`tra-${a.id}`} days={a.days} fit={metric === "followers"} />
+    </div>
   );
 }
 
@@ -135,22 +147,23 @@ export default async function SocialPage({ searchParams }: { searchParams: Searc
           {one ? <AccountDetail t={t} a={one} close={at({ akun: null })} /> : (
             <section className="soc" aria-label={t("Akun", "Accounts")}>
               {shown.map((a) => (
-                <Link key={a.id} className="panel soc-a" href={at({ akun: a.id })} scroll={false}>
+                <Link key={a.id} className="panel soc-a" href={at({ akun: a.id })} scroll={false} style={{ "--p": platformColor(a.platform) } as React.CSSProperties}>
+                  <PlatformBadge platform={a.platform} name={platformName(a.platform)} />
                   <div className="soc-n">
                     <b>{handle(a)}</b>
                     <span>{platformName(a.platform)} · {a.client ?? "Internal Studio Narta"}</span>
                   </div>
-                  {a.days.length > 1 && <Spark values={a.days.map((d) => d.value)} />}
                   {!a.connected ? <p className="overdue">{t("Terputus. Hubungkan ulang akun ini di Repliz.", "Disconnected. Reconnect this account in Repliz.")}</p>
                     : a.statsError ? <p className="overdue">{t(a.statsError)}</p>
                     : !STAT_PLATFORMS.has(a.platform) && <p className="muted">{t("Insight tidak tersedia untuk platform ini.", "Insights are not available for this platform.")}</p>}
                   {a.stats ? (
                     <dl>
-                      <div><dt>{t("Pengikut", "Followers")}</dt><dd>{count(t, a.stats.followers)}</dd></div>
+                      <div><dt>{t("Pengikut", "Followers")}</dt><dd>{count(t, a.stats.followers)}{!!a.stats.gained && <small className={a.stats.gained > 0 ? "up" : "down"} title={t("Perubahan dalam 30 hari", "Change in 30 days")}>{signed(t, a.stats.gained)}</small>}</dd></div>
                       <div><dt>{t("Tayangan", "Views")}</dt><dd>{count(t, a.stats.views)}</dd></div>
                       <div><dt>{t("Interaksi", "Engagements")}</dt><dd>{count(t, a.stats.interactions)}</dd></div>
                     </dl>
                   ) : a.connected && !a.statsError && STAT_PLATFORMS.has(a.platform) && <p className="muted">{t("Menunggu insight pertama.", "Waiting for the first insights.")}</p>}
+                  {a.metric && a.days.length > 1 && <AccountTrend t={t} a={a} metric={a.metric} />}
                 </Link>
               ))}
             </section>
