@@ -15,7 +15,6 @@ import { NavSelect } from "@/lib/ui/NavSelect";
 import { ProjectCards, ProjectTabs } from "@/lib/ui/ProjectCards";
 import { AgencyBrandFields } from "@/lib/ui/AgencyBrandFields";
 import { getT } from "@/lib/i18nServer";
-import { plural } from "@/lib/i18n";
 
 export default async function ProjectsPage({ searchParams }: { searchParams: SearchParams }) {
   const t = await getT();
@@ -37,7 +36,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
   };
   return (
     <>
-      <PageHeader title={t("Proyek", "Projects")} icon="projects" color="#ff9500" sub={total ? t(`${total} proyek`, `${total} ${plural(total, "project")}`) : undefined}>
+      <PageHeader title={t("Proyek", "Projects")} icon="projects" color="#ff9500">
         <Link href="/brands" className="btn ghost small d-only"><Icon name="brand" />{t("Brand", "Brands")}</Link>
         <Link href="/invoice" className="btn ghost small d-only"><Icon name="receipt" />{t("Invoice", "Invoices")}</Link>
         <Link href="/petty-cash" className="btn ghost small d-only"><Icon name="wallet" />{t("Kas kecil", "Petty cash")}</Link>

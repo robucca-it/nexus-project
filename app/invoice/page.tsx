@@ -10,7 +10,7 @@ import { Empty, PageHeader, StatusTag } from "@/lib/ui/Page";
 import { Icon } from "@/lib/ui/Icon";
 import { todayWIB } from "@/lib/util";
 import { getT, pageTitle } from "@/lib/i18nServer";
-import { m, plural } from "@/lib/i18n";
+import { m } from "@/lib/i18n";
 
 export const generateMetadata = pageTitle(m("Invoice", "Invoices"));
 
@@ -25,7 +25,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
   const today = todayWIB();
   return (
     <>
-      <PageHeader wide title={t("Invoice", "Invoices")} icon="receipt" color="#ff9500" sub={rows.length ? t(`${rows.length} invoice`, `${rows.length} ${plural(rows.length, "invoice")}`) : undefined}>
+      <PageHeader wide title={t("Invoice", "Invoices")} icon="receipt" color="#ff9500">
         {mine.some((a) => mayEditProfile(user, a)) && <Link href="/invoice/pengaturan" className="btn ghost small">{t("Rekening & kontak", "Bank & contact details")}</Link>}
         {mine.map((a) => <Link key={a} href={`/invoice/baru?divisi=${a}`} className="btn small"><Icon name="plus" />{mine.length > 1 ? AGENCIES[a] : t("Invoice baru", "New invoice")}</Link>)}
       </PageHeader>

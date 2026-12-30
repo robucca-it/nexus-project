@@ -6,7 +6,7 @@ import { MAX_UNIT_PRICE, fmtQty, fmtRp, getRab, listPurchases, qtyInput, rabSnap
 import { PURCHASE_STATUSES, isKey } from "@/lib/config";
 import { db } from "@/lib/db";
 import { todayWIB } from "@/lib/util";
-import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
+import { Flash, type SearchParams } from "@/lib/ui/Flash";
 import { Icon } from "@/lib/ui/Icon";
 import { Empty, PageHeader, StatusTag } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
@@ -63,8 +63,7 @@ export default async function BudgetPage({ params, searchParams }: { params: Pro
 
   return (
     <>
-      <PageHeader wide back={{ href: `/projects/${p.id}`, label: p.title }} title={t("Anggaran", "Budget")}
-        sub={<><AgencyTag agency={p.agency} /><span>{p.client}</span></>}>
+      <PageHeader wide back={{ href: `/projects/${p.id}`, label: p.title }} title={t("Anggaran", "Budget")}>
         <FeatureSwitch agency={p.agency} slug="anggaran" projectId={p.id} />
         {rab.items > 0 && <Link className="btn ghost small" href={`${base}/cetak`}>{t("Cetak RAB", "Print BOQ")}</Link>}
       </PageHeader>

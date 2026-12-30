@@ -101,8 +101,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
 
   return (
     <>
-      <PageHeader title="Dashboard" icon="dashboard" color="#0071e3"
-        sub={t.day(today)} />
+      <PageHeader title="Dashboard" icon="dashboard" color="#0071e3" />
 
       <header className="hello m-only">
         <h1 className="sr">Dashboard</h1>

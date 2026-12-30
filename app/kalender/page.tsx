@@ -8,7 +8,7 @@ import { type SearchParams } from "@/lib/ui/Flash";
 import { Icon } from "@/lib/ui/Icon";
 import { Empty, PageHeader } from "@/lib/ui/Page";
 import { getT, pageTitle } from "@/lib/i18nServer";
-import { m, type T, plural } from "@/lib/i18n";
+import { m, type T } from "@/lib/i18n";
 import { MonthView } from "./MonthView";
 
 export const generateMetadata = pageTitle(m("Kalender", "Calendar"));
@@ -38,13 +38,12 @@ export default async function CalendarPage({ searchParams }: { searchParams: Sea
   const byDate = new Map<string, CalItem[]>();
   for (const it of items) byDate.set(it.date, [...(byDate.get(it.date) ?? []), it]);
   const url = (m: string, saya = mine) => `/kalender?m=${m}${saya ? "&saya=1" : ""}`;
-  const late = items.filter((i) => i.late).length;
   return (
     <>
-      <PageHeader title={t("Kalender", "Calendar")} icon="calendar" color="#ff3b30" sub={t(`${t.month(month)} · ${items.length} agenda${late ? `, ${late} terlambat` : ""}`, `${t.month(month)} · ${items.length} ${plural(items.length, "item")}${late ? `, ${late} overdue` : ""}`)}>
+      <PageHeader title={t("Kalender", "Calendar")} icon="calendar" color="#ff3b30">
         <div className="chipx d-only" role="group" aria-label={t("Pindah bulan", "Change month")}>
           <Link href={url(shiftMonth(month, -1))} aria-label={t("Bulan sebelumnya", "Previous month")} title={t("Bulan sebelumnya", "Previous month")}><Icon name="back" /></Link>
-          <Link href={url(today.slice(0, 7))} className="now">{t("Bulan ini", "This month")}</Link>
+          <Link href={url(today.slice(0, 7))} className="now" title={t("Kembali ke bulan ini", "Back to this month")}>{t.month(month)}</Link>
           <Link href={url(shiftMonth(month, 1))} aria-label={t("Bulan berikutnya", "Next month")} title={t("Bulan berikutnya", "Next month")}><Icon name="chevron" /></Link>
         </div>
       </PageHeader>

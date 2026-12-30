@@ -13,7 +13,6 @@ import { objectStore } from "@/lib/storage";
 import { isIsoDate, todayWIB } from "@/lib/util";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
 import { PageHeader } from "@/lib/ui/Page";
-import { BrandTag } from "@/lib/ui/BrandTag";
 import { AddContent, ContentFields, CopyLink, VISUAL_ACCEPT } from "@/lib/ui/ContentForm";
 import { Icon } from "@/lib/ui/Icon";
 import { Submit } from "@/lib/ui/Submit";
@@ -192,7 +191,7 @@ export default async function KontenPage({ params, searchParams }: { params: Pro
 
   return (
     <>
-      <PageHeader wide back={{ href: `/projects/${p.id}`, label: p.title }} title="Schedule Content" sub={<><span>{p.client}</span><BrandTag user={user} projectId={p.id} /></>}>
+      <PageHeader wide back={{ href: `/projects/${p.id}`, label: p.title }} title="Schedule Content">
         <FeatureSwitch agency={p.agency} slug="konten" projectId={p.id} />
       </PageHeader>
       {!open && <Flash searchParams={searchParams} />}

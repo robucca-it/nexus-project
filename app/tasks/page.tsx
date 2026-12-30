@@ -14,7 +14,6 @@ import { DueList } from "../DueList";
 import { updateTask } from "../actions";
 import { addTodoAction, deleteTodoAction, toggleTodoAction } from "./actions";
 import { getT } from "@/lib/i18nServer";
-import { plural } from "@/lib/i18n";
 
 export default async function MyTasks({ searchParams }: { searchParams: SearchParams }) {
   const t = await getT();
@@ -24,11 +23,9 @@ export default async function MyTasks({ searchParams }: { searchParams: SearchPa
   const due = typeof tgl === "string" && isIsoDate(tgl) ? tgl : undefined;
   const tasks = myOpenTasks(db(), user.id, scopeOf(user));
   const todos = listTodos(db(), user.id);
-  const late = tasks.filter((item) => item.due_date && item.due_date < today).length + todos.open.filter((item) => item.due_date && item.due_date < today).length;
-  const openCount = tasks.length + todos.open.length;
   return (
     <>
-      <PageHeader title={t("Tugas saya", "My tasks")} icon="tasks" color="#28a745" sub={openCount ? t(`${tasks.length} tugas proyek, ${todos.open.length} tugas pribadi${late ? `, ${late} terlambat` : ""}`, `${tasks.length} ${plural(tasks.length, "project task")}, ${todos.open.length} ${plural(todos.open.length, "personal task")}${late ? `, ${late} overdue` : ""}`) : undefined}>
+      <PageHeader title={t("Tugas saya", "My tasks")} icon="tasks" color="#28a745">
         <Link className="btn ghost small d-only" href="/kalender?saya=1">{t("Kalender", "Calendar")}<Icon name="chevron" /></Link>
       </PageHeader>
       <Flash searchParams={searchParams} />
