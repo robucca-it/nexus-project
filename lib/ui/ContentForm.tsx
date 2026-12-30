@@ -10,6 +10,7 @@ import { useT } from "./Lang";
 import { PickedFiles } from "./PickedFiles";
 import { TimeInput } from "./TimeInput";
 import { confirmWithRetry, OFFLINE, putFile, UploadError } from "./uploadClient";
+import { Toast } from "./Toast";
 
 /** Jenis file yang bisa tayang di Instagram dan TikTok (lib/socialSchedule.ts planPost). */
 export const VISUAL_ACCEPT = "image/jpeg,image/png,image/webp,video/mp4,video/quicktime";
@@ -60,7 +61,7 @@ export function ContentFields({ projectId, n, idea = "", date, min, time = "", p
         </button>
       </div>
       <textarea id={`cp${n}`} name="caption" rows={7} maxLength={5000} value={caption} data-saved={saved} readOnly={busy} onChange={(e) => setCaption(e.target.value)} />
-      {error && <p className="overdue" role="alert">{t(error)}</p>}
+      {error && <Toast onClose={() => setError(null)}>{t(error)}</Toast>}
     </>
   );
 }
@@ -142,7 +143,7 @@ export function AddContent({ projectId, date, today, maxBytes, storage }: { proj
         </div>
       )}
       <ContentFields projectId={projectId} n="baru" date={date} min={today} />
-      {error && <p className="overdue" role="alert">{error}</p>}
+      {error && <Toast onClose={() => setError(null)}>{error}</Toast>}
       <div className="row fr" style={{ marginTop: 14 }}>
         <button disabled={busy} aria-busy={busy || undefined}>{busy && <span className="spin" aria-hidden="true" />}{status ?? t("Tambah konten", "Add content")}</button>
       </div>

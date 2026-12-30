@@ -12,6 +12,7 @@ import { MsgMenu, useHold, type MsgAction } from "./MsgMenu";
 import { MsgDialog, PinBar, QuoteCard, Reactions, ReadersDialog, Ticks } from "./MsgParts";
 import { useT } from "./Lang";
 import { CHAT_IMAGE_TYPES, useChatImages } from "./useChatImages";
+import { Toast } from "./Toast";
 
 const FAST = 3000; // tab terlihat
 const SLOW = 20000; // tab di latar belakang
@@ -293,7 +294,7 @@ export function TeamChat({ room, roomLabel, initial, state, maxChars, canAttach 
           </ul>
         </MsgDialog>
       )}
-      {(error ?? pics.problem) && <div className="alert err" role="alert">{t(error ?? pics.problem ?? "")}</div>}
+      {(error ?? pics.problem) && <Toast on={error ?? pics.problem} onClose={() => setError(null)}>{t(error ?? pics.problem ?? "")}</Toast>}
       {pics.items.length > 0 && (
         <ul className="tc-pics" aria-label={t("Gambar yang akan dikirim", "Images to send")}>
           {pics.items.map((i) => (

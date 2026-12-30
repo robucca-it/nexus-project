@@ -26,6 +26,7 @@ import { ScheduleTag, wibTime } from "@/lib/ui/ScheduleTag";
 import { Submit } from "@/lib/ui/Submit";
 import { TrendArea } from "@/lib/ui/TrendArea";
 import { pairAccounts, refreshSocial } from "./actions";
+import { Toast } from "@/lib/ui/Toast";
 
 export const generateMetadata = pageTitle(m("Media sosial", "Social media"));
 
@@ -135,7 +136,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Searc
       </PageHeader>
       {status.running && <AutoRefresh ms={4000} />}
       <Flash searchParams={searchParams} />
-      {status.error && <div className="alert err">{t(status.error)}</div>}
+      {status.error && <Toast on={status.syncedAt}>{t(status.error)}</Toast>}
 
       {all.length === 0 ? (
         <div className="panel">

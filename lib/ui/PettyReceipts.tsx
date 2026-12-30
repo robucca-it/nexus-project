@@ -8,6 +8,7 @@ import { Icon } from "./Icon";
 import { Submit } from "./Submit";
 import { useT } from "./Lang";
 import { m, type T, plural } from "../i18n";
+import { Toast } from "./Toast";
 
 // Bukti petty cash (foto nota/struk, PDF): diunggah langsung dari browser ke object storage, sama seperti
 // berkas proyek (lib/ui/FileUpload.tsx), satu per satu. Unggahan yang gagal tidak perlu dilaporkan:
@@ -87,7 +88,7 @@ export function PettyCreateForm({ children, accept, maxBytes, maxFiles, storage 
 
   return (
     <form className="disc-b" action={submit} onReset={(e) => { if (e.target === e.currentTarget && !saved.current) e.preventDefault(); }}>
-      {error && <div className="alert err" role="alert">{t(error)}</div>}
+      {error && <Toast onClose={() => setError(null)}>{t(error)}</Toast>}
       {children}
       {storage && (
         <>
@@ -131,7 +132,7 @@ export function ReceiptUpload({ entryId, accept, maxBytes, left }: { entryId: nu
         </label>
         <span className="muted" aria-live="polite">{status ? t(status) : t(`Foto atau PDF, maksimal ${t.bytes(maxBytes)}.`, `Photo or PDF, up to ${t.bytes(maxBytes)}.`)}</span>
       </div>
-      {error && <div className="alert err" role="alert" style={{ marginTop: 12 }}>{t(error)}</div>}
+      {error && <Toast onClose={() => setError(null)}>{t(error)}</Toast>}
     </div>
   );
 }

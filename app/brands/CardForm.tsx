@@ -4,6 +4,7 @@ import { useActionState, useId } from "react";
 import { Submit } from "@/lib/ui/Submit";
 import { saveCardAction } from "./actions";
 import { useT } from "@/lib/ui/Lang";
+import { Toast } from "@/lib/ui/Toast";
 
 export type CardValues = { title: string; body: string; source_kind: string; source_ref: string; note: string };
 /** Hasil simpan yang gagal: ketikan dikembalikan, dan bila bentrok, versi terbaru yang disimpan orang lain. */
@@ -36,7 +37,7 @@ export function CardForm({ brandId, canPublish, sources, category, groups, entry
   return (
     // key: React mengosongkan form setelah action; form dipasang ulang supaya ketikan yang dikembalikan tampil.
     <form action={action} key={state?.n ?? 0} className="bm-form">
-      {state && <div className="alert err" role="alert">{latest ? t(`${state.error} Teks Anda belum tersimpan.`, `${state.error} Your text has not been saved.`) : state.error}</div>}
+      {state && <Toast on={state}>{latest ? t(`${state.error} Teks Anda belum tersimpan.`, `${state.error} Your text has not been saved.`) : state.error}</Toast>}
       <input type="hidden" name="brand_id" value={brandId} />
       {entry && <input type="hidden" name="entry_id" value={entry.id} />}
       {entry && <input type="hidden" name="base_revision_id" value={latest?.id ?? entry.base} />}

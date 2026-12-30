@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useT } from "./Lang";
+import { Toast } from "./Toast";
 
 /** Tombol "Unduh SVG" di pratinjau gambar. SVG dibuat server beberapa detik, jadi diambil lewat fetch supaya proses dan kegagalannya terlihat. */
 export function SvgDownload({ fileId }: { fileId: number }) {
@@ -38,7 +39,7 @@ export function SvgDownload({ fileId }: { fileId: number }) {
       <button type="button" className="small" onClick={download} disabled={busy} aria-busy={busy}>
         {busy && <span className="spin" aria-hidden="true" />}{busy ? t("Membuat SVG…", "Creating SVG…") : t("Unduh SVG", "Download SVG")}
       </button>
-      {error && <div className="alert err lb-err" role="alert">{error}</div>}
+      {error && <Toast onClose={() => setError(null)}>{error}</Toast>}
     </>
   );
 }

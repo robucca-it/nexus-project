@@ -6,7 +6,7 @@ import { DRAWING_STATUSES, MAX_FILE_BYTES, isKey } from "@/lib/config";
 import { db } from "@/lib/db";
 import { listDrawings } from "@/lib/drawings";
 import { objectStore } from "@/lib/storage";
-import { AgencyTag, type SearchParams } from "@/lib/ui/Flash";
+import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { FileUpload } from "@/lib/ui/FileUpload";
 import { Icon } from "@/lib/ui/Icon";
 import { Empty, PageHeader, StatusTag } from "@/lib/ui/Page";
@@ -35,18 +35,14 @@ export default async function DrawingsPage({ params, searchParams }: { params: P
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
 
-  const err = typeof sp.err === "string" ? sp.err : null;
-  const ok = typeof sp.ok === "string" ? sp.ok : null;
-  const alert = (err || ok) ? <div className={`alert ${err ? "err" : "ok"}`} role="status">{t(err ?? ok ?? "")}</div> : null;
   const open = typeof sp.open === "string" ? Number(sp.open) : 0;
-  const known = drawings.some((d) => d.id === open);
 
   return (
     <>
       <PageHeader back={{ href: `/projects/${p.id}`, label: p.title }} title={t("Tinjauan gambar", "Drawing review")}
         sub={<><AgencyTag agency={p.agency} /><span>{p.client}</span></>}>
       </PageHeader>
-      {!known && alert}
+      <Flash searchParams={searchParams} />
       {!storageOn && <div className="panel"><p className="muted" style={{ margin: 0 }}>{isSuperAdmin(user)
         ? t("Penyimpanan belum aktif (lihat README).", "Storage is not enabled (see README).")
         : t("Penyimpanan belum aktif. Hubungi admin.", "Storage is not enabled. Contact an admin.")}</p></div>}
@@ -76,7 +72,6 @@ export default async function DrawingsPage({ params, searchParams }: { params: P
                   <StatusTag status={d.status} label={d.review_no !== null && d.review_no !== latest?.no ? `${label} (v${d.review_no})` : label} />
                 </summary>
                 <div className="body flat dw">
-                  {d.id === open && alert}
                   <h3>{t("Versi", "Version")}</h3>
                   {d.versions.length > 0 && (
                     <ul className="att-list dw-v">

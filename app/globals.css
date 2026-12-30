@@ -129,7 +129,14 @@ button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
 .tag.WPB::before { background: var(--orange); }
 .alert { padding: 12px 16px; border-radius: var(--radius-lg); margin-bottom: var(--gap); font-size: 14px; }
 .alert.err { background: light-dark(#fff1f0, rgba(255,96,88,.14)); color: var(--warn); }
-.alert.ok { background: light-dark(#eef8f0, rgba(43,213,118,.14)); color: var(--ok); }
+/* Notifikasi pop-up (lib/ui/Toast.tsx). .alert hanya untuk keterangan yang menetap di halaman. */
+.toast { position: fixed; inset: calc(14px + env(safe-area-inset-top) + var(--y, 0px)) auto auto 50%; translate: -50%; width: max-content; max-width: min(440px, 100vw - 24px); margin: 0; padding: 7px 7px 7px 14px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--pop); color: var(--ink); box-shadow: 0 8px 30px -6px rgb(0 0 0 / .35); font-size: 14px; font-weight: 400; line-height: 1.4; text-align: left; overflow-wrap: anywhere; transition: top .18s ease-out; }
+.toast:popover-open { display: flex; align-items: center; gap: 10px; animation: toast .2s ease-out; }
+.toast > svg { flex: none; width: 19px; height: 19px; color: var(--warn); } .toast.ok > svg { color: var(--ok); }
+.toast > span { flex: 1; min-width: 0; max-height: 40vh; overflow-y: auto; } .toast .ib { flex: none; }
+@keyframes toast { from { opacity: 0; transform: translateY(-10px); } }
+@media (prefers-reduced-motion: reduce) { .toast, .toast:popover-open { animation: none; transition: none; } }
+@media print { .toast { display: none !important; } }
 .stat { font-size: 40px; font-weight: 600; letter-spacing: -.035em; line-height: 1.1; font-variant-numeric: tabular-nums; margin-top: 4px; }
 .overdue { color: var(--warn); font-weight: 500; }
 pre.report { white-space: pre-wrap; font: inherit; }
@@ -551,7 +558,7 @@ details.pitem.off > summary b, details.pitem.off > summary .num { color: var(--m
 
 /* Review gambar kerja. */
 .dw-new { padding-bottom: 16px; }
-.dw h3 { margin: 18px 0 8px; font-size: 14px; font-weight: 600; } .dw > h3:first-of-type, .dw > .alert + h3 { margin-top: 12px; }
+.dw h3 { margin: 18px 0 8px; font-size: 14px; font-weight: 600; } .dw > h3:first-of-type { margin-top: 12px; }
 .dw-v .att-thumb { font-weight: 600; font-size: 14px; } .dw-v .att-n .tag { align-self: flex-start; margin-top: 4px; }
 .dw-link { margin: 12px 0 0; } .dw-link label { margin-top: 0; } .dw-link input { font-size: 14px; }
 .dw-notes { list-style: none; margin: 0 0 4px; padding: 0; }
@@ -1196,7 +1203,6 @@ dialog.lb[open] { display: flex; flex-direction: column; align-items: center; ga
 /* Selalu sebesar layar (kecil pun diperbesar), rasio dijaga dengan object-fit. */
 dialog.lb img { display: block; width: 96vw; height: calc(96vh - 70px); object-fit: contain; }
 dialog.lb .lb-bar { position: relative; display: flex; gap: 10px; }
-dialog.lb .lb-err { position: absolute; left: 50%; bottom: calc(100% + 12px); transform: translateX(-50%); width: max-content; max-width: min(480px, 90vw); margin: 0; background: var(--pop); }
 /* Empat tombol tidak muat sebaris di HP: dua baris berisi dua, dan gambarnya sedikit lebih pendek. */
 @media (max-width: 480px) {
   dialog.lb .lb-bar.four { display: grid; grid-template-columns: 1fr 1fr; width: min(92vw, 360px); }
@@ -1216,7 +1222,6 @@ dialog.lb .mk-stage svg { position: absolute; inset: 0; width: 100%; height: 100
 .mk-tools input { flex: 1; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; box-shadow: none; accent-color: #fff; }
 .mk-say textarea { flex: 1; min-width: 0; min-height: 44px; max-height: 88px; resize: none; }
 .mk-say button { flex: none; }
-dialog.lb .mk .alert { width: min(100%, 640px); margin: 0; }
 /* Bukti kas kecil (lib/ui/ReceiptPreview.tsx): foto atau PDF, dengan tanda memuat dan catatan bila tidak bisa ditampilkan. */
 dialog.lb .lb-body { display: grid; place-items: center; }
 dialog.lb .lb-body > * { grid-area: 1 / 1; }
