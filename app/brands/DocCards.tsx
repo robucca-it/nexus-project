@@ -5,11 +5,11 @@ import { useRouter } from "next/navigation";
 import { DOC_CHUNK_BYTES } from "@/lib/briefFiles";
 import { m } from "@/lib/i18n";
 import { Icon } from "@/lib/ui/Icon";
-import { addFiles, type FileLimits } from "@/lib/ui/pickFiles";
+import { addFiles, addFolder, leftOut, type FileLimits } from "@/lib/ui/pickFiles";
 import { useT } from "@/lib/ui/Lang";
 import { Toast } from "@/lib/ui/Toast";
 
-type Item = { key: number; file: File; /** Terisi setelah semua potongannya sampai di server. */ id?: string } | { key: number; link: string };
+type Item = { key: number; file: File; /** Terisi setelah semua potongannya sampai di server. */ id?: string } | { key: number; link: string; /** Nama file, bila berasal dari folder. */ name: string | null };
 type Stage = { step: "unggah"; pct: number } | { step: "drive" | "baca" };
 
 class SendError extends Error {}
@@ -40,8 +40,8 @@ async function upload(url: string, file: File, onSent: (bytes: number) => void):
   return id!;
 }
 
-/** Pilih company profile atau brand guideline, atau tempel link Google Drive; AI menyusun kartu yang menunggu persetujuan. */
-export function DocCards({ brandId, done, limits }: { brandId: number; /** Halaman tujuan setelah kartu tersusun. */ done: string; limits: FileLimits }) {
+/** Pilih company profile atau brand guideline, atau tempel link Google Drive; AI menyusun kartunya. */
+export function DocCards({ brandId, limits }: { brandId: number; limits: FileLimits }) {
   const t = useT();
   const router = useRouter();
   const [items, setItems] = useState<Item[]>([]);
@@ -49,7 +49,8 @@ export function DocCards({ brandId, done, limits }: { brandId: number; /** Halam
   const [stage, setStage] = useState<Stage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const seq = useRef(0);
-  const busy = stage !== null;
+  const [listing, setListing] = useState(false);
+  const busy = stage !== null || listing;
 
   // Menutup tab saat mengunggah membatalkan unggahan: minta konfirmasi browser dulu.
   const uploading = stage?.step === "unggah";
@@ -60,22 +61,41 @@ export function DocCards({ brandId, done, limits }: { brandId: number; /** Halam
     return () => window.removeEventListener("beforeunload", warn);
   }, [uploading]);
 
-  function pick(e: React.ChangeEvent<HTMLInputElement>) {
+  function pick(e: React.ChangeEvent<HTMLInputElement>, add = addFiles) {
     const current = items.flatMap((x) => ("file" in x ? [x.file] : []));
-    const r = addFiles(current, Array.from(e.target.files ?? []), { ...limits, maxFiles: limits.maxFiles - (items.length - current.length) });
+    const r = add(current, Array.from(e.target.files ?? []), { ...limits, maxFiles: limits.maxFiles - (items.length - current.length) });
     e.target.value = "";
     setItems([...items, ...r.files.slice(current.length).map((file) => ({ key: ++seq.current, file }))]);
     setError(r.problem);
   }
 
-  function addLink(e: React.FormEvent) {
+  async function addLink(e: React.FormEvent) {
     e.preventDefault();
     const text = link.trim();
     if (!text) return;
-    if (!/^(https?:\/\/)?(drive|docs)\.google\.com\//i.test(text)) return setError(m("Link harus berupa link file Google Drive.", "The link must be a Google Drive file link."));
-    if (!items.some((x) => "link" in x && x.link === text)) setItems([...items, { key: ++seq.current, link: text }]);
-    setLink("");
+    if (!/^(https?:\/\/)?(drive|docs)\.google\.com\//i.test(text)) return setError(m("Link harus berupa link Google Drive.", "The link must be a Google Drive link."));
+    const has = (l: string) => items.some((x) => "link" in x && x.link === l);
     setError(null);
+    if (!/\/folders\/|folderview\?/i.test(text)) {
+      if (!has(text)) setItems([...items, { key: ++seq.current, link: text, name: null }]);
+      return setLink("");
+    }
+    setListing(true);
+    try {
+      const res = await fetch(`/brands/${brandId}/dokumen/folder`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ link: text }) });
+      const out = (await res.json()) as { files?: { name: string; link: string }[]; skipped?: number; partial?: boolean; error?: string };
+      if (!out.files) setError(out.error ?? LOST);
+      else {
+        const fresh = out.files.filter((f) => !has(f.link));
+        const fit = fresh.slice(0, limits.maxFiles - items.length);
+        setItems([...items, ...fit.map((f) => ({ key: ++seq.current, link: f.link, name: f.name }))]);
+        setError(leftOut(fresh.length - fit.length + (out.skipped ?? 0), limits) ?? (out.partial ? m("Sebagian subfolder tidak dapat dibuka.", "Some subfolders could not be opened.") : null));
+        setLink("");
+      }
+    } catch {
+      setError(navigator.onLine ? LOST : m("Anda sedang luring.", "You are offline."));
+    }
+    setListing(false);
   }
 
   async function run(): Promise<string> {
@@ -95,7 +115,7 @@ export function DocCards({ brandId, done, limits }: { brandId: number; /** Halam
       sent += x.file.size;
       ready.push({ id, name: x.file.name, size: x.file.size });
     }
-    const links = items.flatMap((x) => ("link" in x ? [x.link] : []));
+    const links = items.flatMap((x) => ("link" in x ? [{ url: x.link, name: x.name }] : []));
     setStage({ step: links.length ? "drive" : "baca" });
     const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ files: ready, links }) });
     if (!res.ok || !res.body) throw new SendError(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? LOST);
@@ -121,7 +141,7 @@ export function DocCards({ brandId, done, limits }: { brandId: number; /** Halam
     setError(null);
     try {
       const message = await run();
-      router.push(`${done}?ok=${encodeURIComponent(message)}`);
+      router.push(`/brands/${brandId}?isi=1&ok=${encodeURIComponent(message)}`);
       router.refresh();
       setItems([]);
     } catch (e) {
@@ -143,18 +163,22 @@ export function DocCards({ brandId, done, limits }: { brandId: number; /** Halam
           <input type="file" multiple accept={limits.accept} onChange={pick} disabled={busy || full} />
           <Icon name="upload" />{t("Pilih file", "Select files")}
         </label>
+        <label className="btn ghost small" aria-disabled={busy || full}>
+          <input type="file" multiple webkitdirectory="" onChange={(e) => pick(e, addFolder)} disabled={busy || full} />
+          <Icon name="projects" />{t("Pilih folder", "Select a folder")}
+        </label>
         <span className="muted">{t("PDF atau gambar, maksimal ", "PDF or images, up to ")}{limits.maxFiles}{t(" file, total ", " files, ")}{t.bytes(limits.maxTotalBytes)}{t("", " in total")}</span>
       </div>
       <form className="bm-gd" onSubmit={addLink}>
         <input type="text" inputMode="url" autoComplete="off" maxLength={2000} value={link} onChange={(e) => setLink(e.target.value)} disabled={busy || full}
-          placeholder={t("Link Google Drive", "Google Drive link")} aria-label={t("Link Google Drive", "Google Drive link")} />
-        <button type="submit" className="ghost small" disabled={busy || full || !link.trim()}>{t("Tambah", "Add")}</button>
+          placeholder={t("Link file atau folder Drive", "Drive file or folder link")} aria-label={t("Link Google Drive", "Google Drive link")} />
+        <button type="submit" className="ghost small" disabled={busy || full || !link.trim()} aria-busy={listing || undefined}>{listing ? t("Membuka folder…", "Opening folder…") : t("Tambah", "Add")}</button>
       </form>
       {items.length > 0 && (
         <>
           <ul className="upl-list pick">
             {items.map((x) => {
-              const name = "file" in x ? x.file.name : x.link;
+              const name = "file" in x ? x.file.name : x.name ?? x.link;
               return (
                 <li key={x.key}>
                   <span className="upl-n" title={name}>{name}</span>
@@ -165,8 +189,8 @@ export function DocCards({ brandId, done, limits }: { brandId: number; /** Halam
             })}
           </ul>
           <div className="actions">
-            <button type="button" className="ai" disabled={busy} aria-busy={busy || undefined} onClick={() => void send()}>
-              {busy ? <span className="spin" aria-hidden="true" /> : <Icon name="sparkle" />}{label}
+            <button type="button" className="ai" disabled={busy} aria-busy={stage !== null || undefined} onClick={() => void send()}>
+              {stage ? <span className="spin" aria-hidden="true" /> : <Icon name="sparkle" />}{label}
             </button>
           </div>
         </>

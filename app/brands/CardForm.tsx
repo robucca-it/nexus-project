@@ -12,15 +12,13 @@ export type CardState = { n: number; error: string; values: CardValues; latest: 
 
 type Props = {
   brandId: number;
-  /** Admin divisi boleh langsung meresmikan (dicek lagi di server). */
-  canPublish: boolean;
   sources: [string, string][];
   /** Kartu yang diubah, beserta versi yang sedang dibuka. */
   entry: { id: number; base: number; values: CardValues };
 };
 
 /** Form koreksi kartu brand. Yang wajib hanya isi; judul dan sumber ada di Detail. */
-export function CardForm({ brandId, canPublish, sources, entry }: Props) {
+export function CardForm({ brandId, sources, entry }: Props) {
   const t = useT();
   const [state, action] = useActionState<CardState, FormData>(saveCardAction, null);
   const id = useId();
@@ -55,8 +53,7 @@ export function CardForm({ brandId, canPublish, sources, entry }: Props) {
         </div>
       </details>
       <div className="actions">
-        {canPublish && <Submit name="mode" value="resmi" pendingText={t("Menyimpan…", "Saving…")}>{t("Simpan & verifikasi", "Save & verify")}</Submit>}
-        <Submit className={canPublish ? "ghost" : undefined} name="mode" value="tunggu" pendingText={t("Menyimpan…", "Saving…")}>{canPublish ? t("Simpan sebagai draf", "Save as draft") : t("Simpan", "Save")}</Submit>
+        <Submit pendingText={t("Menyimpan…", "Saving…")}>{t("Simpan", "Save")}</Submit>
       </div>
     </form>
   );

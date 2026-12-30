@@ -64,7 +64,7 @@ export default async function EntryPage({ params, searchParams }: { params: Prom
         <details className="disc chev" open={sp.edit === "1" || entry.status === "ditolak"} key={entry.head.id}>
           <summary><Icon name="chevron" />{t("Ubah kartu", "Edit card")}</summary>
           <div className="disc-b">
-            <CardForm brandId={brand.id} canPublish={manage} sources={FORM_SOURCES}
+            <CardForm brandId={brand.id} sources={FORM_SOURCES}
               entry={{
                 id: entry.id, base: entry.head.id,
                 values: { title: entry.head.title, body: entry.head.body, source_kind: entry.head.source_kind === "asisten_ai" ? "manual" : entry.head.source_kind, source_ref: entry.head.source_ref ?? "", note: "" },

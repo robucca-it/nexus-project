@@ -91,27 +91,27 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
 
       {projectTab
         ? <Projects user={user} brandId={brand.id} active={active} projects={projects} />
-        : <Knowledge brandId={brand.id} entries={entries} active={active} manage={manage} />}
+        : <Knowledge brandId={brand.id} entries={entries} active={active} show={sp.isi === "1"} />}
     </>
   );
 }
 
-async function Knowledge({ brandId, entries, active, manage }: { brandId: number; entries: Entry[]; active: boolean; manage: boolean }) {
+async function Knowledge({ brandId, entries, active, show }: { brandId: number; entries: Entry[]; active: boolean; /** Baru saja diisi dari dokumen: isinya langsung terlihat. */ show: boolean }) {
   const t = await getT();
   const order = Object.keys(BRAND_CATEGORIES);
   const live = entries.filter((e) => e.status !== "arsip").sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category));
   const archived = entries.filter((e) => e.status === "arsip");
-  const groups = [{ title: t("Isi brand", "Brand content"), items: live }, { title: t("Diarsipkan", "Archived"), items: archived }].filter((g) => g.items.length > 0);
+  const groups = [{ title: t("Isi brand", "Brand content"), items: live, open: show }, { title: t("Diarsipkan", "Archived"), items: archived, open: false }].filter((g) => g.items.length > 0);
   return (
     <>
       {active && (
         <section className="panel" data-drop={t("Isi dari dokumen", "Import from documents")} aria-labelledby="dok">
           <div className="ph2"><h2 id="dok">{t("Isi dari dokumen", "Import from documents")}</h2></div>
-          <DocCards brandId={brandId} done={manage ? "/persetujuan" : `/brands/${brandId}`} limits={DOC_LIMITS} />
+          <DocCards brandId={brandId} limits={DOC_LIMITS} />
         </section>
       )}
       {groups.map((g) => (
-        <details className="disc chev" key={g.title}>
+        <details className="disc chev" key={`${g.title}${g.items.length}`} open={g.open || undefined}>
           <summary><Icon name="chevron" />{g.title}<span className="muted num">{g.items.length}{t(" kartu", g.items.length === 1 ? " card" : " cards")}</span></summary>
           <div className="disc-b"><div className="bm-list">{g.items.map((e) => <Card key={e.id} e={e} brandId={brandId} />)}</div></div>
         </details>

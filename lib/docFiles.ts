@@ -2,10 +2,11 @@
 // ditulis ke folder sementara di disk server, bukan ke memori. Setelah kartu tersusun file dihapus. Bila AI gagal,
 // file dibiarkan sebentar supaya bisa dicoba lagi tanpa mengunggah ulang, lalu disapu.
 // Tidak bergantung pada Next.js supaya bisa diuji langsung.
+import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { chmod, mkdir, open, readFile, readdir, rm, stat, statfs, truncate } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { constants as os, setPriority, tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -168,6 +169,42 @@ async function shrink(d: Doc): Promise<Buffer> {
   }
 }
 
+const tooManyPages = (n: number) => new DocError(m(`PDF berisi ${n} halaman. Batasnya ${MAX_DOC_PAGES} halaman sekali kirim; kirim bagian yang relevan saja.`, `The PDFs have ${n} pages. The limit is ${MAX_DOC_PAGES} per submission; send only the relevant section.`));
+
+const CONDENSE_TIMEOUT_MS = 30 * 60_000;
+let condensing: Promise<unknown> = Promise.resolve();
+
+/**
+ * PDF di atas batas Files API: gambar ulang tiap halamannya ke PDF baru yang jauh lebih kecil di `dest`.
+ * Bekerja di proses terpisah dan bergiliran satu per satu karena memakai ratusan MB memori.
+ */
+export function condensePdf(d: Doc, dest: string): Promise<Doc> {
+  const job = condensing.then(() => condense(d, dest));
+  condensing = job.catch(() => {});
+  return job;
+}
+
+async function condense(d: Doc, dest: string): Promise<Doc> {
+  const child = spawn(process.execPath, ["--expose-gc", "--max-semi-space-size=1", join(/*turbopackIgnore: true*/ process.cwd(), "scripts/pdf-ringkas.mjs"), d.path, dest, String(MAX_DOC_PAGES)], {
+    // Proses ini membaca file dari luar, jadi kunci API di environment aplikasi tidak ikut.
+    env: { NODE_ENV: process.env.NODE_ENV, PATH: process.env.PATH, MALLOC_ARENA_MAX: "2" },
+    stdio: ["ignore", "pipe", "pipe"],
+    timeout: CONDENSE_TIMEOUT_MS,
+    killSignal: "SIGKILL",
+  });
+  if (child.pid) try { setPriority(child.pid, os.priority.PRIORITY_LOW); } catch { /* tetap jalan dengan prioritas biasa */ }
+  let out = "", err = "";
+  child.stdout.on("data", (c) => { out += c; });
+  child.stderr.on("data", (c) => { err = (err + c).slice(-2000); });
+  const code = await new Promise<number | null>((ok, fail) => child.on("error", fail).on("close", ok));
+  if (code === 3) throw tooManyPages(Number(out));
+  if (code !== 0) {
+    console.error("[ringkas PDF]", code ?? child.signalCode, err);
+    throw new DocError(m(`"${d.name}" tidak dapat diproses. File rusak, berpassword, atau terlalu berat; bagi menjadi beberapa file.`, `"${d.name}" could not be processed. The file is damaged, password-protected, or too heavy; split it into several files.`));
+  }
+  return { name: d.name, path: dest, size: (await stat(dest)).size };
+}
+
 /** Siapkan untuk AI: file kecil dibaca ke memori, gambar besar diperkecil, PDF besar tetap di disk untuk Files API. */
 export async function prepareDocs(docs: Doc[]): Promise<(BriefFile | (Doc & { mime: "application/pdf" }))[]> {
   if (docs.reduce((n, d) => n + d.size, 0) > MAX_DOC_BYTES) throw new DocError(TOTAL_TOO_LARGE);
@@ -179,7 +216,7 @@ export async function prepareDocs(docs: Doc[]): Promise<(BriefFile | (Doc & { mi
     if (mime === "application/pdf") pages += (await pdfPages(d.path, d.size)) ?? 0;
     kinds.push({ d, mime });
   }
-  if (pages > MAX_DOC_PAGES) throw new DocError(m(`PDF berisi ${pages} halaman. Batasnya ${MAX_DOC_PAGES} halaman sekali kirim; kirim bagian yang relevan saja.`, `The PDFs have ${pages} pages. The limit is ${MAX_DOC_PAGES} per submission; send only the relevant section.`));
+  if (pages > MAX_DOC_PAGES) throw tooManyPages(pages);
   const out = [];
   let held = 0;
   for (const { d, mime } of kinds) {

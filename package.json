@@ -22,6 +22,7 @@
     "better-sqlite3": "^13.2.0",
     "fontkit": "^3.1.1",
     "next": "^16.5.1",
+    "pdfjs-dist": "^6.5.438",
     "pdfkit": "^0.21.0",
     "qrcode": "1.5.4",
     "react": "^19.3.1",

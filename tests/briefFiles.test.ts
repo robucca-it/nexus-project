@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "./assertId.ts";
 import { BRIEF_LIMITS, MAX_BRIEF_FILES, MAX_BRIEF_FILE_BYTES, MAX_BRIEF_PDF_PAGES, MAX_BRIEF_TOTAL_BYTES, checkBriefFiles, pdfPagesHint, sniffBrief } from "../lib/briefFiles.ts";
-import { addFiles } from "../lib/ui/pickFiles.ts";
+import { addFiles, addFolder } from "../lib/ui/pickFiles.ts";
 
 const pdf = (pages: number, pad = 0) => Buffer.from(`%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count ${pages} >>\nendobj\n${" ".repeat(pad)}%%EOF\n`, "latin1");
 const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
@@ -60,4 +60,13 @@ test("pemilih file: batas jumlah, ukuran, jenis, dan total sebelum dikirim", () 
   assert.match(addFiles([], [f("a.pdf", 8 * mb)], BRIEF_LIMITS).problem!, /terlalu besar/);
   assert.match(addFiles([f("a.pdf", 6 * mb)], [f("b.pdf", 6 * mb)], BRIEF_LIMITS).problem!, /Total ukuran file/);
   assert.match(addFiles(Array.from({ length: 5 }, (_, i) => f(`${i}.pdf`, 1)), [f("x.pdf", 1)], BRIEF_LIMITS).problem!, /Maksimal 5 file/);
+
+  const all = addFolder([f("lama.pdf", 1)], [f(".DS_Store", 1, ""), f("1.png", 1, "image/png"), f("a.docx", 1, "application/msword"), f("2.pdf", 1)], BRIEF_LIMITS);
+  assert.deepEqual(all.files.map((x) => x.name), ["lama.pdf", "2.pdf", "1.png"], "PDF didahulukan");
+  assert.match(all.problem!, /^1 file tidak ditambahkan/);
+  assert.equal(addFolder([], [f(".DS_Store", 1, ""), f("2.pdf", 1)], BRIEF_LIMITS).problem, null);
+  assert.match(addFolder([], [f("a.docx", 1, "application/msword")], BRIEF_LIMITS).problem!, /tidak berisi PDF atau gambar/);
+  const many = addFolder([], [...Array.from({ length: 9 }, (_, i) => f(`${i}.png`, 1, "image/png")), f("x.pdf", 1)], BRIEF_LIMITS);
+  assert.deepEqual([many.files.length, many.files[0].name], [5, "x.pdf"]);
+  assert.match(many.problem!, /^5 file tidak ditambahkan/);
 });
