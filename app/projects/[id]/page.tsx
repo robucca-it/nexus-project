@@ -25,6 +25,7 @@ import { brandOptionsFor } from "@/lib/brands";
 import { setProjectBrandAction } from "../../brands/actions";
 import { getT } from "@/lib/i18nServer";
 import { posterProps, projectReports } from "@/lib/clientReport";
+import { RouteDialog } from "@/lib/ui/RouteDialog";
 import { ReportPoster } from "@/lib/ui/ReportPoster";
 
 type Project = {
@@ -65,24 +66,18 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const toDelete = canDelete ? deleteSummary(conn, p.id) : [];
   const doneCount = tasks.filter((tk) => tk.status === "selesai").length;
   const archived = isArchived(p.status);
+  const editing = buka === "ubah";
+  const editLabel = t("Ubah detail proyek", "Edit project details");
 
   return (
     <>
       <PageHeader back={{ href: "/projects", label: t("Proyek", "Project") }} title={p.title}
         sub={<><AgencyTag agency={p.agency} /><span>{p.client}</span>{archived && <span className="tag dot t-gray">{t("Diarsipkan", "Archived")}</span>}</>} />
-      <Flash searchParams={searchParams} />
+      {!editing && <Flash searchParams={searchParams} />}
 
-      <div className="panel">
-        <dl className="facts">
-          <div><dt>{t("Jenis", "Type")}</dt><dd>{t(PROJECT_KINDS[p.kind])}</dd></div>
-          <div><dt>{t("Tugas", "Tasks")}</dt><dd className="num">{doneCount}/{tasks.length}{t(" selesai", " completed")}</dd></div>
-          <div><dt>{t("Brand", "Brands")}</dt><dd>{p.brand_id && p.brand ? <Link href={`/brands/${p.brand_id}`}>{p.brand}</Link> : <span className="muted">{t("Belum ditentukan", "Not set")}</span>}</dd></div>
-        </dl>
-      </div>
-
-      <details className="disc chev" id="ubah" open={buka === "ubah"}>
-        <summary><Icon name="chevron" />{t("Ubah detail proyek", "Edit project details")}</summary>
-        <form className="disc-b" action={updateProject}>
+      {editing && <RouteDialog title={editLabel} closeHref={`/projects/${p.id}`}>
+        <Flash searchParams={searchParams} />
+        <form action={updateProject} data-guard>
           <input type="hidden" name="id" value={p.id} />
           <label htmlFor="f-title">{t("Judul", "Title")}</label><input id="f-title" name="title" defaultValue={p.title} />
           {!isGeneralClient(conn, p.client_id) && <><label htmlFor="f-client">{t("Klien", "Client")}</label><input id="f-client" name="client_name" required maxLength={MAX_CLIENT_NAME} defaultValue={p.client} /></>}
@@ -90,7 +85,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           <div className="actions"><Submit pendingText={t("Menyimpan…", "Saving…")}>{t("Simpan", "Save")}</Submit></div>
         </form>
         {/* Form terpisah: brand diperiksa di lib/brands.ts (divisi sama, brand aktif, boleh dilihat). */}
-        <form className="disc-b bm-link" action={setProjectBrandAction} key={`brand|${p.brand_id}`}>
+        <form className="bm-link" action={setProjectBrandAction} key={`brand|${p.brand_id}`}>
           <input type="hidden" name="project_id" value={p.id} />
           <label htmlFor="f-brand" className="sr">{t("Brand", "Brands")}</label>
           <select id="f-brand" name="brand_id" defaultValue={p.brand_id ?? ""}>
@@ -100,11 +95,20 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           </select>
           <Submit className="small" pendingText={t("Menyimpan…", "Saving…")}>{t("Simpan brand", "Save brand")}</Submit>
         </form>
-        {archived && <form className="disc-b" action={reactivateProject}>
+        {archived && <form action={reactivateProject}>
           <input type="hidden" name="id" value={p.id} />
           <Submit className="small ghost" pendingText={t("Mengaktifkan…", "Reactivating…")}>{t("Aktifkan kembali proyek", "Reactivate project")}</Submit>
         </form>}
-      </details>
+      </RouteDialog>}
+
+      <div className="panel p-facts">
+        <dl className="facts">
+          <div><dt>{t("Jenis", "Type")}</dt><dd>{t(PROJECT_KINDS[p.kind])}</dd></div>
+          <div><dt>{t("Tugas", "Tasks")}</dt><dd className="num">{doneCount}/{tasks.length}{t(" selesai", " completed")}</dd></div>
+          <div><dt>{t("Brand", "Brands")}</dt><dd>{p.brand_id && p.brand ? <Link href={`/brands/${p.brand_id}`}>{p.brand}</Link> : <span className="muted">{t("Belum ditentukan", "Not set")}</span>}</dd></div>
+        </dl>
+        <Link href={`/projects/${p.id}?buka=ubah`} scroll={false} className="ib" aria-label={editLabel} title={editLabel}><Icon name="edit" /></Link>
+      </div>
 
       <div className="panel">
         <div className="ph2">
