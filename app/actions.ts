@@ -9,7 +9,7 @@ import { DUMMY_HASH, verifyPassword } from "@/lib/password";
 import { dropPush, PUSH_COOKIE } from "@/lib/push";
 import { FailLimiter } from "@/lib/ratelimit";
 import { canAccess, canTouch } from "@/lib/access";
-import { brandOptionsFor, setProjectBrand } from "@/lib/brands";
+import { brandForClient, brandOptionsFor, setProjectBrand } from "@/lib/brands";
 import { deleteProject, mayDeleteProject } from "@/lib/projectDelete";
 import { objectStore, StoreError } from "@/lib/storage";
 import {
@@ -40,11 +40,13 @@ function assigneeFor(projectId: number, fd: FormData): number | null {
   return ok ? uid : null;
 }
 
-/** Brand pilihan untuk proyek baru; harus aktif dan satu divisi dengan proyeknya. null = tanpa brand. */
-function brandFor(user: SessionUser, agency: Agency, fd: FormData, back: string): number | null {
+/** Brand pilihan untuk proyek baru; harus aktif dan satu divisi dengan proyeknya. null = tanpa brand, "auto" = ikut klien. */
+function brandFor(user: SessionUser, agency: Agency, fd: FormData, back: string): number | null | "auto" {
+  if (fd.get("brand_id") === "none") return null;
   const id = intOrNull(fd, "brand_id");
-  if (id && !brandOptionsFor(db(), user, agency).some((b) => b.id === id)) fail(back, m("Brand dan proyek harus berada dalam divisi yang sama.", "The brand and project must belong to the same division."));
-  return id || null;
+  if (!id) return "auto";
+  if (!brandOptionsFor(db(), user, agency).some((b) => b.id === id)) fail(back, m("Brand dan proyek harus berada dalam divisi yang sama.", "The brand and project must belong to the same division."));
+  return id;
 }
 
 // ---------- Auth ----------
@@ -111,13 +113,16 @@ export async function createProjectAction(fd: FormData) {
   if (!isKey(AGENCIES, agency) || !isKey(PROJECT_KINDS, kind) || !title || !clientName)
     fail("/projects?baru=1", m("Divisi, jenis, judul, dan nama klien wajib diisi.", "Division, type, title, and client name are required."));
   if (!canAccess(user, agency)) fail("/projects?baru=1", m("Anda hanya dapat membuat proyek untuk divisi Anda.", "You can only create projects for your own division."));
-  const brandId = brandFor(user, agency, fd, "/projects?baru=1");
+  const choice = brandFor(user, agency, fd, "/projects?baru=1");
   const conn = db();
   const p = conn.transaction(() => {
     const existing = conn.prepare("SELECT id FROM clients WHERE name = ? COLLATE NOCASE").get(clientName) as
       | { id: number }
       | undefined;
     const clientId = existing?.id ?? Number(conn.prepare("INSERT INTO clients (name) VALUES (?)").run(clientName).lastInsertRowid);
+    const auto = choice === "auto" ? brandForClient(conn, user, agency, clientId) : null;
+    if (auto && !auto.ok) fail("/projects?baru=1", auto.error); // transaksi batal: klien baru tidak ikut tersimpan
+    const brandId = choice === "auto" ? auto?.id : choice;
     const created = createProject(conn, {
       agency,
       clientId,
@@ -126,9 +131,9 @@ export async function createProjectAction(fd: FormData) {
       scope: str(fd, "scope"),
     });
     if (brandId) setProjectBrand(conn, user, created.id, brandId);
-    return created;
+    return { id: created.id, newBrand: auto?.created };
   })();
-  redirect(`/projects/${p.id}`);
+  redirect(`/projects/${p.id}${p.newBrand ? `?ok=${encodeURIComponent(m(`Proyek dan brand ${p.newBrand} dibuat.`, `Project and brand ${p.newBrand} created.`))}` : ""}`);
 }
 
 export async function updateProject(fd: FormData) {

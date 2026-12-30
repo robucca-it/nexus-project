@@ -9,12 +9,13 @@ import { Submit } from "@/lib/ui/Submit";
 import { createProjectAction } from "../actions";
 import { scopeOf } from "@/lib/access";
 import { mayDeleteProject } from "@/lib/projectDelete";
-import { listBrands } from "@/lib/brands";
+import { clientBrandOptions, listBrands } from "@/lib/brands";
+import { GENERAL_CLIENT_NAME } from "@/lib/workspace";
 import { projectCards } from "@/lib/dashboard";
 import { RouteDialog } from "@/lib/ui/RouteDialog";
 import { NavSelect } from "@/lib/ui/NavSelect";
 import { ProjectCards, type ProjectRow } from "@/lib/ui/ProjectCards";
-import { AgencyBrandFields } from "@/lib/ui/AgencyBrandFields";
+import { ClientBrandFields } from "@/lib/ui/ClientBrandFields";
 import { getT } from "@/lib/i18nServer";
 
 export default async function ProjectsPage({ searchParams }: { searchParams: SearchParams }) {
@@ -24,7 +25,6 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
   const scope = scopeOf(user);
   const agency = scope ?? (isKey(AGENCIES, sp.agency) ? sp.agency : null);
   const agencyOptions = Object.entries(AGENCIES).filter(([k]) => !scope || k === scope);
-  const brands = listBrands(db(), user).map(({ id, name, agency }) => ({ id, name, agency }));
   // Fitur arsip dihapus (Hans 2026-12-30). Proyek yang telanjur diarsipkan tetap tampil, di urutan akhir dan bertanda.
   const rows: ProjectRow[] = [...projectCards(db(), agency, false), ...projectCards(db(), agency, true).map((p) => ({ ...p, archived: true }))];
   const empty = t("Belum ada proyek", "No projects yet");
@@ -32,6 +32,8 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
   const here = url(agency);
   const divisions = [{ href: url(null), label: t("Semua divisi", "All divisions") }, ...Object.entries(AGENCIES).map(([k, v]) => ({ href: url(k), label: v }))];
   const adding = sp.baru === "1"; // jendela formulir baru
+  const brands = adding ? listBrands(db(), user).map(({ id, name, agency }) => ({ id, name, agency })) : [];
+  const clients = adding ? clientBrandOptions(db(), user).filter((c) => c.name !== GENERAL_CLIENT_NAME) : [];
   return (
     <>
       <PageHeader title={t("Proyek", "Projects")} icon="projects" color="#ff9500">
@@ -47,9 +49,9 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
           <form action={createProjectAction} data-guard>
             <Flash searchParams={searchParams} />
             <div className="grid2">
-              <AgencyBrandFields agencies={agencyOptions} brands={brands} />
-              <div className="w6"><label htmlFor="pk">{t("Jenis", "Type")}</label><select id="pk" name="kind">{Object.entries(PROJECT_KINDS).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></div>
-              <div className="w6"><label htmlFor="pc">{t("Klien", "Client")}</label><input id="pc" name="client_name" required /></div>
+              <ClientBrandFields agencies={agencyOptions} brands={brands} clients={clients}>
+                <div className="w6"><label htmlFor="pk">{t("Jenis", "Type")}</label><select id="pk" name="kind">{Object.entries(PROJECT_KINDS).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></div>
+              </ClientBrandFields>
             </div>
             <label htmlFor="pt">{t("Judul", "Title")}</label><input id="pt" name="title" required />
             <label htmlFor="psc">{t("Lingkup pekerjaan", "Scope of work")}</label><textarea id="psc" name="scope" />
