@@ -13,7 +13,7 @@ import { mayDeleteProject } from "@/lib/projectDelete";
 import { NotifSheet } from "@/lib/ui/NotifSheet";
 import { PushCard } from "@/lib/ui/Push";
 import { NavSelect } from "@/lib/ui/NavSelect";
-import { ProjectCards, ProjectTabs } from "@/lib/ui/ProjectCards";
+import { ProjectCards } from "@/lib/ui/ProjectCards";
 import { Spark } from "@/lib/ui/Spark";
 import { Empty, PageHeader } from "@/lib/ui/Page";
 import { Avatar, Named } from "@/lib/ui/Avatar";
@@ -54,11 +54,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
 
   // Khusus HP: ringkasan per minggu/bulan dan kartu proyek (gambar referensi Hans 2026-12-23).
   const byMonth = sp.r === "bulan";
-  const closed = sp.arsip === "1";
   const range = byMonth ? { from: `${month}-01`, to: addDays(`${shiftMonth(month, 1)}-01`, -1) } : weekOf(today);
   const inRange = (d: string | null) => !!d && d >= range.from && d <= range.to;
   const agenda = [...new Set([month, range.from.slice(0, 7), range.to.slice(0, 7)])].flatMap((mo) => monthItems(conn, { id: user.id, scope }, mo, today));
-  const projects = { open: projectCards(conn, scope, false), closed: projectCards(conn, scope, true) };
+  const projects = projectCards(conn, scope, false);
   const mine = [...myOpenTasks(conn, user.id, scope), ...listTodos(conn, user.id).open];
   const mineLate = mine.filter((it) => it.due_date && it.due_date < today).length;
   const approvals = user.role === "admin" ? pendingCount(conn, user) + brandQueueCount(conn, user) : 0;
@@ -68,20 +67,19 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
   const tiles = [
     { key: "a", href: `/kalender?d=${today}`, n: dues.filter((it) => it.date === today).length, label: t("Hari ini", "Today"), aria: t("tenggat hari ini", "due today"), line: line(dues.map((it) => it.date)) },
     { key: "b", href: "/kalender", n: agenda.filter((it) => inRange(it.date)).length, label: t("Jadwal", "Schedule"), aria: byMonth ? t("agenda bulan ini", "agenda items this month") : t("agenda minggu ini", "agenda items this week"), line: line(agenda.map((it) => it.date)) },
-    { key: "c", href: "/projects", n: projects.open.length, label: t("Proyek", "Projects"), aria: t("proyek aktif", "active projects"), line: line(projects.open.map((p) => p.created_on)) },
+    { key: "c", href: "/projects", n: projects.length, label: t("Proyek", "Projects"), aria: t("proyek aktif", "active projects"), line: line(projects.map((p) => p.created_on)) },
     { key: "d", href: "/tasks", n: mine.length, label: t("Tugas saya", "My tasks"), aria: t("tugas Anda yang belum selesai", "open tasks assigned to you"), line: line(mine.map((it) => it.due_date)) },
   ];
 
   const social = socialAccounts(conn, user, today);
   const socialSum = socialTotals(conn, social);
 
-  const href = (p: { pic?: number | null; cs?: string; month?: boolean; closed?: boolean }) => {
+  const href = (p: { pic?: number | null; cs?: string; month?: boolean }) => {
     const q = new URLSearchParams();
     const pi = p.pic === undefined ? pic?.id : p.pic;
     if (pi != null) q.set("pic", String(pi));
     q.set("cs", p.cs ?? cs);
     if (p.month ?? byMonth) q.set("r", "bulan");
-    if (p.closed ?? closed) q.set("arsip", "1");
     return `/?${q}`;
   };
 
@@ -124,10 +122,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Search
       <section className="m-only" aria-labelledby="pj-h">
         <div className="sec-h">
           <h2 id="pj-h">{t("Proyek", "Projects")}</h2>
-          <Link href={closed ? "/projects?arsip=1" : "/projects"}>{t("Lihat semua", "See all")}<Icon name="chevron" /></Link>
+          <Link href="/projects">{t("Lihat semua", "See all")}<Icon name="chevron" /></Link>
         </div>
-        <ProjectTabs t={t} closed={closed} open={projects.open.length} archived={projects.closed.length} href={(a) => href({ closed: a })} />
-        <ProjectCards t={t} rows={(closed ? projects.closed : projects.open).slice(0, MAX_CARDS)} mayDelete={mayDeleteProject(user)} empty={closed ? t("Belum ada proyek di arsip", "No archived projects") : t("Belum ada proyek aktif", "No active projects")} />
+        <ProjectCards t={t} rows={projects.slice(0, MAX_CARDS)} mayDelete={mayDeleteProject(user)} empty={t("Belum ada proyek", "No projects yet")} />
       </section>
 
       <section className="kpis d-only" aria-label={t("Ringkasan", "Summary")}>

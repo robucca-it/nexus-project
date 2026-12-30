@@ -25,7 +25,7 @@ import { Submit } from "@/lib/ui/Submit";
 import { CardForm, FillRow } from "../CardForm";
 import { DocCards } from "../DocCards";
 import { EntryTag, FORM_SOURCES } from "../ui";
-import { archiveBrandAction, setProjectBrandAction, updateBrandAction } from "../actions";
+import { reactivateBrandAction, setProjectBrandAction, updateBrandAction } from "../actions";
 import { getT } from "@/lib/i18nServer";
 import { projectLabel } from "@/lib/projectNames";
 
@@ -80,12 +80,10 @@ export default async function BrandPage({ params, searchParams }: { params: Prom
             </div>
             <div className="actions"><Submit pendingText={t("Menyimpan…", "Saving…")}>{t("Simpan", "Save")}</Submit></div>
           </form>
-          <form action={archiveBrandAction} className="actions">
-            <input type="hidden" name="brand_id" value={brand.id} /><input type="hidden" name="archived" value={active ? "1" : "0"} />
-            {active
-              ? <Submit className="ghost danger" pendingText={t("Mengarsipkan…", "Archiving…")} confirmText={t(`Arsipkan "${brand.name}"? AI tidak akan menggunakannya lagi. Brand dapat diaktifkan kembali.`, `Archive "${brand.name}"? The AI will no longer use it. You can reactivate it later.`)}>{t("Arsipkan brand", "Archive brand")}</Submit>
-              : <Submit pendingText={t("Mengaktifkan…", "Activating…")}>{t("Aktifkan kembali", "Reactivate")}</Submit>}
-          </form>
+          {!active && <form action={reactivateBrandAction} className="actions">
+            <input type="hidden" name="brand_id" value={brand.id} />
+            <Submit pendingText={t("Mengaktifkan…", "Activating…")}>{t("Aktifkan kembali", "Reactivate")}</Submit>
+          </form>}
         </div>
       )}
 

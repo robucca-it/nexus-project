@@ -189,7 +189,7 @@ export const CHANGES: Record<string, Spec> = {
     label: m("Ubah proyek", "Edit project"),
     table: "projects",
     projectRequired: true,
-    note: "Isi yang berubah saja: `judul`, `scope`. Proyek tidak punya status, tanggal mulai, atau deadline; mengarsipkan proyek dilakukan tim di halaman proyek.",
+    note: "Isi yang berubah saja: `judul`, `scope`. Proyek tidak punya status, tanggal mulai, atau deadline, dan tidak bisa diarsipkan.",
     prepare(conn, u, chat, raw) {
       const p = projectFor(conn, u, chat, s(raw.kode_proyek, 40));
       if (!p) return { ok: false, error: "Proyek tidak ditemukan atau tidak bisa diakses pengguna ini. Isi kode_proyek." };

@@ -16,9 +16,9 @@ export default async function BrandsPage({ searchParams }: { searchParams: Searc
   const t = await getT();
   const user = await requireUser();
   const sp = await searchParams;
-  const archived = sp.arsip === "1";
   const conn = db();
-  const brands = listBrands(conn, user, { archived });
+  // Fitur arsip dihapus (Hans 2026-12-30). Brand yang telanjur diarsipkan tetap tampil, di urutan akhir dan bertanda.
+  const brands = [...listBrands(conn, user), ...listBrands(conn, user, { archived: true })];
   const scope = scopeOf(user);
   const agencies = Object.entries(AGENCIES).filter(([k]) => canManageBrand(user, k));
   const clients = agencies.length ? clientOptions(conn, user) : [];
@@ -26,17 +26,12 @@ export default async function BrandsPage({ searchParams }: { searchParams: Searc
   const adding = agencies.length > 0 && sp.baru === "1"; // jendela formulir baru
   return (
     <>
-      <PageHeader title={t("Brand", "Brands")} icon="brand" color="#ff2d55" />
+      <PageHeader title={t("Brand", "Brands")} icon="brand" color="#ff2d55">
+        {agencies.length > 0 && <Link href="/brands?baru=1" scroll={false} className="btn small add" aria-label={t("Brand baru", "New brand")}><Icon name="plus" /><span>{t("Brand baru", "New brand")}</span></Link>}
+      </PageHeader>
       {!adding && <Flash searchParams={searchParams} />}
-      <div className="lbar">
-        <nav className="seg" aria-label={t("Saring brand", "Filter brands")}>
-          <Link href="/brands" aria-current={!archived ? "page" : undefined}>{t("Aktif", "Active")}</Link>
-          <Link href="/brands?arsip=1" aria-current={archived ? "page" : undefined}>{t("Arsip", "Archived")}</Link>
-        </nav>
-        {agencies.length > 0 && <Link href={archived ? "/brands?arsip=1&baru=1" : "/brands?baru=1"} scroll={false} className="btn" aria-label={t("Brand baru", "New brand")}><Icon name="plus" /><span>{t("Brand baru", "New brand")}</span></Link>}
-      </div>
       {adding && (
-        <RouteDialog title={t("Brand baru", "New brand")} closeHref={archived ? "/brands?arsip=1" : "/brands"}>
+        <RouteDialog title={t("Brand baru", "New brand")} closeHref="/brands">
           <form action={createBrandAction} data-guard>
             <Flash searchParams={searchParams} />
             <label htmlFor="b-name">{t("Nama brand", "Brand name")}</label><input id="b-name" name="name" required maxLength={100} />
@@ -54,14 +49,14 @@ export default async function BrandsPage({ searchParams }: { searchParams: Searc
 
       <div className="panel">
         {brands.length === 0
-          ? <Empty title={archived ? t("Belum ada brand yang diarsipkan", "No archived brands") : t("Belum ada brand", "No brands yet")} />
+          ? <Empty title={t("Belum ada brand", "No brands yet")} />
           : (
             <table className="rt">
               <thead><tr><th>Brand</th><th>{t("Divisi", "Division")}</th><th>{t("Klien", "Client")}</th><th>{t("Kartu terverifikasi", "Verified cards")}</th><th>{t("Menunggu persetujuan", "Pending approval")}</th><th>{t("Proyek", "Projects")}</th></tr></thead>
               <tbody>
                 {brands.map((b) => (
                   <tr key={b.id}>
-                    <td className="m-pri"><Link href={`/brands/${b.id}`}><b>{b.name}</b></Link></td>
+                    <td className="m-pri"><Link href={`/brands/${b.id}`}><b>{b.name}</b></Link>{b.archived_at && <> <span className="tag dot t-gray">{t("Diarsipkan", "Archived")}</span></>}</td>
                     <td data-l={t("Divisi", "Division")} className="nl"><AgencyTag agency={b.agency} /></td>
                     <td data-l={t("Klien", "Client")} className={b.client ? "nl" : "nil"}>{b.client ?? <span className="muted">-</span>}</td>
                     <td data-l={t("Kartu terverifikasi", "Verified cards")} className="num">{b.verified}</td>

@@ -13,7 +13,7 @@ import { listBrands } from "@/lib/brands";
 import { projectCards } from "@/lib/dashboard";
 import { RouteDialog } from "@/lib/ui/RouteDialog";
 import { NavSelect } from "@/lib/ui/NavSelect";
-import { ProjectCards, ProjectTabs } from "@/lib/ui/ProjectCards";
+import { ProjectCards, type ProjectRow } from "@/lib/ui/ProjectCards";
 import { AgencyBrandFields } from "@/lib/ui/AgencyBrandFields";
 import { getT } from "@/lib/i18nServer";
 
@@ -25,17 +25,12 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
   const agency = scope ?? (isKey(AGENCIES, sp.agency) ? sp.agency : null);
   const agencyOptions = Object.entries(AGENCIES).filter(([k]) => !scope || k === scope);
   const brands = listBrands(db(), user).map(({ id, name, agency }) => ({ id, name, agency }));
-  // Dipisah aktif/arsip. Di HP berupa kartu, dan divisi dipilih lewat daftar di judul.
-  const closed = sp.arsip === "1";
-  const cards = { open: projectCards(db(), agency, false), closed: projectCards(db(), agency, true) };
-  const rows = closed ? cards.closed : cards.open;
-  const empty = closed ? t("Belum ada proyek di arsip", "No archived projects") : t("Belum ada proyek aktif", "No active projects");
-  const url = (a: string | null, archive: boolean) => {
-    const q = new URLSearchParams({ ...(a && !scope ? { agency: a } : {}), ...(archive ? { arsip: "1" } : {}) }).toString();
-    return q ? `/projects?${q}` : "/projects";
-  };
-  const here = url(agency, closed);
-  const divisions = [{ href: url(null, closed), label: t("Semua divisi", "All divisions") }, ...Object.entries(AGENCIES).map(([k, v]) => ({ href: url(k, closed), label: v }))];
+  // Fitur arsip dihapus (Hans 2026-12-30). Proyek yang telanjur diarsipkan tetap tampil, di urutan akhir dan bertanda.
+  const rows: ProjectRow[] = [...projectCards(db(), agency, false), ...projectCards(db(), agency, true).map((p) => ({ ...p, archived: true }))];
+  const empty = t("Belum ada proyek", "No projects yet");
+  const url = (a: string | null) => (a && !scope ? `/projects?agency=${a}` : "/projects");
+  const here = url(agency);
+  const divisions = [{ href: url(null), label: t("Semua divisi", "All divisions") }, ...Object.entries(AGENCIES).map(([k, v]) => ({ href: url(k), label: v }))];
   const adding = sp.baru === "1"; // jendela formulir baru
   return (
     <>
@@ -43,14 +38,10 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
         <Link href="/brands" className="btn ghost small d-only"><Icon name="brand" />{t("Brand", "Brands")}</Link>
         <Link href="/invoice" className="btn ghost small d-only"><Icon name="receipt" />{t("Invoice", "Invoices")}</Link>
         <Link href="/petty-cash" className="btn ghost small d-only"><Icon name="wallet" />{t("Kas kecil", "Petty cash")}</Link>
-        {!scope && <NavSelect label={t("Filter divisi", "Filter by division")} value={here} options={divisions} />}
+        {!scope && <NavSelect className="nsel" label={t("Filter divisi", "Filter by division")} value={here} options={divisions} />}
+        <Link href={`${here}${here.includes("?") ? "&" : "?"}baru=1`} scroll={false} className="btn small add" aria-label={t("Proyek baru", "New project")}><Icon name="plus" /><span>{t("Proyek baru", "New project")}</span></Link>
       </PageHeader>
       {!adding && <Flash searchParams={searchParams} />}
-      <div className="lbar">
-        <ProjectTabs t={t} closed={closed} open={cards.open.length} archived={cards.closed.length} href={(a) => url(agency, a)} />
-        {!scope && <NavSelect className="nsel d-only" label={t("Filter divisi", "Filter by division")} value={here} options={divisions} />}
-        <Link href={`${here}${here.includes("?") ? "&" : "?"}baru=1`} scroll={false} className="btn" aria-label={t("Proyek baru", "New project")}><Icon name="plus" /><span>{t("Proyek baru", "New project")}</span></Link>
-      </div>
       {adding && (
         <RouteDialog title={t("Proyek baru", "New project")} closeHref={here}>
           <form action={createProjectAction} data-guard>
@@ -78,7 +69,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
                   <tr key={p.id}>
                     <td className="pri">
                       <Link href={`/projects/${p.id}`}>{p.title}</Link>
-                      <div className="row muted" style={{ gap: 8, fontWeight: 400, marginTop: 2 }}><AgencyTag agency={p.agency} /><span>{t(PROJECT_KINDS[p.kind])}</span></div>
+                      <div className="row muted" style={{ gap: 8, fontWeight: 400, marginTop: 2 }}><AgencyTag agency={p.agency} /><span>{t(PROJECT_KINDS[p.kind])}</span>{p.archived && <span className="tag dot t-gray">{t("Diarsipkan", "Archived")}</span>}</div>
                     </td>
                     <td data-l={t("Klien", "Client")} className="nl">{p.client}</td>
                     <td data-l={t("Tugas terbuka", "Open tasks")} className={`num${p.tasks > p.done ? "" : " nil"}`}>{p.tasks - p.done}</td>

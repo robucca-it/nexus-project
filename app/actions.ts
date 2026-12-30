@@ -140,14 +140,13 @@ export async function updateProject(fd: FormData) {
   redirect(`${back}?ok=Tersimpan`);
 }
 
-/** Arsipkan proyek (keluar dari dashboard, daftar aktif, dan tugas) atau aktifkan kembali. Tidak ada data yang dihapus. */
-export async function archiveProject(fd: FormData) {
+/** Aktifkan kembali proyek yang diarsipkan sebelum fitur arsip dihapus (2026-12-30). */
+export async function reactivateProject(fd: FormData) {
   const user = await requireUser();
   const id = intOrNull(fd, "id");
   if (!canTouch(db(), user, "project", id)) fail("/projects", m("Proyek tidak ditemukan.", "Project not found."));
-  const archive = fd.get("archived") === "1";
-  db().prepare("UPDATE projects SET status=? WHERE id=?").run(archive ? "selesai" : "berjalan", id);
-  redirect(`/projects/${id}?ok=${encodeURIComponent(archive ? m("Proyek diarsipkan.", "Project archived.") : m("Proyek diaktifkan kembali.", "Project reactivated."))}`);
+  db().prepare("UPDATE projects SET status='berjalan' WHERE id=?").run(id);
+  redirect(`/projects/${id}?ok=${encodeURIComponent(m("Proyek diaktifkan kembali.", "Project reactivated."))}`);
 }
 
 /**
