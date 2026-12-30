@@ -132,6 +132,7 @@ export const AI_FEATURE_LABELS: Record<string, string> = {
   concept_directions: m("Arah konsep moodboard", "Moodboard concept directions"),
   deck_outline: m("Kerangka presentasi", "Presentation outline"),
   media_prompt: m("Prompt gambar dan video", "Image and video prompts"),
+  media_brand: m("Gambar, video, dan 3D (acuan brand)", "Images, video, and 3D (brand reference)"),
   media_context: m("Gambar dan video (membaca obrolan)", "Images and video (reading the conversation)"),
   brand_memory_proposal: m("Usulan Brand Memory", "Brand Memory suggestions"),
   brand_cards_file: m("Kartu brand dari dokumen", "Brand cards from documents"),

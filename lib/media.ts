@@ -233,7 +233,7 @@ export function mediaUsage(conn: DB, month = todayWIB().slice(0, 7)): MediaUsage
 
 export type MediaJob = {
   id: number; kind: MediaKind; model: string; prompt: string; /** Teks yang ditulis pengguna, bila promptnya disusun AI. */ request: string | null; params: MediaParams; status: "queued" | "running" | "saving" | "done" | "failed" | "cancelled";
-  est_usd: number; file_id: number | null; file_name: string | null; file_mime: string | null; source_name: string | null; error: string | null; user_id: number | null; user: string | null; photo: string | null; created_on: string; created_time: string; finished_time: string | null;
+  est_usd: number; file_id: number | null; file_name: string | null; file_mime: string | null; source_name: string | null; /** Brand yang menjadi acuan. */ brand: string | null; error: string | null; user_id: number | null; user: string | null; photo: string | null; created_on: string; created_time: string; finished_time: string | null;
 };
 
 const parseParams = (raw: string): MediaParams => {
@@ -249,11 +249,11 @@ const parseParams = (raw: string): MediaParams => {
 export function listJobs(conn: DB, projectId: number, limit = 40, kinds: readonly MediaKind[] = ["image", "video"]): MediaJob[] {
   const rows = conn
     .prepare(
-      `SELECT j.id, j.kind, j.model, j.prompt, j.request, j.params, j.status, j.est_usd, f.id AS file_id, f.name AS file_name, f.mime AS file_mime, s.name AS source_name, j.error, j.user_id, u.name AS user, u.avatar,
+      `SELECT j.id, j.kind, j.model, j.prompt, j.request, j.params, j.status, j.est_usd, f.id AS file_id, f.name AS file_name, f.mime AS file_mime, s.name AS source_name, b.name AS brand, j.error, j.user_id, u.name AS user, u.avatar,
               date(j.created_at, '+7 hours') AS created_on, strftime('%H:%M', j.created_at, '+7 hours') AS created_time, strftime('%H:%M', j.finished_at, '+7 hours') AS finished_time
        FROM media_jobs j LEFT JOIN users u ON u.id=j.user_id
        LEFT JOIN files f ON f.id=j.file_id AND f.status='ready'
-       LEFT JOIN files s ON s.id=j.source_file_id
+       LEFT JOIN files s ON s.id=j.source_file_id LEFT JOIN brands b ON b.id=j.brand_id
        WHERE j.project_id=? AND j.kind IN (SELECT value FROM json_each(?)) ORDER BY j.id DESC LIMIT ?`,
     )
     .all(projectId, JSON.stringify(kinds), limit) as (Omit<MediaJob, "params" | "photo"> & { params: string; avatar: string | null })[];
@@ -283,7 +283,7 @@ export async function createJob(
   conn: DB,
   store: ObjectStore,
   provider: MediaProvider,
-  p: { projectId: number; userId: number; model: unknown; prompt: string | null; ratio?: string | null; duration?: number | null; audio?: boolean; variant?: string | null; sourceFileId?: number | null; board?: boolean; request?: string | null; /** Area yang diubah di gambar acuan. */ mark?: Mark | null },
+  p: { projectId: number; userId: number; model: unknown; prompt: string | null; ratio?: string | null; duration?: number | null; audio?: boolean; variant?: string | null; sourceFileId?: number | null; board?: boolean; request?: string | null; /** Brand yang menjadi acuan prompt ini. */ brandId?: number | null; /** Area yang diubah di gambar acuan. */ mark?: Mark | null },
 ): Promise<{ ok: true; id: number; estUsd: number } | Fail> {
   const row = mediaModel(p.model);
   if (!row || row.retired) return fail(m("Pilih jenis yang tersedia.", "Select an available type."));
@@ -365,8 +365,8 @@ export async function createJob(
       const all = conn.prepare(`SELECT COUNT(*) FROM media_jobs WHERE status IN ${ACTIVE}`).pluck().get() as number;
       if (all >= MAX_ACTIVE_TOTAL) return fail(m("Antrean sedang penuh. Coba lagi dalam beberapa menit.", "The queue is full. Try again in a few minutes."));
       const info = conn
-        .prepare("INSERT INTO media_jobs (project_id, user_id, kind, model, prompt, params, source_file_id, est_usd, board, request, mark) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-        .run(p.projectId, p.userId, row.kind, row.key, prompt, JSON.stringify(params), sourceId, est, p.board && row.kind === "image" ? 1 : 0, p.request?.trim().slice(0, MAX_PROMPT) || null, p.mark ? JSON.stringify(p.mark) : null);
+        .prepare("INSERT INTO media_jobs (project_id, user_id, kind, model, prompt, params, source_file_id, est_usd, board, request, mark, brand_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+        .run(p.projectId, p.userId, row.kind, row.key, prompt, JSON.stringify(params), sourceId, est, p.board && row.kind === "image" ? 1 : 0, p.request?.trim().slice(0, MAX_PROMPT) || null, p.mark ? JSON.stringify(p.mark) : null, p.brandId ?? null);
       return { ok: true, id: Number(info.lastInsertRowid) };
     })
     .immediate();

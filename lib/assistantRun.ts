@@ -12,6 +12,7 @@ import { ACTIONS, checkAction, claimAction, finishAction, getAction, type Action
 import { hideCodes } from "./projectNames.ts";
 import { projectContext } from "./assistant.ts";
 import { brandContext } from "./brands.ts";
+import { mediaBrand } from "./mediaBrand.ts";
 import { insertPurchaseDraft, insertRabDraft } from "./budget.ts";
 import { redraftReport } from "./reportDraft.ts";
 import { insertDeckDraft } from "./decks.ts";
@@ -37,7 +38,7 @@ async function execute(conn: DB, u: Who, a: ActionRow): Promise<Done> {
   const brand = p.brand_id ? (brandContext(conn, { id: u.id, agency: u.agency, role: u.role ?? "staff" }, p.brand_id)?.text ?? null) : null;
   switch (a.kind) {
     case "tugas": {
-      const plan = await planTasks({ agency: p.agency, kind: p.kind, title: p.title, scope: p.scope }, u.id);
+      const plan = await planTasks({ agency: p.agency, kind: p.kind, title: p.title, scope: p.scope, brand }, u.id);
       const start = todayWIB();
       const ins = conn.prepare("INSERT INTO tasks (project_id, title, due_date, ai_generated) VALUES (?, ?, ?, 1)");
       const list = plan.tasks.slice(0, 30);
@@ -82,6 +83,8 @@ async function execute(conn: DB, u: Who, a: ActionRow): Promise<Done> {
       try {
         const r = await createJob(conn, store, provider, {
           projectId: p.id, userId: u.id, model, prompt: i.prompt ?? null, ratio: fitRatio(model, i.rasio ?? null), duration: video ? 5 : null,
+          // Promptnya ditulis Sora setelah membaca brand ini (lib/mediaBrand.ts brandGate).
+          brandId: mediaBrand(conn, { id: u.id, agency: u.agency, role: u.role ?? "staff" }, p.id)?.brandId,
         });
         if (!r.ok) return { ok: false, error: r.error };
         const est = rp(r.estUsd, getKurs(conn));

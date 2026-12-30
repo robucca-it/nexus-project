@@ -12,6 +12,7 @@ import type { ToolDef, ToolResult, ToolUser } from "./assistantTools.ts";
 import type { Agency } from "./config.ts";
 import type { DB } from "./db.ts";
 import { pick } from "./i18n.ts";
+import { brandGate, mediaBrand, type BrandChat } from "./mediaBrand.ts";
 import { createJob, defaultModel, editModelFor, fitRatio, MAX_PROMPT, sniffMedia, syncJob } from "./media.ts";
 import type { MediaProvider } from "./mediaProvider.ts";
 import { getKurs, rp } from "./money.ts";
@@ -28,7 +29,7 @@ export const MEDIA_TOOL: ToolDef = {
   name: "buat_media",
   description:
     "Buat gambar atau video SEKARANG, tanpa kartu persetujuan. Biayanya langsung dipotong dari batas anggaran media (gambar ±Rp 1.000, video ±Rp 24.000 per 5 detik), jadi panggil hanya bila pesan terakhir pengguna memang meminta gambar atau video, satu kali per hasil yang diminta (maksimal 3). Bila ada beberapa konsep yang belum dipilih, tanyakan dulu. " +
-    "Hasilnya menyusul sebagai file di chat WhatsApp yang sama: jangan bilang sudah jadi. " +
+    "Hasilnya menyusul sebagai file di chat WhatsApp yang sama: jangan bilang sudah jadi. Prompt harus mengikuti brand: bila pengguna menyebut brand, klien, atau proyek, baca_brand dulu dan isi kode_proyek-nya. " +
     "Untuk mengubah atau menggerakkan gambar yang sudah dibuat, isi ubah_nomor; untuk mengolah foto kiriman pengguna, isi pakai_foto.",
   input_schema: {
     type: "object",
@@ -118,7 +119,7 @@ export function mediaContext(conn: DB, chatId: number, photo: Photo | null): str
 
 // ---- Membuat
 
-export type MediaTurn = { chatId: number; /** Grup tempat diminta; null = chat pribadi. */ group: string | null; photo: Photo | null; /** Pesan asli pengguna, tampil di Pembuatan media. */ request: string; /** Diisi nomor media yang berhasil dikirim ke penyedia. */ made: { id: number; kind: "image" | "video" }[] };
+export type MediaTurn = { chatId: number; /** Grup tempat diminta; null = chat pribadi. */ group: string | null; photo: Photo | null; /** Pesan asli pengguna, tampil di Pembuatan media. */ request: string; /** Brand yang sudah dibaca Sora di jawaban ini (objek chat yang sama dengan alat lain). */ chat: BrandChat; /** Diisi nomor media yang berhasil dikirim ke penyedia. */ made: { id: number; kind: "image" | "video" }[] };
 const no = (text: string): ToolResult => ({ text: pick(text, "id"), error: true });
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
@@ -163,6 +164,11 @@ export async function makeMedia(conn: DB, deps: { store: ObjectStore | null; pro
   if (!project) return no("Proyek tidak ditemukan atau tidak bisa diakses pengguna ini.");
 
   const withSource = from !== null || usePhoto;
+  const actor = { id: u.id, agency: u.agency, role: u.role ?? ("staff" as const) };
+  const wait = brandGate(conn, actor, turn.chat, project.id);
+  if (wait) return no(wait);
+  // Di ruang tanpa brand (Umum): brand yang sudah dibaca Sora untuk permintaan ini.
+  const brandId = mediaBrand(conn, actor, project.id, turn.chat.brandRead ?? null)?.brandId ?? null;
   const model = kind === "image" && sourceFileId !== null ? editModelFor(conn, provider, project.id, sourceFileId) : defaultModel(provider, kind, withSource);
   if (!model) return no(kind === "video" ? "Pembuatan video belum aktif. Tawarkan gambar." : "Pembuatan gambar belum aktif.");
   const ratio = text(i.rasio, 5) || null;
@@ -173,7 +179,7 @@ export async function makeMedia(conn: DB, deps: { store: ObjectStore | null; pro
     const r = await createJob(conn, store, provider, {
       projectId: project.id, userId: u.id, model, prompt: text(i.prompt, MAX_PROMPT),
       ratio: withSource ? ratio : fitRatio(model, ratio ?? (kind === "video" ? "9:16" : "1:1")),
-      duration: duration as number | null, audio: i.suara === true, sourceFileId, request: turn.request,
+      duration: duration as number | null, audio: i.suara === true, sourceFileId, request: turn.request, brandId,
     });
     if (!r.ok) return no(r.error);
     conn.prepare("INSERT INTO wa_media (job_id, user_id, chat_id, group_jid) VALUES (?, ?, ?, ?)").run(r.id, u.id, turn.chatId, turn.group);

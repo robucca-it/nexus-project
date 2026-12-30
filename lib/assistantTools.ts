@@ -7,8 +7,8 @@
 //
 // Batas privasi: to-do pribadi hanya dibaca di chat umum (privat). Chat proyek/brand terlihat
 // oleh seluruh divisi, jadi alat kalender di sana tidak memuat to-do pribadi. Begitu juga chat dari grup WhatsApp.
-// Brand Memory sengaja tidak punya alat: hanya masuk lewat konteks chat proyek/brand, supaya
-// pengetahuan antarbrand tidak tercampur di satu percakapan.
+// Brand Memory masuk lewat konteks chat proyek/brand; di chat umum lewat baca_brand, satu brand per jawaban,
+// supaya pengetahuan antarbrand tidak tercampur. Gambar dan video ditahan sampai brand proyeknya dibaca.
 import type { DB } from "./db.ts";
 import { m, pick } from "./i18n.ts";
 import { projectContext } from "./assistant.ts";
@@ -21,6 +21,7 @@ import { proposeBrandCard, readBrand, readBudget, readFiles, readInvoices, readP
 import { INVOICE_STATUSES, getInvoice, getProfile, profileReady } from "./invoices.ts";
 import { CHANGES, CHANGE_KINDS, approveChange, createChange, getChange, mayDecide } from "./assistantChanges.ts";
 import { BRAND_CATEGORIES } from "./brands.ts";
+import { brandGate, mediaBrand } from "./mediaBrand.ts";
 import { attachInvoicePdf, createPdf, readPdf } from "./pdfDocs.ts";
 import { createSketch, readSketch } from "./sketch.ts";
 import { readSocial } from "./socialInsight.ts";
@@ -31,7 +32,7 @@ export type ToolUser = { id: number; name: string; agency: Agency | "ALL"; role?
  * brandId = brand percakapan (chat brand, atau brand proyek di chat proyek). brandRead diisi alat
  * baca_brand (whatsapp = jawaban dikirim ke WhatsApp, PDF ikut sebagai file): objek ini dipakai ulang selama satu jawaban, jadi satu jawaban hanya memakai satu brand.
  */
-export type ToolChat = { kind: "proyek" | "brand" | "umum"; chatId: number; messageId: number; projectId: number | null; brandId?: number | null; brandRead?: number | null; whatsapp?: boolean };
+export type ToolChat = { kind: "proyek" | "brand" | "umum"; chatId: number; messageId: number; projectId: number | null; brandId?: number | null; brandRead?: number | null; brandFresh?: boolean; whatsapp?: boolean };
 export type ToolDef = { name: string; description: string; input_schema: { type: "object"; properties: Record<string, unknown>; required?: string[] } };
 
 /** Paling banyak putaran alat dalam satu jawaban (pengaman biaya dan loop). */
@@ -359,6 +360,7 @@ export const TOOL_LABELS: Record<string, string> = {
 export type ToolResult = { text: string; error: boolean };
 
 const str = (v: unknown, max = 100) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const brandActor = (u: ToolUser) => ({ id: u.id, agency: u.agency, role: u.role ?? ("staff" as const) });
 const scopeOf = (u: ToolUser) => (u.agency === "ALL" ? null : u.agency);
 const fail = (text: string): ToolResult => ({ text, error: true });
 const DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
@@ -446,6 +448,8 @@ function execTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, input: un
       const p = projectByCode(conn, u, str(i.kode, 40));
       if (!p) return fail("Proyek tidak ditemukan atau tidak bisa diakses pengguna ini.");
       text = projectContext(conn, p.id) ?? "";
+      const b = chatKind === "umum" ? mediaBrand(conn, brandActor(u), p.id) : null;
+      if (b) text += `\nBrand: ${b.name}. Baca dengan baca_brand sebelum membuat apa pun untuk proyek ini.`;
       break;
     }
     case "daftar_tugas": {
@@ -505,6 +509,8 @@ function execTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, input: un
       if (chat.whatsapp && i.jenis === "media") return fail("Di WhatsApp, gambar dan video dibuat lewat alat buat_media.");
       const p = target();
       if (!p) return fail("Proyek tidak ditemukan atau tidak bisa diakses pengguna ini. Isi kode_proyek.");
+      const wait = i.jenis === "media" ? brandGate(conn, brandActor(u), chat, p.id) : null;
+      if (wait) return fail(wait);
       const r = createAction(conn, u, { chatId: chat.chatId, messageId: chat.messageId, projectId: p.id, kind: i.jenis, raw: i });
       if (!r.ok) return fail(r.error);
       text = `Kartu "${r.summary}" untuk ${r.code} sudah tampil di bawah jawabanmu. Draf baru dibuat setelah pengguna menekan Jalankan.`;

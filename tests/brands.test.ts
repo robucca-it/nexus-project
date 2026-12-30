@@ -473,7 +473,7 @@ test("projectBrand: nama brand proyek, tanda arsip, dan tidak bocor ke divisi la
   const p = createProject(s.db, { agency: "NRT", clientId: s.client, title: "P", kind: "proyek", year: 2026 });
   assert.equal(projectBrand(s.db, s.nrtStaff, p.id), null);
   assert.ok(setProjectBrand(s.db, s.nrtStaff, p.id, s.brandId).ok);
-  assert.deepEqual(projectBrand(s.db, s.nrtStaff, p.id), { id: s.brandId, name: "Brand A", archived: false });
+  assert.deepEqual(projectBrand(s.db, s.nrtStaff, p.id), { id: s.brandId, name: "Brand A", archived: false, verified: 0 });
   assert.equal(projectBrand(s.db, s.wpbAdmin, p.id), null);
   assert.ok(setBrandArchived(s.db, s.nrtAdmin, s.brandId, true).ok);
   assert.equal(projectBrand(s.db, s.nrtStaff, p.id)?.archived, true);

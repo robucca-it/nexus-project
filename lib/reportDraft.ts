@@ -2,6 +2,7 @@ import "server-only";
 // Menyusun draf laporan bulanan dengan AI: dari kartu "Jalankan" (menimpa draf periode itu) atau langsung saat
 // PDF-nya diminta dan laporannya belum ada (lib/clientReport.ts `sendReport`).
 import { draftReport } from "./ai.ts";
+import { mediaBrand } from "./mediaBrand.ts";
 import { CHART_MARK, reportData, reportTasks } from "./clientReport.ts";
 import type { Agency } from "./config.ts";
 import type { DB } from "./db.ts";
@@ -26,7 +27,9 @@ async function write(conn: DB, u: Who, projectId: number, period: string) {
     content: content.map((c) => `${c.publish_date} ${c.platform} [${c.status}] ${c.idea}`),
     performance: month && performanceBlock(month),
   };
-  const r = await draftReport(data, u.id);
+  // Di luar `data`: angka dari kartu brand tidak ikut dianggap angka laporan oleh strayNumbers.
+  const brand = mediaBrand(conn, { id: u.id, agency: u.agency, role: u.role ?? "staff" }, p.id)?.text ?? null;
+  const r = await draftReport({ ...data, brand }, u.id);
   return { body: data.performance ? insertNumbers(r.body, CHART_MARK) : r.body, numbers: JSON.stringify(numbers), stray: strayNumbers(r.body, JSON.stringify(data)) };
 }
 

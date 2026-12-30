@@ -6,7 +6,10 @@ import { canAccess } from "@/lib/access";
 import { REVIEW_LINK_DAYS } from "@/lib/config";
 import { db } from "@/lib/db";
 import { readyFile } from "@/lib/files";
-import { createJob, retrySave } from "@/lib/media";
+import { AiError, aiStatus, brandDirection } from "@/lib/ai";
+import { createJob, mediaUsage, retrySave } from "@/lib/media";
+import { brandPrompt, mediaBrand } from "@/lib/mediaBrand";
+import { TRIPO_MAX_PROMPT } from "@/lib/tripo";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { EditPatch, writeModelEdits } from "@/lib/modelEdits";
 import { createModelShare, revokeModelShare } from "@/lib/modelShare";
@@ -34,6 +37,20 @@ export async function generate3d(fd: FormData) {
   const sourceFileId = intOrNull(fd, "source_file_id");
   const src = sourceFileId ? (conn.prepare("SELECT name FROM files WHERE id=? AND project_id=?").pluck().get(sourceFileId, p.id) as string | undefined) : undefined;
   if (sourceFileId && !src) err(m("Gambar tidak ditemukan.", "Image not found."));
+  // Dari gambar, bentuknya mengikuti gambar itu dan Tripo tidak membaca teks, jadi brand hanya dipakai untuk model dari teks.
+  const text = (str(fd, "prompt", 4000) ?? "").replace(/\r\n?/g, "\n").trim();
+  const brand = !sourceFileId && aiStatus().keySet ? mediaBrand(conn, user, p.id) : null;
+  let prompt = text;
+  if (brand && text.length >= 3 && text.length <= TRIPO_MAX_PROMPT && !mediaUsage(conn).over) {
+    try {
+      const b = await brandPrompt({ kind: "model", text, brand, max: TRIPO_MAX_PROMPT }, (d) => brandDirection(d, user.id));
+      if (!b.ok) err(b.error);
+      else prompt = b.prompt;
+    } catch (e) {
+      if (e instanceof AiError) err(e.message);
+      throw e;
+    }
+  }
   let r;
   try {
     r = await createJob(conn, store!, provider!, {
@@ -42,7 +59,9 @@ export async function generate3d(fd: FormData) {
       model: sourceFileId ? "tripo-i23d" : "tripo-t23d",
       variant: str(fd, "variant", 20),
       // Dari gambar, Tripo tidak memakai prompt; kolom ini jadi catatan asal model di riwayat.
-      prompt: sourceFileId ? m(`Model 3D dari ${src}`, `3D model from ${src}`) : str(fd, "prompt", 4000),
+      prompt: sourceFileId ? m(`Model 3D dari ${src}`, `3D model from ${src}`) : prompt,
+      request: brand ? text : null,
+      brandId: brand?.brandId,
       sourceFileId: sourceFileId ?? null,
     });
   } catch (e) {

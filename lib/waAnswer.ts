@@ -6,7 +6,7 @@
 // PDF dan gambar yang dikirim (atau dibalas) dibaca Sora (lib/chatFiles.ts), mis. untuk diperiksa.
 // Gambar dan video yang diminta langsung dibuat (lib/waMedia.ts); hasilnya menyusul di chat yang sama.
 // Kembalian: teks balasan beserta PDF dan gambar 2D yang dibuat Sora, atau null = jangan balas apa pun. onAccept dipanggil bila pesan akan dilayani.
-import { MAX_TOOL_ROUNDS, TOOLS, runTool } from "./assistantTools.ts";
+import { MAX_TOOL_ROUNDS, TOOLS, runTool, type ToolChat } from "./assistantTools.ts";
 import { busyChats, chatContext, saveReply, startTurn, undoTurn } from "./assistant.ts";
 import { findLinkCode, groupChat, linkByCode, setGroupChat, setWaChat, toWhatsApp, userForJid, waBaseUrl } from "./whatsapp.ts";
 import type { DB } from "./db.ts";
@@ -148,16 +148,16 @@ export async function answerWhatsApp(conn: DB, msg: { jid: string; alt: string |
   const photo = msg.file?.kind === "image" && !got?.photo ? null : recentPhoto(user.id, group);
   const turns = withFiles(turn.turns, fileKey, turn.chatId);
   const read: BriefFile[] = [];
-  const media: MediaTurn = { chatId: turn.chatId, group, photo, request: text, made: [] };
+  const chat: ToolChat = { kind: ctx.kind, chatId: turn.chatId, messageId: turn.messageId, projectId: null, brandId: null, brandRead: null, whatsapp: true };
+  const media: MediaTurn = { chatId: turn.chatId, group, photo, request: text, chat, made: [] };
   const context = `${ctx.context}\n${mediaContext(conn, turn.chatId, photo)}\n${filesNote(turns)}${group ? `\n${GROUP_NOTE}` : ""}`;
 
   // Dimuat saat dipakai: lib/ai.ts khusus server ("server-only"), sedangkan jalur di atas diuji langsung.
   const { AiError, isUnreadable, streamChat } = await import("./ai.ts");
   busyChats.add(turn.chatId);
   try {
-    const chat = { kind: ctx.kind, chatId: turn.chatId, messageId: turn.messageId, projectId: null, brandId: null, brandRead: null, whatsapp: true };
     const today = todayWIB();
-    const tools = { defs: [...TOOLS, REPORT_TOOL, READ_FILE_TOOL, MEDIA_TOOL], maxRounds: MAX_TOOL_ROUNDS, run: (name: string, args: unknown) => name === MEDIA_TOOL.name ? makeMedia(conn, { store: objectStore(), provider: mediaProvider() }, user, media, args) : name === READ_FILE_TOOL.name ? readStoredFile(conn, objectStore(), user, args, read) : name === REPORT_TOOL.name ? sendReport(conn, user, chat, args) : runTool(conn, user, chat, name, args, today), onTool: () => {} };
+    const tools = { defs: [...TOOLS, REPORT_TOOL, READ_FILE_TOOL, MEDIA_TOOL], maxRounds: MAX_TOOL_ROUNDS, onRound: () => { chat.brandFresh = false; }, run: (name: string, args: unknown) => name === MEDIA_TOOL.name ? makeMedia(conn, { store: objectStore(), provider: mediaProvider() }, user, media, args) : name === READ_FILE_TOOL.name ? readStoredFile(conn, objectStore(), user, args, read) : name === REPORT_TOOL.name ? sendReport(conn, user, chat, args) : runTool(conn, user, chat, name, args, today), onTool: () => {} };
     const r = await streamChat("assistant_chat", user.id, context, turns, () => {}, ctx.brand?.text ?? null, ctx.kind, tools);
     saveReply(conn, turn.chatId, r.truncated ? `${r.text}\n\n(Jawaban terpotong karena terlalu panjang. Minta Sora melanjutkan bila perlu.)` : r.text);
     // Kartu draf (Jalankan) dan usulan (Setujui) hanya bisa ditekan di web.

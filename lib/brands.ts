@@ -628,12 +628,12 @@ export function linkableProjects(conn: DB, u: Actor, brandId: number): BrandProj
 }
 
 /** Brand sebuah proyek untuk label di halaman fitur; null = belum terhubung (atau di luar divisi user). */
-export function projectBrand(conn: DB, u: Actor, projectId: number): { id: number; name: string; archived: boolean } | null {
+export function projectBrand(conn: DB, u: Actor, projectId: number): { id: number; name: string; archived: boolean; /** Jumlah kartu resmi; 0 = belum ada yang bisa dipakai AI. */ verified: number } | null {
   const scope = scopeOf(u);
   const b = conn
-    .prepare("SELECT b.id, b.name, b.archived_at FROM projects p JOIN brands b ON b.id=p.brand_id WHERE p.id=? AND (? IS NULL OR b.agency=?)")
-    .get(projectId, scope, scope) as { id: number; name: string; archived_at: string | null } | undefined;
-  return b ? { id: b.id, name: b.name, archived: b.archived_at !== null } : null;
+    .prepare("SELECT b.id, b.name, b.archived_at, (SELECT COUNT(*) FROM brand_entries e WHERE e.brand_id=b.id AND e.archived_at IS NULL AND e.verified_revision_id IS NOT NULL) AS verified FROM projects p JOIN brands b ON b.id=p.brand_id WHERE p.id=? AND (? IS NULL OR b.agency=?)")
+    .get(projectId, scope, scope) as { id: number; name: string; archived_at: string | null; verified: number } | undefined;
+  return b ? { id: b.id, name: b.name, archived: b.archived_at !== null, verified: b.verified } : null;
 }
 
 /** Brand aktif yang bisa dipilih untuk satu proyek: divisi yang sama dengan proyeknya. */
