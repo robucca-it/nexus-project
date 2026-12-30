@@ -254,7 +254,7 @@ export function ModelViewer({ src, name, bytes, auto, edits: saved, save }: { sr
                 </button>
               )}
               <Stick label={t("Tuas jalan", "Walk stick")} onMove={(x, y) => handle.current?.stick(x, y)} />
-              <button type="button" className="m3d-jump" aria-label={t("Lompat", "Jump")} onClick={() => handle.current?.jump()} onContextMenu={(e) => e.preventDefault()}><Icon name="jump" /></button>
+              <button type="button" className="m3d-jump" onClick={() => handle.current?.jump()} onContextMenu={(e) => e.preventDefault()}><Icon name="jump" />{t("Lompat", "Jump")}</button>
             </>
           )}
           {!ready && (
@@ -273,7 +273,10 @@ export function ModelViewer({ src, name, bytes, auto, edits: saved, save }: { sr
       </div>
       {ready && (
         <div className="m3d-bar">
-          {hold ? (
+          {guest ? (
+            // Klien: tanpa kalimat petunjuk (Hans 2026-12-30). Di komputer tombol papan ketik tetap disebut, karena tidak ada tuas di layar.
+            on && <span className="muted hint-key">{t("WASD berjalan · Shift berlari · Spasi melompat · E pintu atau duduk", "WASD walk · Shift run · Space jump · E door or sit")}</span>
+          ) : hold ? (
             <span className="muted">
               <span className="hint-key">{t("Panah menggeser 5 cm (dengan Shift 25 cm), R memutar, Page Up dan Page Down menaikkan atau menurunkan, Enter selesai, Esc batal.", "Arrow keys nudge 5 cm (25 cm with Shift), R rotates, Page Up and Page Down raise or lower, Enter finishes, Esc cancels.")}</span>
               <span className="hint-touch">{t("Seret di luar benda untuk memutar pandangan.", "Drag outside the object to turn the view.")}</span>
@@ -282,15 +285,15 @@ export function ModelViewer({ src, name, bytes, auto, edits: saved, save }: { sr
             <span className="muted">
               <span className="hint-key">{t("WASD untuk berjalan, Shift berlari, Spasi melompat, E membuka pintu atau duduk, V mengganti pandangan. Klik benda untuk melihat detailnya, klik dua kali lantai untuk pindah ke sana.", "WASD to walk, Shift to run, Space to jump, E to open a door or sit, V to change the view. Click an object for its details, double-click the floor to move there.")}</span>
               <span className="hint-touch">{t("Geser tuas untuk berjalan (dorong penuh untuk berlari), seret layar untuk menoleh, ketuk benda untuk melihat detailnya, ketuk dua kali lantai untuk pindah ke sana.", "Slide the stick to walk (push fully to run), drag the screen to look around, tap an object for its details, double-tap the floor to move there.")}</span>
-              {!guest && !state.collide && <> {t("Model ini terlalu besar untuk tabrakan dinding, jadi avatar dapat menembusnya.", "This model is too large for wall collision, so the avatar can pass through walls.")}</>}
-              {!guest && state.collide && state.doors === 0 && <> {t("Pintu dapat dibuka bila komponennya bernama Pintu atau Door.", "Doors open when their component is named Pintu or Door.")}</>}
+              {!state.collide && <> {t("Model ini terlalu besar untuk tabrakan dinding, jadi avatar dapat menembusnya.", "This model is too large for wall collision, so the avatar can pass through walls.")}</>}
+              {state.collide && state.doors === 0 && <> {t("Pintu dapat dibuka bila komponennya bernama Pintu atau Door.", "Doors open when their component is named Pintu or Door.")}</>}
             </span>
           ) : (
             <span className="muted">{t("Seret untuk memutar, gulir untuk memperbesar, ketuk benda untuk melihat detailnya.", "Drag to rotate, scroll to zoom, tap an object for its details.")}</span>
           )}
           <span className="m3d-acts">
             {on
-              ? <button type="button" className="small ghost" onClick={leave}>{t("Keluar tur", "Exit tour")}</button>
+              ? !guest && <button type="button" className="small ghost" onClick={leave}>{t("Keluar tur", "Exit tour")}</button>
               : <button type="button" className="small" disabled={tour === "starting"} onClick={() => void enter()}><Icon name="walker" />{t("Tur 3D", "3D tour")}</button>}
             <button type="button" className="small ghost" onClick={() => { handle.current?.reset(); if (on) focus(); }}>{on ? t("Ke titik awal", "Back to start") : t("Atur ulang", "Reset")}</button>
           </span>

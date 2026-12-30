@@ -603,9 +603,9 @@ details.pitem.off > summary b, details.pitem.off > summary .num { color: var(--m
 .m3d-stick, .m3d-stage button.m3d-jump { display: none; position: absolute; bottom: calc(14px + var(--s-b)); z-index: 1; border-radius: var(--radius-full); background: light-dark(rgba(255,255,255,.55), rgba(17,17,17,.5)); box-shadow: 0 1px 6px rgba(0,0,0,.18); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .m3d-stick { left: calc(14px + var(--s-l)); width: 84px; height: 84px; place-items: center; }
 .m3d-stick span { width: 36px; height: 36px; border-radius: var(--radius-full); background: light-dark(rgba(255,255,255,.96), rgba(250,250,250,.9)); box-shadow: 0 1px 5px rgba(0,0,0,.28); pointer-events: none; }
-.m3d-stage button.m3d-jump { right: calc(18px + var(--s-r)); bottom: calc(22px + var(--s-b)); width: 42px; height: 42px; min-height: 0; padding: 0; color: var(--ink); }
+.m3d-stage button.m3d-jump { right: calc(18px + var(--s-r)); bottom: calc(22px + var(--s-b)); height: 44px; min-height: 0; padding: 0 16px 0 12px; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; color: var(--ink); }
 @media (hover: none) and (pointer: coarse) {
-  .m3d-stick { display: grid; } .m3d-stage button.m3d-jump { display: grid; place-items: center; }
+  .m3d-stick { display: grid; } .m3d-stage button.m3d-jump { display: inline-flex; }
   .m3d-prompt kbd { display: none; } .m3d-stage button.m3d-prompt { bottom: 108px; min-height: 32px; padding: 0 14px; font-size: 13px; }
   .m3d-stage.full button.m3d-prompt { bottom: calc(22px + var(--s-b)); } /* mendatar: muat di antara tuas dan tombol lompat */
   .m3d-views button { position: relative; width: 32px; height: 32px; } .m3d-views button svg, .m3d-jump svg { width: 16px; height: 16px; }
@@ -1187,10 +1187,19 @@ a.btn.icx:hover .icx-t, a.btn.icx:focus-visible .icx-t { max-width: 220px; opaci
    Anggota tim yang sedang masuk melihatnya persis seperti klien, tanpa menu. */
 main:has(> .cv) { position: fixed; inset: 0; box-sizing: border-box; max-width: none; margin: 0; padding: 0; background: var(--bg); }
 .shell:has(> main > .cv) { display: block; } .shell:has(> main > .cv) > :not(main) { display: none; }
-.cv { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
-.cv > h1 { flex: none; margin: 0; padding-right: 48px; font-size: 15px; line-height: 40px; font-weight: 500; letter-spacing: -.01em; color: var(--muted); }
-.cv .vc-stage { margin: 0; }
-.rv-lang:has(+ .cv) { position: absolute; z-index: 1; top: max(12px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); margin: 0; height: 40px; align-items: center; }
+.cv { height: 100%; display: flex; flex-direction: column; }
+.cv > h1 { flex: none; margin: 0; padding: env(safe-area-inset-top) 64px 0 max(16px, env(safe-area-inset-left)); font-size: 15px; line-height: 44px; font-weight: 500; letter-spacing: -.01em; color: var(--muted); }
+/* Penampil sampai ke tepi layar; tombol di bawahnya melayang di atas gambar. */
+.cv .vc-stage { margin: 0; --b: calc(14px + env(safe-area-inset-bottom)); } .cv .m3d, .cv .pano { position: relative; }
+.cv :is(.m3d-stage, .pano-stage) { border-radius: var(--radius-none); }
+.cv .m3d-turn { --s-r: env(safe-area-inset-right); --s-b: env(safe-area-inset-bottom); --s-l: env(safe-area-inset-left); }
+.cv .m3d-bar, .cv .pano > .pano-rooms { position: absolute; inset: auto max(14px, env(safe-area-inset-right)) var(--b) max(14px, env(safe-area-inset-left)); margin: 0; justify-content: safe center; flex-wrap: nowrap; pointer-events: none; }
+.cv .pano > .pano-rooms { overflow-x: auto; } .cv .pano > .pano-rooms button { flex: none; } .cv .m3d-acts, .cv .pano > .pano-rooms button { pointer-events: auto; }
+.cv :is(.m3d-acts, .pano-rooms) button.ghost { background: light-dark(rgba(255,255,255,.92), rgba(17,17,17,.88)); color: var(--ink); }
+.cv .m3d-bar .hint-key { padding: 6px 12px; border-radius: var(--radius-lg); background: light-dark(rgba(255,255,255,.92), rgba(17,17,17,.88)); }
+.cv .m3d-stage:not(.full) :is(.m3d-wait, button.m3d-prompt) { bottom: calc(66px + var(--s-b)); }
+.cv .m3d:has(.bp) .m3d-bar { display: none; } /* panel detail menempati bagian bawah layar */
+.rv-lang:has(+ .cv) { position: absolute; z-index: 1; top: env(safe-area-inset-top); right: max(12px, env(safe-area-inset-right)); margin: 0; height: 44px; align-items: center; }
 
 /* Pratinjau gambar (lib/ui/ImagePreview.tsx): klik gambar membuka pratinjau, unduh lewat tombol */
 button.imgp, button.imgp:hover { min-height: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: zoom-in; }
