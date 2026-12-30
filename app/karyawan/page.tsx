@@ -10,7 +10,7 @@ import { Icon } from "@/lib/ui/Icon";
 import { Submit } from "@/lib/ui/Submit";
 import { createEmployee } from "./actions";
 import { getT, pageTitle } from "@/lib/i18nServer";
-import { m, plural } from "@/lib/i18n";
+import { m } from "@/lib/i18n";
 
 export const generateMetadata = pageTitle(m("Karyawan", "Employees"));
 
@@ -28,7 +28,7 @@ export default async function KaryawanPage({ searchParams }: { searchParams: Sea
     .all() as Row[];
   return (
     <>
-      <PageHeader title={t("Karyawan", "Employees")} icon="people" color="#af52de" sub={t(`${rows.length} akun`, `${rows.length} ${plural(rows.length, "account")}`)} />
+      <PageHeader title={t("Karyawan", "Employees")} icon="people" color="#af52de" />
       <Flash searchParams={searchParams} />
       <details className="disc">
         <summary><Icon name="plus" />{t("Tambah karyawan", "Add employee")}</summary>

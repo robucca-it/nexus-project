@@ -25,10 +25,9 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Se
   const mine = user.role === "admin" ? myPending(conn, user).filter((c) => !pending.some((p) => p.id === c.id)) : [];
   const recent = recentFor(conn, user);
   const cards = brandQueue(conn, user);
-  const total = pending.length + cards.length;
   return (
     <>
-      <PageHeader title={t("Persetujuan", "Approvals")} icon="check" color="#34c759" sub={total ? t(`${total} menunggu persetujuan`, `${total} pending approval`) : undefined} />
+      <PageHeader title={t("Persetujuan", "Approvals")} icon="check" color="#34c759" />
       <Flash searchParams={searchParams} />
       {cards.length > 0 && (
         <section className="panel">

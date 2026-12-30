@@ -1,6 +1,5 @@
 import { requireSuperAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { aiStatus } from "@/lib/ai";
 import { AI_FEATURE_LABELS, budgetState, monthUsage, recentErrors, type UsageRow } from "@/lib/aiUsage";
 import { getKurs, rp } from "@/lib/money";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
@@ -46,13 +45,12 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Sear
   const usage = monthUsage(conn, asked);
   const current = asked === budget.month;
   const errors = recentErrors(conn);
-  const status = aiStatus();
   const media = mediaUsage(conn, asked);
   const kurs = getKurs(conn);
   const idr = (usd: number) => String(Math.round(usd * kurs));
   return (
     <>
-      <PageHeader wide title={t("Penggunaan AI", "AI usage")} icon="sparkle" color="#30b0c7" sub={t(`Model ${status.model} · Kunci API ${status.keySet ? "aktif" : "belum diatur"}`, `Model ${status.model} · API key ${status.keySet ? "active" : "not set"}`)}>
+      <PageHeader wide title={t("Penggunaan AI", "AI usage")} icon="sparkle" color="#30b0c7">
         <form method="get" className="row" style={{ flexWrap: "nowrap" }}>
           <label className="sr" htmlFor="bulan">{t("Bulan", "Month")}</label>
           <input id="bulan" type="month" name="bulan" defaultValue={asked} max={budget.month} style={{ flex: 1, minWidth: 180 }} />

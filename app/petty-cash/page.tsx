@@ -54,7 +54,7 @@ export default async function PettyCashPage({ searchParams }: { searchParams: Se
 
   return (
     <>
-      <PageHeader title={t("Kas kecil", "Petty cash")} icon="wallet" color="#00c7be" sub={[!scope && agency && divisionName(agency), t.month(month)].filter(Boolean).join(" · ")}>
+      <PageHeader title={t("Kas kecil", "Petty cash")} icon="wallet" color="#00c7be">
         {!scope && <NavSelect icon="filter" active={agency !== null} label={t("Filter divisi", "Filter by division")} value={at({})}
           options={[{ href: at({ agency: null }), label: t("Semua divisi", "All divisions") }, ...divisions.map((d) => ({ href: at({ agency: d.code }), label: d.name }))]} />}
         <NavSelect icon="calendar" active={month !== thisMonth} label={t("Pilih bulan", "Select month")} value={at({})}
@@ -66,7 +66,7 @@ export default async function PettyCashPage({ searchParams }: { searchParams: Se
         <div className={`kpi${sum.balance < 0 ? " warn" : ""}`} style={C(sum.balance < 0 ? "var(--warn)" : "var(--t-green)")}>
           <span className="kpi-l"><Icon name="wallet" />{t("Saldo kas", "Cash balance")}</span>
           <b className="kpi-v money">{fmtRp(sum.balance)}</b>
-          <span className="kpi-s">{agency === null && !perDivision && sum.byAgency.length > 1 ? sum.byAgency.map((b) => `${divisionName(b.agency)} ${fmtRp(b.balance)}`).join(" · ") : month === thisMonth ? t("Sampai hari ini", "As of today") : t(`Akhir ${t.month(month)}`, `End of ${t.month(month)}`)}</span>
+          <span className="kpi-s">{agency === null && !perDivision && sum.byAgency.length > 1 ? sum.byAgency.map((b) => `${divisionName(b.agency)} ${fmtRp(b.balance)}`).join(" · ") : `${!scope && agency ? `${divisionName(agency)} · ` : ""}${month === thisMonth ? t("Sampai hari ini", "As of today") : t(`Akhir ${t.month(month)}`, `End of ${t.month(month)}`)}`}</span>
         </div>
         <div className="kpi" style={C("var(--t-red)")}>
           <span className="kpi-l"><Icon name="receipt" />{t("Pengeluaran", "Expenses")}</span>
