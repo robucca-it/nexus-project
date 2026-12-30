@@ -1,13 +1,16 @@
+import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isSuperAdmin, requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { MAX_FILE_BYTES } from "@/lib/config";
 import { db } from "@/lib/db";
-import { ensureModelInfo, listModels, sizeLabel, type ModelInfo } from "@/lib/model3d";
+import { ensureModelInfo, listModels, MODEL_AUTOLOAD_BYTES, sizeLabel, type ModelInfo } from "@/lib/model3d";
 import { readModelEdits } from "@/lib/modelEdits";
+import { modelShare } from "@/lib/modelShare";
 import { objectStore, StoreError } from "@/lib/storage";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
+import { CopyLink } from "@/lib/ui/ContentForm";
 import { FileUpload } from "@/lib/ui/FileUpload";
 import { Icon } from "@/lib/ui/Icon";
 import { ModelViewer } from "@/lib/ui/ModelViewer";
@@ -23,12 +26,8 @@ import { Model3dForm } from "@/lib/ui/Model3dForm";
 import { TRIPO_MAX_PROMPT } from "@/lib/tripo";
 import { MediaPoller } from "@/lib/ui/MediaForm";
 import { pollMedia } from "../generate/actions";
-import { generate3d, retryModel, saveModelEdits } from "./actions";
+import { generate3d, retryModel, saveModelEdits, shareModel, unshareModel } from "./actions";
 import { getT } from "@/lib/i18nServer";
-
-// Model di atas ukuran ini tidak dimuat otomatis: pengguna menekan tombol dulu. Cukup untuk satu bangunan
-// lengkap dengan cahaya tertanam (bakedLight3d.ts).
-const AUTOLOAD_BYTES = 60 * 1024 * 1024;
 
 export default async function ModelPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
   const t = await getT();
@@ -68,12 +67,29 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
     }
   }
 
+  const share = current ? modelShare(conn, current.id) : null;
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  const shareUrl = share ? `${proto}://${host}/review/model/${share.token}` : "";
+
   const title = t("Model 3D", "3D model");
   return (
     <ChatRoom className="vc" title={title} feature={title} label={p.title} pick={t("Ganti proyek", "Switch project")} icon="projects" list={<ProjectRooms agency={p.agency} slug="model" projectId={p.id} />}
       back={{ href: `/projects/${p.id}`, label: p.title }} alerts={<Flash searchParams={searchParams} errorsOnly />}
       actions={current && (
         <>
+          {store && (share ? (
+            <form action={unshareModel}>
+              <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="file_id" value={current.id} />
+              <Submit className="act danger" aria-label={t("Cabut tautan klien", "Revoke client link")} title={t("Cabut tautan klien", "Revoke client link")} confirmText={t("Cabut tautan klien? Tautan langsung tidak dapat dibuka.", "Revoke the client link? It will stop working immediately.")}><Icon name="unlink" /></Submit>
+            </form>
+          ) : (
+            <form action={shareModel}>
+              <input type="hidden" name="project_id" value={p.id} /><input type="hidden" name="file_id" value={current.id} />
+              <Submit className="act" aria-label={t("Buat tautan klien", "Create client link")} title={t("Buat tautan klien", "Create client link")}><Icon name="link" /></Submit>
+            </form>
+          ))}
           <a className="act" href={`/files/${current.id}`} aria-label={t(`Unduh ${current.name}`, `Download ${current.name}`)} title={t("Unduh", "Download")}><Icon name="download" /></a>
           <form action={deleteFile}>
             <input type="hidden" name="id" value={current.id} /><input type="hidden" name="from" value="model" />
@@ -85,7 +101,7 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
         {waiting ? (
           <div className="room-empty vc-wait"><GenLoading label="Cooking" /></div>
         ) : current && store ? (
-          <ModelViewer key={current.id} src={`/files/${current.id}`} name={current.name} bytes={current.size_bytes} auto={current.size_bytes <= AUTOLOAD_BYTES}
+          <ModelViewer key={current.id} src={`/files/${current.id}`} name={current.name} bytes={current.size_bytes} auto={current.size_bytes <= MODEL_AUTOLOAD_BYTES}
             edits={readModelEdits(conn, current.id)} save={saveModelEdits.bind(null, current.id)} />
         ) : (
           <ParticleRing icon="cube" title={t("Belum ada model", "No models yet")}
@@ -99,6 +115,12 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
               <Link key={m.id} href={`/projects/${p.id}/model?f=${m.id}`} aria-current={m.id === current?.id ? "page" : undefined} title={`${m.name} · ${t.bytes(m.size_bytes)} · ${t.date(m.uploaded_on, true)}${m.uploader ? ` · ${m.uploader}` : ""}`}>{m.name}</Link>
             ))}
           </nav>
+        )}
+        {share && (
+          <div className="dw-link vc-link">
+            <label htmlFor="model-link">{t("Tautan klien (berlaku hingga ", "Client link (valid until ")}{t.date(share.expires_at, true)}{t("). Siapa pun yang memiliki tautan ini dapat melihat model.", "). Anyone with this link can view the model.")}</label>
+            <span className="vc-copy"><input id="model-link" readOnly value={shareUrl} /><CopyLink url={shareUrl} /></span>
+          </div>
         )}
         {current && info?.ok && (
           <details className="vc-info">

@@ -56,17 +56,17 @@ export function revokeTourShare(conn: DB, projectId: number): boolean {
   return conn.prepare("DELETE FROM tour_shares WHERE project_id=?").run(projectId).changes === 1;
 }
 
-export type SharedTour = { project_id: number; title: string; client: string; scenes: { id: number; title: string }[] };
+/** Tanpa nama klien dan proyek: halaman klien tidak menampilkannya. */
+export type SharedTour = { project_id: number; scenes: { id: number; title: string }[] };
 
 /** Tur di balik token yang masih berlaku, atau null. Token mati, salah bentuk, dan tidak dikenal dijawab sama. */
 export function findSharedTour(conn: DB, token: unknown, now = new Date()): SharedTour | null {
   if (!isTokenShape(token)) return null;
   const s = conn
-    .prepare(`SELECT s.project_id, s.expires_at, p.title, c.name AS client FROM tour_shares s
-      JOIN projects p ON p.id=s.project_id JOIN clients c ON c.id=p.client_id WHERE s.token=?`)
-    .get(token) as { project_id: number; expires_at: string; title: string; client: string } | undefined;
+    .prepare("SELECT project_id, expires_at FROM tour_shares WHERE token=?")
+    .get(token) as { project_id: number; expires_at: string } | undefined;
   if (!s || s.expires_at <= now.toISOString()) return null;
-  return { project_id: s.project_id, title: s.title, client: s.client, scenes: tourScenes(conn, s.project_id).map((x) => ({ id: x.id, title: x.title })) };
+  return { project_id: s.project_id, scenes: tourScenes(conn, s.project_id).map((x) => ({ id: x.id, title: x.title })) };
 }
 
 /**

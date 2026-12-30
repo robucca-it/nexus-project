@@ -45,6 +45,7 @@ function seed() {
   const dr = Number(db.prepare("INSERT INTO drawings (project_id, title, review_file_id, share_token, share_expires_at) VALUES (?, 'Denah', ?, 'tok2', datetime('now','+1 day'))").run(id, f1).lastInsertRowid);
   db.prepare("INSERT INTO drawing_notes (drawing_id, kind, body) VALUES (?, 'komentar', 'ok')").run(dr);
   db.prepare("INSERT INTO tour_shares (project_id, token, expires_at) VALUES (?, 'tok3', datetime('now','+1 day'))").run(id);
+  db.prepare("INSERT INTO model_shares (file_id, token, expires_at) VALUES (?, 'tok4', datetime('now','+1 day'))").run(f1);
   const sec = Number(db.prepare("INSERT INTO rab_sections (project_id, name) VALUES (?, 'Struktur')").run(id).lastInsertRowid);
   db.prepare("INSERT INTO rab_items (section_id, description) VALUES (?, 'Beton')").run(sec);
   db.prepare("INSERT INTO purchases (project_id, item) VALUES (?, 'Semen')").run(id);
@@ -74,7 +75,7 @@ test("ringkasan menyebut data yang ikut terhapus", () => {
   const { db, id } = seed();
   const s = Object.fromEntries(deleteSummary(db, id).map((r) => [pick(r.label, "id"), r.n]));
   assert.equal(s["berkas"], 2);
-  assert.equal(s["tautan klien"], 3);
+  assert.equal(s["tautan klien"], 4);
   assert.equal(s["riwayat pembuatan media"], 3);
   assert.equal(s["laporan"], undefined, "jenis kosong tidak ditampilkan");
 });

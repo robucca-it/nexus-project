@@ -23,6 +23,7 @@ const PROMPTS = {
   sit: m("Duduk", "Sit"),
   stand: m("Berdiri", "Stand up"),
 };
+const refuse: SaveEdits = async () => false;
 const STICK_REACH = 0.33; // jarak dari tengah tuas sampai dorongan penuh, terhadap lebar tuas
 
 type Phase = { at: "idle" } | { at: "loading"; pct: number | null } | { at: "ready" } | { at: "error"; message: string };
@@ -62,8 +63,10 @@ function Stick({ label, onMove }: { label: string; onMove(x: number, y: number):
 // Penampil satu model GLB. `auto` = langsung memuat; model besar menunggu tombol supaya kuota
 // dan memori HP tidak habis tanpa diminta. Ganti model dengan mengganti `key` komponen ini.
 // `edits` = warna dan letak benda yang sudah diubah tim, disimpan lewat `save` terpisah dari filenya.
-export function ModelViewer({ src, name, bytes, auto, edits: saved, save }: { src: string; name: string; bytes: number; auto: boolean; edits: Edits; save: SaveEdits }) {
+// Tanpa `save` = halaman klien: hanya melihat, tanpa ubah benda, unduh CSV, dan catatan kerja tim.
+export function ModelViewer({ src, name, bytes, auto, edits: saved, save }: { src: string; name: string; bytes: number; auto: boolean; edits: Edits; save?: SaveEdits }) {
   const t = useT();
+  const guest = !save;
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const handle = useRef<ModelHandle | null>(null);
@@ -80,7 +83,7 @@ export function ModelViewer({ src, name, bytes, auto, edits: saved, save }: { sr
   const { full, turned, toggle, exit } = useStageFull(stage);
   const view = stack.at(-1) ?? null;
   const getHandle = useCallback(() => handle.current, []);
-  const { edits, get, change, undo, canUndo, failed, retry, load } = useModelEdits(saved, getHandle, save);
+  const { edits, get, change, undo, canUndo, failed, retry, load } = useModelEdits(saved, getHandle, save ?? refuse);
   const [hold, setHold] = useState<{ id: number; seats: number[]; along: boolean; state: HoldState | null } | null>(null);
 
   const kindAt = (v: PanelView | null) => (v?.at === "item" ? catalog?.items[v.id - 1]?.kind : undefined);
@@ -236,7 +239,7 @@ export function ModelViewer({ src, name, bytes, auto, edits: saved, save }: { sr
             </p>
           )}
           {ready && view && catalog && (
-            <BendaPanel catalog={catalog} view={view} back={stack.length > 1} all={all} walking={on} name={name} edits={edits} hidden={hold !== null} handle={getHandle} change={change} load={load} onHold={startHold}
+            <BendaPanel guest={guest} catalog={catalog} view={view} back={stack.length > 1} all={all} walking={on} name={name} edits={edits} hidden={hold !== null} handle={getHandle} change={change} load={load} onHold={startHold}
               onOpen={open} onAll={setAll} onClose={() => { close(); if (on) focus(); }} onBack={() => { setAll(false); setStack((s) => s.slice(0, -1)); }} />
           )}
           {hold && catalog && (
@@ -279,8 +282,8 @@ export function ModelViewer({ src, name, bytes, auto, edits: saved, save }: { sr
             <span className="muted">
               <span className="hint-key">{t("WASD untuk berjalan, Shift berlari, Spasi melompat, E membuka pintu atau duduk, V mengganti pandangan. Klik benda untuk melihat detailnya, klik dua kali lantai untuk pindah ke sana.", "WASD to walk, Shift to run, Space to jump, E to open a door or sit, V to change the view. Click an object for its details, double-click the floor to move there.")}</span>
               <span className="hint-touch">{t("Geser tuas untuk berjalan (dorong penuh untuk berlari), seret layar untuk menoleh, ketuk benda untuk melihat detailnya, ketuk dua kali lantai untuk pindah ke sana.", "Slide the stick to walk (push fully to run), drag the screen to look around, tap an object for its details, double-tap the floor to move there.")}</span>
-              {!state.collide && <> {t("Model ini terlalu besar untuk tabrakan dinding, jadi avatar dapat menembusnya.", "This model is too large for wall collision, so the avatar can pass through walls.")}</>}
-              {state.collide && state.doors === 0 && <> {t("Pintu dapat dibuka bila komponennya bernama Pintu atau Door.", "Doors open when their component is named Pintu or Door.")}</>}
+              {!guest && !state.collide && <> {t("Model ini terlalu besar untuk tabrakan dinding, jadi avatar dapat menembusnya.", "This model is too large for wall collision, so the avatar can pass through walls.")}</>}
+              {!guest && state.collide && state.doors === 0 && <> {t("Pintu dapat dibuka bila komponennya bernama Pintu atau Door.", "Doors open when their component is named Pintu or Door.")}</>}
             </span>
           ) : (
             <span className="muted">{t("Seret untuk memutar, gulir untuk memperbesar, ketuk benda untuk melihat detailnya.", "Drag to rotate, scroll to zoom, tap an object for its details.")}</span>

@@ -587,9 +587,9 @@ details.pitem.off > summary b, details.pitem.off > summary .num { color: var(--m
 /* Layar penuh (lib/ui/stageFull.ts): .full juga dipakai iPhone, yang tidak punya layar penuh asli. [data-turn] = isi
    diputar 90° supaya mendatar saat HP dipegang tegak; jarak aman (poni, garis bawah) ikut berputar. */
 .m3d-turn { position: absolute; inset: 0; --s-t: 0px; --s-r: 0px; --s-b: 0px; --s-l: 0px; }
-.m3d-stage.full { position: fixed; inset: 0; z-index: 1000; width: 100%; height: 100%; min-height: 0; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: var(--radius-none); aspect-ratio: auto; color: inherit; touch-action: none; container-type: size; }
-.m3d-stage.full .m3d-turn { --s-t: env(safe-area-inset-top); --s-r: env(safe-area-inset-right); --s-b: env(safe-area-inset-bottom); --s-l: env(safe-area-inset-left); }
-.m3d-stage.full .m3d-turn[data-turn] { inset: 0 auto auto 100%; width: 100cqh; height: 100cqw; transform: rotate(90deg); transform-origin: 0 0;
+.m3d-stage.full, .pano-stage.full { position: fixed; inset: 0; z-index: 1000; width: 100%; height: 100%; min-height: 0; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: var(--radius-none); aspect-ratio: auto; color: inherit; touch-action: none; container-type: size; }
+:is(.m3d-stage, .pano-stage).full .m3d-turn { --s-t: env(safe-area-inset-top); --s-r: env(safe-area-inset-right); --s-b: env(safe-area-inset-bottom); --s-l: env(safe-area-inset-left); }
+:is(.m3d-stage, .pano-stage).full .m3d-turn[data-turn] { inset: 0 auto auto 100%; width: 100cqh; height: 100cqw; transform: rotate(90deg); transform-origin: 0 0;
   --s-t: env(safe-area-inset-right); --s-r: env(safe-area-inset-bottom); --s-b: env(safe-area-inset-left); --s-l: env(safe-area-inset-top); }
 /* Tur 3D (lib/ui/ModelViewer.tsx): tombol melayang di atas kanvas; tuas dan tombol lompat hanya di layar sentuh. */
 .m3d-hud { position: absolute; inset: calc(10px + var(--s-t)) calc(10px + var(--s-r)) auto calc(10px + var(--s-l)); display: flex; justify-content: space-between; gap: 8px; pointer-events: none; z-index: 1; }
@@ -692,17 +692,15 @@ details.pitem.off > summary b, details.pitem.off > summary .num { color: var(--m
 
 /* Tur 360 */
 .pano-stage { position: relative; aspect-ratio: 16 / 9; max-height: 76vh; width: 100%; border-radius: var(--radius-lg); overflow: hidden; background: #000; }
-.pano-stage:fullscreen { max-height: none; border-radius: var(--radius-none); aspect-ratio: auto; }
 .pano-stage canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; outline-offset: -3px; }
 .pano-stage canvas:active { cursor: grabbing; }
 .pano-over { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; text-align: center; background: var(--fill); }
 .pano-over p { margin: 0; max-width: 46ch; }
-.pano-stage button.pano-full { position: absolute; right: 10px; bottom: 10px; background: light-dark(rgba(255,255,255,.92), rgba(17,17,17,.88)); color: var(--ink); }
 .pano-note { font-size: 13px; margin: 8px 0 0; }
 .pano-rooms { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.pano-stage .pano-rooms { position: absolute; inset: auto calc(10px + var(--s-r)) calc(10px + var(--s-b)) calc(10px + var(--s-l)); margin: 0; flex-wrap: nowrap; justify-content: safe center; overflow-x: auto; pointer-events: none; } .pano-stage .pano-rooms button { flex: none; pointer-events: auto; } .pano-stage .pano-rooms button.ghost { background: light-dark(rgba(255,255,255,.92), rgba(17,17,17,.88)); color: var(--ink); }
 .pano-share { margin-top: 14px; }
 .pano-name .row { gap: 8px; flex-wrap: nowrap; } .pano-name .row button { flex: none; width: auto; } .pano-name input[name=title] { flex: 1 1 auto; min-width: 0; width: auto; }
-main.bare:has(> .review.wide) { max-width: 1100px; }
 @media (max-width: 860px) { .pano-stage { aspect-ratio: 4 / 5; } }
 
 /* Presentasi: slide 16:9 yang semua ukurannya mengikuti lebar slide (cqw), jadi pratinjau kecil,
@@ -1158,7 +1156,7 @@ a.btn.icx:hover .icx-t, a.btn.icx:focus-visible .icx-t { max-width: 220px; opaci
 .orb3d canvas { touch-action: pan-y pinch-zoom; }
 .vc-stage .m3d, .vc-stage .pano { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .vc-stage .m3d-stage, .vc-stage .pano-stage { flex: 1; min-height: 200px; aspect-ratio: auto; max-height: none; }
-.vc-stage .pano-stage:fullscreen, .vc-stage .m3d-stage.full { min-height: 0; }
+.vc-stage .pano-stage.full, .vc-stage .m3d-stage.full { min-height: 0; }
 /* Kanvas dilepas dari alur supaya ukurannya mengikuti kotak, bukan sebaliknya (ResizeObserver tidak berputar) */
 .vc-stage .m3d-stage canvas, .vc-stage .pano-stage canvas { position: absolute; inset: 0; }
 .vc-stage .m3d-bar, .vc-stage .pano-rooms, .vc-stage .pano-note { flex: none; }
@@ -1179,10 +1177,20 @@ a.btn.icx:hover .icx-t, a.btn.icx:focus-visible .icx-t { max-width: 220px; opaci
 .vc-box .gen-live { margin: 0; padding: 0 4px; font-size: 13px; }
 .vc-wait { padding: 16px; }
 .vc-link { margin: 0; padding: 0 4px; }
+.vc-copy { display: flex; gap: 8px; align-items: center; } .vc-copy input { flex: 1; min-width: 0; } .vc-copy button { flex: none; display: inline-flex; align-items: center; gap: 6px; } .vc-copy button svg { width: 16px; height: 16px; }
 @media (max-width: 860px) {
   .vc-stage { margin-top: 8px; }
   .vc-stage .m3d-stage, .vc-stage .pano-stage { min-height: 160px; }
 }
+
+/* Halaman klien tur 360 dan model 3D (lib/ui/ClientView.tsx): satu baris nama, sisanya penampil setinggi layar.
+   Anggota tim yang sedang masuk melihatnya persis seperti klien, tanpa menu. */
+main:has(> .cv) { position: fixed; inset: 0; box-sizing: border-box; max-width: none; margin: 0; padding: 0; background: var(--bg); }
+.shell:has(> main > .cv) { display: block; } .shell:has(> main > .cv) > :not(main) { display: none; }
+.cv { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+.cv > h1 { flex: none; margin: 0; padding-right: 48px; font-size: 15px; line-height: 40px; font-weight: 500; letter-spacing: -.01em; color: var(--muted); }
+.cv .vc-stage { margin: 0; }
+.rv-lang:has(+ .cv) { position: absolute; z-index: 1; top: max(12px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); margin: 0; height: 40px; align-items: center; }
 
 /* Pratinjau gambar (lib/ui/ImagePreview.tsx): klik gambar membuka pratinjau, unduh lewat tombol */
 button.imgp, button.imgp:hover { min-height: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: zoom-in; }

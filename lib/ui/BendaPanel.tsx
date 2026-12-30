@@ -19,6 +19,8 @@ type Props = {
   catalog: Catalog; view: PanelView; back: boolean; all: boolean; walking: boolean; name: string; edits: Edits;
   /** Tersembunyi selama benda dipindah, supaya panggungnya lapang. */
   hidden: boolean;
+  /** Halaman klien: hanya melihat. Ubah benda, unduh CSV, penilaian terhadap acuan, dan nama di file desain tidak tampil. */
+  guest: boolean;
   handle(): ModelHandle | null; onOpen(v: PanelView): void; onBack(): void; onAll(on: boolean): void; onClose(): void;
   change: Change; load(): void; onHold(id: number): void;
 };
@@ -79,8 +81,8 @@ function Preview({ id, version, label, handle }: { id: number; version: unknown;
   );
 }
 
-function FactRow({ f, t }: { f: Fact; t: T }) {
-  const state = refState(f);
+function FactRow({ f, t, guest }: { f: Fact; t: T; guest: boolean }) {
+  const state = guest ? null : refState(f);
   return (
     <div className="bp-row">
       <dt>{t(f.label)}</dt>
@@ -96,7 +98,7 @@ function FactRow({ f, t }: { f: Fact; t: T }) {
   );
 }
 
-function ItemView({ catalog: c, id, hits, all, walking, edits, handle, onOpen, onAll, change, onHold }: Props & { id: number; hits: number[] }) {
+function ItemView({ catalog: c, id, hits, all, walking, edits, handle, onOpen, onAll, change, onHold, guest }: Props & { id: number; hits: number[] }) {
   const t = useT();
   const it = c.items[id - 1], k = kindOf(c, id);
   const same = useMemo(() => sameKind(c, id), [c, id]);
@@ -106,7 +108,7 @@ function ItemView({ catalog: c, id, hits, all, walking, edits, handle, onOpen, o
   // Jarak di file desain tidak berlaku lagi setelah benda ini atau meja lain dipindah.
   const stale = (f: Fact) => (f.unit === "people+bench" && gone(id)) || f.unit === "cm" && Object.keys(edits).some((o) => gone(Number(o)) && c.items[Number(o) - 1]?.facts.some((x) => x.label === f.label));
   const at = same.indexOf(id), facts = [...it.facts.filter((f) => !stale(f)), ...k.facts];
-  const sources = [...new Set(facts.flatMap((f) => (f.ref && f.src ? [t(f.src)] : [])))];
+  const sources = guest ? [] : [...new Set(facts.flatMap((f) => (f.ref && f.src ? [t(f.src)] : [])))];
   const next = hits[hits.indexOf(id) + 1];
   const seats = seatsAt(c, id);
   const perFloor = c.floors.map((f, i) => ({ name: t(f.name), n: same.filter((o) => c.items[o - 1].floor === i).length })).filter((f) => f.n);
@@ -130,13 +132,13 @@ function ItemView({ catalog: c, id, hits, all, walking, edits, handle, onOpen, o
       <div className="bp-acts">
         <button type="button" className="small ghost" onClick={() => handle()?.goTo(id)}><Icon name={walking ? "walker" : "near"} />{walking ? t("Datangi", "Go there") : t("Dekati", "Zoom in")}</button>
         {next !== undefined && <button type="button" className="small ghost" onClick={() => onOpen({ at: "item", id: next, hits })}><Icon name="behind" />{t("Di belakangnya", "Behind it")}</button>}
-        <button type="button" className="small ghost" onClick={() => void copy()}><Icon name={copied ? "check" : "copy"} />{copied ? t("Tersalin", "Copied") : t("Salin", "Copy")}</button>
+        {!guest && <button type="button" className="small ghost" onClick={() => void copy()}><Icon name={copied ? "check" : "copy"} />{copied ? t("Tersalin", "Copied") : t("Salin", "Copy")}</button>}
       </div>
-      <div className="bp-acts">
+      {!guest && <div className="bp-acts">
         <button type="button" className="small ghost" onClick={() => { onAll(false); onOpen({ at: "paint", id }); }}><Icon name="brush" />{t("Ganti warna", "Change colour")}</button>
         {movable(c, id) && <button type="button" className="small ghost" onClick={() => onHold(id)}><Icon name="move" />{t("Pindahkan", "Move")}</button>}
-      </div>
-      {edit && (
+      </div>}
+      {edit && !guest && (
         <div className="bp-same bp-edit">
           <span><EditSummary edits={edits} id={id} /></span>
           <button type="button" className="small ghost" onClick={() => change([[id, null]])}><Icon name="undo" />{t("Kembalikan", "Restore")}</button>
@@ -160,7 +162,7 @@ function ItemView({ catalog: c, id, hits, all, walking, edits, handle, onOpen, o
       {facts.length > 0 && (
         <>
           <h4>{t("Rincian", "Details")}</h4>
-          <dl>{facts.map((f) => <FactRow key={f.label} f={f} t={t} />)}</dl>
+          <dl>{facts.map((f) => <FactRow key={f.label} f={f} t={t} guest={guest} />)}</dl>
           {sources.length > 0 && <p className="bp-note">{t("Acuan", "Reference")}: {sources.join("; ")}.</p>}
         </>
       )}
@@ -198,16 +200,16 @@ function ItemView({ catalog: c, id, hits, all, walking, edits, handle, onOpen, o
       <dl>
         {k.note && <div className="bp-row wide"><dt>{t("Catatan", "Note")}</dt><dd>{t(k.note)}</dd></div>}
         <div className="bp-row"><dt>{t("Jumlah yang sama", "Identical objects")}</dt><dd>{same.length}{perFloor.length > 0 && same.length > 1 && <small>{perFloor.map((f) => `${f.n} ${t("di", "on")} ${lower(f.name)}`).join(", ")}</small>}</dd></div>
-        {k.source && <div className="bp-row"><dt>{t("Nama di file desain", "Name in design file")}</dt><dd>{k.source}</dd></div>}
-        <div className="bp-row"><dt>{t("Nomor benda", "Object number")}</dt><dd>{id}</dd></div>
+        {!guest && k.source && <div className="bp-row"><dt>{t("Nama di file desain", "Name in design file")}</dt><dd>{k.source}</dd></div>}
+        {!guest && <div className="bp-row"><dt>{t("Nomor benda", "Object number")}</dt><dd>{id}</dd></div>}
       </dl>
-      {k.guessed && <p className="bp-note">{t("File desain tidak menamai benda ini. Namanya ditentukan dari bentuknya.", "The design file does not name this object. Its name is based on its shape.")}</p>}
+      {!guest && k.guessed && <p className="bp-note">{t("File desain tidak menamai benda ini. Namanya ditentukan dari bentuknya.", "The design file does not name this object. Its name is based on its shape.")}</p>}
       {c.rough && <p className="bp-note">{t("Ukuran mengikuti skala di file model.", "Sizes follow the scale in the model file.")}</p>}
     </>
   );
 }
 
-function MaterialView({ catalog: c, mat, onOpen }: Props & { mat: number }) {
+function MaterialView({ catalog: c, mat, onOpen, guest }: Props & { mat: number }) {
   const t = useT();
   const b = c.mats[mat];
   const use = useMemo(() => materialUse(c).find((u) => u.mat === mat), [c, mat]);
@@ -228,7 +230,7 @@ function MaterialView({ catalog: c, mat, onOpen }: Props & { mat: number }) {
         {b.tile && <div className="bp-row"><dt>{t("Ukuran motif", "Pattern size")}</dt><dd>{fmtNum(b.tile[0], t.lang)} × {fmtNum(b.tile[1], t.lang)} cm</dd></div>}
         <div className="bp-row"><dt>{b.image ? t("Warna rata-rata", "Average colour") : t("Warna", "Colour")}</dt><dd>{b.color.toUpperCase()}</dd></div>
         {b.opacity !== undefined && <div className="bp-row"><dt>{t("Tembus pandang", "Transparency")}</dt><dd>{Math.round((1 - b.opacity) * 100)}%</dd></div>}
-        {b.source && <div className="bp-row"><dt>{t("Nama di file desain", "Name in design file")}</dt><dd>{b.source}</dd></div>}
+        {!guest && b.source && <div className="bp-row"><dt>{t("Nama di file desain", "Name in design file")}</dt><dd>{b.source}</dd></div>}
       </dl>
       <h4>{t("Benda yang memakainya", "Objects using it")}</h4>
       <ul className="bp-list">
@@ -238,10 +240,10 @@ function MaterialView({ catalog: c, mat, onOpen }: Props & { mat: number }) {
   );
 }
 
-function ListView({ catalog: c, name, view, edits, handle, onOpen, onAll, change, load }: Props) {
+function ListView({ catalog: c, name, view, edits, handle, onOpen, onAll, change, load, guest }: Props) {
   const t = useT();
   const [picked, setTab] = useState<"items" | "mats" | "edits">("items");
-  const changed = Object.keys(edits).length, tab = picked === "edits" && !changed ? "items" : picked;
+  const changed = guest ? 0 : Object.keys(edits).length, tab = picked === "edits" && !changed ? "items" : picked;
   const [text, setText] = useState("");
   const [floor, setFloor] = useState<number | null>(null);
   const [cat, setCat] = useState<number | null>(null);
@@ -309,7 +311,7 @@ function ListView({ catalog: c, name, view, edits, handle, onOpen, onAll, change
           </button></li>)}
         </ul>
       )}
-      {tab !== "edits" && <button type="button" className="small ghost bp-csv" onClick={() => (tab === "items"
+      {!guest && tab !== "edits" && <button type="button" className="small ghost bp-csv" onClick={() => (tab === "items"
         ? save(itemsCsv(c, found.flatMap((g) => g.items), t.lang), `${slug(name)}-${t("benda", "objects")}.csv`)
         : save(materialsCsv(c, t.lang), `${slug(name)}-${t("bahan", "materials")}.csv`))}>
         <Icon name="download" />{tab === "items" ? t(`Unduh CSV (${count} benda)`, `Download CSV (${count} objects)`) : t(`Unduh CSV (${mats.length} bahan)`, `Download CSV (${mats.length} materials)`)}

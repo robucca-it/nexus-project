@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { findSharedTour } from "@/lib/tour";
+import { ClientView } from "@/lib/ui/ClientView";
 import { PanoViewer } from "@/lib/ui/PanoViewer";
 import { getT } from "@/lib/i18nServer";
 
@@ -27,14 +28,10 @@ export default async function SharedTourPage({ params }: { params: Promise<{ tok
     );
   }
   return (
-    <div className="review wide">
-      <p className="muted">{t("WP Build · tur virtual 360°", "WP Build · 360° virtual tour")}</p>
-      <h1>{tour.client} · {tour.title}</h1>
-      <div className="panel">
-        {tour.scenes.length === 0
-          ? <p style={{ margin: 0 }}>{t("Panorama sedang disiapkan.", "The panoramas are being prepared.")}</p>
-          : <PanoViewer scenes={tour.scenes.map((s) => ({ id: s.id, title: s.title, src: `/review/tur/${token}/berkas/${s.id}` }))} />}
-      </div>
-    </div>
+    <ClientView title={t("WP Build · tur virtual 360°", "WP Build · 360° virtual tour")}>
+      {tour.scenes.length === 0
+        ? <p className="room-empty">{t("Panorama sedang disiapkan.", "The panoramas are being prepared.")}</p>
+        : <PanoViewer scenes={tour.scenes.map((s) => ({ id: s.id, title: s.title, src: `/review/tur/${token}/berkas/${s.id}` }))} />}
+    </ClientView>
   );
 }

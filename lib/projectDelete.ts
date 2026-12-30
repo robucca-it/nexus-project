@@ -1,7 +1,7 @@
 // Hapus proyek secara permanen beserta semua data turunannya.
 //
 // Urutan sengaja dibuat supaya kegagalan di tengah jalan tetap aman dan bisa diulang:
-// 1. Semua link publik (pratinjau konten, gambar kerja, tur 360) dicabut lebih dulu, jadi klien
+// 1. Semua link publik (pratinjau konten, gambar kerja, model 3D, tur 360) dicabut lebih dulu, jadi klien
 //    langsung kehilangan akses walau langkah berikutnya gagal.
 // 2. Berkas dan gambar chat proyek dihapus satu per satu lewat removeFile/removeTeamImage (objek di bucket dulu, baru barisnya). Bila
 //    storage putus, proses berhenti dan berkas yang tersisa tetap tercatat; tekan hapus lagi.
@@ -41,7 +41,8 @@ const COUNTS: [label: string, sql: string][] = [
   [m("riwayat pembuatan media", "media job(s)"), "SELECT COUNT(*) FROM media_jobs WHERE project_id=@id"],
   [m("tautan klien", "client link(s)"), `SELECT (SELECT COUNT(*) FROM review_links WHERE project_id=@id AND revoked=0 AND expires_at > datetime('now'))
                        + (SELECT COUNT(*) FROM drawings WHERE project_id=@id AND share_token IS NOT NULL AND share_expires_at > datetime('now'))
-                       + (SELECT COUNT(*) FROM tour_shares WHERE project_id=@id AND expires_at > datetime('now'))`],
+                       + (SELECT COUNT(*) FROM tour_shares WHERE project_id=@id AND expires_at > datetime('now'))
+                       + (SELECT COUNT(*) FROM model_shares s JOIN files f ON f.id=s.file_id WHERE f.project_id=@id AND s.expires_at > datetime('now'))`],
 ];
 
 /** Jumlah data per jenis yang akan ikut terhapus (hanya jenis yang ada isinya). */
@@ -80,6 +81,7 @@ export async function deleteProject(conn: DB, store: ObjectStore | null, project
     conn.prepare("UPDATE review_links SET revoked=1 WHERE project_id=?").run(projectId);
     conn.prepare("UPDATE drawings SET share_token=NULL, share_expires_at=NULL WHERE project_id=?").run(projectId);
     conn.prepare("DELETE FROM tour_shares WHERE project_id=?").run(projectId);
+    conn.prepare("DELETE FROM model_shares WHERE file_id IN (SELECT id FROM files WHERE project_id=?)").run(projectId);
   })();
 
   for (const id of fileIds()) await removeFile(conn, store!, id);
