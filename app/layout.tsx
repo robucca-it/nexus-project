@@ -31,8 +31,8 @@ import { m } from "@/lib/i18n";
 // Urutan menu dari Hans (2026-12-22).
 const NAV: NavItem[] = [
   { href: "/", label: "Dashboard", icon: "dashboard", color: "#0071e3" },
-  { href: "/brands", label: m("Brand", "Brands"), icon: "brand", color: "#ff2d55" },
-  { href: "/projects", label: m("Proyek", "Projects"), icon: "projects", color: "#ff9500" },
+  // Brand jadi tab di halaman Proyek (Hans 2026-12-30, lib/ui/ProjectTabs.tsx).
+  { href: "/projects", label: m("Proyek", "Projects"), icon: "projects", color: "#ff9500", match: "^/brands(/|$)" },
   { href: "/tasks", label: m("Tugas saya", "My tasks"), icon: "tasks", color: "#28a745" },
   { href: "/kalender", label: m("Kalender", "Calendar"), icon: "calendar", color: "#ff3b30" },
   { href: "/invoice", label: m("Invoice", "Invoices"), icon: "receipt", color: "#ff9500" },
