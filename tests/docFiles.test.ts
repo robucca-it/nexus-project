@@ -5,11 +5,12 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
+import PDFDocument from "pdfkit";
 import sharp from "sharp";
 import { DOC_CHUNK_BYTES, MAX_BRIEF_FILE_BYTES, MAX_DOC_BYTES, MAX_DOC_PAGES } from "../lib/briefFiles.ts";
 import { diskFetch, pdfForm } from "../lib/diskUpload.ts";
-import { DocGone, docDir, findDoc, pdfPages, prepareDocs, sweepDocs, writeChunk } from "../lib/docFiles.ts";
-import { DriveError, dispositionName, downloadDrive, driveUrl, parseDriveLink } from "../lib/gdrive.ts";
+import { DocGone, condensePdf, docDir, findDoc, pdfPages, prepareDocs, sweepDocs, writeChunk } from "../lib/docFiles.ts";
+import { DriveError, dispositionName, downloadDrive, driveUrl, listDriveFolder, parseDriveFolder, parseDriveLink } from "../lib/gdrive.ts";
 
 const root = mkdtempSync(join(tmpdir(), "narta-uji-dok-"));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -40,7 +41,7 @@ test("potongan disusun berurutan, bisa diulang, dan hanya milik pengunggah di br
 });
 
 test("potongan ditolak bila melebihi batas", async () => {
-  await assert.rejects(writeChunk(dir, own, { id: null, at: 0, total: MAX_DOC_BYTES + 1 }, stream("a")), /maksimal 500 MB/);
+  await assert.rejects(writeChunk(dir, own, { id: null, at: 0, total: MAX_DOC_BYTES + 1 }, stream("a")), /maksimal 1 GB/);
   await assert.rejects(writeChunk(dir, own, { id: null, at: 0, total: 2 }, stream("abc")), /tidak valid/);
   await assert.rejects(writeChunk(dir, own, { id: null, at: 0, total: MAX_DOC_BYTES }, stream(new Uint8Array(DOC_CHUNK_BYTES + 1))), /tidak valid/);
   await assert.rejects(writeChunk(dir, own, { id: null, at: 5, total: 9 }, stream("a")), /tidak valid/);
@@ -84,6 +85,31 @@ test("berkas disiapkan untuk AI: kecil ke memori, PDF besar tetap di disk, gamba
   await assert.rejects(prepareDocs([doc("p1.pdf", pdf(MAX_DOC_PAGES)), small]), /berisi 103 halaman/);
   await assert.rejects(prepareDocs([doc("palsu.pdf", Buffer.from("teks biasa saja"))]), /bukan file PDF/);
   await assert.rejects(prepareDocs([doc("rusak.png", Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(MAX_BRIEF_FILE_BYTES)]))]), /tidak dapat dibaca/);
+});
+
+test("PDF di atas batas Files API diringkas: halaman, ukuran, dan warnanya tetap", async () => {
+  const make = async (pages: string[]) => {
+    const p = new PDFDocument({ autoFirstPage: false }), parts: Buffer[] = [];
+    p.on("data", (c: Buffer) => parts.push(c));
+    for (const color of pages) p.addPage({ size: [400, 200], margin: 0 }).rect(0, 0, 400, 200).fill(color);
+    p.end();
+    await new Promise((r) => p.on("end", r));
+    return Buffer.concat(parts);
+  };
+  const dest = join(root, "ringkas.pdf");
+  const small = await condensePdf(doc("sumber.pdf", await make(["#d02020", "#2020d0"])), dest);
+  assert.deepEqual([small.name, small.path], ["sumber.pdf", dest]);
+  assert.equal(await pdfPages(dest, small.size), 2);
+  const raw = readFileSync(dest);
+  assert.match(raw.toString("latin1"), /MediaBox \[0 0 400 200\]/);
+  const at = raw.indexOf(Buffer.from([0xff, 0xd8, 0xff]));
+  const page = sharp(raw.subarray(at, raw.indexOf("endstream", at)));
+  assert.equal((await page.metadata()).width, 2576);
+  const [r, g, b] = (await page.stats()).channels.map((c) => c.mean);
+  assert.ok(r > 190 && g < 60 && b < 60, `halaman pertama merah: ${r} ${g} ${b}`);
+
+  await assert.rejects(condensePdf(doc("panjang.pdf", await make(Array(MAX_DOC_PAGES + 1).fill("#fff"))), join(root, "r2.pdf")), /berisi 101 halaman/);
+  await assert.rejects(condensePdf(doc("rusak.pdf", Buffer.from("%PDF-1.4\nbukan pdf")), join(root, "r3.pdf")), /"rusak.pdf" tidak dapat diproses/);
 });
 
 test("kiriman ke Files API: multipart utuh, dan jawaban galat tetap sampai", async () => {
@@ -132,14 +158,49 @@ test("link Google Drive dikenali, link lain ditolak", () => {
   assert.deepEqual(ref(`https://drive.google.com/open?id=${ID}`), ["file", ID, null]);
   assert.deepEqual(ref(`https://docs.google.com/document/d/${ID}/edit#heading=h.1`), ["document", ID, null]);
   assert.deepEqual(ref(`https://docs.google.com/presentation/d/${ID}/edit`), ["presentation", ID, null]);
-  assert.match(String(ref(`https://drive.google.com/drive/folders/${ID}`)), /Link folder belum didukung/);
-  for (const bad of ["", "halo", "http://169.254.169.254/latest", `https://drive.google.com.jahat.id/file/d/${ID}`, `https://jahat@contoh.id/file/d/${ID}`, "https://drive.google.com/drive/my-drive", "https://docs.google.com/document/d/e/2PACX-abc/pub"])
+  for (const bad of [`https://drive.google.com/drive/folders/${ID}`, "", "halo", "http://169.254.169.254/latest", `https://drive.google.com.jahat.id/file/d/${ID}`, `https://jahat@contoh.id/file/d/${ID}`, "https://drive.google.com/drive/my-drive", "https://docs.google.com/document/d/e/2PACX-abc/pub"])
     assert.match(String(ref(bad)), /harus berupa link file Google Drive/, bad);
   assert.equal(driveUrl({ kind: "presentation", id: ID, key: null }), `https://docs.google.com/presentation/d/${ID}/export/pdf`);
   assert.equal(driveUrl({ kind: "file", id: ID, key: "0-a" }), `https://drive.usercontent.google.com/download?id=${ID}&export=download&confirm=t&resourcekey=0-a`);
   assert.equal(dispositionName(`attachment; filename="a_b.pdf"; filename*=UTF-8''Profil%20%C3%A9.pdf`), "Profil é.pdf");
   assert.equal(dispositionName('attachment;filename="../x/Panduan.pdf"'), "Panduan.pdf");
   assert.equal(dispositionName(null), null);
+});
+
+test("folder Google Drive: isi dan subfolder didaftar, jenis lain dilewati", async () => {
+  assert.deepEqual(parseDriveFolder(`https://drive.google.com/drive/u/0/folders/${ID}?usp=sharing&resourcekey=0-x`), { id: ID, key: "0-x" });
+  assert.deepEqual(parseDriveFolder(`drive.google.com/folderview?id=${ID}`), { id: ID, key: null });
+  for (const bad of ["", `https://drive.google.com/file/d/${ID}/view`, `https://jahat.id/drive/folders/${ID}`, "https://drive.google.com/drive/folders/x"]) assert.equal(parseDriveFolder(bad), null, bad);
+
+  // Bentuk halaman disalin dari jawaban Google (30 Des 2026).
+  const row = (href: string, title: string, mime = "") => `<div class="flip-entry" id="entry-x" tabindex="0" role="link"><div class="flip-entry-info"><a href="${href}" target="_blank"><div class="flip-entry-list-icon"><img src="https://drive-thirdparty.googleusercontent.com/16/type/${mime}" alt=""/></div><div class="flip-entry-title">${title}</div></a></div></div>`;
+  const file = (n: string) => `https://drive.google.com/file/d/${n}/view?usp=drive_web`;
+  const page = (...rows: string[]) => `<html><body class="flip-embedded"><div class="flip-entries">${rows.join("")}</div></body></html>`;
+  const asked: string[] = [];
+  const pages: Record<string, [number, string]> = {
+    [ID]: [200, page(
+      row(file("gambar_00001"), "Logo.PNG"), row(file("dokumen_0001"), "Profil &amp; nilai &#39;24.pdf"), row(file("catatan_0001"), "catatan.txt", "text/plain"),
+      row(file("tanpaext_001"), "Panduan", "application/pdf"), row("https://docs.google.com/presentation/d/slide_000001/edit?usp=drive_web", "Pitch"),
+      row("https://drive.google.com/drive/folders/subfolder_01", "Foto"), row("https://drive.google.com/drive/folders/tertutup_01", "Rahasia"), row(`https://drive.google.com/drive/folders/${ID}`, "Melingkar"),
+    )],
+    subfolder_01: [200, page(row(file("dokumen_0001"), "Profil.pdf"), row(file("gambar_00002"), "a.jpg"))],
+    tertutup_01: [401, "masuk"],
+  };
+  const fake = (async (u: string) => {
+    const id = new URL(u).searchParams.get("id")!;
+    asked.push(id);
+    return new Response(pages[id][1], { status: pages[id][0] });
+  }) as unknown as typeof fetch;
+  const r = await listDriveFolder({ id: ID, key: null }, fake);
+  assert.deepEqual(r.files.map((f) => f.name), ["Profil.pdf", "Panduan", "Pitch", "Logo.PNG", "a.jpg"]);
+  assert.ok(r.files.every((f) => parseDriveLink(f.link).ok));
+  assert.deepEqual([r.skipped, r.partial], [1, true]);
+  assert.deepEqual(asked, [ID, "subfolder_01", "tertutup_01"]);
+
+  const fails = (status: number, body: string) => listDriveFolder({ id: ID, key: null }, (async () => new Response(body, { status })) as unknown as typeof fetch);
+  await assert.rejects(fails(404, "x"), /Siapa saja yang memiliki link/);
+  await assert.rejects(fails(503, "x"), /tidak dapat dihubungi/);
+  await assert.rejects(fails(200, "<html>halaman baru</html>"), /Tempel link tiap filenya/);
 });
 
 test("unduhan Google Drive: pengalihan hanya ke host Google, file tertutup dan terlalu besar ditolak", async () => {

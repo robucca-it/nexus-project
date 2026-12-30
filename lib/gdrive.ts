@@ -30,13 +30,87 @@ export function parseDriveLink(raw: string): { ok: true; ref: DriveRef } | { ok:
   if (u.hostname !== "drive.google.com" && u.hostname !== "docs.google.com" && u.hostname !== "drive.usercontent.google.com") return bad;
   // Link dari akun kedua di browser memuat /u/1/.
   const path = u.pathname.replace(/\/u\/\d+(?=\/)/, "");
-  if (/\/folders\//.test(path)) return { ok: false, error: m("Link folder belum didukung. Salin link tiap filenya.", "Folder links are not supported. Copy the link of each file.") };
   const at = /^\/(file|document|presentation|spreadsheets)\/d\/([^/]+)/.exec(path);
   const id = at?.[2] ?? u.searchParams.get("id") ?? "";
   // /d/e/... = halaman "Publikasikan ke web", bukan id file.
   if (!ID.test(id)) return bad;
   const key = u.searchParams.get("resourcekey");
   return { ok: true, ref: { kind: (at?.[1] as DriveRef["kind"]) ?? "file", id, key: key && /^[A-Za-z0-9_-]{1,100}$/.test(key) ? key : null } };
+}
+
+export type DriveFolder = { id: string; key: string | null };
+
+/** Id folder bila link-nya link folder Google Drive, selain itu null. */
+export function parseDriveFolder(raw: string): DriveFolder | null {
+  const text = raw.trim();
+  const full = /^https?:\/\//i.test(text) ? text : `https://${text}`;
+  if (!URL.canParse(full)) return null;
+  const u = new URL(full);
+  if (u.hostname !== "drive.google.com") return null;
+  const id = /\/folders\/([^/]+)/.exec(u.pathname)?.[1] ?? (/^\/(embedded)?folderview$/.test(u.pathname) ? u.searchParams.get("id") : null);
+  const key = u.searchParams.get("resourcekey");
+  return id && ID.test(id) ? { id, key: key && /^[A-Za-z0-9_-]{1,100}$/.test(key) ? key : null } : null;
+}
+
+export type DriveEntry = { name: string; link: string };
+/** Subfolder ikut dibuka sampai sebanyak ini. */
+const MAX_FOLDERS = 30;
+const LIST_TIMEOUT_MS = 60_000;
+const READABLE = /\.(pdf|jpe?g|png|webp)$/i;
+const ENTITY: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+const plain = (s: string) => s.replace(/<[^>]*>/g, "").replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|(amp|lt|gt|quot|apos));/gi, (all, d, x, n) => {
+  if (n) return ENTITY[n.toLowerCase()];
+  const c = d ? Number(d) : parseInt(x, 16);
+  return c <= 0x10ffff ? String.fromCodePoint(c) : all;
+}).trim();
+
+/**
+ * Isi folder yang aksesnya "Siapa saja yang memiliki link", termasuk subfoldernya. Google hanya menyediakan
+ * daftar resmi lewat kunci API, jadi yang dibaca adalah halaman folder untuk disematkan di situs lain. Bila Google
+ * mengubah halaman itu, pengguna mendapat pesan untuk menempel link tiap filenya. skipped = file yang jenisnya tidak
+ * bisa dibaca; partial = ada subfolder yang tidak dibuka.
+ */
+export async function listDriveFolder(folder: DriveFolder, fetchFn: typeof fetch = fetch): Promise<{ files: DriveEntry[]; skipped: number; partial: boolean }> {
+  const signal = AbortSignal.timeout(LIST_TIMEOUT_MS);
+  const queue = [folder], seen = new Set([folder.id]), files = new Map<string, DriveEntry>();
+  let skipped = 0, partial = false;
+  for (let i = 0; i < queue.length; i++) {
+    const u = new URL(`https://drive.google.com/embeddedfolderview?id=${queue[i].id}`);
+    if (queue[i].key) u.searchParams.set("resourcekey", queue[i].key!);
+    let status: number, html: string;
+    try {
+      const r = await fetchFn(u.toString(), { redirect: "manual", signal });
+      status = r.status;
+      html = await r.text();
+    } catch (e) {
+      throw new DriveError(BUSY, { cause: e });
+    }
+    if (status !== 200) {
+      if (status === 429 || status >= 500) throw new DriveError(BUSY);
+      if (i === 0) throw new DriveError(PRIVATE);
+      partial = true; // subfolder yang aksesnya dibatasi sendiri
+      continue;
+    }
+    if (!html.includes("flip-entries")) throw new DriveError(m("Isi folder Google Drive tidak dapat dibaca. Tempel link tiap filenya.", "The Google Drive folder could not be read. Paste the link of each file."));
+    for (const part of html.split('class="flip-entry"').slice(1)) {
+      const link = plain(/<a\s[^>]*href="([^"]*)"/.exec(part)?.[1] ?? "");
+      const name = plain(/class="flip-entry-title"[^>]*>([\s\S]*?)<\/div>/.exec(part)?.[1] ?? "").slice(0, 200) || "Google Drive";
+      const sub = parseDriveFolder(link);
+      if (sub) {
+        if (seen.has(sub.id)) continue;
+        seen.add(sub.id);
+        if (queue.length < MAX_FOLDERS) queue.push(sub);
+        else partial = true;
+        continue;
+      }
+      const f = parseDriveLink(link);
+      if (f.ok && (f.ref.kind !== "file" || READABLE.test(name) || /\/16\/type\/(application\/pdf|image\/(jpeg|png|webp))"/.test(part))) files.set(f.ref.id, { name, link });
+      else skipped++;
+    }
+  }
+  // Gambar di akhir: bila daftarnya dipotong, dokumen yang didahulukan.
+  const image = (f: DriveEntry) => Number(/\.(jpe?g|png|webp)$/i.test(f.name));
+  return { files: [...files.values()].sort((a, b) => image(a) - image(b)), skipped, partial };
 }
 
 export function driveUrl(r: DriveRef): string {

@@ -10,7 +10,36 @@ const onTop = (el: HTMLElement | null) => { if (el?.isConnected && !el.matches("
 
 type Zone = { label: string; top: number; left: number; width: number; height: number };
 
-const inputsOf = (el: Element) => [...el.querySelectorAll<HTMLInputElement>("input[type=file]:enabled")];
+const inputsOf = (el: Element) => [...el.querySelectorAll<HTMLInputElement>("input[type=file]:enabled:not([webkitdirectory])")];
+/** Input folder di area itu, bila ada: folder yang dilepas dibuka, isinya diserahkan ke input ini. */
+const folderInput = (el: Element) => el.querySelector<HTMLInputElement>("input[webkitdirectory]:enabled");
+/** Lebih dari ini pasti bukan folder dokumen; berhenti supaya halaman tidak macet. */
+const MAX_DROPPED = 2000;
+
+async function filesIn(entries: FileSystemEntry[]): Promise<File[]> {
+  const out: File[] = [], queue = [...entries];
+  for (let e = queue.shift(); e && out.length < MAX_DROPPED; e = queue.shift()) {
+    const entry = e;
+    if (entry.isFile) out.push(await new Promise<File>((ok, fail) => (entry as FileSystemFileEntry).file(ok, fail)));
+    else {
+      // Satu panggilan hanya memberi paling banyak 100 isi; kosong = habis.
+      const reader = (entry as FileSystemDirectoryEntry).createReader();
+      for (;;) {
+        const some = await new Promise<FileSystemEntry[]>((ok, fail) => reader.readEntries(ok, fail));
+        if (!some.length) break;
+        queue.push(...some);
+      }
+    }
+  }
+  return out;
+}
+
+function hand(input: HTMLInputElement, files: File[]) {
+  const data = new DataTransfer();
+  for (const f of files) data.items.add(f);
+  input.files = data.files;
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+}
 const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes("Files") ?? false;
 
 /** Area tujuan: `data-drop` terdekat dari kursor, atau satu-satunya area di halaman bila kursor di luar area. */
@@ -75,18 +104,21 @@ export function DropFiles() {
       const z = zoneAt(e.target);
       if (!z) return;
       // Folder ikut muncul di `files` sebagai file kosong; urutannya sama dengan `items`.
-      const isDir = [...e.dataTransfer!.items].filter((i) => i.kind === "file").map((i) => i.webkitGetAsEntry?.()?.isDirectory ?? false);
+      const entries = [...e.dataTransfer!.items].filter((i) => i.kind === "file").map((i) => i.webkitGetAsEntry?.() ?? null);
+      const isDir = entries.map((x) => x?.isDirectory ?? false);
+      const into = isDir.includes(true) ? folderInput(z) : null;
+      if (into) {
+        filesIn(entries.filter((x) => x !== null)).then((fs) => hand(into, fs), () => setNote(t("Folder tidak dapat dibaca.", "The folder could not be read.")));
+        return;
+      }
       const files = [...e.dataTransfer!.files].filter((_, n) => !isDir[n]);
       const list = (xs: File[]) => xs.slice(0, 3).map((f) => f.name).join(", ") + (xs.length > 3 ? t(` dan ${xs.length - 3} lainnya`, ` and ${xs.length - 3} more`) : "");
       if (files.length === 0) return setNote(isDir.length ? t("Folder tidak dapat ditambahkan. Seret file di dalamnya.", "Folders cannot be added. Drag the files inside instead.") : null);
       const hit = routeDrop(inputsOf(z), files);
       if (!hit) return setNote(t(`Jenis file tidak didukung di sini: ${list(files)}.`, `File type not supported here: ${list(files)}.`));
       setNote(hit.skipped.length ? t(`Tidak ditambahkan: ${list(hit.skipped)}.`, `Not added: ${list(hit.skipped)}.`) : null);
-      const data = new DataTransfer();
       // Form yang menyimpan file di input-nya sendiri (mis. bukti kas kecil): file yang dilepas menambah, bukan mengganti.
-      for (const f of [...(hit.input.multiple ? hit.input.files ?? [] : []), ...hit.files]) data.items.add(f);
-      hit.input.files = data.files;
-      hit.input.dispatchEvent(new Event("change", { bubbles: true }));
+      hand(hit.input, [...(hit.input.multiple ? hit.input.files ?? [] : []), ...hit.files]);
       const fold = hit.input.closest("details");
       if (fold) fold.open = true;
       hit.input.closest("label, form")?.scrollIntoView({ block: "nearest" });

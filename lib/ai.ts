@@ -586,7 +586,7 @@ ${wrap(context)}${brandBlock(brand)}`,
   );
 }
 
-// Kartu Brand Memory dari dokumen (company profile, brand guideline). Unggahan admin langsung resmi, unggahan staf menunggu persetujuan.
+// Kartu Brand Memory dari dokumen (company profile, brand guideline). Hasilnya langsung resmi, tanpa persetujuan.
 export const BrandCardsSchema = z.object({
   cards: z
     .array(
@@ -605,7 +605,7 @@ export function extractBrandCards(p: { brandName: string; brand: string; files: 
     userId,
     BrandCardsSchema,
     p.files,
-    `Susun kartu pengetahuan brand "${p.brandName}" dari ${p.files.length} berkas di atas (company profile, brand guideline, katalog, atau sejenisnya). Kartu bisa langsung dipakai sebagai pengetahuan resmi tanpa diperiksa lagi, jadi lewati hal yang tidak jelas terbaca.
+    `Susun kartu pengetahuan brand "${p.brandName}" dari ${p.files.length} berkas di atas (company profile, brand guideline, katalog, atau sejenisnya). Kartu langsung dipakai sebagai pengetahuan resmi tanpa diperiksa lagi, jadi lewati hal yang tidak jelas terbaca.
 Aturan:
 - Tulis hanya yang benar-benar ada di berkas. Jangan mengarang, menyimpulkan, atau melengkapi dari pengetahuanmu tentang brand ini.
 - Lewati kategori yang tidak dibahas di berkas. Sedikit kartu yang benar lebih baik daripada semua kategori terisi.

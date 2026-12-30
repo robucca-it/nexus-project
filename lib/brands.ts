@@ -237,8 +237,6 @@ function insertRevision(conn: DB, u: Actor, entryId: number, brandId: number, ba
   );
 }
 
-const NOT_ADMIN = m("Hanya admin divisi ini yang dapat memverifikasi kartu.", "Only admins of this division can verify cards.");
-
 /** Judul bawaan kartu baru: nama kategorinya, diberi nomor bila kategori itu sudah punya kartu. */
 function defaultTitle(conn: DB, brandId: number, category: string): string {
   const n = conn.prepare("SELECT COUNT(*) FROM brand_entries WHERE brand_id=? AND category=? AND archived_at IS NULL").pluck().get(brandId, category) as number;
@@ -259,15 +257,15 @@ export function entryTitle(category: string, title: string): string {
 }
 
 /**
- * Kartu baru. Tanpa judul, judulnya nama kategori. Versi pertamanya menunggu persetujuan, kecuali
- * official = true (hanya admin divisi): langsung resmi, dicatat sebagai keputusan admin itu.
+ * Kartu baru. Tanpa judul, judulnya nama kategori. official = true: langsung resmi, dicatat sebagai
+ * keputusan pembuatnya. Semua jalan masuk di aplikasi memakainya sejak persetujuan kartu brand dihapus
+ * (Hans 2026-12-30); versi menunggu hanya tersisa dari sebelum itu.
  */
 export function createEntry(conn: DB, u: Actor, brandId: number, category: string | null, i: RevisionInput, official = false): Result<{ id: number; revisionId: number }> {
   const b = brandFor(conn, u, brandId);
   if (!b) return { ok: false, error: NOT_FOUND };
   if (b.archived_at) return { ok: false, error: m("Brand ini sudah diarsipkan.", "This brand is archived.") };
   if (!has(BRAND_CATEGORIES, category)) return { ok: false, error: m("Pilih kategori terlebih dahulu.", "Select a category first.") };
-  if (official && !canManageBrand(u, b.agency)) return { ok: false, error: NOT_ADMIN };
   const r = cleanRevision({ ...i, title: i.title?.trim() || defaultTitle(conn, brandId, category) });
   if (typeof r === "string") return { ok: false, error: r };
   return conn.transaction((): Result<{ id: number; revisionId: number }> => {
@@ -296,13 +294,12 @@ function entryFor(conn: DB, u: Actor, entryId: number): EntryRow | null {
  * Usulkan perubahan isi kartu. baseRevisionId = versi yang dibuka penyunting; bila orang lain sudah
  * menyimpan versi lebih baru, perubahan ditolak supaya tidak menimpa tanpa sadar. Versi menunggu yang
  * tergantikan ditandai "diganti". Versi yang disetujui tetap dipakai AI sampai versi baru disetujui.
- * Tanpa judul, judul lama dipakai. official = true (hanya admin divisi): versi baru langsung resmi.
+ * Tanpa judul, judul lama dipakai. official = true: versi baru langsung resmi.
  */
 export function proposeRevision(conn: DB, u: Actor, entryId: number, baseRevisionId: number | null, i: RevisionInput, official = false): Result | { ok: false; error: string; conflict: true } {
   return conn.transaction((): Result | { ok: false; error: string; conflict: true } => {
     const e = entryFor(conn, u, entryId);
     if (!e) return { ok: false, error: m("Kartu tidak ditemukan.", "Card not found.") };
-    if (official && !canManageBrand(u, e.agency)) return { ok: false, error: NOT_ADMIN };
     const title = i.title?.trim() || (conn.prepare("SELECT title FROM brand_revisions WHERE id=?").pluck().get(e.head_revision_id) as string);
     const r = cleanRevision({ ...i, title });
     if (typeof r === "string") return { ok: false, error: r };
@@ -540,18 +537,16 @@ export function brandContext(conn: DB, u: Actor, brandId: number): BrandContext 
 /** Paling banyak satu kartu per kategori pengetahuan (tanpa pembelajaran). */
 export const DOC_CATEGORIES = Object.keys(BRAND_CATEGORIES).filter((k) => !BRAND_CATEGORIES[k].learning);
 
-type SavedCards = { created: number; revised: number; skipped: string[]; /** Langsung resmi, tanpa antrean. */ official: boolean };
+type SavedCards = { created: number; revised: number; skipped: string[] };
 
 /**
- * Simpan kartu yang disusun AI dari dokumen (company profile, brand guideline). Bila pengunggahnya admin
- * divisi, kartunya langsung resmi atas namanya (Hans 2026-12-30); dari staf menunggu persetujuan. Satu kartu per kategori: kategori kosong mendapat kartu
- * baru, kategori yang punya satu kartu resmi mendapat versi baru. Kategori yang kartunya sedang
- * menunggu atau punya beberapa kartu dilewati, jadi dokumen yang sama aman diunggah dua kali.
+ * Simpan kartu yang disusun AI dari dokumen (company profile, brand guideline): langsung resmi atas nama
+ * pengunggahnya, tanpa persetujuan. Satu kartu per kategori: kategori kosong mendapat kartu baru, kategori
+ * yang punya satu kartu mendapat versi baru (menggantikan versi yang masih menunggu). Kategori yang punya
+ * beberapa kartu dilewati, dan isi yang sama tidak disimpan ulang.
  */
 export function saveDocumentCards(conn: DB, u: Actor, brandId: number, cards: { category: string; body: string; source: string }[]): SavedCards {
-  const b = brandFor(conn, u, brandId);
-  const official = !!b && canManageBrand(u, b.agency);
-  const out: SavedCards = { created: 0, revised: 0, skipped: [], official };
+  const out: SavedCards = { created: 0, revised: 0, skipped: [] };
   return conn.transaction((): SavedCards => {
     const seen = new Set<string>();
     for (const c of cards) {
@@ -561,12 +556,12 @@ export function saveDocumentCards(conn: DB, u: Actor, brandId: number, cards: { 
       const live = listEntries(conn, u, brandId).filter((e) => e.category === c.category && e.status !== "arsip" && e.status !== "ditolak");
       const input: RevisionInput = { title: null, body: c.body, sourceKind: "dokumen", sourceRef: c.source, aiGenerated: true };
       const [e] = live;
-      if (live.length > 1 || (e && e.status !== "resmi")) {
-        out.skipped.push(`${label} (${live.length > 1 ? m("memiliki beberapa kartu", "has several cards") : m("masih ada yang menunggu persetujuan", "one is still pending approval")})`);
+      if (live.length > 1) {
+        out.skipped.push(`${label} (${m("memiliki beberapa kartu", "has several cards")})`);
         continue;
       }
-      if (e && e.head.body.trim() === c.body.trim()) continue;
-      const r = e ? proposeRevision(conn, u, e.id, e.head.id, input, official) : createEntry(conn, u, brandId, c.category, input, official);
+      if (e?.status === "resmi" && e.head.body.trim() === c.body.trim()) continue;
+      const r = e ? proposeRevision(conn, u, e.id, e.head.id, input, true) : createEntry(conn, u, brandId, c.category, input, true);
       if (!r.ok) out.skipped.push(`${label} (${r.error})`);
       else if (e) out.revised++;
       else out.created++;

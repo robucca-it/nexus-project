@@ -16,13 +16,17 @@ export const BRIEF_ACCEPT = "application/pdf,image/jpeg,image/png,image/webp";
 export const BRIEF_LIMITS = { accept: BRIEF_ACCEPT, maxFiles: MAX_BRIEF_FILES, maxFileBytes: MAX_BRIEF_FILE_BYTES, maxTotalBytes: MAX_BRIEF_TOTAL_BYTES };
 
 // "Isi dari dokumen" di halaman brand menerima file jauh lebih besar: dikirim bertahap ke disk server lalu
-// ke Files API (lib/docFiles.ts), jadi batasnya mengikuti batas layanan AI per file, bukan memori server.
-export const MAX_DOC_BYTES = 500 * 1024 * 1024;
+// ke Files API (lib/docFiles.ts), jadi batasnya tidak bergantung pada memori server.
+export const MAX_DOC_BYTES = 1024 ** 3;
+/** Batas Files API untuk satu file. PDF di atas ini diringkas dulu (scripts/pdf-ringkas.mjs). */
+export const MAX_AI_FILE_BYTES = 500_000_000;
+/** Cukup untuk satu folder. Di atas 20 gambar, layanan AI menurunkan batas resolusi tiap gambar. */
+export const MAX_DOC_FILES = 20;
 /** Total halaman PDF sekali kirim. Biaya bertambah per halaman, bukan per MB. */
 export const MAX_DOC_PAGES = 100;
 /** Potongan unggahan: koneksi yang putus hanya mengulang potongan ini. */
 export const DOC_CHUNK_BYTES = 8 * 1024 * 1024;
-export const DOC_LIMITS = { accept: BRIEF_ACCEPT, maxFiles: MAX_BRIEF_FILES, maxFileBytes: MAX_DOC_BYTES, maxTotalBytes: MAX_DOC_BYTES };
+export const DOC_LIMITS = { accept: BRIEF_ACCEPT, maxFiles: MAX_DOC_FILES, maxFileBytes: MAX_DOC_BYTES, maxTotalBytes: MAX_DOC_BYTES };
 
 export type BriefMime = "application/pdf" | "image/jpeg" | "image/png" | "image/webp";
 export type BriefFile = { name: string; mime: BriefMime; data: Buffer };

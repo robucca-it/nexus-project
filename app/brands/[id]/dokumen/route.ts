@@ -2,24 +2,24 @@ import { rm } from "node:fs/promises";
 import { z } from "zod";
 import { currentUser } from "@/lib/auth";
 import { AiError, dropRemoteFile, extractBrandCards, uploadPdf } from "@/lib/ai";
-import { MAX_BRIEF_FILES, MAX_DOC_BYTES, type BriefFile, type RemoteFile } from "@/lib/briefFiles";
+import { MAX_AI_FILE_BYTES, MAX_DOC_BYTES, MAX_DOC_FILES, type BriefFile, type RemoteFile } from "@/lib/briefFiles";
 import { brandContext, getBrand, saveDocumentCards } from "@/lib/brands";
 import { db } from "@/lib/db";
-import { DocError, DocGone, TOTAL_TOO_LARGE, assertRoom, docDir, findDoc, prepareDocs, sweepDocs, tempDoc, type Doc } from "@/lib/docFiles";
+import { DocError, DocGone, TOTAL_TOO_LARGE, assertRoom, condensePdf, docDir, findDoc, prepareDocs, sweepDocs, tempDoc, type Doc } from "@/lib/docFiles";
 import { cleanFileName } from "@/lib/files";
 import { DriveError, downloadDrive, parseDriveLink, type DriveRef } from "@/lib/gdrive";
 import { m, plural } from "@/lib/i18n";
 
 // Kartu brand dari dokumen: AI membaca company profile atau brand guideline (PDF/gambar) dan menyusun
-// kartu: langsung resmi bila pengunggahnya admin divisi, selain itu menunggu persetujuan. File diunggah lebih dulu lewat ./unggah, atau diunduh server dari link Google
-// Drive; isinya hanya diteruskan ke layanan AI lalu dihapus. Nama dan halamannya dicatat sebagai sumber kartu.
+// kartu yang langsung resmi. File diunggah lebih dulu lewat ./unggah, atau diunduh server dari link Google
+// Drive (isi folder didaftar lewat ./folder); isinya hanya diteruskan ke layanan AI lalu dihapus. Nama dan halamannya dicatat sebagai sumber kartu.
 // Jawaban: satu JSON per baris. { step } berulang selama bekerja (juga menjaga sambungan tetap hidup), lalu
 // { message } atau { error, gone? }; gone = unggahan sudah hilang, kirim ulang filenya. Pekerjaan tetap
 // diselesaikan walau browser menutup sambungan.
 
 const Input = z.object({
   files: z.array(z.object({ id: z.string(), name: z.string(), size: z.number().int().positive() })),
-  links: z.array(z.string().max(2000)),
+  links: z.array(z.object({ url: z.string().max(2000), name: z.string().max(200).nullable() })),
 });
 type Step = "drive" | "baca";
 const PULSE_MS = 10_000;
@@ -39,12 +39,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!input.success) return fail(400, m("Permintaan tidak valid.", "Invalid request."));
   const { files, links } = input.data;
   if (files.length + links.length === 0) return fail(400, m("Pilih dokumen terlebih dahulu.", "Select a document first."));
-  if (files.length + links.length > MAX_BRIEF_FILES) return fail(400, m(`Maksimal ${MAX_BRIEF_FILES} file per pengiriman.`, `Maximum ${MAX_BRIEF_FILES} files per submission.`));
-  const refs: DriveRef[] = [];
+  if (files.length + links.length > MAX_DOC_FILES) return fail(400, m(`Maksimal ${MAX_DOC_FILES} file per pengiriman.`, `Maximum ${MAX_DOC_FILES} files per submission.`));
+  const refs: { ref: DriveRef; name: string | null }[] = [];
   for (const l of links) {
-    const r = parseDriveLink(l);
+    const r = parseDriveLink(l.url);
     if (!r.ok) return fail(400, r.error);
-    refs.push(r.ref);
+    refs.push({ ref: r.ref, name: l.name });
   }
 
   async function work(step: (s: Step) => void): Promise<string> {
@@ -58,12 +58,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         step("drive");
         await sweepDocs(dir);
       }
-      for (const ref of refs) {
+      for (const { ref, name } of refs) {
         const room = MAX_DOC_BYTES - docs.reduce((n, d) => n + d.size, 0);
         await assertRoom(dir, room);
         const path = tempDoc(dir);
         temp.push(path);
-        const got = await downloadDrive(ref, path, room, TOTAL_TOO_LARGE);
+        const got = await downloadDrive(ref, path, room, TOTAL_TOO_LARGE).catch((e) => {
+          // File dari folder: sebutkan yang mana supaya bisa dilepas dari daftar.
+          throw name && e instanceof DriveError && e.message !== TOTAL_TOO_LARGE ? new DriveError(m(`"${name}": ${e.message}`, `"${name}": ${e.message}`)) : e;
+        });
         docs.push({ name: got.name.slice(0, 120), path, size: got.size });
       }
       step("baca");
@@ -71,7 +74,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       for (const d of await prepareDocs(docs)) {
         if ("data" in d) ready.push(d);
         else {
-          const r = await uploadPdf(d);
+          let pdf: Doc = d;
+          if (d.size > MAX_AI_FILE_BYTES) {
+            const small = tempDoc(dir);
+            temp.push(small);
+            pdf = await condensePdf(d, small);
+          }
+          const r = await uploadPdf(pdf);
           remote.push(r);
           ready.push(r);
         }
@@ -87,8 +96,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       const made = saved.created + saved.revised;
       const skipped = saved.skipped.length ? m(` Dilewati: ${saved.skipped.join(", ")}.`, ` Skipped: ${saved.skipped.join(", ")}.`) : "";
       if (!made) throw new DocError(m(`Tidak ada kartu baru dari dokumen ini.${skipped}`, `No new cards from this document.${skipped}`));
-      if (saved.official) return m(`${made} kartu ditambahkan ke isi brand.${skipped}`, `${made} ${plural(made, "card")} added to the brand content.${skipped}`);
-      return m(`${made} kartu menunggu persetujuan.${skipped}`, `${made} ${plural(made, "card")} pending approval.${skipped}`);
+      return m(`${made} kartu ditambahkan ke isi brand.${skipped}`, `${made} ${plural(made, "card")} added to the brand content.${skipped}`);
     } finally {
       await Promise.all([...temp.map((p) => rm(p, { force: true })), ...remote.map(dropRemoteFile)]);
     }

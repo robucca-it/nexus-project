@@ -20,6 +20,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Searc
   const conn = db();
   // Fitur arsip dihapus (Hans 2026-12-30). Brand yang telanjur diarsipkan tetap tampil, di urutan akhir dan bertanda.
   const brands = [...listBrands(conn, user), ...listBrands(conn, user, { archived: true })];
+  const waiting = brands.some((b) => b.pending > 0); // hanya sisa dari sebelum persetujuan kartu dihapus
   const scope = scopeOf(user);
   const agencies = Object.entries(AGENCIES).filter(([k]) => canManageBrand(user, k));
   const clients = agencies.length ? clientOptions(conn, user) : [];
@@ -54,7 +55,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Searc
           ? <Empty title={t("Belum ada brand", "No brands yet")} />
           : (
             <table className="rt">
-              <thead><tr><th>Brand</th><th>{t("Divisi", "Division")}</th><th>{t("Klien", "Client")}</th><th>{t("Kartu terverifikasi", "Verified cards")}</th><th>{t("Menunggu persetujuan", "Pending approval")}</th><th>{t("Proyek", "Projects")}</th></tr></thead>
+              <thead><tr><th>Brand</th><th>{t("Divisi", "Division")}</th><th>{t("Klien", "Client")}</th><th>{t("Kartu terverifikasi", "Verified cards")}</th>{waiting && <th>{t("Menunggu persetujuan", "Pending approval")}</th>}<th>{t("Proyek", "Projects")}</th></tr></thead>
               <tbody>
                 {brands.map((b) => (
                   <tr key={b.id}>
@@ -62,7 +63,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Searc
                     <td data-l={t("Divisi", "Division")} className="nl"><AgencyTag agency={b.agency} /></td>
                     <td data-l={t("Klien", "Client")} className={b.client ? "nl" : "nil"}>{b.client ?? <span className="muted">-</span>}</td>
                     <td data-l={t("Kartu terverifikasi", "Verified cards")} className="num">{b.verified}</td>
-                    <td data-l={t("Menunggu persetujuan", "Pending approval")} className="num">{b.pending ? <span className="tag dot t-orange">{b.pending}</span> : 0}</td>
+                    {waiting && <td data-l={t("Menunggu persetujuan", "Pending approval")} className="num">{b.pending ? <span className="tag dot t-orange">{b.pending}</span> : 0}</td>}
                     <td data-l={t("Proyek", "Projects")} className="num">{b.projects}</td>
                   </tr>
                 ))}

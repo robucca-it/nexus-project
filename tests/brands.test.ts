@@ -227,26 +227,24 @@ test("judul boleh kosong: kartu baru memakai nama kategori, perubahan memakai ju
   assert.equal(proposeRevision(db, nrtStaff, c.id, entryHistory(db, nrtStaff, c.id)[0].id, rev("Nilai utama", " ")).ok, false, "isi tetap wajib");
 });
 
-test("simpan & resmikan: hanya admin divisi, langsung dibaca AI, dan tercatat di riwayat", () => {
+test("simpan langsung resmi: siapa pun yang berhak atas brand, langsung dibaca AI, dan tercatat di riwayat", () => {
   const { db, nrtAdmin, nrtStaff, wpbAdmin, brandId } = seed();
   const count = () => db.prepare("SELECT COUNT(*) FROM brand_entries").pluck().get();
-  assert.equal(createEntry(db, nrtStaff, brandId, "values", rev("Nilai", "a"), true).ok, false);
   assert.equal(createEntry(db, wpbAdmin, brandId, "values", rev("Nilai", "a"), true).ok, false);
   assert.equal(count(), 0, "yang ditolak tidak meninggalkan kartu");
   const e = createEntry(db, nrtAdmin, brandId, "values", rev("Nilai", "a"), true);
   assert.ok(e.ok);
   assert.deepEqual(verifiedFacts(db, nrtStaff, brandId).map((f) => f.body), ["a"]);
 
-  // Staf mengusulkan, lalu admin menyunting usulan itu dan langsung meresmikannya.
+  // Usulan lama yang masih menunggu digantikan koreksi staf berikutnya, yang langsung resmi.
   const p = proposeRevision(db, nrtStaff, e.id, e.revisionId, rev("Nilai", "b"));
   assert.ok(p.ok);
-  assert.equal(proposeRevision(db, nrtStaff, e.id, p.id, rev("Nilai", "c"), true).ok, false);
-  assert.equal(entryHistory(db, nrtStaff, e.id)[0].decision, null, "usulan staf tidak ikut berubah");
-  assert.ok(proposeRevision(db, nrtAdmin, e.id, p.id, rev("Nilai", "c"), true).ok);
+  assert.equal(proposeRevision(db, wpbAdmin, e.id, p.id, rev("Nilai", "c"), true).ok, false, "divisi lain tetap ditolak");
+  assert.ok(proposeRevision(db, nrtStaff, e.id, p.id, rev("Nilai", "c"), true).ok);
   assert.deepEqual(verifiedFacts(db, nrtStaff, brandId).map((f) => f.body), ["c"]);
   assert.deepEqual(entryHistory(db, nrtStaff, e.id).map((h) => [h.body, h.decision, h.author, h.decider]), [
-    ["c", "disetujui", "Nadia", "Nadia"],
-    ["b", "diganti", "Sari", "Nadia"],
+    ["c", "disetujui", "Sari", "Sari"],
+    ["b", "diganti", "Sari", "Sari"],
     ["a", "disetujui", "Nadia", "Nadia"],
   ]);
   assert.deepEqual(pendingRevisions(db, nrtStaff, brandId), []);
@@ -352,7 +350,7 @@ test("brandContext: kartu yang tidak muat dilewati dan disebut, tag <brand> dine
   assert.match(ctx.text, /tidak dimuat karena batas panjang: Kartu 2/);
 });
 
-test("saveDocumentCards: unggahan staf menunggu, satu kartu per kategori, aman diunggah dua kali", () => {
+test("saveDocumentCards: unggahan staf langsung resmi, satu kartu per kategori, aman diunggah dua kali", () => {
   const { db, nrtAdmin, nrtStaff, wpbAdmin, brandId } = seed();
   assert.ok(createEntry(db, nrtAdmin, brandId, "tone_of_voice", rev("Tone", "Hangat."), true).ok);
   assert.ok(createEntry(db, nrtAdmin, brandId, "positioning", rev("Posisi", "Tetap."), true).ok);
@@ -369,34 +367,19 @@ test("saveDocumentCards: unggahan staf menunggu, satu kartu per kategori, aman d
     { category: "lesson", body: "Pembelajaran bukan dari dokumen", source: "profil.pdf" },
   ];
   const r = saveDocumentCards(db, nrtStaff, brandId, cards);
-  assert.deepEqual([r.created, r.revised, r.official], [1, 1, false]);
-  assert.deepEqual(r.skipped, ["Nilai brand (masih ada yang menunggu persetujuan)", "Produk dan layanan (memiliki beberapa kartu)"]);
-  assert.deepEqual(verifiedFacts(db, nrtStaff, brandId).map((f) => f.body).sort(), ["Hangat.", "Tetap.", "a", "b"]);
-  const ai = pendingRevisions(db, nrtAdmin, brandId).filter((p) => p.ai_generated);
-  assert.deepEqual(ai.map((p) => [p.title, p.body, p.current?.body ?? null, p.source_kind, p.source_ref]), [
-    ["Tone", "Hangat dan lugas.", "Hangat.", "dokumen", "profil.pdf, hal. 4"],
-    ["Gambaran brand", "Studio contoh.", null, "dokumen", "profil.pdf, hal. 1"],
+  assert.deepEqual([r.created, r.revised], [1, 2]);
+  assert.deepEqual(r.skipped, ["Produk dan layanan (memiliki beberapa kartu)"]);
+  assert.deepEqual(verifiedFacts(db, nrtStaff, brandId).map((f) => f.body).sort(), ["Hangat dan lugas.", "Studio contoh.", "Tetap.", "Timpa", "a", "b"]);
+  assert.deepEqual(pendingRevisions(db, nrtAdmin, brandId), [], "usulan lama di kategori itu digantikan");
+  const entry = (c: string) => listEntries(db, nrtAdmin, brandId).find((e) => e.category === c)!;
+  assert.deepEqual(entryHistory(db, nrtAdmin, entry("tone_of_voice").id).map((h) => [h.body, h.decision, h.decider, h.source_kind, h.source_ref]), [
+    ["Hangat dan lugas.", "disetujui", "Sari", "dokumen", "profil.pdf, hal. 4"],
+    ["Hangat.", "disetujui", "Nadia", "manual", null],
   ]);
+  assert.deepEqual(entryHistory(db, nrtAdmin, entry("values").id).map((h) => [h.body, h.decision]), [["Timpa", "disetujui"], ["Tulisan staf", "diganti"]]);
   const again = saveDocumentCards(db, nrtStaff, brandId, cards);
   assert.deepEqual([again.created, again.revised], [0, 0], "unggah ulang tidak menggandakan kartu");
   assert.equal(saveDocumentCards(db, wpbAdmin, brandId, [{ category: "history", body: "x", source: "x" }]).created, 0, "divisi lain tidak bisa menulis");
-});
-
-test("saveDocumentCards: unggahan admin langsung resmi atas namanya, tanpa menimpa usulan orang", () => {
-  const { db, nrtAdmin, nrtStaff, superAdmin, brandId } = seed();
-  assert.ok(createEntry(db, nrtAdmin, brandId, "tone_of_voice", rev("Tone", "Hangat."), true).ok);
-  assert.ok(createEntry(db, nrtStaff, brandId, "values", rev("Nilai", "Tulisan staf")).ok);
-  const r = saveDocumentCards(db, nrtAdmin, brandId, [
-    { category: "overview", body: "Studio contoh.", source: "profil.pdf" },
-    { category: "tone_of_voice", body: "Lugas.", source: "profil.pdf" },
-    { category: "values", body: "Timpa", source: "profil.pdf" },
-  ]);
-  assert.deepEqual([r.created, r.revised, r.skipped.length, r.official], [1, 1, 1, true]);
-  assert.deepEqual(verifiedFacts(db, nrtStaff, brandId).map((f) => f.body).sort(), ["Lugas.", "Studio contoh."]);
-  assert.deepEqual(pendingRevisions(db, nrtAdmin, brandId).map((p) => p.body), ["Tulisan staf"]);
-  const tone = listEntries(db, nrtAdmin, brandId).find((e) => e.category === "tone_of_voice")!;
-  assert.deepEqual(entryHistory(db, nrtAdmin, tone.id).map((h) => [h.body, h.decision, h.decider]), [["Lugas.", "disetujui", "Nadia"], ["Hangat.", "disetujui", "Nadia"]]);
-  assert.equal(saveDocumentCards(db, superAdmin, brandId, [{ category: "history", body: "2012", source: "p.pdf" }]).official, true);
 });
 
 test("approveRevisions: hanya yang berhak dan masih menunggu", () => {
