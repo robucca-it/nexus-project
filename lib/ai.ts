@@ -7,7 +7,7 @@ import { captionPrompt, type CaptionInput } from "./captionPrompt.ts";
 import { NUMBERS_MARK } from "./socialInsight.ts";
 import { budgetState } from "./aiUsage.ts";
 import { getKurs, rp } from "./money.ts";
-import type { BriefFile, RemoteFile } from "./briefFiles.ts";
+import type { BriefFile, ReadFile, RemoteFile } from "./briefFiles.ts";
 import { diskFetch, pdfForm } from "./diskUpload.ts";
 import { BRAND_CATEGORIES, DOC_CATEGORIES } from "./brands.ts";
 import type { DirectionAsk } from "./mediaBrand.ts";
@@ -321,10 +321,16 @@ ${brand}
 </brand>`;
 
 /** Berkas sebagai isi pesan, diletakkan sebelum instruksi sesuai anjuran dokumentasi untuk PDF dan gambar. */
+type AnyFile = BriefFile | ReadFile | RemoteFile;
 type FileBlock = Anthropic.Beta.BetaTextBlockParam | Anthropic.Beta.BetaImageBlockParam | Anthropic.Beta.BetaRequestDocumentBlock;
-function fileBlocks(files: (BriefFile | RemoteFile)[]): FileBlock[] {
+function fileBlocks(files: AnyFile[]): FileBlock[] {
   return files.flatMap((f, i): FileBlock[] => {
     const label: FileBlock = { type: "text", text: `Berkas ${i + 1} (${f.name.replace(/[<>"]/g, " ")}):` };
+    if ("text" in f) return [
+      label,
+      ...(f.text ? [{ type: "text" as const, text: `<isi_berkas>\n${f.text.replace(/<(?=\/?(?:isi_berkas|brand)\b)/gi, "‹")}\n</isi_berkas>` }] : []),
+      ...f.images.map((x): FileBlock => ({ type: "image", source: { type: "base64", media_type: x.mime, data: x.data.toString("base64") } })),
+    ];
     if ("fileId" in f) return [label, { type: "document", source: { type: "file", file_id: f.fileId } }];
     const data = f.data.toString("base64");
     return [
@@ -367,7 +373,7 @@ export async function dropRemoteFile(f: RemoteFile): Promise<void> {
 }
 
 /** structured() untuk permintaan berisi berkas: penolakan API atas berkasnya jadi pesan yang jelas. */
-async function structuredFromFiles<S extends z.ZodType>(feature: string, userId: number, schema: S, files: (BriefFile | RemoteFile)[], prompt: string, effort: "low" | "medium" = "low"): Promise<z.infer<S>> {
+async function structuredFromFiles<S extends z.ZodType>(feature: string, userId: number, schema: S, files: AnyFile[], prompt: string, effort: "low" | "medium" = "low"): Promise<z.infer<S>> {
   try {
     return await structured(feature, userId, schema, [...fileBlocks(files), { type: "text", text: prompt }], effort);
   } catch (e) {
@@ -599,17 +605,18 @@ export const BrandCardsSchema = z.object({
     )
     .describe("Paling banyak satu kartu per kategori. Kosong bila berkas tidak memuat informasi brand"),
 });
-export function extractBrandCards(p: { brandName: string; brand: string; files: (BriefFile | RemoteFile)[] }, userId: number) {
+export function extractBrandCards(p: { brandName: string; brand: string; files: AnyFile[] }, userId: number) {
   return structuredFromFiles(
     "brand_cards_file",
     userId,
     BrandCardsSchema,
     p.files,
-    `Susun kartu pengetahuan brand "${p.brandName}" dari ${p.files.length} berkas di atas (company profile, brand guideline, katalog, atau sejenisnya). Kartu langsung dipakai sebagai pengetahuan resmi tanpa diperiksa lagi, jadi lewati hal yang tidak jelas terbaca.
+    `Susun kartu pengetahuan brand "${p.brandName}" dari ${p.files.length} berkas di atas (company profile, brand guideline, katalog, font, logo, atau sejenisnya). Kartu langsung dipakai sebagai pengetahuan resmi tanpa diperiksa lagi, jadi lewati hal yang tidak jelas terbaca.
 Aturan:
 - Tulis hanya yang benar-benar ada di berkas. Jangan mengarang, menyimpulkan, atau melengkapi dari pengetahuanmu tentang brand ini.
 - Lewati kategori yang tidak dibahas di berkas. Sedikit kartu yang benar lebih baik daripada semua kategori terisi.
 - Bila berkas ternyata tentang brand lain, jangan membuat kartu.
+- Font, logo, dan file desain diserahkan tim sebagai aset brand ini walau tidak menyebut nama brand. Font masuk identitas visual: tulis nama keluarga persis, ketebalan dan gaya yang tersedia, serta ciri bentuk hurufnya dari contoh gambar. Jangan menebak font itu untuk judul atau isi bila tidak tertulis.
 - Bila kategorinya sudah ada di <brand>, buat kartu hanya kalau berkas memuat informasi baru atau berbeda. Tulis isi baru secara utuh: gabungkan isi lama yang masih berlaku dengan informasi dari berkas.
 - Jangan memasukkan harga, nomor rekening, kontak pribadi, atau data pribadi orang.
 - Istilah, slogan, kode warna, dan nama huruf ditulis persis seperti di berkas.

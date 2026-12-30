@@ -20,16 +20,21 @@ export const BRIEF_LIMITS = { accept: BRIEF_ACCEPT, maxFiles: MAX_BRIEF_FILES, m
 export const MAX_DOC_BYTES = 1024 ** 3;
 /** Batas Files API untuk satu file. PDF di atas ini diringkas dulu (scripts/pdf-ringkas.mjs). */
 export const MAX_AI_FILE_BYTES = 500_000_000;
-/** Cukup untuk satu folder. Di atas 20 gambar, layanan AI menurunkan batas resolusi tiap gambar. */
-export const MAX_DOC_FILES = 20;
+/** Cukup untuk satu folder brand; keluarga font saja bisa belasan file. */
+export const MAX_DOC_FILES = 50;
+/** Yang bisa dibaca "Isi dari dokumen" (lib/docReaders.ts). Hanya untuk pemilih file; server mengenali jenis dari isinya. */
+export const DOC_EXTENSIONS = ["pdf", "ai", "jpg", "jpeg", "png", "webp", "gif", "tif", "tiff", "avif", "svg", "psd", "psb", "ttf", "otf", "ttc", "woff", "woff2", "docx", "pptx", "xlsx", "txt", "md", "csv", "json", "css", "html"];
+const DOC_KINDS = m("PDF, gambar, font, Word, PowerPoint, Excel, teks, SVG, AI, atau PSD", "PDF, image, font, Word, PowerPoint, Excel, text, SVG, AI, or PSD");
 /** Total halaman PDF sekali kirim. Biaya bertambah per halaman, bukan per MB. */
 export const MAX_DOC_PAGES = 100;
 /** Potongan unggahan: koneksi yang putus hanya mengulang potongan ini. */
 export const DOC_CHUNK_BYTES = 8 * 1024 * 1024;
-export const DOC_LIMITS = { accept: BRIEF_ACCEPT, maxFiles: MAX_DOC_FILES, maxFileBytes: MAX_DOC_BYTES, maxTotalBytes: MAX_DOC_BYTES };
+export const DOC_LIMITS = { accept: [BRIEF_ACCEPT, ...DOC_EXTENSIONS.map((e) => `.${e}`)].join(","), kinds: DOC_KINDS, maxFiles: MAX_DOC_FILES, maxFileBytes: MAX_DOC_BYTES, maxTotalBytes: MAX_DOC_BYTES };
 
 export type BriefMime = "application/pdf" | "image/jpeg" | "image/png" | "image/webp";
 export type BriefFile = { name: string; mime: BriefMime; data: Buffer };
+/** File yang bukan PDF atau foto, sudah diubah menjadi teks dan contoh gambar (lib/docReaders.ts). */
+export type ReadFile = { name: string; text: string; images: { mime: "image/jpeg"; data: Buffer }[] };
 /** PDF besar: isinya dibaca layanan AI dari Files API, bukan dikirim di dalam permintaan. */
 export type RemoteFile = { name: string; mime: "application/pdf"; fileId: string };
 

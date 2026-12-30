@@ -21,7 +21,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!folder) return fail(400, m("Link harus berupa link Google Drive.", "The link must be a Google Drive link."));
   try {
     const r = await listDriveFolder(folder);
-    if (!r.files.length) return fail(400, m("Folder ini tidak berisi PDF, gambar, atau Google Docs.", "This folder contains no PDFs, images, or Google Docs."));
+    if (!r.files.length) return fail(400, m("Folder ini tidak berisi file yang dapat dibaca.", "This folder contains no readable files."));
     return Response.json(r);
   } catch (e) {
     if (e instanceof DriveError) return fail(400, e.message);

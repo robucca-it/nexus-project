@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "./assertId.ts";
-import { BRIEF_LIMITS, MAX_BRIEF_FILES, MAX_BRIEF_FILE_BYTES, MAX_BRIEF_PDF_PAGES, MAX_BRIEF_TOTAL_BYTES, checkBriefFiles, pdfPagesHint, sniffBrief } from "../lib/briefFiles.ts";
+import { DOC_LIMITS, BRIEF_LIMITS, MAX_BRIEF_FILES, MAX_BRIEF_FILE_BYTES, MAX_BRIEF_PDF_PAGES, MAX_BRIEF_TOTAL_BYTES, checkBriefFiles, pdfPagesHint, sniffBrief } from "../lib/briefFiles.ts";
 import { addFiles, addFolder } from "../lib/ui/pickFiles.ts";
 
 const pdf = (pages: number, pad = 0) => Buffer.from(`%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count ${pages} >>\nendobj\n${" ".repeat(pad)}%%EOF\n`, "latin1");
@@ -63,10 +63,15 @@ test("pemilih file: batas jumlah, ukuran, jenis, dan total sebelum dikirim", () 
 
   const all = addFolder([f("lama.pdf", 1)], [f(".DS_Store", 1, ""), f("1.png", 1, "image/png"), f("a.docx", 1, "application/msword"), f("2.pdf", 1)], BRIEF_LIMITS);
   assert.deepEqual(all.files.map((x) => x.name), ["lama.pdf", "2.pdf", "1.png"], "PDF didahulukan");
-  assert.match(all.problem!, /^1 file tidak ditambahkan/);
+  assert.equal(all.problem, "Jenis file tidak didukung: a.docx.");
   assert.equal(addFolder([], [f(".DS_Store", 1, ""), f("2.pdf", 1)], BRIEF_LIMITS).problem, null);
-  assert.match(addFolder([], [f("a.docx", 1, "application/msword")], BRIEF_LIMITS).problem!, /tidak berisi PDF atau gambar/);
+  assert.match(addFolder([], [f(".DS_Store", 1, "")], BRIEF_LIMITS).problem!, /kosong/);
   const many = addFolder([], [...Array.from({ length: 9 }, (_, i) => f(`${i}.png`, 1, "image/png")), f("x.pdf", 1)], BRIEF_LIMITS);
   assert.deepEqual([many.files.length, many.files[0].name], [5, "x.pdf"]);
   assert.match(many.problem!, /^5 file tidak ditambahkan/);
+
+  // Dokumen brand: font dan Office sering tanpa jenis dari browser, jadi dikenali dari akhiran namanya.
+  const brand = addFolder([], [f("Blauer.TTF", 1, ""), f("pitch.pptx", 1, ""), f("logo.ai", 1, "application/postscript"), f("klip.mp4", 1, "video/mp4")], DOC_LIMITS);
+  assert.deepEqual([brand.files.length, brand.problem], [3, "Jenis file tidak didukung: klip.mp4."]);
+  assert.match(addFiles([], [f("klip.mp4", 1, "video/mp4")], DOC_LIMITS).problem!, /bukan file PDF, gambar, font/);
 });

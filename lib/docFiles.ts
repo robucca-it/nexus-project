@@ -12,7 +12,8 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { inflateSync, constants } from "node:zlib";
 import sharp from "sharp";
-import { DOC_CHUNK_BYTES, MAX_BRIEF_FILE_BYTES, MAX_BRIEF_TOTAL_BYTES, MAX_DOC_BYTES, MAX_DOC_PAGES, pdfPagesHint, sniffBrief, type BriefFile } from "./briefFiles.ts";
+import { DOC_CHUNK_BYTES, MAX_BRIEF_FILE_BYTES, MAX_BRIEF_TOTAL_BYTES, MAX_DOC_BYTES, MAX_DOC_PAGES, pdfPagesHint, sniffBrief, type BriefFile, type ReadFile } from "./briefFiles.ts";
+import { readOther, sniffOther, toJpeg } from "./docReaders.ts";
 import { fmtBytes } from "./util.ts";
 import { m } from "./i18n.ts";
 
@@ -160,15 +161,6 @@ const headOf = async (path: string) => {
   }
 };
 
-/** Gambar besar diperkecil: layanan AI membatasi ukuran satu gambar, dan detail di atas ini tidak menambah yang terbaca. */
-async function shrink(d: Doc): Promise<Buffer> {
-  try {
-    return await sharp(d.path, { sequentialRead: true }).rotate().resize(2576, 2576, { fit: "inside", withoutEnlargement: true }).flatten({ background: "#fff" }).jpeg({ quality: 85 }).toBuffer();
-  } catch (e) {
-    throw new DocError(m(`"${d.name}" tidak dapat dibaca. File rusak atau resolusinya terlalu besar.`, `"${d.name}" could not be read. The file is damaged or its resolution is too large.`), { cause: e });
-  }
-}
-
 const tooManyPages = (n: number) => new DocError(m(`PDF berisi ${n} halaman. Batasnya ${MAX_DOC_PAGES} halaman sekali kirim; kirim bagian yang relevan saja.`, `The PDFs have ${n} pages. The limit is ${MAX_DOC_PAGES} per submission; send only the relevant section.`));
 
 const CONDENSE_TIMEOUT_MS = 30 * 60_000;
@@ -205,26 +197,79 @@ async function condense(d: Doc, dest: string): Promise<Doc> {
   return { name: d.name, path: dest, size: (await stat(dest)).size };
 }
 
-/** Siapkan untuk AI: file kecil dibaca ke memori, gambar besar diperkecil, PDF besar tetap di disk untuk Files API. */
-export async function prepareDocs(docs: Doc[]): Promise<(BriefFile | (Doc & { mime: "application/pdf" }))[]> {
+/** Sisi terpanjang gambar untuk AI. Di atas 20 gambar diperkecil lagi: batas layanan lebih ketat dan memorinya terbatas. */
+const IMAGE_SIDE = 2576, IMAGE_SIDE_MANY = 1568, MANY_IMAGES = 20;
+/** Total teks satu kali kirim, kira-kira 60 ribu token. */
+const MAX_TEXT_TOTAL = 200_000;
+
+export type Prepared = {
+  files: (BriefFile | ReadFile | (Doc & { mime: "application/pdf" }))[];
+  /** Nama file yang tidak bisa dibaca, dan yang hanya dibaca bagian awalnya. */
+  unread: string[];
+  cut: string[];
+};
+
+/**
+ * Siapkan untuk AI: file kecil dibaca ke memori, gambar besar diperkecil, PDF besar tetap di disk untuk Files API,
+ * jenis lain diubah menjadi teks dan gambar. File yang tidak bisa dibaca dilewati selama ada yang lain.
+ */
+export async function prepareDocs(docs: Doc[]): Promise<Prepared> {
   if (docs.reduce((n, d) => n + d.size, 0) > MAX_DOC_BYTES) throw new DocError(TOTAL_TOO_LARGE);
-  const kinds = [];
+  const kinds = [], unread: string[] = [], cut: string[] = [];
   let pages = 0;
   for (const d of docs) {
     const mime = sniffBrief(await headOf(d.path));
-    if (!mime) throw new DocError(m(`"${d.name}" bukan file PDF, JPG, PNG, atau WebP.`, `"${d.name}" is not a PDF, JPG, PNG, or WebP file.`));
-    if (mime === "application/pdf") pages += (await pdfPages(d.path, d.size)) ?? 0;
-    kinds.push({ d, mime });
+    const kind = mime ?? (await sniffOther(d.path, d.size));
+    if (!kind) {
+      unread.push(d.name);
+      continue;
+    }
+    if (kind === "application/pdf") pages += (await pdfPages(d.path, d.size)) ?? 0;
+    kinds.push({ d, kind });
   }
   if (pages > MAX_DOC_PAGES) throw tooManyPages(pages);
-  const out = [];
-  let held = 0;
-  for (const { d, mime } of kinds) {
-    if (d.size <= MAX_BRIEF_FILE_BYTES && held + d.size <= MAX_BRIEF_TOTAL_BYTES) {
-      held += d.size;
-      out.push({ name: d.name, mime, data: await readFile(d.path) });
-    } else if (mime === "application/pdf") out.push({ ...d, mime });
-    else out.push({ name: d.name, mime: "image/jpeg" as const, data: await shrink(d) });
+  const many = kinds.filter((k) => k.kind.startsWith("image")).length > MANY_IMAGES;
+  const files: Prepared["files"] = [], families = new Map<string, { file: ReadFile; distance: number }>();
+  let held = 0, chars = 0;
+  for (const { d, kind } of kinds) {
+    if (kind === "application/pdf") {
+      if (d.size > MAX_BRIEF_FILE_BYTES || held + d.size > MAX_BRIEF_TOTAL_BYTES) files.push({ ...d, mime: kind });
+      else {
+        held += d.size;
+        files.push({ name: d.name, mime: kind, data: await readFile(d.path) });
+      }
+      continue;
+    }
+    try {
+      if (kind === "image/jpeg" || kind === "image/png" || kind === "image/webp") {
+        const { width = 0, height = 0, hasAlpha } = await sharp(d.path).metadata();
+        // Gambar tembus pandang selalu lewat toJpeg: logo putih tidak terlihat tanpa latar.
+        if (!many && !hasAlpha && Math.max(width, height) <= IMAGE_SIDE && d.size <= MAX_BRIEF_FILE_BYTES && held + d.size <= MAX_BRIEF_TOTAL_BYTES) {
+          held += d.size;
+          files.push({ name: d.name, mime: kind, data: await readFile(d.path) });
+        } else files.push({ name: d.name, mime: "image/jpeg", data: await toJpeg(d.path, many ? IMAGE_SIDE_MANY : IMAGE_SIDE) });
+        continue;
+      }
+      const r = await readOther(d.path, d.size, kind);
+      const text = r.text.slice(0, MAX_TEXT_TOTAL - chars);
+      chars += text.length;
+      if (r.cut || text.length < r.text.length) cut.push(d.name);
+      const file: ReadFile = { name: d.name, text, images: r.images };
+      files.push(file);
+      if (r.family) {
+        // Satu contoh huruf per keluarga, dari gaya yang paling dekat ke Regular.
+        const best = families.get(r.family.name);
+        if (best) (r.family.distance < best.distance ? best.file : file).images = [];
+        if (!best || r.family.distance < best.distance) families.set(r.family.name, { file, distance: r.family.distance });
+      }
+    } catch (e) {
+      console.error("[baca dokumen]", kind, e);
+      unread.push(d.name);
+    }
   }
-  return out;
+  if (!files.length) {
+    const names = unread.slice(0, 3).join(", ") + (unread.length > 3 ? ", …" : "");
+    throw new DocError(m(`Tidak dapat dibaca: ${names}. File rusak atau jenisnya tidak didukung; simpan sebagai PDF atau PNG.`, `Could not be read: ${names}. The file is damaged or its type is not supported; save it as PDF or PNG.`));
+  }
+  return { files, unread, cut };
 }

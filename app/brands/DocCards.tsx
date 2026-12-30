@@ -83,13 +83,13 @@ export function DocCards({ brandId, limits }: { brandId: number; limits: FileLim
     setListing(true);
     try {
       const res = await fetch(`/brands/${brandId}/dokumen/folder`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ link: text }) });
-      const out = (await res.json()) as { files?: { name: string; link: string }[]; skipped?: number; partial?: boolean; error?: string };
+      const out = (await res.json()) as { files?: { name: string; link: string }[]; skipped?: string[]; partial?: boolean; error?: string };
       if (!out.files) setError(out.error ?? LOST);
       else {
         const fresh = out.files.filter((f) => !has(f.link));
         const fit = fresh.slice(0, limits.maxFiles - items.length);
         setItems([...items, ...fit.map((f) => ({ key: ++seq.current, link: f.link, name: f.name }))]);
-        setError(leftOut(fresh.length - fit.length + (out.skipped ?? 0), limits) ?? (out.partial ? m("Sebagian subfolder tidak dapat dibuka.", "Some subfolders could not be opened.") : null));
+        setError(leftOut(out.skipped ?? [], fresh.length - fit.length, limits) ?? (out.partial ? m("Sebagian subfolder tidak dapat dibuka.", "Some subfolders could not be opened.") : null));
         setLink("");
       }
     } catch {
@@ -167,7 +167,7 @@ export function DocCards({ brandId, limits }: { brandId: number; limits: FileLim
           <input type="file" multiple webkitdirectory="" onChange={(e) => pick(e, addFolder)} disabled={busy || full} />
           <Icon name="projects" />{t("Pilih folder", "Select a folder")}
         </label>
-        <span className="muted">{t("PDF atau gambar, maksimal ", "PDF or images, up to ")}{limits.maxFiles}{t(" file, total ", " files, ")}{t.bytes(limits.maxTotalBytes)}{t("", " in total")}</span>
+        <span className="muted">{t("PDF, gambar, font, Office, teks, AI, PSD. Maksimal ", "PDF, images, fonts, Office, text, AI, PSD. Up to ")}{limits.maxFiles}{t(" file, total ", " files, ")}{t.bytes(limits.maxTotalBytes)}{t("", " in total")}</span>
       </div>
       <form className="bm-gd" onSubmit={addLink}>
         <input type="text" inputMode="url" autoComplete="off" maxLength={2000} value={link} onChange={(e) => setLink(e.target.value)} disabled={busy || full}
