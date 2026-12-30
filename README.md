@@ -311,7 +311,7 @@ Kartu **Presentasi** di panel "Fitur proyek" halaman proyek (kedua divisi) beris
 
 ## Media sosial (Repliz)
 
-Menu **Media sosial** (Studio Narta dan super admin) menampilkan insight akun yang tersambung di [Repliz](https://repliz.com) dan jadwal unggahnya. Halaman ini tanpa AI; Sora membaca angkanya (lihat "Insight untuk Sora dan laporan").
+Menu **Media sosial** (Studio Narta dan super admin) menampilkan insight akun yang tersambung di [Repliz](https://repliz.com) dan jadwal unggahnya. Halaman ini tanpa AI; Sora membaca angkanya (lihat "Insight untuk Sora dan laporan"). Kartu akun memakai warna dan lambang platformnya, perubahan pengikut 30 hari, dan grafik harian dengan titik di hari tertinggi (`lib/ui/PlatformBadge.tsx`, `lib/ui/TrendArea.tsx`).
 
 1. Di Repliz, buka Settings > Public API dan salin Access Key + Secret Key. Insight akun butuh paket Standard; insight per konten butuh **Gold**. Paket Repliz tidak diperpanjang otomatis; masa berlakunya tampil di halaman Akun.
 2. Super admin mengisinya di halaman **Akun**. Kunci diuji dulu, lalu disimpan terenkripsi (AES-256-GCM, kunci turunan `SESSION_SECRET`) dan tidak pernah ditampilkan lagi. Bila `SESSION_SECRET` diganti, kunci Repliz perlu diisi ulang.
