@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { isSuperAdmin, requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
-import { type Agency, CONTENT_STATUSES, MAX_FILE_BYTES, PROJECT_KINDS, TASK_STATUSES, isArchived, isKey } from "@/lib/config";
+import { type Agency, MAX_FILE_BYTES, PROJECT_KINDS, TASK_STATUSES, isArchived, isKey } from "@/lib/config";
 import { listFiles } from "@/lib/files";
 import { objectStore } from "@/lib/storage";
 import { todayWIB } from "@/lib/util";
@@ -56,11 +56,6 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const showFiles = storageOn || files.count > 0 || isSuperAdmin(user);
   const today = todayWIB();
   const thisMonth = today.slice(0, 7);
-  const contentCounts = Object.fromEntries(
-    (conn
-      .prepare("SELECT status, COUNT(*) AS n FROM content_items WHERE project_id=? AND substr(publish_date,1,7)=? GROUP BY status")
-      .all(p.id, thisMonth) as { status: string; n: number }[]).map((r) => [r.status, r.n]),
-  ) as Record<string, number>;
 
   const canDelete = mayDeleteProject(user);
   const toDelete = canDelete ? deleteSummary(conn, p.id) : [];
@@ -186,19 +181,6 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         )}
         {files.count > files.rows.length && <p className="muted">{t("Menampilkan ", "Showing ")}{files.rows.length}{t(" berkas terbaru dari ", " most recent files of ")}{files.count}.</p>}
       </div>}
-
-      {p.agency === "NRT" && (
-        <div className="panel" id="konten">
-          <div className="ph2">
-            <h2>{t("Konten media sosial", "Social media content")}</h2>
-            <Link className="btn ghost small" href={`/projects/${p.id}/konten?m=${thisMonth}`}>Schedule Content<Icon name="chevron" /></Link>
-          </div>
-          <p className="row">
-            {Object.entries(CONTENT_STATUSES).map(([k, v]) => <span key={k} className={`tag st-${k}`}>{t(v)} {contentCounts[k] ?? 0}</span>)}
-            <span className="muted">{t.month(thisMonth)}</span>
-          </p>
-        </div>
-      )}
 
       <div className="panel" id="laporan">
         <h2>{t("Laporan klien", "Client reports")}</h2>
