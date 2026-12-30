@@ -156,7 +156,9 @@ Halaman `/pemakaian-ai` (hanya super admin, juga ada di halaman Akun) menampilka
 
 Dipakai untuk lampiran di Sora dan "Isi dari dokumen" di halaman brand.
 
-- Jenis berkas: PDF, JPG, PNG, WebP, dikenali dari isinya. Maks 5 berkas, 7 MB per berkas, 10 MB sekali kirim, PDF maks 50 halaman (`lib/briefFiles.ts`). Batas halaman hanya bisa diperiksa bila jumlah halaman terbaca dari PDF-nya; pagar kerasnya tetap batas ukuran dan pagu biaya AI.
+- Jenis berkas: PDF, JPG, PNG, WebP, dikenali dari isinya. Lampiran Sora: maks 5 berkas, 7 MB per berkas, 10 MB sekali kirim, PDF maks 50 halaman (`lib/briefFiles.ts`). Batas halaman hanya bisa diperiksa bila jumlah halaman terbaca dari PDF-nya; pagar kerasnya tetap batas ukuran dan pagu biaya AI.
+- "Isi dari dokumen": maks 5 berkas, total 500 MB dan 100 halaman PDF sekali kirim. Browser mengirim potongan 8 MB ke folder sementara di disk (`lib/docFiles.ts`, `<tmp>/narta-dokumen`), lalu PDF besar dititipkan ke Files API Anthropic (`lib/diskUpload.ts`) dan gambar besar diperkecil. Berkas dihapus dari server dan Files API setelah dibaca; bila AI gagal, berkas di server disimpan paling lama 2 jam supaya bisa dicoba lagi tanpa mengunggah ulang.
+- Link Google Drive, Docs, Slides, dan Sheets juga diterima di sana bila aksesnya "Siapa saja yang memiliki link" (`lib/gdrive.ts`, tanpa akun Google). Docs, Slides, dan Sheets diunduh sebagai PDF. Link folder tidak didukung.
 - PDF berpassword tidak bisa dibaca layanan AI. Biaya membaca PDF kira-kira beberapa ribu token per halaman, tercatat di Penggunaan AI.
 
 ## Asisten AI per proyek

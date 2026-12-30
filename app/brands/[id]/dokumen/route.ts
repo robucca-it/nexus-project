@@ -1,18 +1,28 @@
-import { revalidatePath } from "next/cache";
+import { rm } from "node:fs/promises";
+import { z } from "zod";
 import { currentUser } from "@/lib/auth";
-import { AiError, extractBrandCards } from "@/lib/ai";
-import { MAX_BRIEF_FILES, MAX_BRIEF_TOTAL_BYTES, checkBriefFiles } from "@/lib/briefFiles";
+import { AiError, dropRemoteFile, extractBrandCards, uploadPdf } from "@/lib/ai";
+import { MAX_BRIEF_FILES, MAX_DOC_BYTES, type BriefFile, type RemoteFile } from "@/lib/briefFiles";
 import { brandContext, getBrand, saveDocumentCards } from "@/lib/brands";
 import { db } from "@/lib/db";
-import { fmtBytes } from "@/lib/util";
+import { DocError, DocGone, TOTAL_TOO_LARGE, assertRoom, docDir, findDoc, prepareDocs, sweepDocs, tempDoc, type Doc } from "@/lib/docFiles";
+import { cleanFileName } from "@/lib/files";
+import { DriveError, downloadDrive, parseDriveLink, type DriveRef } from "@/lib/gdrive";
 import { m, plural } from "@/lib/i18n";
 
 // Kartu brand dari dokumen: AI membaca company profile atau brand guideline (PDF/gambar) dan menyusun
-// kartu yang menunggu persetujuan. Berkasnya hanya diteruskan ke layanan AI, tidak disimpan; nama dan
-// halamannya dicatat sebagai sumber kartu. Route handler, bukan server action, dengan alasan yang sama
-// seperti app/asisten/kirim/route.ts: login, hak, dan ukuran dicek sebelum isi kiriman dibaca.
-// Jawaban JSON: { message } atau { error }.
+// kartu yang menunggu persetujuan. File diunggah lebih dulu lewat ./unggah, atau diunduh server dari link Google
+// Drive; isinya hanya diteruskan ke layanan AI lalu dihapus. Nama dan halamannya dicatat sebagai sumber kartu.
+// Jawaban: satu JSON per baris. { step } berulang selama bekerja (juga menjaga sambungan tetap hidup), lalu
+// { message } atau { error, gone? }; gone = unggahan sudah hilang, kirim ulang filenya. Pekerjaan tetap
+// diselesaikan walau browser menutup sambungan.
 
+const Input = z.object({
+  files: z.array(z.object({ id: z.string(), name: z.string(), size: z.number().int().positive() })),
+  links: z.array(z.string().max(2000)),
+});
+type Step = "drive" | "baca";
+const PULSE_MS = 10_000;
 const fail = (status: number, error: string) => Response.json({ error }, { status });
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -25,42 +35,88 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!brand) return fail(404, m("Brand tidak ditemukan.", "Brand not found."));
   const context = brandContext(conn, user, id);
   if (!context) return fail(400, m("Brand ini sudah diarsipkan.", "This brand is archived."));
-  const length = Number(req.headers.get("content-length"));
-  if (!Number.isFinite(length) || length <= 0) return fail(411, m("Permintaan tidak valid.", "Invalid request."));
-  if (length > MAX_BRIEF_TOTAL_BYTES + 64 * 1024) return fail(413, m(`Total ukuran file melebihi batas (maksimal ${fmtBytes(MAX_BRIEF_TOTAL_BYTES)}).`, `Total file size exceeds the limit (maximum ${fmtBytes(MAX_BRIEF_TOTAL_BYTES)}).`));
-  let fd: FormData;
-  try {
-    fd = await req.formData();
-  } catch {
-    return fail(400, m("Permintaan tidak valid.", "Invalid request."));
+  const input = Input.safeParse(await req.json().catch(() => null));
+  if (!input.success) return fail(400, m("Permintaan tidak valid.", "Invalid request."));
+  const { files, links } = input.data;
+  if (files.length + links.length === 0) return fail(400, m("Pilih dokumen terlebih dahulu.", "Select a document first."));
+  if (files.length + links.length > MAX_BRIEF_FILES) return fail(400, m(`Maksimal ${MAX_BRIEF_FILES} file per pengiriman.`, `Maximum ${MAX_BRIEF_FILES} files per submission.`));
+  const refs: DriveRef[] = [];
+  for (const l of links) {
+    const r = parseDriveLink(l);
+    if (!r.ok) return fail(400, r.error);
+    refs.push(r.ref);
   }
-  const uploads = fd.getAll("files").filter((v): v is File => typeof v !== "string" && v.size > 0);
-  if (uploads.length === 0) return fail(400, m("Pilih dokumen terlebih dahulu.", "Select a document first."));
-  if (uploads.length > MAX_BRIEF_FILES) return fail(400, m(`Maksimal ${MAX_BRIEF_FILES} file per pengiriman.`, `Maximum ${MAX_BRIEF_FILES} files per submission.`));
-  const checked = checkBriefFiles(await Promise.all(uploads.map(async (f) => ({ name: f.name, data: Buffer.from(await f.arrayBuffer()) }))));
-  if (!checked.ok) return fail(400, checked.error);
 
-  let cards;
-  try {
-    ({ cards } = await extractBrandCards({ brandName: brand.name, brand: context.text, files: checked.files }, user.id));
-  } catch (e) {
-    if (!(e instanceof AiError)) console.error("[kartu dari dokumen]", e);
-    return fail(502, e instanceof AiError ? e.message : m("Layanan AI sedang mengalami gangguan. Coba lagi beberapa saat lagi.", "The AI service is temporarily unavailable. Try again shortly."));
+  async function work(step: (s: Step) => void): Promise<string> {
+    const dir = await docDir();
+    const temp: string[] = [], remote: RemoteFile[] = [];
+    try {
+      const docs: Doc[] = [];
+      for (const f of files) docs.push(await findDoc(dir, { userId: user!.id, brandId: id }, { ...f, name: cleanFileName(f.name)?.slice(0, 120) ?? "berkas" }));
+      const uploaded = docs.map((d) => d.path);
+      if (refs.length) {
+        step("drive");
+        await sweepDocs(dir);
+      }
+      for (const ref of refs) {
+        const room = MAX_DOC_BYTES - docs.reduce((n, d) => n + d.size, 0);
+        await assertRoom(dir, room);
+        const path = tempDoc(dir);
+        temp.push(path);
+        const got = await downloadDrive(ref, path, room, TOTAL_TOO_LARGE);
+        docs.push({ name: got.name.slice(0, 120), path, size: got.size });
+      }
+      step("baca");
+      const ready: (BriefFile | RemoteFile)[] = [];
+      for (const d of await prepareDocs(docs)) {
+        if ("data" in d) ready.push(d);
+        else {
+          const r = await uploadPdf(d);
+          remote.push(r);
+          ready.push(r);
+        }
+      }
+      const { cards } = await extractBrandCards({ brandName: brand!.name, brand: context!.text, files: ready }, user!.id);
+      await Promise.all(uploaded.map((p) => rm(p, { force: true })));
+      if (cards.length === 0) throw new DocError(m("Dokumen ini tidak memuat informasi brand.", "This document contains no brand information."));
+      const saved = saveDocumentCards(conn, user!, id, cards.map((c) => ({
+        category: c.category,
+        body: c.body,
+        source: `${ready[c.file - 1]?.name ?? ready.map((f) => f.name).join(", ")}${c.pages ? `, hlm. ${c.pages}` : ""}`,
+      })));
+      const made = saved.created + saved.revised;
+      const skipped = saved.skipped.length ? m(` Dilewati: ${saved.skipped.join(", ")}.`, ` Skipped: ${saved.skipped.join(", ")}.`) : "";
+      if (!made) throw new DocError(m(`Tidak ada kartu baru dari dokumen ini.${skipped}`, `No new cards from this document.${skipped}`));
+      return m(`${made} kartu menunggu persetujuan.${skipped}`, `${made} ${plural(made, "card")} pending approval.${skipped}`);
+    } finally {
+      await Promise.all([...temp.map((p) => rm(p, { force: true })), ...remote.map(dropRemoteFile)]);
+    }
   }
-  if (cards.length === 0) return fail(422, m("Dokumen ini tidak memuat informasi brand.", "This document contains no brand information."));
-  const saved = saveDocumentCards(
-    conn,
-    user,
-    id,
-    cards.map((c) => ({
-      category: c.category,
-      body: c.body,
-      source: `${checked.files[c.file - 1]?.name ?? checked.files.map((f) => f.name).join(", ")}${c.pages ? `, hlm. ${c.pages}` : ""}`,
-    })),
-  );
-  const made = saved.created + saved.revised;
-  const skipped = saved.skipped.length ? m(` Dilewati: ${saved.skipped.join(", ")}.`, ` Skipped: ${saved.skipped.join(", ")}.`) : "";
-  if (!made) return fail(422, m(`Tidak ada kartu baru dari dokumen ini.${skipped}`, `No new cards from this document.${skipped}`));
-  revalidatePath("/", "layout"); // tanda jumlah di sidebar
-  return Response.json({ message: m(`${made} kartu menunggu persetujuan.${skipped}`, `${made} ${plural(made, "card")} pending approval.${skipped}`) });
+
+  const enc = new TextEncoder();
+  let open = true;
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (o: object) => {
+        if (open) controller.enqueue(enc.encode(`${JSON.stringify(o)}\n`));
+      };
+      let now: Step = refs.length ? "drive" : "baca";
+      const pulse = setInterval(() => send({ step: now }), PULSE_MS);
+      try {
+        send({ message: await work((s) => { now = s; send({ step: s }); }) });
+      } catch (e) {
+        const known = e instanceof AiError || e instanceof DocError || e instanceof DriveError;
+        if (!known) console.error("[kartu dari dokumen]", e);
+        send({ error: known ? e.message : m("Layanan AI sedang mengalami gangguan. Coba lagi beberapa saat lagi.", "The AI service is temporarily unavailable. Try again shortly."), gone: e instanceof DocGone || undefined });
+      } finally {
+        clearInterval(pulse);
+        if (open) controller.close();
+        open = false;
+      }
+    },
+    cancel() {
+      open = false;
+    },
+  });
+  return new Response(body, { headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store, no-transform" } });
 }

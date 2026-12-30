@@ -7,7 +7,8 @@ import { captionPrompt, type CaptionInput } from "./captionPrompt.ts";
 import { NUMBERS_MARK } from "./socialInsight.ts";
 import { budgetState } from "./aiUsage.ts";
 import { getKurs, rp } from "./money.ts";
-import type { BriefFile } from "./briefFiles.ts";
+import type { BriefFile, RemoteFile } from "./briefFiles.ts";
+import { diskFetch, pdfForm } from "./diskUpload.ts";
 import { BRAND_CATEGORIES, DOC_CATEGORIES } from "./brands.ts";
 import type { DirectionAsk } from "./mediaBrand.ts";
 import { m, pickDeep, type Lang } from "./i18n.ts";
@@ -322,11 +323,13 @@ ${brand}
 
 /** Berkas sebagai isi pesan, diletakkan sebelum instruksi sesuai anjuran dokumentasi untuk PDF dan gambar. */
 type FileBlock = Anthropic.Beta.BetaTextBlockParam | Anthropic.Beta.BetaImageBlockParam | Anthropic.Beta.BetaRequestDocumentBlock;
-function fileBlocks(files: BriefFile[]): FileBlock[] {
+function fileBlocks(files: (BriefFile | RemoteFile)[]): FileBlock[] {
   return files.flatMap((f, i): FileBlock[] => {
+    const label: FileBlock = { type: "text", text: `Berkas ${i + 1} (${f.name.replace(/[<>"]/g, " ")}):` };
+    if ("fileId" in f) return [label, { type: "document", source: { type: "file", file_id: f.fileId } }];
     const data = f.data.toString("base64");
     return [
-      { type: "text", text: `Berkas ${i + 1} (${f.name.replace(/[<>"]/g, " ")}):` },
+      label,
       f.mime === "application/pdf"
         ? { type: "document", source: { type: "base64", media_type: f.mime, data } }
         : { type: "image", source: { type: "base64", media_type: f.mime, data } },
@@ -339,8 +342,33 @@ export const isUnreadable = (e: unknown): boolean => e instanceof AiError && (e.
 const unreadable = (e: unknown): unknown =>
   isUnreadable(e) ? new AiError(m("AI tidak bisa membaca berkas ini. PDF berpassword, rusak, atau terlalu panjang tidak didukung.", "The AI could not read these files. Password-protected, damaged, or very long PDFs are not supported."), (e as AiError).status) : e;
 
+/**
+ * Titipkan PDF di disk ke Files API supaya bisa dibaca tanpa dimuat ke memori server. Pemanggil wajib
+ * memanggil dropRemoteFile sesudahnya; masa berlaku satu jam hanya pengaman bila server berhenti di tengah jalan.
+ */
+export async function uploadPdf(f: { name: string; path: string; size: number }): Promise<RemoteFile> {
+  assertWithinBudget();
+  const form = pdfForm(f.path, f.size, { expires_in_seconds: "3600" });
+  try {
+    const r = await getClient()
+      .withOptions({ fetch: diskFetch, maxRetries: 0, timeout: 15 * 60_000 })
+      .post<{ id: string }>("/v1/files", { body: form.body, headers: form.headers });
+    return { name: f.name, mime: "application/pdf", fileId: r.id };
+  } catch (e) {
+    throw unreadable(friendly(e));
+  }
+}
+
+export async function dropRemoteFile(f: RemoteFile): Promise<void> {
+  try {
+    await getClient().files.delete(f.fileId);
+  } catch (e) {
+    console.error("[berkas AI] gagal menghapus, akan kedaluwarsa sendiri:", e);
+  }
+}
+
 /** structured() untuk permintaan berisi berkas: penolakan API atas berkasnya jadi pesan yang jelas. */
-async function structuredFromFiles<S extends z.ZodType>(feature: string, userId: number, schema: S, files: BriefFile[], prompt: string, effort: "low" | "medium" = "low"): Promise<z.infer<S>> {
+async function structuredFromFiles<S extends z.ZodType>(feature: string, userId: number, schema: S, files: (BriefFile | RemoteFile)[], prompt: string, effort: "low" | "medium" = "low"): Promise<z.infer<S>> {
   try {
     return await structured(feature, userId, schema, [...fileBlocks(files), { type: "text", text: prompt }], effort);
   } catch (e) {
@@ -621,7 +649,7 @@ export const BrandCardsSchema = z.object({
     )
     .describe("Paling banyak satu kartu per kategori. Kosong bila berkas tidak memuat informasi brand"),
 });
-export function extractBrandCards(p: { brandName: string; brand: string; files: BriefFile[] }, userId: number) {
+export function extractBrandCards(p: { brandName: string; brand: string; files: (BriefFile | RemoteFile)[] }, userId: number) {
   return structuredFromFiles(
     "brand_cards_file",
     userId,

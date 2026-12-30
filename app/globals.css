@@ -859,6 +859,8 @@ dialog.rooms a:active { background: var(--fill-h); }
 .bm-form > textarea { margin: 0; }
 details.disc.bm-dok[open] > summary > svg { transform: none; }
 .bm-doc { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 14px; }
+.bm-gd { display: flex; gap: 10px; align-items: center; margin-top: 12px; max-width: 560px; }
+.bm-gd input { flex: 1; min-width: 0; margin: 0; }
 .bm-more { margin-top: 12px; }
 .bm-more > summary { display: inline-block; cursor: pointer; color: var(--link); font-size: 14px; font-weight: 500; }
 .bm-link { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; }

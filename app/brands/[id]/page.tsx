@@ -17,7 +17,7 @@ import {
   type Actor,
   type Entry,
 } from "@/lib/brands";
-import { BRIEF_LIMITS } from "@/lib/briefFiles";
+import { DOC_LIMITS } from "@/lib/briefFiles";
 import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { Icon } from "@/lib/ui/Icon";
 import { Empty, PageHeader } from "@/lib/ui/Page";
@@ -114,7 +114,7 @@ async function Knowledge({ brandId, entries, active, manage }: { brandId: number
       {active && (
         <details className="disc bm-dok" data-drop={t("Isi dari dokumen", "Import from documents")} key={`dok${entries.length}`}>
           <summary><Icon name="upload" />{t("Isi dari dokumen", "Import from documents")}</summary>
-          <div className="disc-b"><DocCards brandId={brandId} done={manage ? "/persetujuan" : `/brands/${brandId}`} limits={BRIEF_LIMITS} /></div>
+          <div className="disc-b"><DocCards brandId={brandId} done={manage ? "/persetujuan" : `/brands/${brandId}`} limits={DOC_LIMITS} /></div>
         </details>
       )}
       <div className="panel">
