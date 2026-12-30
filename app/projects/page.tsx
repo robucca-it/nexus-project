@@ -15,6 +15,7 @@ import { projectCards } from "@/lib/dashboard";
 import { RouteDialog } from "@/lib/ui/RouteDialog";
 import { NavSelect } from "@/lib/ui/NavSelect";
 import { ProjectCards, type ProjectRow } from "@/lib/ui/ProjectCards";
+import { ProjectTabs } from "@/lib/ui/ProjectTabs";
 import { ClientBrandFields } from "@/lib/ui/ClientBrandFields";
 import { getT } from "@/lib/i18nServer";
 
@@ -37,12 +38,12 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
   return (
     <>
       <PageHeader title={t("Proyek", "Projects")} icon="projects" color="#ff9500">
-        <Link href="/brands" className="btn ghost small d-only"><Icon name="brand" />{t("Brand", "Brands")}</Link>
         <Link href="/invoice" className="btn ghost small d-only"><Icon name="receipt" />{t("Invoice", "Invoices")}</Link>
         <Link href="/petty-cash" className="btn ghost small d-only"><Icon name="wallet" />{t("Kas kecil", "Petty cash")}</Link>
         {!scope && <NavSelect className="nsel" label={t("Filter divisi", "Filter by division")} value={here} options={divisions} />}
         <Link href={`${here}${here.includes("?") ? "&" : "?"}baru=1`} scroll={false} className="btn small add" aria-label={t("Proyek baru", "New project")}><Icon name="plus" /><span>{t("Proyek baru", "New project")}</span></Link>
       </PageHeader>
+      <ProjectTabs t={t} now="proyek" />
       {!adding && <Flash searchParams={searchParams} />}
       {adding && (
         <RouteDialog title={t("Proyek baru", "New project")} closeHref={here}>

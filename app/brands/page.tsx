@@ -7,6 +7,7 @@ import { canManageBrand, clientOptions, listBrands } from "@/lib/brands";
 import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { Icon } from "@/lib/ui/Icon";
 import { Empty, PageHeader } from "@/lib/ui/Page";
+import { ProjectTabs } from "@/lib/ui/ProjectTabs";
 import { RouteDialog } from "@/lib/ui/RouteDialog";
 import { Submit } from "@/lib/ui/Submit";
 import { createBrandAction } from "./actions";
@@ -26,9 +27,10 @@ export default async function BrandsPage({ searchParams }: { searchParams: Searc
   const adding = agencies.length > 0 && sp.baru === "1"; // jendela formulir baru
   return (
     <>
-      <PageHeader title={t("Brand", "Brands")} icon="brand" color="#ff2d55">
+      <PageHeader title={t("Proyek", "Projects")} icon="projects" color="#ff9500">
         {agencies.length > 0 && <Link href="/brands?baru=1" scroll={false} className="btn small add" aria-label={t("Brand baru", "New brand")}><Icon name="plus" /><span>{t("Brand baru", "New brand")}</span></Link>}
       </PageHeader>
+      <ProjectTabs t={t} now="brand" />
       {!adding && <Flash searchParams={searchParams} />}
       {adding && (
         <RouteDialog title={t("Brand baru", "New brand")} closeHref="/brands">
