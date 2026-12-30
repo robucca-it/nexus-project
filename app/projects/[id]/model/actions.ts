@@ -3,11 +3,13 @@
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
+import { REVIEW_LINK_DAYS } from "@/lib/config";
 import { db } from "@/lib/db";
 import { readyFile } from "@/lib/files";
 import { createJob, retrySave } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { EditPatch, writeModelEdits } from "@/lib/modelEdits";
+import { createModelShare, revokeModelShare } from "@/lib/modelShare";
 import { objectStore, StoreError } from "@/lib/storage";
 import { intOrNull, str } from "@/lib/util";
 import type { Edit } from "@/lib/ui/edit3d";
@@ -70,4 +72,26 @@ export async function saveModelEdits(fileId: number, patch: unknown): Promise<bo
   const file = Number.isSafeInteger(fileId) ? readyFile(db(), fileId) : undefined;
   if (!changes.success || !file || file.agency !== "WPB" || !canAccess(user, file.agency) || !/\.glb$/i.test(file.name)) return false;
   return writeModelEdits(db(), fileId, user.id, changes.data as [number, Edit | null][]);
+}
+
+/** Proyek dan model dari formulir tautan klien; kembali ke model yang sama sesudahnya. */
+async function shareGate(fd: FormData) {
+  const user = await requireUser();
+  const projectId = intOrNull(fd, "project_id"), fileId = intOrNull(fd, "file_id") ?? 0;
+  const p = projectId ? (db().prepare("SELECT id, agency FROM projects WHERE id=?").get(projectId) as { id: number; agency: string } | undefined) : undefined;
+  if (!p || p.agency !== "WPB" || !canAccess(user, p.agency)) redirect("/projects");
+  const back = (kind: "ok" | "err", msg: string): never => redirect(`/projects/${p.id}/model?f=${fileId}&${kind}=${encodeURIComponent(msg)}`);
+  return { projectId: p.id, fileId, back };
+}
+
+export async function shareModel(fd: FormData) {
+  const { projectId, fileId, back } = await shareGate(fd);
+  const r = createModelShare(db(), projectId, fileId);
+  back(r.ok ? "ok" : "err", r.ok ? m(`Tautan klien dibuat dan berlaku ${REVIEW_LINK_DAYS} hari.`, `Client link created and valid for ${REVIEW_LINK_DAYS} days.`) : r.error);
+}
+
+export async function unshareModel(fd: FormData) {
+  const { projectId, fileId, back } = await shareGate(fd);
+  const ok = revokeModelShare(db(), projectId, fileId);
+  back(ok ? "ok" : "err", ok ? m("Tautan klien dicabut.", "Client link revoked.") : m("Tidak ada tautan klien yang aktif.", "There is no active client link."));
 }

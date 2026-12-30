@@ -390,6 +390,13 @@ CREATE TABLE IF NOT EXISTS model_edits (
   PRIMARY KEY (file_id, item)
 ) WITHOUT ROWID;
 
+-- Link klien untuk satu model 3D (lib/modelShare.ts): satu link aktif per file, bisa dicabut, hilang bersama filenya.
+CREATE TABLE IF NOT EXISTS model_shares (
+  file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+  token TEXT NOT NULL UNIQUE,
+  expires_at TEXT NOT NULL
+);
+
 -- Link klien untuk tur 360 satu proyek (lib/tour.ts): satu link aktif per proyek, bisa dicabut.
 CREATE TABLE IF NOT EXISTS tour_shares (
   project_id INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,

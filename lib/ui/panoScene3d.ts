@@ -3,6 +3,7 @@
 // berubah. Seret untuk melihat sekeliling, gulir atau cubit untuk memperbesar, panah untuk papan ketik.
 import * as THREE from "three";
 import { m } from "../i18n.ts";
+import { pointIn } from "./stageFull.ts";
 
 export type PanoHandle = { show(src: string): void; reset(): void; dispose(): void };
 type Callbacks = { onLoading(): void; onReady(info: { ratio: number }): void; onError(message: string): void };
@@ -62,14 +63,14 @@ export function mountPano(canvas: HTMLCanvasElement, cb: Callbacks): PanoHandle 
   };
   const down = (e: PointerEvent) => {
     canvas.setPointerCapture(e.pointerId);
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    pointers.set(e.pointerId, pointIn(canvas, e));
     if (pointers.size === 2) pinch = spread();
   };
   const move = (e: PointerEvent) => {
     const p = pointers.get(e.pointerId);
     if (!p) return;
-    const dx = e.clientX - p.x, dy = e.clientY - p.y;
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const at = pointIn(canvas, e), dx = at.x - p.x, dy = at.y - p.y;
+    pointers.set(e.pointerId, at);
     if (pointers.size === 1) {
       // Kecepatan mengikuti sudut pandang supaya gambar terasa "menempel" di jari.
       const k = camera.fov / Math.max(canvas.clientHeight, 1);

@@ -72,7 +72,7 @@ test("link klien tur: 14 hari, satu per proyek, hanya panorama proyek itu yang t
   assert.equal(tourShare(db, p2, t0), null);
 
   const seen = findSharedTour(db, s.token, t0);
-  assert.deepEqual([seen?.title, seen?.client, seen?.scenes], ["Kafe Baru", "Kopi Senja", [{ id: a.id, title: "ruang tamu" }]]);
+  assert.deepEqual(seen, { project_id: p1, scenes: [{ id: a.id, title: "ruang tamu" }] }, "nama klien dan proyek tidak ikut");
   assert.match(sharedSceneKey(db, s.token, a.id, t0) ?? "", /^projects\/\d+\/[0-9a-f]{32}$/);
   assert.equal(sharedSceneKey(db, s.token, plain.id, t0), null, "berkas proyek yang bukan panorama tidak terbuka");
   assert.equal(sharedSceneKey(db, s.token, other.id, t0), null, "panorama proyek lain tidak terbuka");

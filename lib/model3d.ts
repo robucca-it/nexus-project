@@ -10,6 +10,8 @@ import { m } from "./i18n.ts";
 export const isGlbName = (name: string) => /\.glb$/i.test(name);
 /** Batas bagian JSON yang mau dibaca server. Model di atas ini tetap bisa dibuka, hanya tanpa ringkasan. */
 export const MAX_GLB_JSON_BYTES = 16 * 1024 * 1024;
+/** Model di atas ukuran ini tidak dimuat otomatis: pengguna menekan tombol dulu. Cukup untuk satu bangunan lengkap dengan cahaya tertanam (bakedLight3d.ts). */
+export const MODEL_AUTOLOAD_BYTES = 60 * 1024 * 1024;
 const MAX_NAMES = 40;
 const FULL_SCALE: Record<number, number> = { 5120: 127, 5121: 255, 5122: 32_767, 5123: 65_535 }; // jenis bilangan glTF
 const MAX_NODES = 200_000;

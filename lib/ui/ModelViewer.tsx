@@ -23,6 +23,7 @@ const PROMPTS = {
   sit: m("Duduk", "Sit"),
   stand: m("Berdiri", "Stand up"),
 };
+const refuse: SaveEdits = async () => false;
 const STICK_REACH = 0.33; // jarak dari tengah tuas sampai dorongan penuh, terhadap lebar tuas
 
 type Phase = { at: "idle" } | { at: "loading"; pct: number | null } | { at: "ready" } | { at: "error"; message: string };
@@ -62,8 +63,10 @@ function Stick({ label, onMove }: { label: string; onMove(x: number, y: number):
 // Penampil satu model GLB. `auto` = langsung memuat; model besar menunggu tombol supaya kuota
 // dan memori HP tidak habis tanpa diminta. Ganti model dengan mengganti `key` komponen ini.
 // `edits` = warna dan letak benda yang sudah diubah tim, disimpan lewat `save` terpisah dari filenya.
-export function ModelViewer({ src, name, bytes, auto, edits: saved, save }: { src: string; name: string; bytes: number; auto: boolean; edits: Edits; save: SaveEdits }) {
+// Tanpa `save` = halaman klien: hanya melihat, tanpa ubah benda, unduh CSV, dan catatan kerja tim.
+export function ModelViewer({ src, name, bytes, auto, edits: saved, save }: { src: string; name: string; bytes: number; auto: boolean; edits: Edits; save?: SaveEdits }) {
   const t = useT();
+  const guest = !save;
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const handle = useRef<ModelHandle | null>(null);
@@ -80,7 +83,7 @@ export function ModelViewer({ src, name, bytes, auto, edits: saved, save }: { sr
   const { full, turned, toggle, exit } = useStageFull(stage);
   const view = stack.at(-1) ?? null;
   const getHandle = useCallback(() => handle.current, []);
-  const { edits, get, change, undo, canUndo, failed, retry, load } = useModelEdits(saved, getHandle, save);
+  const { edits, get, change, undo, canUndo, failed, retry, load } = useModelEdits(saved, getHandle, save ?? refuse);
   const [hold, setHold] = useState<{ id: number; seats: number[]; along: boolean; state: HoldState | null } | null>(null);
 
   const kindAt = (v: PanelView | null) => (v?.at === "item" ? catalog?.items[v.id - 1]?.kind : undefined);
@@ -236,7 +239,7 @@ export function ModelViewer({ src, name, bytes, auto, edits: saved, save }: { sr
             </p>
           )}
           {ready && view && catalog && (
-            <BendaPanel catalog={catalog} view={view} back={stack.length > 1} all={all} walking={on} name={name} edits={edits} hidden={hold !== null} handle={getHandle} change={change} load={load} onHold={startHold}
+            <BendaPanel guest={guest} catalog={catalog} view={view} back={stack.length > 1} all={all} walking={on} name={name} edits={edits} hidden={hold !== null} handle={getHandle} change={change} load={load} onHold={startHold}
               onOpen={open} onAll={setAll} onClose={() => { close(); if (on) focus(); }} onBack={() => { setAll(false); setStack((s) => s.slice(0, -1)); }} />
           )}
           {hold && catalog && (
@@ -270,7 +273,10 @@ export function ModelViewer({ src, name, bytes, auto, edits: saved, save }: { sr
       </div>
       {ready && (
         <div className="m3d-bar">
-          {hold ? (
+          {guest ? (
+            // Klien: tanpa kalimat petunjuk (Hans 2026-12-30). Di komputer tombol papan ketik tetap disebut, karena tidak ada tuas di layar.
+            on && <span className="muted hint-key">{t("WASD berjalan · Shift berlari · Spasi melompat · E pintu atau duduk", "WASD walk · Shift run · Space jump · E door or sit")}</span>
+          ) : hold ? (
             <span className="muted">
               <span className="hint-key">{t("Panah menggeser 5 cm (dengan Shift 25 cm), R memutar, Page Up dan Page Down menaikkan atau menurunkan, Enter selesai, Esc batal.", "Arrow keys nudge 5 cm (25 cm with Shift), R rotates, Page Up and Page Down raise or lower, Enter finishes, Esc cancels.")}</span>
               <span className="hint-touch">{t("Seret di luar benda untuk memutar pandangan.", "Drag outside the object to turn the view.")}</span>
@@ -287,7 +293,7 @@ export function ModelViewer({ src, name, bytes, auto, edits: saved, save }: { sr
           )}
           <span className="m3d-acts">
             {on
-              ? <button type="button" className="small ghost" onClick={leave}>{t("Keluar tur", "Exit tour")}</button>
+              ? !guest && <button type="button" className="small ghost" onClick={leave}>{t("Keluar tur", "Exit tour")}</button>
               : <button type="button" className="small" disabled={tour === "starting"} onClick={() => void enter()}><Icon name="walker" />{t("Tur 3D", "3D tour")}</button>}
             <button type="button" className="small ghost" onClick={() => { handle.current?.reset(); if (on) focus(); }}>{on ? t("Ke titik awal", "Back to start") : t("Atur ulang", "Reset")}</button>
           </span>
