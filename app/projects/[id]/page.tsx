@@ -20,6 +20,8 @@ import {
   addTask, deleteProjectAction, deleteTask, reactivateProject, saveReport, updateProject, updateTask,
 } from "../../actions";
 import { deleteSummary, mayDeleteProject } from "@/lib/projectDelete";
+import { MAX_CLIENT_NAME } from "@/lib/clients";
+import { isGeneralClient } from "@/lib/workspace";
 import { brandOptionsFor } from "@/lib/brands";
 import { setProjectBrandAction } from "../../brands/actions";
 import { getT } from "@/lib/i18nServer";
@@ -28,7 +30,7 @@ import { ReportPoster } from "@/lib/ui/ReportPoster";
 
 type Project = {
   id: number; code: string; agency: string; title: string; kind: keyof typeof PROJECT_KINDS; status: string;
-  scope: string | null; client: string; brand_id: number | null; brand: string | null;
+  scope: string | null; client_id: number; client: string; brand_id: number | null; brand: string | null;
 };
 
 export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
@@ -95,6 +97,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         <form className="disc-b" action={updateProject}>
           <input type="hidden" name="id" value={p.id} />
           <label htmlFor="f-title">{t("Judul", "Title")}</label><input id="f-title" name="title" defaultValue={p.title} />
+          {!isGeneralClient(conn, p.client_id) && <><label htmlFor="f-client">{t("Klien", "Client")}</label><input id="f-client" name="client_name" required maxLength={MAX_CLIENT_NAME} defaultValue={p.client} /></>}
           <label htmlFor="f-scope">{t("Lingkup pekerjaan", "Scope of work")}</label><textarea id="f-scope" name="scope" defaultValue={p.scope ?? ""} />
           <div className="actions"><Submit pendingText={t("Menyimpan…", "Saving…")}>{t("Simpan", "Save")}</Submit></div>
         </form>

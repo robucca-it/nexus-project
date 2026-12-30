@@ -52,6 +52,8 @@ Semua fitur per proyek dibuka dari panel **Fitur proyek** di bagian atas halaman
 
 Klien adalah pihak yang membayar; brand adalah merek yang dikerjakan dan pengetahuannya dibaca Sora. Di formulir **Proyek baru**, brand mengikuti klien (`brandForClient` di `lib/brands.ts`): klien dengan satu brand memakai brand itu, klien tanpa brand mendapat brand kosong bernama sama di divisi proyeknya, dan klien dengan beberapa brand harus dipilih brand-nya. Staf juga bisa memicu pembuatan otomatis ini; membuat brand lewat menu Brand, mengganti namanya, dan menyetujui isinya tetap hak admin. Proyek lama tanpa brand tidak diubah.
 
+Nama klien diubah di **Ubah detail proyek** (`renameProjectClient` di `lib/clients.ts`) dan berlaku di semua proyek klien itu. Klien yang juga dipakai divisi lain hanya boleh diganti super admin. Nama brand dan invoice yang sudah dibuat tidak ikut berubah.
+
 ## Berkas proyek
 
 Berkas proyek (gambar, PDF, model 3D, video) disimpan di object storage S3-compatible dengan bucket privat, bukan di disk server. Browser mengunggah dan mengunduh langsung ke bucket lewat URL bertanda tangan berumur pendek; server hanya mencatat metadata (tabel `files`), memeriksa akses per divisi, dan menandatangani URL. Tanpa `S3_*`, aplikasi tetap jalan dan panel Berkas hanya terlihat super admin sebagai petunjuk pengaturan.

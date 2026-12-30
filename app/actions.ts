@@ -10,6 +10,7 @@ import { dropPush, PUSH_COOKIE } from "@/lib/push";
 import { FailLimiter } from "@/lib/ratelimit";
 import { canAccess, canTouch } from "@/lib/access";
 import { brandForClient, brandOptionsFor, setProjectBrand } from "@/lib/brands";
+import { renameProjectClient } from "@/lib/clients";
 import { deleteProject, mayDeleteProject } from "@/lib/projectDelete";
 import { objectStore, StoreError } from "@/lib/storage";
 import {
@@ -141,8 +142,13 @@ export async function updateProject(fd: FormData) {
   const id = intOrNull(fd, "id");
   if (!canTouch(db(), user, "project", id)) fail("/projects", m("Proyek tidak ditemukan.", "Project not found."));
   const back = `/projects/${id}`;
+  // Nama klien lebih dulu: bila ditolak, tidak ada yang tersimpan. Ruang umum tidak mengirim kolom ini.
+  const r = fd.has("client_name") ? renameProjectClient(db(), user, id!, str(fd, "client_name", 300)) : null;
+  if (r && !r.ok) fail(`${back}?buka=ubah`, r.error);
   db().prepare("UPDATE projects SET title=?, scope=? WHERE id=?").run(str(fd, "title", 200) ?? "(tanpa judul)", str(fd, "scope"), id);
-  redirect(`${back}?ok=Tersimpan`);
+  const n = r?.projects ?? 0;
+  revalidatePath("/", "layout");
+  redirect(`${back}?ok=${encodeURIComponent(n > 1 ? m(`Tersimpan. Nama klien berubah di ${n} proyek.`, `Saved. The client name changed in ${n} projects.`) : m("Tersimpan.", "Saved."))}`);
 }
 
 /** Aktifkan kembali proyek yang diarsipkan sebelum fitur arsip dihapus (2026-12-30). */

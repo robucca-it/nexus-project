@@ -21,6 +21,9 @@ function generalClient(conn: DB): number {
   return created;
 }
 
+/** Klien "Internal" milik ruang umum? */
+export const isGeneralClient = (conn: DB, clientId: number) => Number(getSetting(conn, CLIENT_KEY)) === clientId;
+
 /** id ruang umum divisi bila sudah ada (dan belum dihapus), tanpa membuatnya. */
 export function findGeneralProject(conn: DB, agency: Agency): number | null {
   const id = Number(getSetting(conn, projectKey(agency)));
