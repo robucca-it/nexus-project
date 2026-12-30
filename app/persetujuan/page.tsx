@@ -6,6 +6,8 @@ import { ChangeCards } from "@/lib/ui/ChangeCards";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
 import { PageHeader } from "@/lib/ui/Page";
 import { brandQueue } from "@/lib/brands";
+import { Submit } from "@/lib/ui/Submit";
+import { approveAllAction } from "../brands/actions";
 import { PendingList } from "../brands/ui";
 import { cancelChangeAction, approveChangeAction, rejectChangeAction } from "../asisten/actions";
 import { getT, pageTitle } from "@/lib/i18nServer";
@@ -31,7 +33,15 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Se
       <Flash searchParams={searchParams} />
       {cards.length > 0 && (
         <section className="panel">
-          <h2>{t("Kartu brand", "Brand cards")}</h2>
+          <div className="ph2">
+            <h2>{t("Kartu brand", "Brand cards")}</h2>
+            {user.role === "admin" && cards.length > 1 && (
+              <form action={approveAllAction}>
+                {cards.map((c) => <input key={c.id} type="hidden" name="revision_id" value={c.id} />)}
+                <Submit className="small" pendingText={t("Menyetujui…", "Approving…")}>{t("Setujui semua", "Approve all")}</Submit>
+              </form>
+            )}
+          </div>
           <PendingList items={cards} canDecide={user.role === "admin"} />
         </section>
       )}

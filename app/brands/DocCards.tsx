@@ -40,8 +40,8 @@ async function upload(url: string, file: File, onSent: (bytes: number) => void):
   return id!;
 }
 
-/** Pilih company profile atau brand guideline, atau tempel link Google Drive; AI menyusun kartu yang menunggu persetujuan. */
-export function DocCards({ brandId, done, limits }: { brandId: number; /** Halaman tujuan setelah kartu tersusun. */ done: string; limits: FileLimits }) {
+/** Pilih company profile atau brand guideline, atau tempel link Google Drive; AI menyusun kartunya. */
+export function DocCards({ brandId, limits }: { brandId: number; limits: FileLimits }) {
   const t = useT();
   const router = useRouter();
   const [items, setItems] = useState<Item[]>([]);
@@ -121,7 +121,7 @@ export function DocCards({ brandId, done, limits }: { brandId: number; /** Halam
     setError(null);
     try {
       const message = await run();
-      router.push(`${done}?ok=${encodeURIComponent(message)}`);
+      router.push(`/brands/${brandId}?isi=1&ok=${encodeURIComponent(message)}`);
       router.refresh();
       setItems([]);
     } catch (e) {

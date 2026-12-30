@@ -11,7 +11,7 @@ import { DriveError, downloadDrive, parseDriveLink, type DriveRef } from "@/lib/
 import { m, plural } from "@/lib/i18n";
 
 // Kartu brand dari dokumen: AI membaca company profile atau brand guideline (PDF/gambar) dan menyusun
-// kartu yang menunggu persetujuan. File diunggah lebih dulu lewat ./unggah, atau diunduh server dari link Google
+// kartu: langsung resmi bila pengunggahnya admin divisi, selain itu menunggu persetujuan. File diunggah lebih dulu lewat ./unggah, atau diunduh server dari link Google
 // Drive; isinya hanya diteruskan ke layanan AI lalu dihapus. Nama dan halamannya dicatat sebagai sumber kartu.
 // Jawaban: satu JSON per baris. { step } berulang selama bekerja (juga menjaga sambungan tetap hidup), lalu
 // { message } atau { error, gone? }; gone = unggahan sudah hilang, kirim ulang filenya. Pekerjaan tetap
@@ -87,6 +87,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       const made = saved.created + saved.revised;
       const skipped = saved.skipped.length ? m(` Dilewati: ${saved.skipped.join(", ")}.`, ` Skipped: ${saved.skipped.join(", ")}.`) : "";
       if (!made) throw new DocError(m(`Tidak ada kartu baru dari dokumen ini.${skipped}`, `No new cards from this document.${skipped}`));
+      if (saved.official) return m(`${made} kartu ditambahkan ke isi brand.${skipped}`, `${made} ${plural(made, "card")} added to the brand content.${skipped}`);
       return m(`${made} kartu menunggu persetujuan.${skipped}`, `${made} ${plural(made, "card")} pending approval.${skipped}`);
     } finally {
       await Promise.all([...temp.map((p) => rm(p, { force: true })), ...remote.map(dropRemoteFile)]);

@@ -349,6 +349,12 @@ export function approveRevision(conn: DB, u: Actor, revisionId: number): Result 
   }).immediate();
 }
 
+/** Setujui beberapa usulan sekaligus. Yang sudah diputuskan, diganti, atau bukan haknya dilewati. */
+export function approveRevisions(conn: DB, u: Actor, ids: number[]): { approved: number; skipped: number } {
+  const approved = conn.transaction(() => ids.filter((id) => approveRevision(conn, u, id).ok).length).immediate();
+  return { approved, skipped: ids.length - approved };
+}
+
 /**
  * Tolak versi terbaru. Bila kartunya pernah disetujui, kartu kembali ke versi resmi itu (penyuntingan
  * berikutnya mulai dari sana). Bila belum pernah, kartu berstatus Ditolak dan tidak dibaca AI.
@@ -534,16 +540,18 @@ export function brandContext(conn: DB, u: Actor, brandId: number): BrandContext 
 /** Paling banyak satu kartu per kategori pengetahuan (tanpa pembelajaran). */
 export const DOC_CATEGORIES = Object.keys(BRAND_CATEGORIES).filter((k) => !BRAND_CATEGORIES[k].learning);
 
-type SavedCards = { created: number; revised: number; skipped: string[] };
+type SavedCards = { created: number; revised: number; skipped: string[]; /** Langsung resmi, tanpa antrean. */ official: boolean };
 
 /**
- * Simpan kartu yang disusun AI dari dokumen (company profile, brand guideline). Selalu menunggu
- * persetujuan, siapa pun yang mengunggah. Satu kartu per kategori: kategori kosong mendapat kartu
- * baru, kategori yang punya satu kartu resmi mendapat usulan perubahan. Kategori yang kartunya sedang
+ * Simpan kartu yang disusun AI dari dokumen (company profile, brand guideline). Bila pengunggahnya admin
+ * divisi, kartunya langsung resmi atas namanya (Hans 2026-12-30); dari staf menunggu persetujuan. Satu kartu per kategori: kategori kosong mendapat kartu
+ * baru, kategori yang punya satu kartu resmi mendapat versi baru. Kategori yang kartunya sedang
  * menunggu atau punya beberapa kartu dilewati, jadi dokumen yang sama aman diunggah dua kali.
  */
 export function saveDocumentCards(conn: DB, u: Actor, brandId: number, cards: { category: string; body: string; source: string }[]): SavedCards {
-  const out: SavedCards = { created: 0, revised: 0, skipped: [] };
+  const b = brandFor(conn, u, brandId);
+  const official = !!b && canManageBrand(u, b.agency);
+  const out: SavedCards = { created: 0, revised: 0, skipped: [], official };
   return conn.transaction((): SavedCards => {
     const seen = new Set<string>();
     for (const c of cards) {
@@ -558,7 +566,7 @@ export function saveDocumentCards(conn: DB, u: Actor, brandId: number, cards: { 
         continue;
       }
       if (e && e.head.body.trim() === c.body.trim()) continue;
-      const r = e ? proposeRevision(conn, u, e.id, e.head.id, input) : createEntry(conn, u, brandId, c.category, input);
+      const r = e ? proposeRevision(conn, u, e.id, e.head.id, input, official) : createEntry(conn, u, brandId, c.category, input, official);
       if (!r.ok) out.skipped.push(`${label} (${r.error})`);
       else if (e) out.revised++;
       else out.created++;

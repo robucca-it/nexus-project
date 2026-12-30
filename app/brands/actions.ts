@@ -6,6 +6,7 @@ import { requireUser, type SessionUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
   approveRevision,
+  approveRevisions,
   createBrand,
   listEntries,
   proposeRevision,
@@ -18,7 +19,7 @@ import {
 } from "@/lib/brands";
 import { intOrNull, str } from "@/lib/util";
 import type { CardState } from "./CardForm";
-import { m } from "@/lib/i18n";
+import { m, plural } from "@/lib/i18n";
 
 // Semua pemeriksaan hak ada di lib/brands.ts (dipanggil dengan pelaku dari sesi), jadi action di sini
 // hanya membaca form dan mengarahkan kembali dengan pesan. Alamat kembali dibentuk dari id angka,
@@ -103,6 +104,17 @@ export async function decideRevisionAction(fd: FormData) {
   const path = fd.get("from") === "kartu" ? entryPath(brandId, entryId) : "/persetujuan";
   revalidatePath("/", "layout"); // tanda jumlah di sidebar
   back(path, r.ok ? "ok" : "err", r.ok ? (approve ? m("Disetujui dan terverifikasi.", "Approved and verified.") : m("Ditolak.", "Rejected.")) : r.error);
+}
+
+/** Setujui semua kartu yang tampil di halaman Persetujuan; kartu yang masuk sesudah halaman dibuka tidak ikut. */
+export async function approveAllAction(fd: FormData) {
+  const u = await requireUser();
+  const ids = [...new Set(fd.getAll("revision_id").map(Number))].filter(Number.isSafeInteger).slice(0, 100);
+  const r = approveRevisions(db(), actor(u), ids);
+  revalidatePath("/", "layout"); // tanda jumlah di sidebar
+  if (!r.approved) back("/persetujuan", "err", m("Tidak ada kartu yang dapat disetujui.", "There are no cards to approve."));
+  const skipped = r.skipped ? m(` ${r.skipped} kartu dilewati karena sudah berubah.`, ` ${r.skipped} skipped because they changed.`) : "";
+  back("/persetujuan", "ok", m(`${r.approved} kartu disetujui.${skipped}`, `${r.approved} ${plural(r.approved, "card")} approved.${skipped}`));
 }
 
 export async function archiveEntryAction(fd: FormData) {
