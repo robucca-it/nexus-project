@@ -8,10 +8,12 @@ import {
   MAX_BRAND_CONTEXT_CHARS,
   approveRevision,
   brandContext,
+  brandForClient,
   brandOptionsFor,
   brandProjects,
   brandQueue,
   brandQueueCount,
+  clientBrandOptions,
   clientOptions,
   completeness,
   createBrand,
@@ -475,4 +477,61 @@ test("projectBrand: nama brand proyek, tanda arsip, dan tidak bocor ke divisi la
   assert.equal(projectBrand(s.db, s.wpbAdmin, p.id), null);
   assert.ok(setBrandArchived(s.db, s.nrtAdmin, s.brandId, true).ok);
   assert.equal(projectBrand(s.db, s.nrtStaff, p.id)?.archived, true);
+});
+
+test("brand otomatis: ikut klien, dibuat sekali, dan tidak menebak bila klien punya beberapa brand", () => {
+  const { db, nrtAdmin, nrtStaff, wpbAdmin, superAdmin, client, brandId } = seed();
+  const addClient = (name: string) => Number(db.prepare("INSERT INTO clients (name) VALUES (?)").run(name).lastInsertRowid);
+  const count = () => db.prepare("SELECT COUNT(*) FROM brands").pluck().get() as number;
+
+  // Klien lama dengan satu brand: brand itu dipakai.
+  assert.deepEqual(brandForClient(db, nrtStaff, "NRT", client), { ok: true, id: brandId, created: null });
+
+  // Klien baru: brand kosong bernama sama, juga oleh staf; permintaan kedua memakai brand yang sama.
+  const kopi = addClient("Kopi  Baru");
+  const first = brandForClient(db, nrtStaff, "NRT", kopi);
+  assert.ok(first.ok && first.id);
+  assert.equal(first.created, "Kopi Baru");
+  assert.equal(getBrand(db, nrtStaff, first.id)?.client_id, kopi);
+  assert.equal(listEntries(db, nrtStaff, first.id).length, 0);
+  const n = count();
+  assert.deepEqual(brandForClient(db, nrtAdmin, "NRT", kopi), { ok: true, id: first.id, created: null });
+  assert.equal(count(), n);
+
+  // Divisi lain punya brand sendiri, dan orang luar divisi tidak bisa membuatnya.
+  assert.equal(brandForClient(db, nrtAdmin, "WPB", kopi).ok, false);
+  const wpb = brandForClient(db, wpbAdmin, "WPB", kopi);
+  assert.ok(wpb.ok && wpb.id && wpb.id !== first.id);
+
+  // Brand yang dipakai proyek klien ikut dihitung walau tidak ditautkan ke klien.
+  const rbc = addClient("RBC Group");
+  const kalm = createBrand(db, nrtAdmin, { name: "Kalm Coffee", agency: "NRT", clientId: null });
+  assert.ok(kalm.ok);
+  const p = createProject(db, { agency: "NRT", clientId: rbc, title: "SMM", kind: "retainer", year: 2026 });
+  assert.ok(setProjectBrand(db, nrtAdmin, p.id, kalm.id).ok);
+  assert.deepEqual(brandForClient(db, nrtStaff, "NRT", rbc), { ok: true, id: kalm.id, created: null });
+
+  // Nama brand yang sudah ada dipakai, bukan digandakan.
+  assert.deepEqual(brandForClient(db, nrtStaff, "NRT", addClient("kalm coffee")), { ok: true, id: kalm.id, created: null });
+
+  // Dua brand: harus dipilih. Setelah satu diarsipkan, sisanya dipakai.
+  const second = createBrand(db, superAdmin, { name: "Roti RBC", agency: "NRT", clientId: rbc });
+  assert.ok(second.ok);
+  assert.equal(brandForClient(db, nrtStaff, "NRT", rbc).ok, false);
+  assert.ok(setBrandArchived(db, nrtAdmin, second.id, true).ok);
+  assert.deepEqual(brandForClient(db, nrtStaff, "NRT", rbc), { ok: true, id: kalm.id, created: null });
+
+  // Nama yang hanya ada di arsip: proyek tetap bisa dibuat, tanpa brand.
+  assert.deepEqual(brandForClient(db, nrtStaff, "NRT", addClient("Roti RBC")), { ok: true, id: null, created: null });
+});
+
+test("brand otomatis: pilihan di formulir hanya memuat brand divisi pelaku", () => {
+  const { db, nrtStaff, wpbAdmin, superAdmin, client, brandId } = seed();
+  createProject(db, { agency: "WPB", clientId: client, title: "Kafe", kind: "proyek", year: 2026 });
+  const wpb = brandForClient(db, wpbAdmin, "WPB", client);
+  assert.ok(wpb.ok && wpb.id);
+  const of = (u: Actor) => clientBrandOptions(db, u).find((c) => c.name === "PT Klien")?.brands.map((b) => b.id).sort();
+  assert.deepEqual(of(nrtStaff), [brandId]);
+  assert.deepEqual(of(wpbAdmin), [wpb.id]);
+  assert.deepEqual(of(superAdmin), [brandId, wpb.id].sort());
 });

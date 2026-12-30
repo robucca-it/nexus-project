@@ -644,6 +644,37 @@ export function brandOptionsFor(conn: DB, u: Actor, projectAgency: Agency): { id
     .all(projectAgency) as { id: number; name: string }[];
 }
 
+/** Brand aktif milik klien di satu divisi: ditautkan langsung ke klien, atau dipakai salah satu proyeknya. */
+const CLIENT_BRANDS = `
+  SELECT b.id, b.name, b.agency, b.client_id AS client FROM brands b WHERE b.archived_at IS NULL AND b.client_id IS NOT NULL
+  UNION
+  SELECT b.id, b.name, b.agency, p.client_id FROM brands b JOIN projects p ON p.brand_id=b.id WHERE b.archived_at IS NULL`;
+
+/** Klien dan brand-nya untuk formulir proyek baru. Hanya brand dari divisi yang boleh dilihat pelaku. */
+export function clientBrandOptions(conn: DB, u: Actor): { name: string; brands: { id: number; agency: Agency }[] }[] {
+  const scope = scopeOf(u);
+  const links = conn.prepare(`SELECT id, agency, client FROM (${CLIENT_BRANDS}) WHERE ? IS NULL OR agency=?`).all(scope, scope) as { id: number; agency: Agency; client: number }[];
+  return clientOptions(conn, u).map((c) => ({ name: c.name, brands: links.filter((l) => l.client === c.id).map(({ id, agency }) => ({ id, agency })) }));
+}
+
+/**
+ * Brand untuk proyek baru tanpa pilihan brand: brand milik kliennya, atau brand baru bernama sama
+ * dengan klien. Staf juga boleh, karena brand baru masih kosong; isinya tetap menunggu persetujuan admin.
+ * Klien dengan beberapa brand ditolak supaya tidak ditebak. id null = brand bernama sama ada di arsip.
+ */
+export function brandForClient(conn: DB, u: Actor, agency: Agency, clientId: number): Result<{ id: number | null; created: string | null }> {
+  if (!canAccess(u, agency)) return { ok: false, error: NOT_FOUND };
+  const own = conn.prepare(`SELECT id FROM (${CLIENT_BRANDS}) WHERE client=? AND agency=?`).pluck().all(clientId, agency) as number[];
+  if (own.length > 1) return { ok: false, error: m("Klien ini memiliki beberapa brand. Pilih salah satu.", "This client has several brands. Select one.") };
+  if (own.length === 1) return { ok: true, id: own[0], created: null };
+  const name = tidy((conn.prepare("SELECT name FROM clients WHERE id=?").pluck().get(clientId) as string | undefined)?.replace(/\s+/g, " "), MAX_NAME);
+  if (!name) return { ok: false, error: m("Klien tidak ditemukan.", "Client not found.") };
+  const same = conn.prepare("SELECT id, archived_at FROM brands WHERE agency=? AND name=? COLLATE NOCASE").get(agency, name) as { id: number; archived_at: string | null } | undefined;
+  if (same) return { ok: true, id: same.archived_at ? null : same.id, created: null };
+  const info = conn.prepare("INSERT INTO brands (name, agency, client_id, created_by) VALUES (?, ?, ?, ?)").run(name, agency, clientId, u.id);
+  return { ok: true, id: Number(info.lastInsertRowid), created: name };
+}
+
 /**
  * Klien yang boleh ditautkan ke brand oleh pelaku: klien yang punya proyek di divisinya (super admin:
  * semua). Tabel klien tidak punya divisi, jadi ini mencegah nama klien divisi lain ikut terlihat.
