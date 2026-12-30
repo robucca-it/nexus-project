@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { isLoop, MARK_SCALE, MAX_POINTS, MAX_STROKES, strokePath, type MarkStroke } from "../markShape";
 import { Icon } from "./Icon";
 import { useT } from "./Lang";
+import { Toast } from "./Toast";
 
 export type MarkTarget = {
   projectId: number;
@@ -118,7 +119,7 @@ export function MarkEditor({ src, alt, fileId, target, onCancel, onSent }: { src
         <button type="button" onClick={() => setStrokes([])} disabled={pending || strokes.length === 0} aria-label={t("Hapus semua tanda", "Clear all marks")} title={t("Hapus semua tanda", "Clear all marks")}><Icon name="trash" /></button>
         <button type="button" onClick={onCancel} disabled={pending} aria-label={t("Batal menandai", "Cancel marking")} title={t("Batal", "Cancel")}><Icon name="close" /></button>
       </div>
-      {error && <div className="alert err" role="alert">{error}</div>}
+      {error && <Toast onClose={() => setError(null)}>{error}</Toast>}
       <form className="mk-say" onSubmit={(e) => { e.preventDefault(); if (ready && !pending) send(); }}>
         <textarea rows={1} value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} disabled={pending}
           aria-label={t("Perubahan untuk bagian yang ditandai", "Change for the marked area")} placeholder={t("Tulis perubahannya…", "Write the change…")} />

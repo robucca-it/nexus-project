@@ -5,6 +5,7 @@ import { cutout } from "@/lib/avatarCutout";
 import { Avatar } from "./Avatar";
 import { useT } from "./Lang";
 import { m } from "../i18n";
+import { Toast } from "./Toast";
 
 const OUT = 256; // px, PNG transparan
 
@@ -84,7 +85,7 @@ export function AvatarUpload({ name, photo, upload, remove, children }: {
           {draft && <button type="button" className="small ghost" onClick={() => { URL.revokeObjectURL(draft.url); setDraft(null); }} disabled={pending}>{t("Batal", "Cancel")}</button>}
           {!draft && photo && <button type="button" className="small ghost" onClick={() => start(() => remove())} disabled={pending}>{pending ? t("Menghapus…", "Deleting…") : t("Hapus foto", "Delete photo")}</button>}
         </div>
-        {err && <p className="alert err" role="alert" style={{ margin: "12px 0 0" }}>{t(err)}</p>}
+        {err && <Toast onClose={() => setErr(null)}>{t(err)}</Toast>}
       </div>
     </div>
   );

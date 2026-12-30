@@ -13,6 +13,7 @@ import { SketchCards, type SketchCard } from "./SketchCards";
 import { PickedFiles } from "./PickedFiles";
 import { addFiles, type FileLimits } from "./pickFiles";
 import { useT } from "./Lang";
+import { Toast } from "./Toast";
 
 export type ChatLine = { id: number; role: "user" | "assistant"; author: string | null; photo: string | null; mine: boolean; body: string; day: string; time: string };
 
@@ -180,7 +181,7 @@ export function AssistantChat({ chatId, projectId, brandId, messages, full, maxC
         )}
         <div ref={end} />
       </div>
-      {error && <div className="alert err" role="alert">{t(error)}</div>}
+      {error && <Toast onClose={() => setError(null)}>{t(error)}</Toast>}
       {full ? (
         <p className="muted chat-full">{t("Percakapan ini telah mencapai batas. Lanjutkan di percakapan baru.", "This conversation has reached its limit. Continue in a new one.")}</p>
       ) : (

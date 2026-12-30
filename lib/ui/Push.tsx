@@ -5,6 +5,7 @@ import { Icon } from "./Icon";
 import { useT } from "./Lang";
 import { unreadSum, useUnread } from "./ChatUnread";
 import { m } from "../i18n";
+import { Toast } from "./Toast";
 
 // Notifikasi chat di perangkat ini (server: lib/push.ts, penerima: public/sw.js).
 // "pasang" = iPhone/iPad: Apple hanya mengizinkan notifikasi untuk aplikasi yang ada di Layar Utama.
@@ -126,7 +127,7 @@ export function PushPanel() {
       <h2>{t("Notifikasi chat", "Chat notifications")}</h2>
       {state === "nyala" && <p>{t("Aktif di perangkat ini.", "On for this device.")}</p>}
       {(state === "pasang" || state === "ditolak" || state === "tidak-didukung") && <p className="muted">{t(HOW[state])}</p>}
-      {error && <div className="alert err" role="alert">{t(error)}</div>}
+      {error && <Toast on={busy}>{t(error)}</Toast>}
       {(state === "mati" || state === "nyala") && (
         <div className="actions">
           <button type="button" className={state === "nyala" ? "ghost small" : undefined} disabled={busy} aria-busy={busy || undefined} onClick={() => void (state === "nyala" ? off() : on())}>
@@ -150,7 +151,7 @@ export function PushCard() {
       <div>
         <b>{t("Notifikasi chat", "Chat notifications")}</b>
         <p className="muted">{state === "pasang" ? t(HOW.pasang) : t("Terima pesan tim meski aplikasi sedang tertutup.", "Get team messages even when the app is closed.")}</p>
-        {error && <p className="overdue" role="alert">{t(error)}</p>}
+        {error && <Toast on={busy}>{t(error)}</Toast>}
         {state === "mati" && <button type="button" className="small" disabled={busy} aria-busy={busy || undefined} onClick={() => void on()}>{busy ? t("Mengaktifkan…", "Turning on…") : t("Aktifkan", "Turn on")}</button>}
       </div>
       <button type="button" className="ib" aria-label={t("Tutup", "Close")} onClick={() => { localStorage.setItem(HIDDEN, "1"); setHidden(true); }}><Icon name="close" /></button>

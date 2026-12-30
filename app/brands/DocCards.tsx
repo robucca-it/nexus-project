@@ -6,6 +6,7 @@ import { Icon } from "@/lib/ui/Icon";
 import { PickedFiles } from "@/lib/ui/PickedFiles";
 import { addFiles, type FileLimits } from "@/lib/ui/pickFiles";
 import { useT } from "@/lib/ui/Lang";
+import { Toast } from "@/lib/ui/Toast";
 
 /** Pilih company profile atau brand guideline, lalu Sora menyusun kartu yang menunggu persetujuan. */
 export function DocCards({ brandId, done, limits }: { brandId: number; /** Halaman tujuan setelah kartu tersusun. */ done: string; limits: FileLimits }) {
@@ -50,7 +51,7 @@ export function DocCards({ brandId, done, limits }: { brandId: number; /** Halam
   const full = files.length >= limits.maxFiles;
   return (
     <div>
-      {error && <div className="alert err" role="alert">{t(error)}</div>}
+      {error && <Toast onClose={() => setError(null)}>{t(error)}</Toast>}
       <div className="bm-doc">
         <label className="btn ghost small" aria-disabled={busy || full}>
           <input type="file" multiple accept={limits.accept} onChange={pick} disabled={busy || full} />

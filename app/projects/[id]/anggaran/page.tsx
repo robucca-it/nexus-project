@@ -6,7 +6,7 @@ import { MAX_UNIT_PRICE, fmtQty, fmtRp, getRab, listPurchases, qtyInput, rabSnap
 import { PURCHASE_STATUSES, isKey } from "@/lib/config";
 import { db } from "@/lib/db";
 import { todayWIB } from "@/lib/util";
-import { AgencyTag, type SearchParams } from "@/lib/ui/Flash";
+import { AgencyTag, Flash, type SearchParams } from "@/lib/ui/Flash";
 import { Icon } from "@/lib/ui/Icon";
 import { Empty, PageHeader, StatusTag } from "@/lib/ui/Page";
 import { Submit } from "@/lib/ui/Submit";
@@ -59,14 +59,7 @@ export default async function BudgetPage({ params, searchParams }: { params: Pro
   const today = todayWIB();
   const base = `/projects/${p.id}/anggaran`;
 
-  // Pesan hasil aksi ditampilkan di dekat yang baru diubah (`at` = id elemen), bukan di atas
-  // halaman, supaya tetap terlihat setelah halaman digulir ke sana.
-  const err = typeof sp.err === "string" ? sp.err : null;
-  const ok = typeof sp.ok === "string" ? sp.ok : null;
-  const alert = (err || ok) ? <div className={`alert ${err ? "err" : "ok"}`} role="status">{t(err ?? ok ?? "")}</div> : null;
   const at = typeof sp.at === "string" ? sp.at : null;
-  const known = at !== null && (tab === "rab" ? rab.sections.some((s) => `s${s.id}` === at) : at === "baru" || pur.rows.some((r) => `p${r.id}` === at));
-  const here = (elId: string) => (known && at === elId ? alert : null);
 
   return (
     <>
@@ -75,7 +68,7 @@ export default async function BudgetPage({ params, searchParams }: { params: Pro
         <FeatureSwitch agency={p.agency} slug="anggaran" projectId={p.id} />
         {rab.items > 0 && <Link className="btn ghost small" href={`${base}/cetak`}>{t("Cetak RAB", "Print BOQ")}</Link>}
       </PageHeader>
-      {!known && alert}
+      <Flash searchParams={searchParams} />
 
       <div className="panel">
         <dl className="facts">
@@ -104,7 +97,6 @@ export default async function BudgetPage({ params, searchParams }: { params: Pro
           )}
           {rab.sections.map((s) => (
             <section className="panel" id={`s${s.id}`} key={s.id}>
-              {here(`s${s.id}`)}
               {/* key: pasang ulang form bila isi kelompok berubah, supaya kolom menampilkan nilai yang tersimpan. */}
               <form action={saveSection} key={`${s.name}|${s.items.map(rabSnap).join("|")}`}>
                 <input type="hidden" name="project_id" value={p.id} />
@@ -178,7 +170,6 @@ export default async function BudgetPage({ params, searchParams }: { params: Pro
                     <StatusTag status={r.status} label={t(isKey(PURCHASE_STATUSES, r.status) ? PURCHASE_STATUSES[r.status] : r.status)} />
                   </summary>
                   <div className="body flat">
-                    {here(`p${r.id}`)}
                     <form action={savePurchaseAction} key={`${r.item}|${r.spec}|${r.vendor}|${r.unit}|${r.qty_milli}|${r.unit_price}|${r.needed_by}|${r.pic_id}|${r.status}`}>
                       <input type="hidden" name="project_id" value={p.id} />
                       <input type="hidden" name="id" value={r.id} />
@@ -196,7 +187,6 @@ export default async function BudgetPage({ params, searchParams }: { params: Pro
           <details className="disc" id="baru" open={pur.rows.length === 0 || at === "baru" || undefined}>
             <summary><Icon name="plus" />{t("Tambah pembelian", "Add purchase")}</summary>
             <div className="disc-b">
-              {here("baru")}
               <form action={savePurchaseAction}>
                 <input type="hidden" name="project_id" value={p.id} />
                 <PurchaseFields r={null} users={users} n="baru" />

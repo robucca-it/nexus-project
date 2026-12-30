@@ -14,6 +14,7 @@ import { SocialTabs } from "@/lib/ui/SocialTabs";
 import { wibTime } from "@/lib/ui/ScheduleTag";
 import { Submit } from "@/lib/ui/Submit";
 import { closeComment, prepareReplies, reloadComments, reopenComment, replyToComment } from "./actions";
+import { Toast } from "@/lib/ui/Toast";
 
 export const generateMetadata = pageTitle(m("Komentar", "Comments"));
 
@@ -92,7 +93,7 @@ export default async function CommentsPage({ searchParams }: { searchParams: Sea
         <SocialTabs t={t} now="komentar" waiting={waiting} />
       </PageHeader>
       <Flash searchParams={searchParams} />
-      {error && <div className="alert err">{t(error)}</div>}
+      {error && <Toast>{t(error)}</Toast>}
       <nav className="seg soc-tabs" aria-label={t("Status komentar", "Comment status")}>
         <Link href={at({ selesai: false })} aria-current={!done ? "page" : undefined}>{t("Menunggu", "Waiting")}</Link>
         <Link href={at({ selesai: true })} aria-current={done ? "page" : undefined}>{t("Selesai", "Done")}</Link>

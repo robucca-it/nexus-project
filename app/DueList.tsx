@@ -11,6 +11,7 @@ import { Icon } from "@/lib/ui/Icon";
 import { Empty } from "@/lib/ui/Page";
 import { useT } from "@/lib/ui/Lang";
 import { setTaskStatus } from "./actions";
+import { Toast } from "@/lib/ui/Toast";
 
 type Mark = { task: MyTask; status: string };
 
@@ -53,7 +54,7 @@ export function DueList({ tasks, today, empty, statuses, cut }: { tasks: MyTask[
   const short = cut && !all && rows.length > CUT;
   return (
     <>
-      {error && <div className="alert err" role="alert">{error}</div>}
+      {error && <Toast onClose={() => setError("")}>{error}</Toast>}
       <ul className={short ? "due cut" : "due"}>
         {rows.map((it) => {
           const status = statusOf(it);

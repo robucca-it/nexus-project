@@ -7,6 +7,7 @@ import type { PettyCategory, PettyDivision } from "../pettyCash";
 import { OFFLINE } from "./uploadClient";
 import { Icon } from "./Icon";
 import { useT } from "./Lang";
+import { Toast } from "./Toast";
 
 // Pilihan di form kas kecil yang daftarnya bisa dikelola di tempat (kategori, divisi): tombol Kelola membuka
 // dialog untuk menambah, mengganti nama, dan menghapus.
@@ -115,7 +116,7 @@ function Manager({ items, maxLength, save, texts, onAdded, onClose }: { items: I
           <h2 id="pcat-h">{texts.title}</h2>
           <button type="button" className="ib" aria-label={t("Tutup", "Close")} title={t("Tutup", "Close")} onClick={() => dialog.current?.close()}><Icon name="close" /></button>
         </div>
-        {error && <div className="alert err" role="alert">{t(error)}</div>}
+        {error && <Toast onClose={() => setError(null)}>{t(error)}</Toast>}
         <ul>
           {items.map((c) => (
             <li key={c.code}>
