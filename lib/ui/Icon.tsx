@@ -67,7 +67,7 @@ const PATHS = {
   up: <path d="M12 19.5v-15m0 0L6.5 10M12 4.5l5.5 5.5" />,
   down: <path d="M12 4.5v15m0 0L6.5 14M12 19.5l5.5-5.5" />,
   marks: <><rect x="3.5" y="3.5" width="7" height="7" rx="1.8" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.8" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.8" /><path d="m13.8 17.3 2.4 2.4 4.4-4.9" /></>,
-  jump: <path d="M12 17V5m0 0-5 5m5-5 5 5M7 20.5h10" />,
+  jump: <><circle cx="12" cy="4" r="2" /><path d="M5.8 4.6 12 8.8l6.2-4.2M12 8.8v4.4M7 18l1.6-3.2 3.4-1.6 3.4 1.6L17 18M9 21.6h6" /></>,
 } as const;
 
 export type IconName = keyof typeof PATHS;

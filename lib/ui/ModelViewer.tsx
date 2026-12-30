@@ -254,7 +254,7 @@ export function ModelViewer({ src, name, bytes, auto, edits: saved, save }: { sr
                 </button>
               )}
               <Stick label={t("Tuas jalan", "Walk stick")} onMove={(x, y) => handle.current?.stick(x, y)} />
-              <button type="button" className="m3d-jump" onClick={() => handle.current?.jump()} onContextMenu={(e) => e.preventDefault()}><Icon name="jump" />{t("Lompat", "Jump")}</button>
+              <button type="button" className="m3d-jump" aria-label={t("Lompat", "Jump")} onClick={() => handle.current?.jump()} onContextMenu={(e) => e.preventDefault()}><Icon name="jump" /></button>
             </>
           )}
           {!ready && (
