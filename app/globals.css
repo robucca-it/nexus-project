@@ -1766,17 +1766,17 @@ dialog.mside { display: none; }
 .tra i { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: var(--radius-full); background: currentColor; box-shadow: 0 0 0 2px var(--panel); transition: box-shadow .25s var(--ease); } .soc-a:hover .tra i { box-shadow: 0 0 0 2px var(--panel), 0 0 0 7px color-mix(in srgb, var(--pc) 26%, transparent); }
 @keyframes tra { from { clip-path: inset(-12px 100% 0 0); } to { clip-path: inset(-12px 0 0 0); } }
 .soc-h { margin: 22px 0 14px; font-size: 13px; font-weight: 500; color: var(--muted); }
-.dch { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.dch { --ch: light-dark(#2f6fde, #4d86e0); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .dch-y { position: relative; min-width: 44px; } .dch-y span { position: absolute; right: 0; transform: translateY(-50%); white-space: nowrap; }
 .dch-plot { position: relative; height: 220px; border-radius: var(--radius-sm); cursor: crosshair; touch-action: pan-y; }
 .dch-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.dch-g { position: absolute; inset-inline: 0; height: 1px; background: var(--line); }
-.dch-l { fill: none; stroke: var(--t-blue); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; } .dch-a { fill: var(--t-blue); opacity: .08; }
+.dch-g { position: absolute; inset-inline: 0; height: 0; border-top: 1px dashed var(--line); } .dch-g.base { border-top: 1px solid light-dark(rgba(0,0,0,.16), rgba(255,255,255,.18)); }
+.dch-l { fill: none; stroke: var(--ch); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 .dch-x { position: absolute; inset-block: 0; width: 1px; background: var(--muted); }
-.dch-p { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: var(--radius-full); background: var(--t-blue); box-shadow: 0 0 0 2px var(--panel); }
+.dch-p { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: var(--radius-full); background: var(--ch); box-shadow: 0 0 0 2px var(--panel); transition: transform .15s var(--ease); } .dch-p.on { z-index: 1; transform: scale(1.5); }
 .dch-t { position: absolute; top: 8px; z-index: 1; margin-left: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: light-dark(#fff, #1c1c1c); box-shadow: var(--shadow); white-space: nowrap; pointer-events: none; }
 .dch-t.l { margin-left: -10px; transform: translateX(-100%); } .dch-t b { display: block; font-size: 15px; font-weight: 600; color: var(--ink); }
-.dch-d { grid-column: 2; display: flex; justify-content: space-between; gap: 8px; }
+.dch-d { grid-column: 2; position: relative; height: 1.5em; } .dch-d span { position: absolute; transform: translateX(-50%); white-space: nowrap; } .dch-d .l { transform: none; } .dch-d .r { transform: translateX(-100%); }
 .soc-tbl { margin-top: 14px; font-size: 13px; } .soc-tbl summary { width: fit-content; color: var(--link); cursor: pointer; } .soc-tbl table { max-width: 360px; margin-top: 8px; } .soc-tbl :is(th, td) { padding: 7px 10px; }
 :is(.soc-p, .soc-tbl) :is(th, td).r { text-align: right; white-space: nowrap; }
 .panel > .ph2 > .seg { margin-bottom: 0; }
@@ -1789,7 +1789,7 @@ dialog.mside { display: none; }
 /* Tiga kartu bila jumlah konten tidak diketahui (paket di bawah Gold): baris tetap penuh. */
 .kpis.fit:has(> :last-child:nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 599px) { .kpis.fit:has(> :last-child:nth-child(3)) { grid-template-columns: 1fr 1fr; } .kpis.fit > :first-child:nth-last-child(3) { grid-column: 1 / -1; } }
-@media (max-width: 860px) { .dch-plot { height: 180px; } .soc-a { padding: 16px 16px 0; } .soc-t { margin-inline: -16px !important; } .soc-t p { padding: 0 16px; } }
+@media (max-width: 860px) { .dch-plot { height: 180px; } .dch-p { width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; box-shadow: 0 0 0 1.5px var(--panel); } .dch-d .alt { display: none; } .soc-a { padding: 16px 16px 0; } .soc-t { margin-inline: -16px !important; } .soc-t p { padding: 0 16px; } }
 
 /* Unggah terjadwal di Schedule Content */
 .sch h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
