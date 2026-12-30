@@ -46,13 +46,13 @@ Update otomatis: setiap merge ke `main` menjalankan `.github/workflows/ci-deploy
 
 ## Fitur proyek
 
-Semua fitur per proyek dibuka dari panel **Fitur proyek** di bagian atas halaman proyek: kartu berlabel dengan satu baris keterangan. Isi panel mengikuti divisi proyeknya. Proyek WP Build: Tinjauan gambar, Moodboard, Model 3D, Tur virtual 360°, Anggaran. Proyek Studio Narta: Schedule Content. Keduanya: Presentasi, Pembuatan media, dan Sora. Fitur WP Build tidak muncul di proyek Studio Narta, dan sebaliknya.
+Fitur per proyek dibuka dari menu **Fitur** di sidebar (di HP: tombol menu di kanan atas); daftarnya di `lib/features.ts`. Dari halaman sebuah proyek, menu itu membuka fitur untuk proyek tersebut; dari halaman lain, proyek yang terakhir dipilih. Proyek bisa diganti di dalam halaman fiturnya. WP Build: Moodboard, Model 3D, Tur virtual 360°, Anggaran. Studio Narta: Schedule Content. Keduanya: Pembuatan media. Kartu fitur di halaman proyek dihapus 30 Des 2026. Sora dibuka dari menunya sendiri atau tombol melayang, yang di halaman proyek langsung memakai konteks proyek itu.
 
 ## Klien dan brand
 
 Klien adalah pihak yang membayar; brand adalah merek yang dikerjakan dan pengetahuannya dibaca Sora. Di formulir **Proyek baru**, brand mengikuti klien (`brandForClient` di `lib/brands.ts`): klien dengan satu brand memakai brand itu, klien tanpa brand mendapat brand kosong bernama sama di divisi proyeknya, dan klien dengan beberapa brand harus dipilih brand-nya. Staf juga bisa memicu pembuatan otomatis ini; membuat brand lewat menu Brand, mengganti namanya, dan menyetujui isinya tetap hak admin. Proyek lama tanpa brand tidak diubah.
 
-Nama klien diubah di **Ubah detail proyek** (`renameProjectClient` di `lib/clients.ts`) dan berlaku di semua proyek klien itu. Klien yang juga dipakai divisi lain hanya boleh diganti super admin. Nama brand dan invoice yang sudah dibuat tidak ikut berubah.
+Nama klien diubah di **Ubah detail proyek** (tombol pensil di halaman proyek; `renameProjectClient` di `lib/clients.ts`) dan berlaku di semua proyek klien itu. Klien yang juga dipakai divisi lain hanya boleh diganti super admin. Nama brand dan invoice yang sudah dibuat tidak ikut berubah.
 
 ## Berkas proyek
 
@@ -161,7 +161,7 @@ Dipakai untuk lampiran di Sora dan "Isi dari dokumen" di halaman brand.
 
 ## Asisten AI per proyek
 
-Kartu **Asisten AI** di panel "Fitur proyek" halaman proyek membuka ruang diskusi untuk proyek itu: ide konsep, sudut pandang lain untuk brief, daftar pertanyaan ke klien, urutan langkah kerja.
+Tombol **Sora** di halaman proyek membuka ruang diskusi untuk proyek itu: ide konsep, sudut pandang lain untuk brief, daftar pertanyaan ke klien, urutan langkah kerja.
 
 - Yang dikirim ke layanan AI: judul, kode, divisi, jenis, nama dan kota klien, scope, strategi konten, dan tugas terbuka proyek itu, ditambah isi percakapan. Tidak dikirim: angka uang, kontak klien.
 - Percakapan disimpan per proyek dan terlihat oleh semua anggota divisi proyek itu (bukan catatan pribadi). Siapa pun yang punya akses ke proyek boleh menghapusnya; hapus bersifat permanen.
@@ -244,7 +244,7 @@ Pesan baru di chat tim muncul sebagai notifikasi perangkat (Web Push: `lib/push.
 
 ## Anggaran: RAB dan pembelian (WP Build)
 
-Kartu **Anggaran** di panel "Fitur proyek" halaman proyek WP Build membuka dua tab: RAB dan Pembelian. Proyek Studio Narta tidak punya halaman ini.
+Menu **Anggaran** (WP Build) membuka dua tab: RAB dan Pembelian. Proyek Studio Narta tidak punya halaman ini.
 
 - **Angka hanya dari tim.** Volume dan harga satuan diketik manusia. Jumlah per baris, subtotal kelompok, dan total dihitung kode setiap kali halaman dibuka dan tidak pernah disimpan, jadi tidak bisa berbeda dari isinya.
 - **AI hanya menulis kerangka.** "Draf kerangka dari scope" mengisi kelompok pekerjaan, uraian, dan satuan; "Draf daftar dari scope" mengisi nama barang, spesifikasi, dan satuan. Skema jawaban AI tidak punya kolom angka dan fungsi penyimpan drafnya tidak menerima angka, jadi volume, harga, dan vendor selalu kosong setelah draf. Draf hanya untuk daftar yang masih kosong, dan barisnya berlabel AI. Yang tidak bisa dicegah kode: AI menulis angka di dalam teks uraian. Instruksinya melarang itu, tetapi tetap periksa drafnya.
@@ -258,7 +258,7 @@ Yang belum ada karena belum ada bahannya dari klien: pajak, jasa, dan pembulatan
 
 ## Moodboard (WP Build)
 
-Kartu **Moodboard** di panel "Fitur proyek" halaman proyek WP Build membuka papan referensi proyek itu.
+Menu **Moodboard** (WP Build) membuka papan referensi proyek itu.
 
 - **Gambar referensi** adalah berkas proyek biasa yang ditandai untuk moodboard (JPG, PNG, WebP, GIF), jadi butuh penyimpanan berkas aktif dan ikut tampil di panel Berkas. Menghapus gambar dari moodboard menghapus berkasnya.
 - **Catatan dan tautan**: judul, catatan, dan tautan opsional. Tautan hanya boleh `http://` atau `https://` (diperiksa di server; kolom URL di browser meloloskan skema lain) dan dibuka di tab baru tanpa referrer. Aplikasi tidak mengambil isi atau gambar dari tautan itu.
@@ -267,7 +267,7 @@ Kartu **Moodboard** di panel "Fitur proyek" halaman proyek WP Build membuka papa
 
 ## Review gambar (WP Build)
 
-Kartu **Review gambar** di panel "Fitur proyek" halaman proyek WP Build membuka daftar gambar kerja proyek itu. Tanpa AI.
+Halaman **Review gambar** (`/projects/<id>/gambar`, WP Build, tidak ada di menu) memuat daftar gambar kerja proyek itu. Tanpa AI.
 
 - Satu entri per gambar (denah, tampak, potongan). Tiap revisi diunggah sebagai **versi** baru (PDF, JPG, PNG, atau WebP; berkas CAD ditolak karena tidak bisa dibuka di browser). Versi adalah berkas proyek biasa, jadi butuh penyimpanan berkas aktif dan ikut tampil di panel Berkas.
 - **Status selalu tentang satu versi**, yaitu versi yang dikirim lewat tombol "Minta review", bukan versi terbaru. Versi yang diunggah belakangan tetap draf: tidak ikut disetujui dan tidak terlihat klien sampai tim meminta review untuk versi itu.
@@ -278,7 +278,7 @@ Kartu **Review gambar** di panel "Fitur proyek" halaman proyek WP Build membuka 
 
 ## Model 3D (WP Build)
 
-Kartu **Model 3D** di panel "Fitur proyek" halaman proyek WP Build menampilkan model proyek yang bisa diputar langsung di browser, juga di HP.
+Menu **Model 3D** (WP Build) menampilkan model proyek yang bisa diputar langsung di browser, juga di HP.
 
 - Format yang diterima hanya **GLB** (glTF biner). Aplikasi tidak membaca `.skp`: mengurai berkas SketchUp di server butuh memori jauh di atas server ini, jadi tim mengekspor model sebagai GLB dulu. Model adalah berkas proyek biasa (butuh penyimpanan berkas aktif, ikut tampil di panel Berkas; berkas `.glb` yang diunggah lewat panel Berkas juga muncul di sini).
 - Penampil (Three.js) hanya dimuat di halaman ini. Model sampai 60 MB dimuat otomatis; di atas itu menunggu tombol karena seluruh berkas diunduh ke perangkat. Kompresi Meshopt didukung; **kompresi Draco belum**, modelnya harus diekspor ulang tanpa Draco.
@@ -294,7 +294,7 @@ Kartu **Model 3D** di panel "Fitur proyek" halaman proyek WP Build menampilkan m
 
 ## Tur 360 (WP Build)
 
-Kartu **Tur 360** di panel "Fitur proyek" halaman proyek WP Build menampilkan panorama proyek yang bisa dilihat berkeliling di browser, juga di HP, dan bisa dibagikan ke klien lewat satu link.
+Menu **Tur 360** (WP Build) menampilkan panorama proyek yang bisa dilihat berkeliling di browser, juga di HP, dan bisa dibagikan ke klien lewat satu link.
 
 - Satu **panorama** per ruang: gambar 360 equirectangular (rasio 2:1) dalam JPG, PNG, atau WebP, maks 40 MB, maks 60 ruang per proyek. Aplikasi tidak membuat panorama; tim mengekspornya dari mesin render. Gambar yang tidak berasio 2:1 tetap tampil, dengan catatan bahwa hasilnya akan melar.
 - Panorama adalah berkas proyek biasa bertanda `pano` (butuh penyimpanan berkas aktif, ikut tampil di panel Berkas dengan tanda "tur 360"). Urutan unggah menjadi urutan ruang; nama ruang diambil dari nama berkas dan bisa diganti.
@@ -305,7 +305,7 @@ Kartu **Tur 360** di panel "Fitur proyek" halaman proyek WP Build menampilkan pa
 
 ## Presentasi
 
-Kartu **Presentasi** di panel "Fitur proyek" halaman proyek (kedua divisi) berisi presentasi proyek: slide 16:9 yang disunting di browser, ditayangkan langsung dari aplikasi, atau disimpan sebagai PDF.
+Halaman **Presentasi** (`/projects/<id>/presentasi`, kedua divisi, tidak ada di menu) berisi presentasi proyek: slide 16:9 yang disunting di browser, ditayangkan langsung dari aplikasi, atau disimpan sebagai PDF.
 
 - Satu proyek bisa punya beberapa presentasi (maks 30), tiap presentasi maks 60 slide. Slide berisi judul, isi teks (maks 600 karakter dan 8 baris; baris berawalan `- ` menjadi butir), dan satu gambar opsional. Slide pertama adalah sampul. Isi adalah teks polos: tidak ada markup yang dirender.
 - **Gambar** diambil dari berkas gambar proyek (butuh penyimpanan berkas aktif; unggah di panel Berkas). Bila berkasnya dihapus, slide tetap ada tanpa gambar.

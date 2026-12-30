@@ -28,7 +28,7 @@ export function CardMenu({ id, title, mayDelete }: { id: number; title: string; 
       <button type="button" className="ib" aria-label={t(`Menu proyek ${title}`, `Project menu: ${title}`)} aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="more" /></button>
       {open && (
         <div className="cmenu-l">
-          <Link href={`/projects/${id}?buka=ubah#ubah`}><Icon name="edit" />{t("Ubah", "Edit")}</Link>
+          <Link href={`/projects/${id}?buka=ubah`}><Icon name="edit" />{t("Ubah", "Edit")}</Link>
           {mayDelete && <Link className="del" href={`/projects/${id}?buka=hapus#hapus`}><Icon name="trash" />{t("Hapus", "Delete")}</Link>}
         </div>
       )}
