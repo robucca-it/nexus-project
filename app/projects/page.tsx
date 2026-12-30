@@ -11,6 +11,7 @@ import { scopeOf } from "@/lib/access";
 import { mayDeleteProject } from "@/lib/projectDelete";
 import { listBrands } from "@/lib/brands";
 import { projectCards } from "@/lib/dashboard";
+import { RouteDialog } from "@/lib/ui/RouteDialog";
 import { NavSelect } from "@/lib/ui/NavSelect";
 import { ProjectCards, ProjectTabs } from "@/lib/ui/ProjectCards";
 import { AgencyBrandFields } from "@/lib/ui/AgencyBrandFields";
@@ -28,41 +29,43 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Sea
   const closed = sp.arsip === "1";
   const cards = { open: projectCards(db(), agency, false), closed: projectCards(db(), agency, true) };
   const rows = closed ? cards.closed : cards.open;
-  const total = cards.open.length + cards.closed.length;
   const empty = closed ? t("Belum ada proyek di arsip", "No archived projects") : t("Belum ada proyek aktif", "No active projects");
   const url = (a: string | null, archive: boolean) => {
     const q = new URLSearchParams({ ...(a && !scope ? { agency: a } : {}), ...(archive ? { arsip: "1" } : {}) }).toString();
     return q ? `/projects?${q}` : "/projects";
   };
+  const here = url(agency, closed);
+  const divisions = [{ href: url(null, closed), label: t("Semua divisi", "All divisions") }, ...Object.entries(AGENCIES).map(([k, v]) => ({ href: url(k, closed), label: v }))];
+  const adding = sp.baru === "1"; // jendela formulir baru
   return (
     <>
       <PageHeader title={t("Proyek", "Projects")} icon="projects" color="#ff9500">
         <Link href="/brands" className="btn ghost small d-only"><Icon name="brand" />{t("Brand", "Brands")}</Link>
         <Link href="/invoice" className="btn ghost small d-only"><Icon name="receipt" />{t("Invoice", "Invoices")}</Link>
         <Link href="/petty-cash" className="btn ghost small d-only"><Icon name="wallet" />{t("Kas kecil", "Petty cash")}</Link>
-        {!scope && <NavSelect label={t("Filter divisi", "Filter by division")} value={url(agency, closed)}
-          options={[{ href: url(null, closed), label: t("Semua divisi", "All divisions") }, ...Object.entries(AGENCIES).map(([k, v]) => ({ href: url(k, closed), label: v }))]} />}
+        {!scope && <NavSelect label={t("Filter divisi", "Filter by division")} value={here} options={divisions} />}
       </PageHeader>
-      <Flash searchParams={searchParams} />
-      {!scope && <nav className="seg d-only" aria-label={t("Filter agency", "Filter by division")}>
-        <Link href={url(null, closed)} aria-current={agency === null ? "page" : undefined}>{t("Semua", "All")}</Link>
-        <Link href={url("NRT", closed)} aria-current={agency === "NRT" ? "page" : undefined}>Studio Narta</Link>
-        <Link href={url("WPB", closed)} aria-current={agency === "WPB" ? "page" : undefined}>WP Build</Link>
-      </nav>}
-      <details className="disc" id="baru" open={total === 0 || sp.baru === "1"}>
-        <summary><Icon name="plus" />{t("Proyek baru", "New project")}</summary>
-        <form className="disc-b" action={createProjectAction}>
-          <div className="grid3">
-            <AgencyBrandFields agencies={agencyOptions} brands={brands} />
-            <div><label htmlFor="pk">{t("Jenis", "Type")}</label><select id="pk" name="kind">{Object.entries(PROJECT_KINDS).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></div>
-            <div><label htmlFor="pc">{t("Klien", "Client")}</label><input id="pc" name="client_name" required /></div>
-            <div><label htmlFor="pt">{t("Judul", "Title")}</label><input id="pt" name="title" required /></div>
-          </div>
-          <label htmlFor="psc">{t("Lingkup pekerjaan", "Scope of work")}</label><textarea id="psc" name="scope" />
-          <div className="actions"><Submit pendingText={t("Membuat…", "Creating…")}>{t("Buat proyek", "Create project")}</Submit></div>
-        </form>
-      </details>
-      <ProjectTabs t={t} closed={closed} open={cards.open.length} archived={cards.closed.length} href={(a) => url(agency, a)} />
+      {!adding && <Flash searchParams={searchParams} />}
+      <div className="lbar">
+        <ProjectTabs t={t} closed={closed} open={cards.open.length} archived={cards.closed.length} href={(a) => url(agency, a)} />
+        {!scope && <NavSelect className="nsel d-only" label={t("Filter divisi", "Filter by division")} value={here} options={divisions} />}
+        <Link href={`${here}${here.includes("?") ? "&" : "?"}baru=1`} scroll={false} className="btn" aria-label={t("Proyek baru", "New project")}><Icon name="plus" /><span>{t("Proyek baru", "New project")}</span></Link>
+      </div>
+      {adding && (
+        <RouteDialog title={t("Proyek baru", "New project")} closeHref={here}>
+          <form action={createProjectAction} data-guard>
+            <Flash searchParams={searchParams} />
+            <div className="grid2">
+              <AgencyBrandFields agencies={agencyOptions} brands={brands} />
+              <div className="w6"><label htmlFor="pk">{t("Jenis", "Type")}</label><select id="pk" name="kind">{Object.entries(PROJECT_KINDS).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></div>
+              <div className="w6"><label htmlFor="pc">{t("Klien", "Client")}</label><input id="pc" name="client_name" required /></div>
+            </div>
+            <label htmlFor="pt">{t("Judul", "Title")}</label><input id="pt" name="title" required />
+            <label htmlFor="psc">{t("Lingkup pekerjaan", "Scope of work")}</label><textarea id="psc" name="scope" />
+            <div className="actions"><Submit pendingText={t("Membuat…", "Creating…")}>{t("Buat proyek", "Create project")}</Submit></div>
+          </form>
+        </RouteDialog>
+      )}
       <section className="m-only" aria-label={t("Daftar proyek", "Project list")}>
         <ProjectCards t={t} rows={rows} mayDelete={mayDeleteProject(user)} empty={empty} />
       </section>

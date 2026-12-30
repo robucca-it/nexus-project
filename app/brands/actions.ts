@@ -48,7 +48,7 @@ function revisionInput(fd: FormData) {
 export async function createBrandAction(fd: FormData) {
   const u = await requireUser();
   const r = createBrand(db(), actor(u), { name: str(fd, "name", 200), agency: str(fd, "agency", 5), clientId: intOrNull(fd, "client_id") });
-  if (!r.ok) back("/brands", "err", r.error);
+  if (!r.ok) back("/brands?baru=1", "err", r.error);
   back(brandPath(r.id), "ok", m("Brand dibuat.", "Brand created."));
 }
 
