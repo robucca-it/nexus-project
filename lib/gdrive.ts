@@ -5,6 +5,7 @@ import { createWriteStream } from "node:fs";
 import { rm } from "node:fs/promises";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { DOC_EXTENSIONS } from "./briefFiles.ts";
 import { cleanFileName } from "./files.ts";
 import { m } from "./i18n.ts";
 
@@ -56,7 +57,7 @@ export type DriveEntry = { name: string; link: string };
 /** Subfolder ikut dibuka sampai sebanyak ini. */
 const MAX_FOLDERS = 30;
 const LIST_TIMEOUT_MS = 60_000;
-const READABLE = /\.(pdf|jpe?g|png|webp)$/i;
+const READABLE = new RegExp(`\\.(${DOC_EXTENSIONS.join("|")})$`, "i");
 const ENTITY: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 const plain = (s: string) => s.replace(/<[^>]*>/g, "").replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|(amp|lt|gt|quot|apos));/gi, (all, d, x, n) => {
   if (n) return ENTITY[n.toLowerCase()];
@@ -67,13 +68,14 @@ const plain = (s: string) => s.replace(/<[^>]*>/g, "").replace(/&(?:#(\d{1,7})|#
 /**
  * Isi folder yang aksesnya "Siapa saja yang memiliki link", termasuk subfoldernya. Google hanya menyediakan
  * daftar resmi lewat kunci API, jadi yang dibaca adalah halaman folder untuk disematkan di situs lain. Bila Google
- * mengubah halaman itu, pengguna mendapat pesan untuk menempel link tiap filenya. skipped = file yang jenisnya tidak
- * bisa dibaca; partial = ada subfolder yang tidak dibuka.
+ * mengubah halaman itu, pengguna mendapat pesan untuk menempel link tiap filenya. skipped = nama file yang jenisnya
+ * tidak bisa dibaca; partial = ada subfolder yang tidak dibuka.
  */
-export async function listDriveFolder(folder: DriveFolder, fetchFn: typeof fetch = fetch): Promise<{ files: DriveEntry[]; skipped: number; partial: boolean }> {
+export async function listDriveFolder(folder: DriveFolder, fetchFn: typeof fetch = fetch): Promise<{ files: DriveEntry[]; skipped: string[]; partial: boolean }> {
   const signal = AbortSignal.timeout(LIST_TIMEOUT_MS);
   const queue = [folder], seen = new Set([folder.id]), files = new Map<string, DriveEntry>();
-  let skipped = 0, partial = false;
+  const skipped: string[] = [];
+  let partial = false;
   for (let i = 0; i < queue.length; i++) {
     const u = new URL(`https://drive.google.com/embeddedfolderview?id=${queue[i].id}`);
     if (queue[i].key) u.searchParams.set("resourcekey", queue[i].key!);
@@ -105,11 +107,11 @@ export async function listDriveFolder(folder: DriveFolder, fetchFn: typeof fetch
       }
       const f = parseDriveLink(link);
       if (f.ok && (f.ref.kind !== "file" || READABLE.test(name) || /\/16\/type\/(application\/pdf|image\/(jpeg|png|webp))"/.test(part))) files.set(f.ref.id, { name, link });
-      else skipped++;
+      else skipped.push(name);
     }
   }
   // Gambar di akhir: bila daftarnya dipotong, dokumen yang didahulukan.
-  const image = (f: DriveEntry) => Number(/\.(jpe?g|png|webp)$/i.test(f.name));
+  const image = (f: DriveEntry) => Number(/\.(jpe?g|png|webp|gif|tiff?|avif)$/i.test(f.name));
   return { files: [...files.values()].sort((a, b) => image(a) - image(b)), skipped, partial };
 }
 

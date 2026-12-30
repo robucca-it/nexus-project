@@ -76,15 +76,15 @@ test("berkas disiapkan untuk AI: kecil ke memori, PDF besar tetap di disk, gamba
   const image = doc("foto.png", await sharp(noise, { raw: { width: 2800, height: 2800, channels: 3 } }).png({ compressionLevel: 0 }).toBuffer());
   assert.ok(image.size > MAX_BRIEF_FILE_BYTES);
   const small = doc("kecil.pdf", pdf(3)), big = doc("tebal.pdf", pdf(10, MAX_BRIEF_FILE_BYTES));
-  const [a, b, c] = await prepareDocs([small, big, image]);
+  const { files: [a, b, c] } = await prepareDocs([small, big, image]);
   assert.ok("data" in a && a.mime === "application/pdf");
   assert.ok("path" in b && b.path === big.path);
   assert.ok("data" in c && c.mime === "image/jpeg" && c.data.length <= MAX_BRIEF_FILE_BYTES);
   assert.equal((await sharp(c.data).metadata()).width, 2576);
 
   await assert.rejects(prepareDocs([doc("p1.pdf", pdf(MAX_DOC_PAGES)), small]), /berisi 103 halaman/);
-  await assert.rejects(prepareDocs([doc("palsu.pdf", Buffer.from("teks biasa saja"))]), /bukan file PDF/);
-  await assert.rejects(prepareDocs([doc("rusak.png", Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(MAX_BRIEF_FILE_BYTES)]))]), /tidak dapat dibaca/);
+  await assert.rejects(prepareDocs([doc("acak.pdf", Buffer.from([1, 2, 0, 3]))]), /Tidak dapat dibaca: acak.pdf/);
+  await assert.rejects(prepareDocs([doc("rusak.png", Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(MAX_BRIEF_FILE_BYTES)]))]), /Tidak dapat dibaca: rusak.png/);
 });
 
 test("PDF di atas batas Files API diringkas: halaman, ukuran, dan warnanya tetap", async () => {
@@ -179,7 +179,7 @@ test("folder Google Drive: isi dan subfolder didaftar, jenis lain dilewati", asy
   const asked: string[] = [];
   const pages: Record<string, [number, string]> = {
     [ID]: [200, page(
-      row(file("gambar_00001"), "Logo.PNG"), row(file("dokumen_0001"), "Profil &amp; nilai &#39;24.pdf"), row(file("catatan_0001"), "catatan.txt", "text/plain"),
+      row(file("gambar_00001"), "Logo.PNG"), row(file("dokumen_0001"), "Profil &amp; nilai &#39;24.pdf"), row(file("klip_0000001"), "klip.mp4", "video/mp4"),
       row(file("tanpaext_001"), "Panduan", "application/pdf"), row("https://docs.google.com/presentation/d/slide_000001/edit?usp=drive_web", "Pitch"),
       row("https://drive.google.com/drive/folders/subfolder_01", "Foto"), row("https://drive.google.com/drive/folders/tertutup_01", "Rahasia"), row(`https://drive.google.com/drive/folders/${ID}`, "Melingkar"),
     )],
@@ -194,7 +194,7 @@ test("folder Google Drive: isi dan subfolder didaftar, jenis lain dilewati", asy
   const r = await listDriveFolder({ id: ID, key: null }, fake);
   assert.deepEqual(r.files.map((f) => f.name), ["Profil.pdf", "Panduan", "Pitch", "Logo.PNG", "a.jpg"]);
   assert.ok(r.files.every((f) => parseDriveLink(f.link).ok));
-  assert.deepEqual([r.skipped, r.partial], [1, true]);
+  assert.deepEqual([r.skipped, r.partial], [["klip.mp4"], true]);
   assert.deepEqual(asked, [ID, "subfolder_01", "tertutup_01"]);
 
   const fails = (status: number, body: string) => listDriveFolder({ id: ID, key: null }, (async () => new Response(body, { status })) as unknown as typeof fetch);

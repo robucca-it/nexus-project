@@ -2,7 +2,7 @@ import { rm } from "node:fs/promises";
 import { z } from "zod";
 import { currentUser } from "@/lib/auth";
 import { AiError, dropRemoteFile, extractBrandCards, uploadPdf } from "@/lib/ai";
-import { MAX_AI_FILE_BYTES, MAX_DOC_BYTES, MAX_DOC_FILES, type BriefFile, type RemoteFile } from "@/lib/briefFiles";
+import { MAX_AI_FILE_BYTES, MAX_DOC_BYTES, MAX_DOC_FILES, type BriefFile, type ReadFile, type RemoteFile } from "@/lib/briefFiles";
 import { brandContext, getBrand, saveDocumentCards } from "@/lib/brands";
 import { db } from "@/lib/db";
 import { DocError, DocGone, TOTAL_TOO_LARGE, assertRoom, condensePdf, docDir, findDoc, prepareDocs, sweepDocs, tempDoc, type Doc } from "@/lib/docFiles";
@@ -10,7 +10,7 @@ import { cleanFileName } from "@/lib/files";
 import { DriveError, downloadDrive, parseDriveLink, type DriveRef } from "@/lib/gdrive";
 import { m, plural } from "@/lib/i18n";
 
-// Kartu brand dari dokumen: AI membaca company profile atau brand guideline (PDF/gambar) dan menyusun
+// Kartu brand dari dokumen: AI membaca company profile, brand guideline, font, atau file brand lain dan menyusun
 // kartu yang langsung resmi. File diunggah lebih dulu lewat ./unggah, atau diunduh server dari link Google
 // Drive (isi folder didaftar lewat ./folder); isinya hanya diteruskan ke layanan AI lalu dihapus. Nama dan halamannya dicatat sebagai sumber kartu.
 // Jawaban: satu JSON per baris. { step } berulang selama bekerja (juga menjaga sambungan tetap hidup), lalu
@@ -70,9 +70,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         docs.push({ name: got.name.slice(0, 120), path, size: got.size });
       }
       step("baca");
-      const ready: (BriefFile | RemoteFile)[] = [];
-      for (const d of await prepareDocs(docs)) {
-        if ("data" in d) ready.push(d);
+      const ready: (BriefFile | ReadFile | RemoteFile)[] = [];
+      const { files: prepared, unread, cut } = await prepareDocs(docs);
+      for (const d of prepared) {
+        if (!("path" in d)) ready.push(d);
         else {
           let pdf: Doc = d;
           if (d.size > MAX_AI_FILE_BYTES) {
@@ -94,7 +95,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         source: `${ready[c.file - 1]?.name ?? ready.map((f) => f.name).join(", ")}${c.pages ? `, hlm. ${c.pages}` : ""}`,
       })));
       const made = saved.created + saved.revised;
-      const skipped = saved.skipped.length ? m(` Dilewati: ${saved.skipped.join(", ")}.`, ` Skipped: ${saved.skipped.join(", ")}.`) : "";
+      const some = (xs: string[]) => xs.slice(0, 3).join(", ") + (xs.length > 3 ? m(` dan ${xs.length - 3} lainnya`, ` and ${xs.length - 3} more`) : "");
+      const skipped = [
+        saved.skipped.length ? m(` Dilewati: ${saved.skipped.join(", ")}.`, ` Skipped: ${saved.skipped.join(", ")}.`) : "",
+        unread.length ? m(` Tidak dapat dibaca: ${some(unread)}.`, ` Could not be read: ${some(unread)}.`) : "",
+        cut.length ? m(` Hanya bagian awal yang dibaca: ${some(cut)}.`, ` Only the beginning was read: ${some(cut)}.`) : "",
+      ].join("");
       if (!made) throw new DocError(m(`Tidak ada kartu baru dari dokumen ini.${skipped}`, `No new cards from this document.${skipped}`));
       return m(`${made} kartu ditambahkan ke isi brand.${skipped}`, `${made} ${plural(made, "card")} added to the brand content.${skipped}`);
     } finally {
