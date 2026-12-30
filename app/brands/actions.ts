@@ -48,7 +48,7 @@ function revisionInput(fd: FormData) {
 export async function createBrandAction(fd: FormData) {
   const u = await requireUser();
   const r = createBrand(db(), actor(u), { name: str(fd, "name", 200), agency: str(fd, "agency", 5), clientId: intOrNull(fd, "client_id") });
-  if (!r.ok) back("/brands", "err", r.error);
+  if (!r.ok) back("/brands?baru=1", "err", r.error);
   back(brandPath(r.id), "ok", m("Brand dibuat.", "Brand created."));
 }
 
@@ -59,12 +59,12 @@ export async function updateBrandAction(fd: FormData) {
   back(brandPath(id, r.ok ? undefined : "edit=1"), r.ok ? "ok" : "err", r.ok ? m("Tersimpan.", "Saved.") : r.error);
 }
 
-export async function archiveBrandAction(fd: FormData) {
+/** Aktifkan kembali brand yang diarsipkan sebelum fitur arsip brand dihapus (2026-12-30). */
+export async function reactivateBrandAction(fd: FormData) {
   const u = await requireUser();
   const id = intOrNull(fd, "brand_id");
-  const archived = fd.get("archived") === "1";
-  const r = setBrandArchived(db(), actor(u), id ?? 0, archived);
-  back(brandPath(id), r.ok ? "ok" : "err", r.ok ? (archived ? m("Brand diarsipkan.", "Brand archived.") : m("Brand diaktifkan kembali.", "Brand reactivated.")) : r.error);
+  const r = setBrandArchived(db(), actor(u), id ?? 0, false);
+  back(brandPath(id), r.ok ? "ok" : "err", r.ok ? m("Brand diaktifkan kembali.", "Brand reactivated.") : r.error);
 }
 
 /**

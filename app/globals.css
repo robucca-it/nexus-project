@@ -145,6 +145,7 @@ pre.report { white-space: pre-wrap; font: inherit; }
 .shell > * { min-width: 0; }
 .panel { overflow-x: auto; }
 .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--radius-lg); background: var(--fill); margin-bottom: var(--gap); max-width: 100%; overflow-x: auto; }
+.ph-act select.nsel { width: auto; min-height: 34px; padding-block: 0; font-size: 14px; font-weight: 500; }
 .seg a { flex: none; white-space: nowrap; }
 .seg a { display: flex; align-items: center; min-height: 34px; padding: 0 16px; border-radius: max(0px, var(--radius-lg) - 4px); color: var(--ink); font-size: 14px; font-weight: 500; text-decoration: none; }
 .seg a > svg { width: 16px; height: 16px; flex: none; }
@@ -1473,6 +1474,8 @@ dialog.mside { display: none; }
   .ph-act { flex: none; flex-wrap: nowrap; }
   @media (max-width: 360px) { .ph-act:has(> .icsel) { gap: 4px; } .ph-row:has(.ph-act > .icsel) h1 { font-size: 19px; } }
   .ph-act a.btn.small, .ph-act button.small { min-height: 44px; white-space: nowrap; }
+  .ph-act a.btn.add { width: 44px; padding: 0; justify-content: center; } .ph-act a.btn.add span { display: none; } /* tombol tambah: ikon saja */
+  .ph-act select.nsel { min-height: 44px; font-size: 16px; } .ph-act:has(> .add) select.nsel { max-width: calc(100vw - 234px); } /* judul tidak terpotong di HP sempit */
   .ph-act:not(:has(> :not(.d-only))) { display: none; }
   .ph.wide .ph-act { margin: 4px calc(-1 * var(--pr)) var(--gap) calc(-1 * var(--pl)); padding: 0 var(--pr) 0 var(--pl); overflow-x: auto; }
   .ph.wide .ph-act > .psel, .ph.wide .ph-act > form { flex: 1 1 auto; width: auto; min-width: 0; }

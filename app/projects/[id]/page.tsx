@@ -17,7 +17,7 @@ import { FileUpload } from "@/lib/ui/FileUpload";
 import { AskAssistant } from "@/lib/ui/AskAssistant";
 import { deleteFile } from "../../files/actions";
 import {
-  addTask, archiveProject, deleteProjectAction, deleteTask, saveReport, updateProject, updateTask,
+  addTask, deleteProjectAction, deleteTask, reactivateProject, saveReport, updateProject, updateTask,
 } from "../../actions";
 import { deleteSummary, mayDeleteProject } from "@/lib/projectDelete";
 import { brandOptionsFor } from "@/lib/brands";
@@ -109,13 +109,10 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           </select>
           <Submit className="small" pendingText={t("Menyimpan…", "Saving…")}>{t("Simpan brand", "Save brand")}</Submit>
         </form>
-        <form className="disc-b" action={archiveProject}>
+        {archived && <form className="disc-b" action={reactivateProject}>
           <input type="hidden" name="id" value={p.id} />
-          <input type="hidden" name="archived" value={archived ? "0" : "1"} />
-          {archived
-            ? <Submit className="small ghost" pendingText={t("Mengaktifkan…", "Reactivating…")}>{t("Aktifkan kembali proyek", "Reactivate project")}</Submit>
-            : <Submit className="small ghost" pendingText={t("Mengarsipkan…", "Archiving…")}>{t("Arsipkan proyek", "Archive project")}</Submit>}
-        </form>
+          <Submit className="small ghost" pendingText={t("Mengaktifkan…", "Reactivating…")}>{t("Aktifkan kembali proyek", "Reactivate project")}</Submit>
+        </form>}
       </details>
 
       <div className="panel">
@@ -237,7 +234,6 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           <form className="disc-b" action={deleteProjectAction}>
             <input type="hidden" name="id" value={p.id} />
             <p>{t("Proyek ", "Project ")}<b>{p.title}</b>{t(" beserta seluruh isinya akan dihapus permanen", " and all of its contents will be permanently deleted")}{toDelete.length > 0 ? <>: {toDelete.map((r) => `${r.n} ${t(r.label)}`).join(", ")}</> : null}{t(", termasuk file dan tautan klien.", ", including files and client links.")}</p>
-            {!archived && <p className="muted">{t("Jika proyek hanya dihentikan, arsipkan saja lewat ", "If the project is only being stopped, archive it instead under ")}<b>{t("Ubah detail proyek", "Edit project details")}</b>.</p>}
             <label htmlFor="f-del">{t("Ketik nama proyek untuk konfirmasi: ", "Type the project name to confirm: ")}<b>{p.title}</b></label>
             <input id="f-del" name="confirm_name" required autoComplete="off" spellCheck={false} style={{ maxWidth: 420 }} />
             <div className="actions"><Submit className="danger" pendingText={t("Menghapus…", "Deleting…")}><Icon name="trash" />{t("Hapus proyek permanen", "Permanently delete project")}</Submit></div>
