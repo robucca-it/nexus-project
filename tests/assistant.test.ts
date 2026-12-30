@@ -6,7 +6,7 @@ import path from "node:path";
 import Database from "better-sqlite3";
 import { openDb, createProject } from "../lib/db.ts";
 import {
-  MAX_CHAT_MESSAGES, MAX_MESSAGE_CHARS, MAX_TRANSCRIPT_CHARS, canUseScope, chatContext, chatMessages, chatTranscript, deleteChat, getChat, listChats,
+  MAX_CHAT_MESSAGES, MAX_MESSAGE_CHARS, canUseScope, chatContext, chatMessages, deleteChat, getChat, listChats,
   projectContext, saveReply, scopeFromParams, startTurn, undoTurn, type Scope,
 } from "../lib/assistant.ts";
 
@@ -92,7 +92,6 @@ test("akses: chat proyek per divisi, chat umum privat, chat brand per divisi bra
 
   // Divisi lain: tidak bisa membaca, melanjutkan, atau menghapus.
   assert.deepEqual(chatMessages(db, W, pc.chatId), []);
-  assert.equal(chatTranscript(db, W, pc.chatId), null);
   const sneak = startTurn(db, { user: W, scope: { kind: "umum" }, chatId: pc.chatId, text: "Menyusup" });
   assert.deepEqual([sneak.ok, !sneak.ok && sneak.error], [false, "Percakapan tidak ditemukan."]);
   assert.equal(deleteChat(db, W, pc.chatId), false);
@@ -215,20 +214,4 @@ test("projectContext: hanya catatan proyek, tanpa kontak klien dan tanpa status 
   db.prepare("UPDATE content_strategies SET pillars='bukan json' WHERE project_id=?").run(p1.id);
   assert.ok(projectContext(db, p1.id)!.includes("Pilar: (kosong)"));
   assert.equal(projectContext(db, 9999), null);
-});
-
-test("chatTranscript: penulis tim dibedakan dari asisten, terbatas pada proyeknya, bagian terbaru dipertahankan", () => {
-  const { db, ana, A, p1, p2, proj, user } = seed();
-  const t = startTurn(db, { user: A, scope: proj(p1.id), chatId: null, text: "Kita pilih konsep B" });
-  assert.ok(t.ok);
-  saveReply(db, t.chatId, "Baik, konsep B.");
-  const tr = chatTranscript(db, A, t.chatId);
-  assert.ok(tr);
-  assert.equal(tr.messages, 2);
-  assert.equal(tr.text, "Ana (tim): Kita pilih konsep B\n\nSora: Baik, konsep B.");
-  assert.equal(chatTranscript(db, { id: 999, agency: "WPB" }, t.chatId), null, "divisi lain tidak bisa membaca");
-  for (let i = 0; i < 9; i++) saveReply(db, t.chatId, `${"x".repeat(3990)}${i}`);
-  const long = chatTranscript(db, A, t.chatId);
-  assert.ok(long && long.text.length <= MAX_TRANSCRIPT_CHARS + 60);
-  assert.ok(long.text.startsWith("(bagian awal percakapan dipotong)") && long.text.endsWith("8"));
 });

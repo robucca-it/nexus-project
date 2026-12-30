@@ -17,10 +17,9 @@ import { ARCHIVED_SQL, TASK_STATUSES, isArchived, type Agency } from "./config.t
 import { upcomingTasks } from "./dashboard.ts";
 import { addDays } from "./util.ts";
 import { ACTIONS, ACTION_KINDS, createAction } from "./assistantActions.ts";
-import { proposeBrandCard, readBrand, readBudget, readFiles, readInvoices, readPetty, searchKnowledge } from "./assistantKnowledge.ts";
+import { readBrand, readBudget, readFiles, readInvoices, readPetty, searchKnowledge } from "./assistantKnowledge.ts";
 import { INVOICE_STATUSES, getInvoice, getProfile, profileReady } from "./invoices.ts";
 import { CHANGES, CHANGE_KINDS, approveChange, createChange, getChange, mayDecide } from "./assistantChanges.ts";
-import { BRAND_CATEGORIES } from "./brands.ts";
 import { brandGate, mediaBrand } from "./mediaBrand.ts";
 import { attachInvoicePdf, createPdf, readPdf } from "./pdfDocs.ts";
 import { createSketch, readSketch } from "./sketch.ts";
@@ -139,23 +138,6 @@ export const TOOLS: ToolDef[] = [
         alasan: { type: "string", description: "Kenapa perubahan ini diusulkan, singkat. Tampil untuk admin." },
       },
       required: ["jenis"],
-    },
-  },
-  {
-    name: "usulkan_memori",
-    description:
-      "Usulkan kartu Brand Memory baru atau perubahan kartu (kartu_id). Masuk halaman Persetujuan (/persetujuan) sebagai draf, belum jadi pengetahuan resmi. Pakai hanya untuk fakta yang disampaikan atau disetujui pengguna, bukan asumsimu. Di chat umum isi `brand`; di chat proyek/brand dipakai brand chat itu.",
-    input_schema: {
-      type: "object",
-      properties: {
-        brand: { type: "string" },
-        kategori: { type: "string", enum: Object.keys(BRAND_CATEGORIES) },
-        judul: { type: "string" },
-        isi: { type: "string" },
-        kartu_id: { type: "integer", description: "Id kartu yang diubah; kosongkan untuk kartu baru." },
-        alasan: { type: "string" },
-      },
-      required: ["kategori", "judul", "isi"],
     },
   },
   {
@@ -341,7 +323,6 @@ export const TOOL_LABELS: Record<string, string> = {
   insight_media_sosial: m("Membaca insight media sosial", "Reading social media insights"),
   siapkan_draf: m("Menyiapkan kartu draf", "Preparing a draft card"),
   usulkan_perubahan: m("Menyiapkan usulan perubahan", "Preparing a suggested change"),
-  usulkan_memori: m("Menyiapkan usulan pengetahuan brand", "Preparing a brand knowledge suggestion"),
   buat_pdf: m("Membuat PDF", "Creating the PDF"),
   pdf_laporan: m("Menyiapkan laporan klien", "Preparing the client report"),
   pdf_invoice: m("Menyiapkan PDF invoice", "Preparing the invoice PDF"),
@@ -529,12 +510,6 @@ function execTool(conn: DB, u: ToolUser, chat: ToolChat, name: string, input: un
       const r = createChange(conn, u, chat, i.jenis, i.jenis === "catat_petty_cash" ? { ...i, jenis: i.jenis_kas } : i);
       if (!r.ok) return fail(r.error);
       text = `Kartu usulan "${r.summary}" sudah tampil di bawah jawabanmu. Data baru berubah setelah ${r.approver} menekan Setujui.`;
-      break;
-    }
-    case "usulkan_memori": {
-      const r = proposeBrandCard(conn, u, chat, i);
-      if (r.error) return r;
-      text = r.text;
       break;
     }
     case "buat_pdf": {

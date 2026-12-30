@@ -52,6 +52,8 @@ Fitur per proyek dibuka dari menu **Fitur** di sidebar (di HP: tombol menu di ka
 
 Klien adalah pihak yang membayar; brand adalah merek yang dikerjakan dan pengetahuannya dibaca Sora. Di formulir **Proyek baru**, brand mengikuti klien (`brandForClient` di `lib/brands.ts`): klien dengan satu brand memakai brand itu, klien tanpa brand mendapat brand kosong bernama sama di divisi proyeknya, dan klien dengan beberapa brand harus dipilih brand-nya. Staf juga bisa memicu pembuatan otomatis ini; membuat brand lewat tab **Brand** di menu Proyek, mengganti namanya, dan menyetujui isinya tetap hak admin. Proyek lama tanpa brand tidak diubah.
 
+Pengetahuan brand hanya masuk lewat **Isi dari dokumen** di halaman brand: file atau link Google Drive (`app/brands/[id]/dokumen`). Kartunya menunggu persetujuan admin, dan bisa dikoreksi atau diarsipkan di halaman kartunya. Tidak ada formulir kartu baru, dan Sora tidak bisa menambah pengetahuan brand dari percakapan. Kartu lama yang ditulis tim tetap dibaca AI sampai diganti dokumen atau diarsipkan.
+
 Nama klien diubah di **Ubah detail proyek** (tombol pensil di halaman proyek; `renameProjectClient` di `lib/clients.ts`) dan berlaku di semua proyek klien itu. Klien yang juga dipakai divisi lain hanya boleh diganti super admin. Nama brand dan invoice yang sudah dibuat tidak ikut berubah.
 
 ## Berkas proyek

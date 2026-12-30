@@ -216,22 +216,6 @@ export function projectContext(conn: DB, projectId: number): string | null {
   return pick(lines.join("\n"), "id");
 }
 
-/** Batas transkrip yang dikirim ke AI pengusul memori; bagian terbaru yang dipertahankan. */
-export const MAX_TRANSCRIPT_CHARS = 30_000;
-
-/**
- * Transkrip satu percakapan untuk AI pengusul memori: pesan tim ditandai nama penulisnya, jawaban
- * asisten ditandai "Asisten", supaya AI bisa membedakan pernyataan tim dari saran AI.
- * null = percakapan tidak ada atau tidak boleh dilihat.
- */
-export function chatTranscript(conn: DB, u: Viewer, chatId: number): { text: string; messages: number } | null {
-  const msgs = chatMessages(conn, u, chatId);
-  if (!msgs.length) return null;
-  let text = msgs.map((m) => `${m.role === "assistant" ? "Sora" : `${m.author ?? "Anggota tim"} (tim)`}: ${m.body}`).join("\n\n");
-  if (text.length > MAX_TRANSCRIPT_CHARS) text = `(bagian awal percakapan dipotong)\n\n${text.slice(-MAX_TRANSCRIPT_CHARS)}`;
-  return { text, messages: msgs.length };
-}
-
 export type ChatContext = {
   /** Teks di dalam <konteks>. */
   context: string;

@@ -7,7 +7,6 @@ import { db } from "@/lib/db";
 import {
   approveRevision,
   createBrand,
-  createEntry,
   listEntries,
   proposeRevision,
   rejectRevision,
@@ -68,8 +67,8 @@ export async function reactivateBrandAction(fd: FormData) {
 }
 
 /**
- * Simpan kartu: baru (tanpa entry_id) atau perubahan. mode "resmi" = langsung resmi, hanya admin
- * divisi (dicek di lib/brands.ts). Bila gagal, ketikan dikembalikan ke form; bila bentrok dengan
+ * Simpan koreksi kartu yang sudah ada; kartu baru hanya dari dokumen (./[id]/dokumen). mode "resmi" =
+ * langsung resmi, hanya admin divisi (dicek di lib/brands.ts). Bila gagal, ketikan dikembalikan ke form; bila bentrok dengan
  * suntingan orang lain, versi terbarunya ikut supaya bisa dibandingkan sebelum disimpan lagi.
  */
 export async function saveCardAction(prev: CardState, fd: FormData): Promise<CardState> {
@@ -78,12 +77,10 @@ export async function saveCardAction(prev: CardState, fd: FormData): Promise<Car
   const brandId = intOrNull(fd, "brand_id");
   const entryId = intOrNull(fd, "entry_id");
   const official = fd.get("mode") === "resmi";
-  const r = entryId
-    ? proposeRevision(conn, actor(u), entryId, intOrNull(fd, "base_revision_id"), revisionInput(fd), official)
-    : createEntry(conn, actor(u), brandId ?? 0, str(fd, "category", 40), revisionInput(fd), official);
+  const r = proposeRevision(conn, actor(u), entryId ?? 0, intOrNull(fd, "base_revision_id"), revisionInput(fd), official);
   if (r.ok) {
     revalidatePath("/", "layout"); // tanda jumlah di sidebar
-    back(entryId ? entryPath(brandId, entryId) : brandPath(brandId), "ok", official ? m("Tersimpan dan terverifikasi.", "Saved and verified.") : m("Tersimpan, menunggu persetujuan.", "Saved. Pending approval."));
+    back(entryPath(brandId, entryId), "ok", official ? m("Tersimpan dan terverifikasi.", "Saved and verified.") : m("Tersimpan, menunggu persetujuan.", "Saved. Pending approval."));
   }
   const text = (k: string) => { const v = fd.get(k); return typeof v === "string" ? v : ""; };
   const head = "conflict" in r && brandId ? listEntries(conn, actor(u), brandId).find((e) => e.id === entryId)?.head : undefined;
