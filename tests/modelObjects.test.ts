@@ -2,10 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
 import { openDb, createProject } from "../lib/db.ts";
-import { addModelObject, HeightInput, madeState, makingFor, MAX_MODEL_OBJECTS, MAX_OBJECT_BYTES, modelsUsing, objectFile, ObjectInput, ObjectPatch, objectSources, PhotoInput, readModelObjects, removeModelObject, resizeModelObject, writeObjectEdits } from "../lib/modelObjects.ts";
+import { addModelObject, HeightInput, madeState, makingFor, MAX_MODEL_OBJECTS, MAX_OBJECT_BYTES, modelsUsing, objectBytes, objectFile, ObjectInput, ObjectPatch, objectSources, PhotoInput, readModelObjects, removeModelObject, resizeModelObject, writeObjectEdits } from "../lib/modelObjects.ts";
 import { createJob, inputFor, mediaModel } from "../lib/media.ts";
 import type { MediaProvider } from "../lib/mediaProvider.ts";
 import type { ObjectStore } from "../lib/storage.ts";
+import { MAX_OBJECT_TRIANGLES, objectProblem } from "../lib/model3d.ts";
 import { ADDED, createObjects, readObject, type At } from "../lib/ui/added3d.ts";
 import { groups, kindOf, materialUse, present } from "../lib/ui/benda3d.ts";
 import { movable } from "../lib/ui/edit3d.ts";
@@ -37,7 +38,22 @@ test("benda tambahan: hanya GLB siap pakai dari proyek yang sama, dengan batas j
   assert.equal(objectFile(db, tour, r.id), `k/${p1}/patung.glb`);
   assert.equal(objectFile(db, other, r.id), undefined, "lewat model lain tidak terbuka");
   for (let i = 1; i < MAX_MODEL_OBJECTS; i++) assert.ok(add(statue).ok);
+  assert.equal(objectBytes(db, tour), 10, "file yang sama diunduh sekali");
+  assert.equal(objectBytes(db, other), 0);
   assert.equal(add(statue).ok, false);
+});
+
+test("benda tambahan: file yang pasti ditolak penampil ketahuan sebelum diunggah", async () => {
+  const glb = (count: number, more: object = {}) => {
+    const json = new TextEncoder().encode(JSON.stringify({ asset: { version: "2.0" }, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }], meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }], accessors: [{ count }], ...more }));
+    const head = new DataView(new ArrayBuffer(20));
+    [0x46546c67, 2, 20 + json.length, json.length, 0x4e4f534a].forEach((v, i) => head.setUint32(i * 4, v, true));
+    return new Blob([head.buffer, json]);
+  };
+  assert.equal(await objectProblem(glb(MAX_OBJECT_TRIANGLES * 3)), null);
+  assert.match((await objectProblem(glb(MAX_OBJECT_TRIANGLES * 3 + 3)))!, /terlalu rinci/);
+  assert.match((await objectProblem(glb(3, { extensionsRequired: ["KHR_draco_mesh_compression"] })))!, /Draco/);
+  assert.match((await objectProblem(new Blob(["bukan glb sama sekali, hanya teks"])))!, /bukan GLB/);
 });
 
 test("benda dari foto: segitiganya dibatasi, dan hanya pemintanya yang meletakkan hasilnya", async () => {

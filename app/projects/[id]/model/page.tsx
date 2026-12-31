@@ -8,7 +8,7 @@ import { MAX_FILE_BYTES } from "@/lib/config";
 import { db } from "@/lib/db";
 import { ensureModelInfo, listModels, MODEL_AUTOLOAD_BYTES, sizeLabel, type ModelInfo } from "@/lib/model3d";
 import { readModelEdits } from "@/lib/modelEdits";
-import { makingFor, MAX_OBJECT_BYTES, MAX_PHOTO_BYTES, objectSources, readModelObjects } from "@/lib/modelObjects";
+import { makingFor, MAX_OBJECT_BYTES, MAX_PHOTO_BYTES, objectBytes, objectSources, readModelObjects } from "@/lib/modelObjects";
 import { modelShare } from "@/lib/modelShare";
 import { objectStore, StoreError } from "@/lib/storage";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
@@ -64,6 +64,7 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
   const images = genOn ? sourceImages(conn, p.id) : [];
   const over = genOn && mediaUsage(conn).over;
   const waiting = active > 0 && !picked;
+  const extra = current ? objectBytes(conn, current.id) : 0;
 
   // Ringkasan dibuat saat unggah; di sini hanya untuk model yang belum punya (mis. diunggah lewat panel Berkas).
   let info: ModelInfo | null = null;
@@ -110,7 +111,7 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
         {waiting ? (
           <div className="room-empty vc-wait"><GenLoading label="Cooking" /></div>
         ) : current && store ? (
-          <ModelViewer key={current.id} src={`/files/${current.id}`} name={current.name} bytes={current.size_bytes} auto={current.size_bytes <= MODEL_AUTOLOAD_BYTES}
+          <ModelViewer key={current.id} src={`/files/${current.id}`} name={current.name} bytes={current.size_bytes} extra={extra} auto={current.size_bytes + extra <= MODEL_AUTOLOAD_BYTES}
             edits={readModelEdits(conn, current.id)} save={saveModelEdits.bind(null, current.id)}
             objects={readModelObjects(conn, current.id).map(({ source, ...o }) => ({ ...o, src: `/files/${source}` }))}
             tools={{

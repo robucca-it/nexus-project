@@ -3,6 +3,7 @@
 // diwarnai lewat jalur yang sama dengan benda bawaan model (inspect3d.ts, editor3d.ts).
 import * as THREE from "three";
 import { m } from "../i18n.ts";
+import { MAX_OBJECT_TRIANGLES, TOO_DETAILED } from "../model3d.ts";
 import { turnedBox, type Catalog, type Kind, type Material } from "./benda3d.ts";
 import type { Edit } from "./edit3d.ts";
 import type { Editor } from "./editor3d.ts";
@@ -24,7 +25,7 @@ export type Objects = {
 };
 
 export const ADDED = m("Benda tambahan", "Added objects");
-const MAX_TRIANGLES = 2_000_000, MAX_MATS = 8, SWATCH_PX = 64;
+const MAX_MATS = 8, SWATCH_PX = 64;
 
 type Proto = { meshes: { geometry: THREE.BufferGeometry; material: THREE.Material; matrix: THREE.Matrix4 }[]; wide: [number, number]; mats: { mat: THREE.Material; info: Material; area: number }[]; first: number | null };
 
@@ -56,7 +57,7 @@ export function readObject(root: THREE.Object3D): Proto {
   const size = (g: THREE.BufferGeometry) => (g.index ?? g.attributes.position).count;
   const corners = found.reduce((n, o) => n + size(o.geometry), 0);
   if (!corners) throw new Error(m("File ini tidak berisi benda yang bisa diletakkan.", "This file has no object that can be placed."));
-  if (corners / 3 > MAX_TRIANGLES) throw new Error(m("Benda ini terlalu rinci (maksimal 2 juta segitiga). Sederhanakan dulu di Blender atau SketchUp.", "This object is too detailed (maximum 2 million triangles). Simplify it in Blender or SketchUp first."));
+  if (corners / 3 > MAX_OBJECT_TRIANGLES) throw new Error(TOO_DETAILED);
   const pts = new Float32Array(found.reduce((n, o) => n + o.geometry.attributes.position.count, 0) * 3), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), area = new Map<THREE.Material, number>();
   let at = 0;
   for (const o of found) {
