@@ -5,7 +5,7 @@ import { canAccess } from "@/lib/access";
 import { MAX_FILE_BYTES } from "@/lib/config";
 import { db } from "@/lib/db";
 import { boardFeed, boardImages, type FeedEntry } from "@/lib/moodboard";
-import { defaultModel, imageOn, mediaUsage } from "@/lib/media";
+import { defaultModel, imageOn, mediaUsage, type SheetMaterial } from "@/lib/media";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { objectStore } from "@/lib/storage";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
@@ -53,6 +53,21 @@ async function DelFile({ id, name }: { id: number; name: string }) {
   );
 }
 
+const FROM: Record<SheetMaterial["from"], string> = {
+  permintaan: m("Dari permintaan", "From the request"), foto: m("Dari foto", "From photos"), proyek: m("Dari data proyek", "From project data"),
+  brand: m("Dari brand", "From the brand"), usulan: m("Usulan AI", "AI suggestions"),
+};
+
+/** Asal tiap material di papan, supaya usulan AI tidak dikira keputusan tim, dan temuan pemeriksaannya. */
+async function Sources({ materials, check }: { materials: SheetMaterial[]; check: string[] }) {
+  const t = await getT();
+  const rows = (Object.keys(FROM) as SheetMaterial["from"][]).flatMap((k) => {
+    const names = materials.filter((x) => x.from === k).map((x) => x.label.charAt(0) + x.label.slice(1).toLowerCase());
+    return names.length ? [`${t(FROM[k])}: ${names.join(", ")}`] : [];
+  });
+  return <><span className="msg-sub">{rows.join("\n")}</span>{check.length > 0 && <span className="msg-sub msg-err">{"\n"}{t("Perlu diperiksa: ", "Needs review: ")}{check.join(" ")}</span>}</>;
+}
+
 async function Entry({ e, projectId, me, canMark }: { e: FeedEntry; projectId: number; me: number; canMark: boolean }) {
   const t = await getT();
   const mark = canMark ? { projectId, board: true, action: editMarked } : undefined;
@@ -76,7 +91,7 @@ async function Entry({ e, projectId, me, canMark }: { e: FeedEntry; projectId: n
       <Bubble {...by} media={e.sourceId !== null && <ImagePreview id={e.sourceId} alt={e.source ?? t("Gambar acuan", "Reference image")} className="msg-img src" mark={mark} />}
         text={<>{e.request ?? t("Buat moodboard dari lingkup dan catatan.", "Generate a moodboard from the scope and notes.")}{e.source && e.sourceId === null ? <span className="msg-sub">{t(" · acuan: ", " · reference: ")}{e.source}</span> : null}{e.marked ? <span className="msg-sub">{"\n"}{t("bagian yang ditandai", "marked area")}</span> : null}</>} />
       {e.status === "done" && e.fileId !== null
-        ? <Bubble {...ai} media={<ImagePreview id={e.fileId} alt={e.request ?? t("Moodboard AI", "AI moodboard")} className="msg-img" mark={mark} />} action={<DelFile id={e.fileId} name={`Gambar AI ${e.id}`} />} />
+        ? <Bubble {...ai} media={<ImagePreview id={e.fileId} alt={e.request ?? t("Moodboard AI", "AI moodboard")} className="msg-img" mark={mark} />} text={e.materials.length > 0 && <Sources materials={e.materials} check={e.check} />} action={<DelFile id={e.fileId} name={`Gambar AI ${e.id}`} />} />
         : e.status === "failed"
           ? <Bubble {...ai} text={<span className="msg-err">{t("Gagal: ", "Failed: ")}{e.error ? t(e.error) : t("tanpa keterangan", "no details")}</span>} />
           : <Bubble {...ai} time={null} media={<GenLoading label={t(WAIT[e.status] ?? WAIT.running)} />} />}

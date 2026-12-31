@@ -112,6 +112,25 @@ test("gambar konsep: bahan prompt hanya dari scope dan catatan proyek sendiri", 
   assert.ok(many.ok && many.notes === MAX_BRIEF_NOTES);
 });
 
+test("gambar konsep: pembelian, RAB, dan material model 3D ikut dibaca, tanpa harga dan vendor", () => {
+  const { db, p1, p2 } = seed();
+  const buy = db.prepare("INSERT INTO purchases (project_id, item, spec, vendor, unit_price, status, ai_generated) VALUES (?,?,?,'Toko Rahasia',987654,?,?)");
+  buy.run(p1, "Roster beton", "20x20 abu", "dipesan", 0);
+  buy.run(p1, "Teraso", null, "rencana", 1);
+  buy.run(p1, "Marmer batal", null, "batal", 0);
+  buy.run(p2, "Milik proyek lain", null, "dipesan", 0);
+  const section = Number(db.prepare("INSERT INTO rab_sections (project_id, name) VALUES (?, 'Lantai')").run(p1).lastInsertRowid);
+  db.prepare("INSERT INTO rab_items (section_id, description, unit, qty_milli, unit_price) VALUES (?, 'Pasang tegel kunci', 'm2', 1000, 987654)").run(section);
+  const f = Number(db.prepare("INSERT INTO files (project_id, name, object_key, mime, size_bytes, status) VALUES (?, 'a.glb', 'k', 'model/gltf-binary', 1, 'ready')").run(p1).lastInsertRowid);
+  db.prepare("INSERT INTO model_info (file_id, info) VALUES (?, ?)").run(f, JSON.stringify({ ok: true, materials: ["Jati tua"] }));
+  const r = boardBrief(db, p1, []);
+  assert.ok(r.ok && !r.empty);
+  assert.match(r.text, /- Roster beton: 20x20 abu \(dipesan\)\n- Teraso \(rencana\) \[usulan AI, belum dipastikan tim\]/);
+  assert.match(r.text, /- Lantai: Pasang tegel kunci/);
+  assert.match(r.text, /model 3D proyek .*: Jati tua/);
+  assert.doesNotMatch(r.text, /987|Rahasia|batal|proyek lain/);
+});
+
 test("gambar konsep: daftar permintaan moodboard dan tanda AI di gambar", () => {
   const { db, wira, p1 } = seed();
   const job = (status: string, board: number, ago = "0 hours") =>

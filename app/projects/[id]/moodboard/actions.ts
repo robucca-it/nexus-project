@@ -8,8 +8,9 @@ import { db } from "@/lib/db";
 import { addBoardNote, boardBrief, deleteBoardNote, MAX_BRIEF_NOTES, noteFromText } from "@/lib/moodboard";
 import { AiError, planMaterials, readMediaContext } from "@/lib/ai";
 import { mediaBrand } from "@/lib/mediaBrand";
-import { boardRatio, materialPrompt, readReference } from "@/lib/materialBoard";
-import { createJob, defaultModel, mediaModel, mediaUsage } from "@/lib/media";
+import type { BriefFile } from "@/lib/briefFiles";
+import { boardRatio, buildSheet, MAX_PHOTOS, readReference, teamPhotos } from "@/lib/materialBoard";
+import { createJob, defaultModel, mediaModel, mediaUsage, type SheetMaterial } from "@/lib/media";
 import { applyContext, historyText, mediaHistory, needsContext } from "@/lib/mediaContext";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { objectStore, StoreError } from "@/lib/storage";
@@ -74,7 +75,7 @@ async function generateConcept(fd: FormData) {
   const pre = mediaUsage(conn);
   if (pre.over) back(path, "err", m(`Batas anggaran media bulan ini (${rp(pre.budgetUsd, getKurs(conn))}) telah tercapai.`, `This month's media budget limit (${rp(pre.budgetUsd, getKurs(conn))}) has been reached.`));
 
-  // Bahan prompt: scope + catatan terbaru (seperti konteks percakapan), tanpa perlu memilih satu per satu.
+  // Bahan: scope, catatan terbaru, pembelian, RAB, dan model 3D, tanpa perlu memilih satu per satu.
   const noteIds = conn.prepare("SELECT id FROM moodboard_notes WHERE project_id=? ORDER BY id DESC LIMIT ?").pluck().all(p.id, MAX_BRIEF_NOTES) as number[];
   const request = str(fd, "text", 1000);
   const brief = boardBrief(conn, p.id, noteIds);
@@ -89,7 +90,7 @@ async function generateConcept(fd: FormData) {
   let ratio = picked === "auto" ? null : picked;
   let source = sourceFileId;
   let instruction = request;
-  let ask: { model: string | undefined; prompt: string; ratio: string | null; sourceFileId: number | null; sheet?: boolean } | null = null;
+  let ask: { model: string | undefined; prompt: string; ratio: string | null; sourceFileId: number | null; sheet?: SheetMaterial[]; photos?: Uint8Array[] } | null = null;
   try {
     const history = request ? mediaHistory(conn, p.id, user.id, { board: true }) : [];
     const row = mediaModel(defaultModel(provider, "image", source !== null));
@@ -109,12 +110,18 @@ async function generateConcept(fd: FormData) {
       }
     }
     if (!ask) {
-      const ref = source === null ? null : await readReference(conn, store, p.id, source);
-      if (ref && !ref.ok) back(path, "err", ref.error);
-      const prompt = materialPrompt(await planMaterials({ context: brief.text, brand: brand?.text ?? null, instruction, reference: ref?.file ?? null }, user.id), source !== null);
-      if (!prompt) back(path, "err", m("AI tidak menemukan material untuk ditampilkan. Sebutkan material yang diinginkan.", "The AI found no materials to show. Name the materials you want."));
-      const model = defaultModel(provider, "image", source !== null);
-      ask = { model, prompt, ratio: boardRatio(model, ratio), sourceFileId: source, sheet: true };
+      // Lampiran wajib terbaca; foto tim lainnya di moodboard ini dilewati bila rusak.
+      const photos: BriefFile[] = [];
+      for (const id of new Set([...(source === null ? [] : [source]), ...teamPhotos(conn, p.id, MAX_PHOTOS)])) {
+        if (photos.length >= MAX_PHOTOS) break;
+        const ref = await readReference(conn, store, p.id, id);
+        if (ref.ok) photos.push(ref.file);
+        else if (id === source) back(path, "err", ref.error);
+      }
+      const sheet = buildSheet(await planMaterials({ context: brief.text, brand: brand?.text ?? null, instruction, photos, attached: source !== null }, user.id), photos.length, source !== null);
+      if (!sheet) back(path, "err", m("AI tidak menemukan material untuk ditampilkan. Sebutkan material yang diinginkan.", "The AI found no materials to show. Name the materials you want."));
+      const model = defaultModel(provider, "image", sheet.photos.length > 0);
+      ask = { model, prompt: sheet.prompt, ratio: boardRatio(model, ratio), sourceFileId: source, sheet: sheet.materials, photos: sheet.photos.map((n) => photos[n - 1].data) };
     }
   } catch (e) {
     if (e instanceof AiError) back(path, "err", e.message);
@@ -127,7 +134,7 @@ async function generateConcept(fd: FormData) {
   try {
     r = await createJob(conn, store, provider, {
       projectId: p.id, userId: user.id, board: true, request, brandId: brand?.brandId,
-      model: ask.model, prompt: ask.prompt, ratio: ask.ratio, sourceFileId: ask.sourceFileId, sheet: ask.sheet,
+      model: ask.model, prompt: ask.prompt, ratio: ask.ratio, sourceFileId: ask.sourceFileId, sheet: ask.sheet, photos: ask.photos,
     });
   } catch (e) {
     if (!(e instanceof StoreError)) throw e;

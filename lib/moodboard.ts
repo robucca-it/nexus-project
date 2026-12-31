@@ -3,6 +3,8 @@
 import type { DB } from "./db.ts";
 import { avatarUrl } from "./avatars.ts";
 import { m } from "./i18n.ts";
+import { modelMaterials } from "./model3d.ts";
+import type { SheetMaterial } from "./media.ts";
 
 export const MAX_BOARD_NOTES = 300;
 
@@ -88,22 +90,32 @@ export function insertConcepts(conn: DB, projectId: number, userId: number, dire
 // ---- Gambar konsep dari AI (lewat lib/media.ts, hasilnya berkas board)
 
 /** Paling banyak catatan yang ikut ke prompt; sisanya diabaikan supaya konteks tetap pendek. */
-export const MAX_BRIEF_NOTES = 8;
+export const MAX_BRIEF_NOTES = 30;
+const BRIEF_NOTE_TEXT = 600;
+const BRIEF_ROWS = 80;
 
 /**
- * Bahan prompt gambar konsep: judul dan scope proyek plus catatan moodboard yang dipilih (hanya milik
- * proyek ini). Tanpa catatan terpilih, scope saja. Tautan tidak ikut: model tidak membukanya.
+ * Bahan papan material: judul dan scope proyek, catatan moodboard yang dipilih, daftar pembelian, uraian RAB, dan nama
+ * material di model 3D (hanya milik proyek ini). Isi yang ditulis AI ditandai, supaya tidak dianggap keputusan tim.
+ * Harga, jumlah, dan vendor tidak ikut. Tautan tidak ikut: model tidak membukanya.
  */
 export function boardBrief(conn: DB, projectId: number, noteIds: number[]): { ok: true; text: string; notes: number; empty: boolean } | { ok: false; error: string } {
   const p = conn.prepare("SELECT title, scope FROM projects WHERE id=?").get(projectId) as { title: string; scope: string | null } | undefined;
   if (!p) return { ok: false, error: m("Proyek tidak ditemukan.", "Project not found.") };
   const ids = [...new Set(noteIds.filter((n) => Number.isSafeInteger(n) && n > 0))].slice(0, MAX_BRIEF_NOTES);
   const notes = ids.length
-    ? (conn.prepare(`SELECT title, body FROM moodboard_notes WHERE project_id=? AND id IN (${ids.map(() => "?").join(",")}) ORDER BY id`).all(projectId, ...ids) as { title: string; body: string | null }[])
+    ? (conn.prepare(`SELECT title, body, ai_generated FROM moodboard_notes WHERE project_id=? AND id IN (${ids.map(() => "?").join(",")}) ORDER BY id`).all(projectId, ...ids) as { title: string; body: string | null; ai_generated: number }[])
     : [];
+  const draft = (ai: number) => (ai ? " [usulan AI, belum dipastikan tim]" : "");
   const lines = [`Proyek desain bangunan (WP Build): ${p.title}`, `Scope: ${p.scope?.trim() || "(belum diisi)"}`];
-  if (notes.length) lines.push("Catatan moodboard:", ...notes.map((n) => `- ${n.title}${n.body ? `: ${n.body}` : ""}`));
-  return { ok: true, text: lines.join("\n"), notes: notes.length, empty: !notes.length && !p.scope?.trim() };
+  if (notes.length) lines.push("Catatan moodboard:", ...notes.map((n) => `- ${n.title}${n.body ? `: ${n.body.slice(0, BRIEF_NOTE_TEXT)}` : ""}${draft(n.ai_generated)}`));
+  const buys = conn.prepare("SELECT item, spec, status, ai_generated FROM purchases WHERE project_id=? AND status<>'batal' ORDER BY ai_generated, id DESC LIMIT ?").all(projectId, BRIEF_ROWS) as { item: string; spec: string | null; status: string; ai_generated: number }[];
+  if (buys.length) lines.push("Daftar pembelian proyek:", ...buys.map((b) => `- ${b.item}${b.spec ? `: ${b.spec}` : ""} (${b.status})${draft(b.ai_generated)}`));
+  const rab = conn.prepare("SELECT s.name, i.description, i.ai_generated FROM rab_items i JOIN rab_sections s ON s.id=i.section_id WHERE s.project_id=? ORDER BY i.ai_generated, i.id LIMIT ?").all(projectId, BRIEF_ROWS) as { name: string; description: string; ai_generated: number }[];
+  if (rab.length) lines.push("Uraian RAB:", ...rab.map((r) => `- ${r.name}: ${r.description}${draft(r.ai_generated)}`));
+  const model = modelMaterials(conn, projectId);
+  if (model.length) lines.push(`Nama material di model 3D proyek (dari file, bisa berupa nama bawaan aplikasi): ${model.join("; ")}`);
+  return { ok: true, text: lines.join("\n"), notes: notes.length, empty: !notes.length && !p.scope?.trim() && !buys.length && !rab.length };
 }
 
 export type BoardJob = { id: number; prompt: string; status: string; error: string | null };
@@ -125,7 +137,7 @@ type FeedBase = { id: number; authorId: number | null; author: string | null; ph
 export type FeedEntry = FeedBase & (
   | { t: "note"; title: string; body: string | null; url: string | null; ai: number }
   | { t: "image"; name: string; /** 1 bila formatnya bisa diolah model gambar (bukan GIF). */ editable: number }
-  | { t: "gen"; request: string | null; status: string; error: string | null; fileId: number | null; source: string | null; sourceId: number | null; ratio: string | null; marked: number; finishedTime: string | null }
+  | { t: "gen"; request: string | null; status: string; error: string | null; fileId: number | null; source: string | null; sourceId: number | null; ratio: string | null; marked: number; finishedTime: string | null; /** Isi papan material dan asalnya. */ materials: SheetMaterial[]; /** Temuan pemeriksaan papan. */ check: string[] }
 );
 
 const authorAt = (at: string) => `u.id AS authorId, u.name AS author, u.avatar, ${at} AS at, strftime('%Y-%m-%d', ${at}, '+7 hours') AS day, strftime('%H:%M', ${at}, '+7 hours') AS time`;
@@ -146,11 +158,12 @@ export function boardFeed(conn: DB, projectId: number, limit = FEED_LIMIT): Feed
       WHERE f.project_id=? AND f.board=1 AND f.status='ready' AND NOT EXISTS (SELECT 1 FROM media_jobs j WHERE j.file_id=f.id OR (j.board=1 AND j.source_file_id=f.id)) ORDER BY f.id DESC LIMIT ?`)
     .all(projectId, limit) as Row[];
   const gens = conn
-    .prepare(`SELECT 'gen' AS t, j.id, j.request, j.status, j.error, f.id AS fileId, s.name AS source, CASE WHEN s.status='ready' THEN s.id END AS sourceId, json_extract(j.params,'$.ratio') AS ratio, j.mark IS NOT NULL AS marked, strftime('%H:%M', j.finished_at, '+7 hours') AS finishedTime, ${authorAt("j.created_at")}
+    .prepare(`SELECT 'gen' AS t, j.id, j.request, j.status, j.error, f.id AS fileId, s.name AS source, CASE WHEN s.status='ready' THEN s.id END AS sourceId, json_extract(j.params,'$.ratio') AS ratio, j.mark IS NOT NULL AS marked, json_extract(j.params,'$.materials') AS materials, json_extract(j.params,'$.check') AS 'check', strftime('%H:%M', j.finished_at, '+7 hours') AS finishedTime, ${authorAt("j.created_at")}
       FROM media_jobs j LEFT JOIN users u ON u.id=j.user_id LEFT JOIN files f ON f.id=j.file_id AND f.status='ready' LEFT JOIN files s ON s.id=j.source_file_id
       WHERE j.project_id=? AND j.board=1 AND j.status <> 'cancelled' AND NOT (j.status='done' AND f.id IS NULL) ORDER BY j.id DESC LIMIT ?`)
-    .all(projectId, limit) as Row[];
-  return [...notes, ...images, ...gens].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).slice(-limit)
+    .all(projectId, limit) as (Row & { materials: string | null; check: string | null })[];
+  const parsed = gens.map((g) => ({ ...g, materials: g.materials ? JSON.parse(g.materials) : [], check: g.check ? JSON.parse(g.check) : [] }));
+  return [...notes, ...images, ...parsed].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).slice(-limit)
     .map(({ avatar, ...e }) => ({ ...e, photo: avatarUrl(e.authorId, avatar) }) as FeedEntry);
 }
 

@@ -445,13 +445,23 @@ test("media: ubahan papan material di moodboard tetap papan material", async () 
     await syncJob(db, store, provider, r.id);
     return { id: r.id, file: db.prepare("SELECT file_id FROM media_jobs WHERE id=?").pluck().get(r.id) as number };
   };
-  const sheet = await make({ ratio: "3:4", board: true, sheet: true });
+  const sheet = await make({ ratio: "3:4", board: true, sheet: [{ label: "TERASO", from: "foto" }], photos: [new Uint8Array([1]), new Uint8Array([2])] });
   const old = await make({ ratio: "16:9", board: true });
-  assert.deepEqual([params(sheet.id), params(old.id)], [{ ratio: "3:4", sheet: true }, { ratio: "16:9" }]);
-  assert.equal("sheet" in inputs[0], false, "penanda tidak dikirim ke penyedia");
+  assert.deepEqual([params(sheet.id), params(old.id)], [{ ratio: "3:4", sheet: true, materials: [{ label: "TERASO", from: "foto" }] }, { ratio: "16:9" }]);
+  assert.ok(!("sheet" in inputs[0]) && !("materials" in inputs[0]), "penanda tidak dikirim ke penyedia");
+  assert.equal("photoUrls" in inputs[0], false, "model tanpa acuan tidak menerima foto");
   const edit = await make({ model: "nb3-edit", board: true, sourceFileId: sheet.file });
   assert.deepEqual(params(edit.id), { sheet: true });
   assert.deepEqual(params((await make({ model: "nb3-edit", board: true, sourceFileId: edit.file })).id), { sheet: true }, "ubahan dari ubahan");
   assert.deepEqual(params((await make({ model: "nb3-edit", board: true, sourceFileId: old.file })).id), {}, "gambar ruang lama bukan papan");
   assert.deepEqual(params((await make({ model: "nb3-edit", sourceFileId: sheet.file })).id), {}, "di Pembuatan media bukan papan");
+  // Foto acuan papan baru: semuanya dikirim, dengan atau tanpa lampiran.
+  const photos = [new Uint8Array([1]), new Uint8Array([2])];
+  for (const [i, sourceFileId] of [null, old.file].entries()) {
+    const r = await make({ model: "nb3-edit", board: true, sheet: [{ label: "TERASO", from: "foto" }], photos, sourceFileId });
+    const sent = inputs[inputs.length - 1] as { sourceUrl: string | null; photoUrls: string[] };
+    assert.deepEqual([sent.sourceUrl, new Set(sent.photoUrls).size], [null, 2], String(i));
+    assert.equal(db.prepare("SELECT source_file_id FROM media_jobs WHERE id=?").pluck().get(r.id), sourceFileId);
+  }
+  assert.equal((await createJob(db, store, provider, { ...base, model: "nb3-edit", board: true })).ok, false, "tanpa foto dan tanpa gambar acuan");
 });

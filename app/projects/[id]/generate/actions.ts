@@ -5,10 +5,11 @@ import { redirect } from "next/navigation";
 import { requireUser, type SessionUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
-import { AiError, aiStatus, brandDirection, readMediaContext } from "@/lib/ai";
+import { AiError, aiStatus, brandDirection, checkSheet, readMediaContext } from "@/lib/ai";
 import { brandPrompt, imageBrand, mediaBrand } from "@/lib/mediaBrand";
 import { availableModels, cancelJob, createJob, editModelFor, MAX_PROMPT, mediaModel, mediaUsage, sourcePair, syncJobs } from "@/lib/media";
 import { applyContext, autoRatio, historyText, mediaHistory, needsContext, type Resolved } from "@/lib/mediaContext";
+import { checkSheets } from "@/lib/materialBoard";
 import { parseMark } from "@/lib/markShape";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { objectStore, StoreError } from "@/lib/storage";
@@ -155,7 +156,9 @@ export async function pollMedia(projectId: number): Promise<{ active: number }> 
   const provider = mediaProvider();
   if (!store || !provider) return { active: 0 };
   try {
-    return { active: await syncJobs(db(), store, provider, g.projectId) };
+    const active = await syncJobs(db(), store, provider, g.projectId);
+    if (aiStatus().keySet) await checkSheets(db(), store, g.projectId, (file, materials) => checkSheet(file, materials, g.userId));
+    return { active };
   } catch (e) {
     console.error("[media] sinkron gagal:", e);
     return { active: 0 };

@@ -1077,7 +1077,7 @@ dialog.mdlg::backdrop { background: rgb(0 0 0 / .32); } dialog.mdlg[open] { anim
 .mdlg ul { margin: 0; padding: 0; list-style: none; } .mdlg li { display: flex; align-items: center; gap: 12px; min-height: 48px; padding-right: 8px; } .mdlg li > span:nth-child(2) { flex: 1; min-width: 0; } .mdlg li .av { --s: 32px; } .mdlg li time { font-size: 13px; } .rx-e { font-size: 24px; width: 32px; text-align: center; }
 .gone { color: light-dark(var(--muted), rgb(255 255 255 / .6)); } .msg.user .gone { color: light-dark(rgb(255 255 255 / .85), rgb(255 255 255 / .6)); }
 .msg.tmsg .txt a { color: inherit; text-decoration: underline; text-underline-offset: from-font; }
-.msg-sub { font-size: 13px; } .msg.assistant .msg-sub { color: var(--muted); } .msg-err { color: var(--warn); }
+.msg-sub { font-size: 13px; } .msg.assistant .msg-sub { color: var(--muted); } .msg-err, .msg.assistant .msg-err { color: var(--warn); }
 /* --iw = lebar media paling besar. Bukan persen: bubble akan dihitung dari ukuran asli gambar dan menjadi lebih lebar dari gambarnya. */
 .msg { --iw: min(420px, 75vw - 320px); } .msg:has(.msg-act) { --iw: min(420px, 75vw - 332px); }
 @media (max-width: 860px) { .msg { --iw: min(420px, 88vw - 78px); } .msg:has(.msg-act) { --iw: min(420px, 88vw - 130px); } }

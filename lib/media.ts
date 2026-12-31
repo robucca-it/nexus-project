@@ -124,7 +124,9 @@ export function defaultModel(provider: Pick<MediaProvider, "has"> | null, kind: 
 export const sourcePair = (row: MediaModel): string | null =>
   row.source ? null : OFFERED_MODELS.find((x) => x.source && x.kind === row.kind && x.name === row.name)?.key ?? null;
 
-export type MediaParams = { ratio?: string; duration?: number; audio?: boolean; variant?: string; /** Hanya area bertanda yang diubah. */ marked?: true; /** Papan material Moodboard (lib/materialBoard.ts), termasuk hasil ubahannya. */ sheet?: true };
+/** Material di papan Moodboard dan asalnya; hanya `usulan` yang bukan dari data tim. */
+export type SheetMaterial = { label: string; from: "permintaan" | "foto" | "proyek" | "brand" | "usulan" };
+export type MediaParams = { ratio?: string; duration?: number; audio?: boolean; variant?: string; /** Hanya area bertanda yang diubah. */ marked?: true; /** Papan material Moodboard (lib/materialBoard.ts), termasuk hasil ubahannya. */ sheet?: true; /** Isi papan baru. */ materials?: SheetMaterial[]; /** Temuan pemeriksaan papan; [] = tidak ada. */ check?: string[] };
 
 /** Model pengolah gambar untuk mengubah satu gambar: model yang membuat gambar itu, atau bawaan bila tidak tersedia. */
 export function editModelFor(conn: DB, provider: Pick<MediaProvider, "has"> | null, projectId: number, fileId: number): string | undefined {
@@ -157,16 +159,16 @@ export function fitRatio(key: string | undefined, asked: string | null | undefin
  * Masukan untuk penyedia. `sourceUrl` = URL unduh sementara gambar acuan di storage proyek. Untuk
  * Higgsfield, ini persis badan JSON yang dikirim (nama parameter dari halaman API model).
  */
-export function inputFor(row: MediaModel, prompt: string, p: MediaParams, sourceUrl: string | null, markedUrl: string | null = null): ImageInput | Record<string, unknown> {
+export function inputFor(row: MediaModel, prompt: string, p: MediaParams, sourceUrl: string | null, markedUrl: string | null = null, photoUrls: string[] = []): ImageInput | Record<string, unknown> {
   switch (row.key) {
     case "nb3":
       return { prompt, aspectRatio: p.ratio, imageSize: "1K" };
     case "nb3-edit":
-      return { prompt, ...(p.ratio ? { aspectRatio: p.ratio } : {}), imageSize: "1K", sourceUrl, ...(markedUrl ? { markedUrl } : {}) };
+      return { prompt, ...(p.ratio ? { aspectRatio: p.ratio } : {}), imageSize: "1K", sourceUrl, ...(markedUrl ? { markedUrl } : {}), ...(photoUrls.length ? { photoUrls } : {}) };
     case "sdr5":
       return { prompt, resolution: "1.5k", aspect_ratio: p.ratio };
     case "sdr5-edit":
-      return { prompt, image_urls: markedUrl ? [sourceUrl, markedUrl] : [sourceUrl], resolution: "1.5k", aspect_ratio: p.ratio ?? "auto" };
+      return { prompt, image_urls: photoUrls.length ? photoUrls : markedUrl ? [sourceUrl, markedUrl] : [sourceUrl], resolution: "1.5k", aspect_ratio: p.ratio ?? "auto" };
     case "hsd25-t2v":
       return { prompt, duration: p.duration, resolution: "720p", aspect_ratio: p.ratio, output_format: "mp4", generate_audio: Boolean(p.audio) };
     case "hsd25-i2v":
@@ -287,7 +289,7 @@ export async function createJob(
   conn: DB,
   store: ObjectStore,
   provider: MediaProvider,
-  p: { projectId: number; userId: number; model: unknown; prompt: string | null; ratio?: string | null; duration?: number | null; audio?: boolean; variant?: string | null; sourceFileId?: number | null; board?: boolean; request?: string | null; /** Brand yang menjadi acuan prompt ini. */ brandId?: number | null; /** Area yang diubah di gambar acuan. */ mark?: Mark | null; /** Promptnya membuat papan material. */ sheet?: boolean },
+  p: { projectId: number; userId: number; model: unknown; prompt: string | null; ratio?: string | null; duration?: number | null; audio?: boolean; variant?: string | null; sourceFileId?: number | null; board?: boolean; request?: string | null; /** Brand yang menjadi acuan prompt ini. */ brandId?: number | null; /** Area yang diubah di gambar acuan. */ mark?: Mark | null; /** Promptnya membuat papan material berisi ini. */ sheet?: SheetMaterial[]; /** Foto acuan (JPG kecil), urut seperti disebut di prompt; menggantikan isi gambar acuan. */ photos?: Uint8Array[] },
 ): Promise<{ ok: true; id: number; estUsd: number } | Fail> {
   const row = mediaModel(p.model);
   if (!row || row.retired) return fail(m("Pilih jenis yang tersedia.", "Select an available type."));
@@ -319,15 +321,16 @@ export async function createJob(
     const src = p.sourceFileId
       ? (conn.prepare("SELECT id, object_key, size_bytes FROM files WHERE id=? AND project_id=? AND status='ready' AND mime IN ('image/jpeg','image/png','image/webp')").get(p.sourceFileId, p.projectId) as { id: number; object_key: string; size_bytes: number } | undefined)
       : undefined;
-    if (!src) return fail(m("Pilih gambar acuan terlebih dahulu (JPG, PNG, atau WebP).", "Select a reference image first (JPG, PNG, or WebP)."));
-    sourceId = src.id;
+    if (!src && (p.sourceFileId || !p.photos?.length)) return fail(m("Pilih gambar acuan terlebih dahulu (JPG, PNG, atau WebP).", "Select a reference image first (JPG, PNG, or WebP)."));
+    sourceId = src?.id ?? null;
     // Adaptor mengambil gambar acuan lewat URL sementara; satu jam cukup.
-    if (p.mark) markSource = { key: src.object_key, size: src.size_bytes };
-    else sourceUrl = await store.presignGet(src.object_key, 3600);
+    if (p.mark && src) markSource = { key: src.object_key, size: src.size_bytes };
+    else if (src && !p.photos?.length) sourceUrl = await store.presignGet(src.object_key, 3600);
   }
 
   // Papan material yang diubah tetap papan material.
   if (p.sheet || (p.board && sourceId !== null && isSheet(conn, sourceId))) params.sheet = true;
+  if (p.sheet?.length) params.materials = p.sheet;
 
   // Pemeriksaan murah dulu, supaya pagu yang sudah habis tidak memicu panggilan ke penyedia.
   const pre = mediaUsage(conn);
@@ -353,7 +356,9 @@ export async function createJob(
     params.marked = true;
   }
 
-  const input = inputFor(row, p.mark ? markedPrompt(prompt) : prompt, sent, sourceUrl, markedUrl);
+  const photoUrls: string[] = [];
+  for (const x of row.source ? p.photos ?? [] : []) photoUrls.push(await tempImage(conn, store, p.projectId, p.userId, x));
+  const input = inputFor(row, p.mark ? markedPrompt(prompt) : prompt, sent, sourceUrl, markedUrl, photoUrls);
   let est: number;
   try {
     est = await provider.estimate(row.endpoint, input);
@@ -397,7 +402,7 @@ export async function createJob(
  */
 async function tempImage(conn: DB, store: ObjectStore, projectId: number, userId: number, bytes: Uint8Array): Promise<string> {
   const key = `projects/${projectId}/${randomBytes(16).toString("hex")}`;
-  const name = "penanda sementara.jpg", mime = "image/jpeg";
+  const name = "acuan sementara.jpg", mime = "image/jpeg";
   conn.prepare("INSERT INTO files (project_id, name, object_key, mime, size_bytes, uploaded_by) VALUES (?,?,?,?,?,?)").run(projectId, name, key, mime, bytes.byteLength, userId);
   await store.put(key, bytes, { mime, filename: name });
   return store.presignGet(key, 3600);
