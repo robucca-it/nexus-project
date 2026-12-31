@@ -14,7 +14,7 @@ export type Box = { center: [number, number, number]; size: [number, number, num
 
 /** Bagian bangunan tetap di tempatnya; yang bisa dipindah hanya perabot, lampu, peralatan, dan hiasan. */
 const BUILT = /^(pintu|dinding|lantai|tangga|struktur|atap)/i;
-export const movable = (c: Catalog, id: number): boolean => c.rough || !BUILT.test(pick(c.cats[kindOf(c, id).cat], "id"));
+export const movable = (c: Catalog, id: number): boolean => !c.items[id - 1].gone && (c.rough || !BUILT.test(pick(c.cats[kindOf(c, id).cat], "id")));
 
 // ---- letak
 

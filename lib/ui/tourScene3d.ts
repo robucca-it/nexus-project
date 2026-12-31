@@ -259,7 +259,7 @@ export function createTour(ctx: Ctx): Tour {
       // Daun pintu yang dicat: potongannya ikut berayun bersama daunnya.
       if (c) for (const d of doors) for (const part of d.parts) { let o: THREE.Object3D | null = m; while (o && o !== part.node) o = o.parent; if (o) d.cols.push(c); }
     }
-    for (const c of cols) if ((c.userData.src as THREE.Object3D).userData.piece) syncCollider(c);
+    for (const c of cols) { const { piece, added } = (c.userData.src as THREE.Object3D).userData; if (piece || added) syncCollider(c); } // added = benda tambahan (added3d.ts)
   };
 
   // Pintu = komponen yang namanya mengandung "pintu"/"door" (nama dari berkas, hanya dicocokkan).

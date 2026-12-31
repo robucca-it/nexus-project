@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { MODEL_AUTOLOAD_BYTES } from "@/lib/model3d";
 import { readModelEdits } from "@/lib/modelEdits";
+import { readModelObjects } from "@/lib/modelObjects";
 import { findSharedModel } from "@/lib/modelShare";
 import { ClientView } from "@/lib/ui/ClientView";
 import { ModelViewer } from "@/lib/ui/ModelViewer";
@@ -30,9 +31,12 @@ export default async function SharedModelPage({ params }: { params: Promise<{ to
       </div>
     );
   }
+  // Benda yang filenya sama memakai alamat yang sama, supaya klien mengunduhnya sekali saja.
+  const objects = readModelObjects(conn, model.file_id);
   return (
     <ClientView title={t("WP Build · model 3D", "WP Build · 3D model")}>
-      <ModelViewer src={`/review/model/${token}/berkas`} name={model.title} bytes={model.size_bytes} auto={model.size_bytes <= MODEL_AUTOLOAD_BYTES} edits={readModelEdits(conn, model.file_id)} />
+      <ModelViewer src={`/review/model/${token}/berkas`} name={model.title} bytes={model.size_bytes} auto={model.size_bytes <= MODEL_AUTOLOAD_BYTES} edits={readModelEdits(conn, model.file_id)}
+        objects={objects.map(({ source, ...o }) => ({ ...o, src: `/review/model/${token}/berkas?b=${objects.find((x) => x.source === source)!.id}` }))} />
     </ClientView>
   );
 }

@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/auth";
 import { canTouch } from "@/lib/access";
 import { db } from "@/lib/db";
 import { beginUpload, finishUpload, isPendingAttach, removeFile, sweepStaleUploads } from "@/lib/files";
+import { modelsUsing } from "@/lib/modelObjects";
 import { ensureModelInfo, isGlbName } from "@/lib/model3d";
 import { objectStore, StoreError, type PutTarget } from "@/lib/storage";
 import { intOrNull } from "@/lib/util";
@@ -121,6 +122,9 @@ export async function deleteFile(fd: FormData) {
   const flash = (kind: "ok" | "err", msg: string) => `${back}${back.includes("?") ? "&" : "?"}${kind}=${encodeURIComponent(msg)}${hash}`;
   // Versi yang sedang direview atau sudah disetujui: removeFile mengembalikan gambarnya ke draf.
   const resets = !!conn.prepare("SELECT 1 FROM drawings WHERE review_file_id=? AND status IN ('review','disetujui')").get(id);
+  // GLB yang dipakai sebagai benda tambahan: menghapusnya diam-diam akan menghilangkan bendanya dari tur.
+  const used = modelsUsing(conn, id!);
+  if (used.length) redirect(flash("err", m(`File ini dipakai sebagai benda tambahan di ${used.join(", ")}. Hapus bendanya dari model itu terlebih dahulu.`, `This file is used as an added object in ${used.join(", ")}. Delete the object from that model first.`)));
   const store = objectStore();
   let error: string | null = store ? null : OFF;
   if (store) {

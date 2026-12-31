@@ -7,9 +7,10 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { createObjects, type Added, type At, type Objects } from "./added3d";
 import { applyBaked } from "./bakedLight3d";
 import type { Catalog, Span } from "./benda3d";
-import { covers, type Edit, type Edits, type Move as Shift, type Part } from "./edit3d";
+import { covers, norm, type Edit, type Edits, type Move as Shift, type Part } from "./edit3d";
 import { createEditor, type Editor } from "./editor3d";
 import { createInspector, onTap, type Inspector, type Labels } from "./inspect3d";
 import { createMover, type HoldState, type Mover } from "./mover3d";
@@ -18,7 +19,7 @@ import { createTour, type Move, type Tour, type TourState } from "./tourScene3d"
 import type { View } from "./tour3d";
 import { m } from "../i18n.ts";
 
-export type { HoldState, Move, TourState, View };
+export type { Added, At, HoldState, Move, TourState, View };
 export type ModelHandle = {
   dispose(): void;
   reset(): void;
@@ -53,6 +54,12 @@ export type ModelHandle = {
   lift(metres: number): void;
   /** Keluar dari mode pindah dan memberikan letak barunya. */
   drop(): [number, Shift | undefined][];
+  /** Menambah benda dari GLB lain. `at` null = di depan avatar, atau di tengah pandangan. Hasilnya nomor bendanya; pesan galatnya layak ditampilkan. */
+  add(o: Omit<Added, "at"> & { at: At | null }): Promise<number>;
+  /** Letak dasar benda tambahan, sebelum perubahannya diterapkan. */
+  addedAt(id: number): At;
+  refit(id: number, to: { height?: number; at?: At }, edit: Edit | undefined): void;
+  remove(id: number): void;
   /** Lebar dan tinggi yang tertutup panel di kanan dan bawah: pusat gambar bergeser ke sisa ruangnya. */
   aside(right: number, bottom: number): void;
 };
@@ -98,7 +105,7 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   } catch {
     cb.onError(m("Peramban ini tidak mendukung tampilan 3D (WebGL).", "This browser does not support 3D (WebGL)."));
-    return { dispose() {}, reset() {}, async tour() {}, press() {}, stick() {}, act() {}, jump() {}, view() {}, catalog: () => null, floors: () => [], mark() {}, goTo() {}, preview() {}, ruler() {}, floor() {}, parts: () => new Map(), edit() {}, hold() {}, holdSeats() {}, turn() {}, lift() {}, drop: () => [], aside() {} };
+    return { dispose() {}, reset() {}, async tour() {}, press() {}, stick() {}, act() {}, jump() {}, view() {}, catalog: () => null, floors: () => [], mark() {}, goTo() {}, preview() {}, ruler() {}, floor() {}, parts: () => new Map(), edit() {}, hold() {}, holdSeats() {}, turn() {}, lift() {}, drop: () => [], add: () => Promise.reject(new Error()), addedAt: () => [0, 0, 0, 0], refit() {}, remove() {}, aside() {} };
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -121,7 +128,7 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
   const home = { position: new THREE.Vector3(3, 2, 3), target: new THREE.Vector3(), near: 0.1 };
 
   let tour: Tour | null = null;
-  let inspector: Inspector | null = null, editor: Editor | null = null, mover: Mover | null = null, quick = false, floorCut: number | null = null, ruling: ((s: Span) => string) | null = null, glide = 0;
+  let inspector: Inspector | null = null, editor: Editor | null = null, objects: Objects | null = null, mover: Mover | null = null, quick = false, floorCut: number | null = null, ruling: ((s: Span) => string) | null = null, glide = 0;
   const section = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
 
   const draw = () => { if (!dead) renderer.render(scene, camera); };
@@ -206,6 +213,50 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
     step();
   };
 
+  /** Tempat benda baru: di lantai yang kosong, menghadap kamera, sejajar sumbu bangunan. `r` = setengah lebar bendanya, `h` = tingginya. */
+  const spot = (r: number, h: number): At => {
+    const { stock, floors, catalog } = inspector!, on = tour!.on, p = new THREE.Vector3(), eye = new THREE.Vector3(), way = new THREE.Vector3(), any = () => true;
+    const flat = (id: number) => id > 0 && catalog.kinds[catalog.items[id - 1].kind].shape === "flat";
+    let top: number, foot: number | null = null;
+    if (on) {
+      camera.getWorldDirection(way).setY(0);
+      if (way.lengthSq() < 1e-6) way.set(0, 0, -1);
+      eye.fromArray(tour!.where());
+      foot = eye.y;
+      top = foot + 1.5;
+      eye.y += 1;
+      p.copy(eye).addScaledVector(way.normalize(), r + 1.2);
+    } else {
+      if (floors.length && floorCut === null) cut(0); // tanpa potongan, yang di tengah pandangan adalah atapnya
+      p.copy(inspector!.pick(0, 0)?.point ?? controls.target);
+      top = floorCut === null ? p.y + 0.05 : floors[floorCut].level + HEAD_ROOM - 0.1;
+    }
+    const down = (x: number, z: number, ok: (id: number) => boolean) => stock.probe(new THREE.Vector3(x, top, z), new THREE.Vector3(0, -1, 0), 4, ok);
+    /** Tinggi lantai di titik ini bila bendanya muat di sana, tanpa menembus dinding atau benda lain. */
+    const room = (x: number, z: number): number | null => {
+      const hit = down(x, z, any);
+      if (!hit || !flat(hit.id)) return null;
+      const from = new THREE.Vector3(x, 0, z), y = hit.point.y;
+      if (on && Math.hypot(x - eye.x, z - eye.z) < r + 0.4) return null;
+      for (const up of h > 1 ? [0.3, 1] : [h / 2]) {
+        from.y = y + up;
+        for (let k = 0; k < 8; k++) if (stock.probe(from, way.set(Math.cos((k * Math.PI) / 4), 0, Math.sin((k * Math.PI) / 4)), r + 0.05, any)) return null;
+      }
+      if (on) { way.copy(from).sub(eye); const far = way.length(); if (stock.probe(eye, way.normalize(), far, any)) return null; } // di balik dinding
+      return y;
+    };
+    const quarter = Math.PI / 2;
+    const at = (x: number, y: number, z: number): At => [x, y, z, norm(Math.round(Math.atan2(camera.position.x - x, camera.position.z - z) / quarter) * quarter)];
+    if (floors.length) for (let ring = 0; ring <= (on ? 4 : 16); ring += 0.8) {
+      const n = Math.max(1, Math.min(16, Math.round(ring * 8)));
+      for (let k = 0; k < n; k++) {
+        const x = p.x + ring * Math.cos((k / n) * 2 * Math.PI), z = p.z + ring * Math.sin((k / n) * 2 * Math.PI), y = room(x, z);
+        if (y !== null) return at(x, y, z);
+      }
+    }
+    return at(p.x, down(p.x, p.z, floors.length ? flat : any)?.point.y ?? foot ?? p.y, p.z); // tidak ada tempat kosong: pengguna yang menggesernya
+  };
+
   // Ketukan memilih benda. Saat tur, ketuk dua kali berarti pindah, jadi ketukan di lantai ditahan sebentar.
   let first = { t: 0, x: 0, y: 0 }, late: ReturnType<typeof setTimeout> | undefined;
   const offTap = onTap(canvas, (e) => pointIn(canvas, e), (at, now) => {
@@ -284,6 +335,11 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
       controls.maxDistance = distance * 10;
       tour = createTour({ renderer, scene, camera, canvas, sun, model, box, triangles: triangles(model), baked, onState: cb.onTour });
       editor = createEditor(model, inspector);
+      objects = createObjects({ model, inspector, editor, load: async (from) => {
+        const { scene: root } = await loader.loadAsync(from).catch((e) => { throw new Error(explain(e)); });
+        root.traverse((o) => { const map = ((o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined)?.map; if (map) map.anisotropy = sharp; });
+        return root;
+      } });
       mover = createMover({ canvas, camera, inspector, editor, unit: tour.unit, quick: () => quick, changed: () => { tour?.sync(); redraw(); } });
       camera.updateProjectionMatrix();
       resize();
@@ -335,6 +391,17 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
       }
       return at;
     },
+    async add(o) {
+      if (!objects) throw new Error();
+      const at = o.at ?? spot((Math.max(...(await objects.ready(o.src))) / 2) * o.height, o.height);
+      const id = await objects.add({ src: o.src, name: o.name, height: o.height, at });
+      tour?.sync();
+      if (!o.at && !tour?.on) goTo(id); else redraw();
+      return id;
+    },
+    addedAt: (id) => objects!.at(id),
+    refit(id, to, edit) { objects?.refit(id, to, edit); tour?.sync(); redraw(); },
+    remove(id) { inspector?.mark(null); objects?.remove(id); tour?.sync(); redraw(); },
     aside,
     floor(index) { if (!tour?.on) { cut(index); draw(); } },
     dispose() {
@@ -347,6 +414,7 @@ export function mountModel(canvas: HTMLCanvasElement, src: string, cb: Callbacks
       inspector?.dispose();
       tour?.dispose();
       editor?.dispose();
+      objects?.dispose();
       ro.disconnect();
       controls.dispose();
       if (model) free(model);

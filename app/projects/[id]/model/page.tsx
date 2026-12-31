@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { after } from "next/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isSuperAdmin, requireUser } from "@/lib/auth";
@@ -7,6 +8,7 @@ import { MAX_FILE_BYTES } from "@/lib/config";
 import { db } from "@/lib/db";
 import { ensureModelInfo, listModels, MODEL_AUTOLOAD_BYTES, sizeLabel, type ModelInfo } from "@/lib/model3d";
 import { readModelEdits } from "@/lib/modelEdits";
+import { makingFor, MAX_OBJECT_BYTES, MAX_PHOTO_BYTES, objectSources, readModelObjects } from "@/lib/modelObjects";
 import { modelShare } from "@/lib/modelShare";
 import { objectStore, StoreError } from "@/lib/storage";
 import { Flash, type SearchParams } from "@/lib/ui/Flash";
@@ -19,14 +21,15 @@ import { ChatRoom } from "@/lib/ui/ChatRoom";
 import { Submit } from "@/lib/ui/Submit";
 import { deleteFile } from "../../../files/actions";
 import { ProjectRooms } from "@/lib/ui/FeatureSwitch";
-import { canRetrySave, listJobs, mediaModel, mediaUsage, modelOn, sourceImages } from "@/lib/media";
+import { canRetrySave, listJobs, mediaModel, mediaUsage, modelOn, sourceImages, syncJobs } from "@/lib/media";
+import { getKurs, rp } from "@/lib/money";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { GenLoading } from "@/lib/ui/GenLoading";
 import { Model3dForm } from "@/lib/ui/Model3dForm";
-import { TRIPO_MAX_PROMPT } from "@/lib/tripo";
+import { TRIPO_MAX_PROMPT, TRIPO_VARIANTS } from "@/lib/tripo";
 import { MediaPoller } from "@/lib/ui/MediaForm";
 import { pollMedia } from "../generate/actions";
-import { generate3d, retryModel, saveModelEdits, shareModel, unshareModel } from "./actions";
+import { addObject, generate3d, photoObject, photoState, removeObject, resizeObject, retryModel, saveModelEdits, saveObjectEdits, shareModel, unshareModel } from "./actions";
 import { getT } from "@/lib/i18nServer";
 
 export default async function ModelPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
@@ -42,14 +45,20 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
   const models = listModels(conn, p.id);
   const store = objectStore();
   const picked = typeof sp.f === "string" ? Number(sp.f) : 0;
-  const current = models.find((m) => m.id === picked) ?? models[0];
+  // Tanpa pilihan: model terbaru yang bukan benda tambahan di model lain.
+  const parts = objectSources(conn, p.id);
+  const current = models.find((m) => m.id === picked) ?? models.find((m) => !parts.has(m.id)) ?? models[0];
 
   // Generate 3D (Tripo): butuh storage dan kunci Tripo. Job aktif tampil sebagai bola tunggu di panggung,
   // kecuali pengguna sedang memilih model tertentu lewat tab.
   const provider = mediaProvider();
   const genOn = store !== null && modelOn(provider);
   const jobs = provider ? listJobs(conn, p.id, 5, ["model"]) : [];
-  const active = jobs.filter((j) => j.status === "queued" || j.status === "running" || j.status === "saving").length;
+  const running = jobs.filter((j) => j.status === "queued" || j.status === "running" || j.status === "saving");
+  // Benda dari foto diletakkan penampil sendiri, jadi panggungnya tidak diganti layar tunggu. Yang tidak ditunggu siapa pun
+  // (pemintanya menutup halaman) tetap dimajukan setiap kali halaman ini dibuka.
+  const active = running.filter((j) => !j.params.place).length;
+  if (store && provider && running.length > active) after(() => syncJobs(conn, store, provider, p.id).catch((e) => console.error("[media] sinkron gagal:", e)));
   const lastFailed = jobs[0]?.status === "failed" ? jobs[0] : null;
   const retry = lastFailed !== null && genOn && canRetrySave(conn, lastFailed.id);
   const images = genOn ? sourceImages(conn, p.id) : [];
@@ -102,7 +111,16 @@ export default async function ModelPage({ params, searchParams }: { params: Prom
           <div className="room-empty vc-wait"><GenLoading label="Cooking" /></div>
         ) : current && store ? (
           <ModelViewer key={current.id} src={`/files/${current.id}`} name={current.name} bytes={current.size_bytes} auto={current.size_bytes <= MODEL_AUTOLOAD_BYTES}
-            edits={readModelEdits(conn, current.id)} save={saveModelEdits.bind(null, current.id)} />
+            edits={readModelEdits(conn, current.id)} save={saveModelEdits.bind(null, current.id)}
+            objects={readModelObjects(conn, current.id).map(({ source, ...o }) => ({ ...o, src: `/files/${source}` }))}
+            tools={{
+              projectId: p.id, maxBytes: MAX_OBJECT_BYTES, sources: models.filter((m) => m.id !== current.id && m.size_bytes <= MAX_OBJECT_BYTES).map((m) => ({ id: m.id, name: m.name, bytes: m.size_bytes })),
+              photo: genOn ? {
+                maxBytes: MAX_PHOTO_BYTES, variants: TRIPO_VARIANTS.map((v) => ({ value: v.key, label: `${v.label} · ${rp(v.usd.image, getKurs(conn))}` })),
+                making: makingFor(conn, current.id, user.id), make: photoObject.bind(null, current.id), state: photoState.bind(null, current.id),
+              } : undefined,
+              add: addObject.bind(null, current.id), resize: resizeObject.bind(null, current.id), remove: removeObject.bind(null, current.id), saveEdits: saveObjectEdits.bind(null, current.id),
+            }} />
         ) : (
           <ParticleRing icon="cube" title={t("Belum ada model", "No models yet")}
             text={t("Unggah file .glb. Untuk SketchUp, ekspor ke GLB terlebih dahulu.", "Upload a .glb file. From SketchUp, export to GLB first.")} />

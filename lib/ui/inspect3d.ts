@@ -38,10 +38,13 @@ export type Stock = {
   own(mesh: THREE.Mesh, id: number): void;
   /** Nomor bahan di katalog untuk GLB tanpa data benda. */
   material(mat: THREE.Material): number | undefined;
+  /** Seluruh mesh ini milik satu benda. */
   add(mesh: THREE.Mesh, id: number): void;
   drop(mesh: THREE.Mesh): void;
-  /** Kotak baru setelah benda dipindah. */
-  place(id: number, box: Box | null): void;
+  /** Kotak baru setelah benda dipindah. undefined = dihitung ulang dari geometrinya. */
+  place(id: number, box: Box | null | undefined): void;
+  /** Katalog baru setelah benda ditambah, diubah ukurannya, atau dihapus (added3d.ts), beserta nomor bahan yang dibawanya. */
+  extend(next: Catalog, mats?: Iterable<[THREE.Material, number]>): void;
   /** Pratinjau benda ini digambar ulang dari awal. */
   renew(id: number): void;
   /** Benda pertama yang kena sinar dan memenuhi `ok`. Nomor 0 = bagian model yang bukan benda. */
@@ -54,8 +57,8 @@ const MAX_BEHIND = 8;
 
 // ---- katalog untuk GLB tanpa data benda
 
-const VAGUE = /^(mesh|node|object|obj|group|grup|scene|root|world|component|komponen|composant|geom3d|geometry|material|primitive|default|untitled|sketchup|model|instance|empty|null|cube|plane)?[\s_#.\-]*\d*$/i;
-const clean = (name: string) => name.replace(/[_.#\-\s]*\d+$/, "").replace(/_/g, " ").trim();
+export const VAGUE = /^(mesh|node|object|obj|group|grup|scene|root|world|component|komponen|composant|geom3d|geometry|material|primitive|default|untitled|sketchup|model|instance|empty|null|cube|plane)?[\s_#.\-]*\d*$/i;
+export const clean = (name: string) => name.replace(/[_.#\-\s]*\d+$/, "").replace(/_/g, " ").trim();
 const named = (o: THREE.Object3D) => o.name.length > 1 && /\p{L}/u.test(o.name) && !VAGUE.test(o.name);
 
 /** Menyusun katalog dari nama komponen di berkas: satu komponen bernama = satu benda. */
@@ -120,7 +123,7 @@ export function sceneCatalog(model: THREE.Object3D): { catalog: Catalog; ids: Ma
 
 // ---- geometri
 
-const pickable = (o: THREE.Object3D): o is THREE.Mesh => {
+export const pickable = (o: THREE.Object3D): o is THREE.Mesh => {
   const mesh = o as THREE.Mesh;
   return mesh.isMesh && !(mesh as THREE.InstancedMesh).isInstancedMesh && !(mesh as THREE.SkinnedMesh).isSkinnedMesh && Boolean(mesh.geometry?.attributes.position);
 };
@@ -146,11 +149,19 @@ export function copyTriangles(g: THREE.BufferGeometry, corners: ArrayLike<number
   out.setIndex(index);
   return out;
 }
-/** Segitiga milik benda tertentu. `full` = beserta normal, tekstur, dan warna titik. */
-function part(mesh: THREE.Mesh, keep: (vertex: number) => boolean, full: boolean): THREE.BufferGeometry | null {
-  const g = mesh.geometry, ix = g.index, n = ix ? ix.count : g.attributes.position.count, corners: number[] = [];
-  for (let i = 0; i + 2 < n; i += 3) if (keep(ix ? ix.getX(i) : i)) for (let k = 0; k < 3; k++) corners.push(ix ? ix.getX(i + k) : i + k);
-  return corners.length ? copyTriangles(g, corners, full ? ["position", "normal", "uv", "color"] : ["position"]) : null;
+/** Segitiga milik benda tertentu; tanpa `keep` = seluruh mesh. `full` = beserta normal, tekstur, dan warna titik. */
+function part(mesh: THREE.Mesh, keep: ((vertex: number) => boolean) | null, full: boolean): THREE.BufferGeometry | null {
+  const g = mesh.geometry, ix = g.index, n = ix ? ix.count : g.attributes.position.count, corners: number[] = [], names = full ? ["position", "normal", "uv", "color"] : ["position"];
+  const used = names.flatMap((name) => (g.attributes[name] ? [[name, g.attributes[name]] as const] : []));
+  if (!keep && !used.some(([, a]) => (a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute)) {
+    // Angkanya dipakai bersama tanpa disalin; pembungkusnya baru, supaya membuang salinan ini tidak membuang milik aslinya di kartu grafis.
+    const out = new THREE.BufferGeometry();
+    for (const [name, a] of used) out.setAttribute(name, new THREE.BufferAttribute(a.array, a.itemSize, a.normalized));
+    if (ix) out.setIndex(new THREE.BufferAttribute(ix.array, 1));
+    return n ? out : null;
+  }
+  for (let i = 0; i + 2 < n; i += 3) if (!keep || keep(ix ? ix.getX(i) : i)) for (let k = 0; k < 3; k++) corners.push(ix ? ix.getX(i + k) : i + k);
+  return corners.length ? copyTriangles(g, corners, names) : null;
 }
 
 // ---- tulisan di dalam adegan
@@ -200,22 +211,26 @@ export function createInspector({ renderer, scene, camera, model }: Ctx): Inspec
   const read = perVertex.size ? readCatalog(extras) : null;
   let made: ReturnType<typeof sceneCatalog> | null = null;
   const own = () => (made ??= sceneCatalog(model)); // dihitung saat pertama kali dibutuhkan
-  const catalog = () => read ?? own().catalog;
-  const idAt = (mesh: THREE.Mesh, vertex: number): number => (read ? perVertex.get(mesh.geometry)?.[vertex] ?? 0 : own().ids.get(mesh) ?? 0);
+  let grown: Catalog | null = null;
+  const grownMats = new Map<THREE.Material, number>();
+  const catalog = () => grown ?? read ?? own().catalog;
+  const solo = new Map<THREE.Mesh, number>(); // mesh yang ditambahkan ke adegan dan seluruhnya milik satu benda
+  const idsOf = (mesh: THREE.Mesh) => (read && !solo.has(mesh) ? perVertex.get(mesh.geometry) ?? null : null);
+  const ownerOf = (mesh: THREE.Mesh): number => solo.get(mesh) ?? (read ? 0 : own().ids.get(mesh) ?? 0);
+  const idAt = (mesh: THREE.Mesh, vertex: number): number => { const ids = idsOf(mesh); return ids ? ids[vertex] ?? 0 : ownerOf(mesh); };
 
   const pieces = (want: Set<number>, full: boolean): { mesh: THREE.Mesh; geometry: THREE.BufferGeometry }[] => meshes.flatMap((mesh) => {
-    const ids = read ? perVertex.get(mesh.geometry) : null;
-    if (read ? !ids : !want.has(own().ids.get(mesh) ?? 0)) return [];
-    const geometry = part(mesh, ids ? (v) => want.has(ids[v]) : () => true, full);
+    const ids = idsOf(mesh);
+    if (!ids && !want.has(ownerOf(mesh))) return [];
+    const geometry = part(mesh, ids && ((v) => want.has(ids[v])), full);
     return geometry ? [{ mesh, geometry }] : [];
   });
   /** Titik benda di ruang adegan, dikelompokkan per benda. */
   const cloud = (want: Set<number>): Map<number, number[]> => {
     const out = new Map<number, number[]>(), v = new THREE.Vector3();
     for (const mesh of meshes) {
-      const pos = mesh.geometry.attributes.position, ids = read ? perVertex.get(mesh.geometry) : null;
-      const whole = read ? 0 : own().ids.get(mesh) ?? 0;
-      if (read ? !ids : !want.has(whole)) continue;
+      const pos = mesh.geometry.attributes.position, ids = idsOf(mesh), whole = ids ? 0 : ownerOf(mesh);
+      if (!ids && !want.has(whole)) continue;
       mesh.updateWorldMatrix(true, false);
       for (let i = 0; i < pos.count; i++) {
         const id = ids ? ids[i] : whole;
@@ -443,20 +458,18 @@ export function createInspector({ renderer, scene, camera, model }: Ctx): Inspec
 
   const stock: Stock = {
     meshes,
-    ids: (mesh) => perVertex.get(mesh.geometry) ?? null,
-    owner: (mesh) => (read ? 0 : own().ids.get(mesh) ?? 0),
-    own(mesh, id) { if (id) own().ids.set(mesh, id); else own().ids.delete(mesh); },
-    material: (mat) => (read ? undefined : own().mats.get(mat)),
-    add(mesh, id) {
-      meshes.push(mesh);
-      if (read) perVertex.set(mesh.geometry, new Uint16Array(mesh.geometry.attributes.position.count).fill(id)); else own().ids.set(mesh, id);
-    },
+    ids: idsOf,
+    owner: ownerOf,
+    own(mesh, id) { if (solo.has(mesh)) solo.set(mesh, id); else if (id) own().ids.set(mesh, id); else own().ids.delete(mesh); },
+    material: (mat) => grownMats.get(mat) ?? (read ? undefined : own().mats.get(mat)),
+    add(mesh, id) { meshes.push(mesh); solo.set(mesh, id); },
     drop(mesh) {
       const at = meshes.indexOf(mesh);
       if (at >= 0) meshes.splice(at, 1);
-      if (read) perVertex.delete(mesh.geometry); else own().ids.delete(mesh);
+      solo.delete(mesh);
     },
-    place(id, box) { boxes.set(id, box); },
+    place(id, box) { if (box === undefined) boxes.delete(id); else boxes.set(id, box); },
+    extend(next, mats) { grown = next; for (const [mat, i] of mats ?? []) grownMats.set(mat, i); },
     renew(id) { if (shown === id) shown = 0; },
     probe(from, dir, far, ok) {
       ray.set(from, dir);

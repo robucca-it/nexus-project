@@ -69,6 +69,19 @@ export function useModelEdits(initial: Edits, handle: () => ModelHandle | null, 
 
   /** Menerapkan semua perubahan ke adegan: saat model selesai dimuat, dan setelah desain aslinya diperlihatkan. */
   const load = useCallback(() => handle()?.edit(Object.entries(live.current).map(([id, e]) => [Number(id), e])), [handle]);
+  /** Perubahan yang sudah tersimpan milik benda tambahan yang baru selesai dimuat. */
+  const adopt = useCallback((id: number, e: Edit) => {
+    live.current = patched(live.current, [[id, e]]);
+    setEdits(live.current);
+    handle()?.edit([[id, e]]);
+  }, [handle]);
+  /** Benda tambahan dihapus: perubahannya tidak disimpan dan tidak bisa diurungkan lagi. */
+  const forget = useCallback((id: number) => {
+    live.current = patched(live.current, [[id, null]]);
+    setEdits(live.current);
+    waiting.current.delete(id);
+    setPast((p) => p.flatMap((x) => { const back = x.back.filter(([o]) => o !== id); return back.length ? [{ ...x, back }] : []; }));
+  }, []);
   const get = useCallback((id: number): Edit | undefined => live.current[id], []);
-  return { edits, get, change, undo, canUndo: past.length > 0, failed, retry: () => void flush(), load };
+  return { edits, get, change, undo, canUndo: past.length > 0, failed, retry: () => void flush(), load, adopt, forget };
 }

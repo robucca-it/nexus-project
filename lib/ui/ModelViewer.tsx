@@ -8,6 +8,8 @@ import { HoldBar } from "./EditViews";
 import { Icon, type IconName } from "./Icon";
 import type { HoldState, ModelHandle, TourState, View } from "./modelScene3d";
 import { pointIn, useStageFull } from "./stageFull";
+import { Toast } from "./Toast";
+import { useAdded, type ObjectTools, type SavedObject } from "./useAdded";
 import { useModelEdits, type SaveEdits } from "./useModelEdits";
 import { useT } from "./Lang";
 import { m } from "../i18n";
@@ -64,7 +66,8 @@ function Stick({ label, onMove }: { label: string; onMove(x: number, y: number):
 // dan memori HP tidak habis tanpa diminta. Ganti model dengan mengganti `key` komponen ini.
 // `edits` = warna dan letak benda yang sudah diubah tim, disimpan lewat `save` terpisah dari filenya.
 // Tanpa `save` = halaman klien: hanya melihat, tanpa ubah benda, unduh CSV, dan catatan kerja tim.
-export function ModelViewer({ src, name, bytes, auto, edits: saved, save }: { src: string; name: string; bytes: number; auto: boolean; edits: Edits; save?: SaveEdits }) {
+// `objects` = benda tambahan dari GLB lain, `tools` = menambah, mengubah tinggi, dan menghapusnya.
+export function ModelViewer({ src, name, bytes, auto, edits: saved, save, objects = [], tools }: { src: string; name: string; bytes: number; auto: boolean; edits: Edits; save?: SaveEdits; objects?: SavedObject[]; tools?: ObjectTools }) {
   const t = useT();
   const guest = !save;
   const stage = useRef<HTMLDivElement>(null);
@@ -83,9 +86,12 @@ export function ModelViewer({ src, name, bytes, auto, edits: saved, save }: { sr
   const { full, turned, toggle, exit } = useStageFull(stage);
   const view = stack.at(-1) ?? null;
   const getHandle = useCallback(() => handle.current, []);
-  const { edits, get, change, undo, canUndo, failed, retry, load } = useModelEdits(saved, getHandle, save ?? refuse);
+  const recatalog = () => setCatalog((c) => c && (handle.current?.catalog() ?? null));
+  const { making, made, results, make, taken, tell, heights, notice, bring, saveAll, place, settle, resize, remove } = useAdded(objects, tools, save ?? refuse, getHandle, recatalog);
+  const { edits, get, change, undo, canUndo, failed, retry, load, adopt, forget } = useModelEdits(saved, getHandle, saveAll);
   const [hold, setHold] = useState<{ id: number; seats: number[]; along: boolean; state: HoldState | null } | null>(null);
 
+  const focus = () => canvas.current?.focus({ preventScroll: true });
   const kindAt = (v: PanelView | null) => (v?.at === "item" ? catalog?.items[v.id - 1]?.kind : undefined);
   const open = (v: PanelView) => {
     if (kindAt(v) === undefined || kindAt(v) !== kindAt(view)) setAll(false);
@@ -105,9 +111,11 @@ export function ModelViewer({ src, name, bytes, auto, edits: saved, save }: { sr
     setRuler({ points: 0, span: null });
   };
 
-  const endHold = (keep: boolean) => {
-    const at = handle.current?.drop() ?? [];
+  const endHold = (lead: number, keep: boolean) => {
+    const all = handle.current?.drop() ?? [];
     setHold(null);
+    const isNew = settle(lead, keep, all.find(([id]) => id === lead)?.[1]), at = isNew ? all.filter(([id]) => id !== lead) : all;
+    if (isNew) { if (keep) setStack([{ at: "item", id: lead, hits: [] }]); else setStack([{ at: "add" }]); }
     const next = at.map(([id, move]): [number, ReturnType<typeof edited>] => [id, edited({ paint: get(id)?.paint, move: keep ? move : get(id)?.move })]);
     const moved = next.filter(([id, e]) => JSON.stringify(e?.move) !== JSON.stringify(get(id)?.move));
     handle.current?.edit(next);
@@ -115,15 +123,50 @@ export function ModelViewer({ src, name, bytes, auto, edits: saved, save }: { sr
   };
   const startHold = (id: number) => {
     const h = handle.current;
-    if (!h || !catalog) return;
+    if (!h) return;
+    const catalog = h.catalog(); // benda yang baru ditambahkan belum ada di katalog milik panel
+    if (!catalog) return;
     // Bangku menerus dipakai beberapa meja sekaligus, jadi hanya kursi milik meja ini yang ikut.
     const seats = catalog.items.filter((o) => o.table === id && movable(catalog, o.id)).map((o) => o.id);
     setAll(false);
     setHold({ id, seats, along: seats.length > 0, state: null });
-    h.hold(id, seats, edits, (state) => setHold((v) => v && { ...v, state }), endHold);
+    h.hold(id, seats, edits, (state) => setHold((v) => v && { ...v, state }), (keep) => endHold(id, keep));
+  };
+  const showAdd = () => {
+    if (view?.at === "add") return close();
+    setCatalog(handle.current?.catalog() ?? null);
+    open({ at: "add" });
+  };
+  const addObject = async (pick: Parameters<typeof place>[0]): Promise<string | null> => {
+    if (ruler) { handle.current?.ruler(null); setRuler(null); }
+    try {
+      const id = await place(pick);
+      setCatalog(handle.current?.catalog() ?? null);
+      startHold(id);
+      focus();
+      return null;
+    } catch (e) {
+      return (e instanceof Error && e.message) || m("Benda gagal disiapkan. Coba lagi.", "The object could not be prepared. Try again.");
+    }
+  };
+  // Benda dari foto langsung diletakkan begitu jadi, setelah benda yang sedang digeser selesai.
+  const next = phase.at === "ready" && tour !== "starting" && !hold ? made[0] : undefined, placing = useRef(false);
+  useEffect(() => {
+    if (!next || placing.current) return;
+    placing.current = true;
+    void addObject({ source: next.source, name: next.name, height: next.height }).then((wrong) => {
+      placing.current = false;
+      taken(next.job);
+      if (wrong) tell(wrong); else tell(m(`${next.name} sudah jadi. Geser ke tempatnya, lalu klik Selesai.`, `${next.name} is ready. Drag it into place, then click Done.`), "ok");
+    });
+  });
+  const removeObject = async (id: number) => {
+    if (!window.confirm(t("Hapus benda ini dari model untuk semua anggota tim? Filenya tetap ada di proyek.", "Delete this object from the model for the whole team? Its file stays in the project."))) return;
+    if (!(await remove(id))) return;
+    forget(id);
+    setStack((s) => s.filter((v) => !("id" in v) || v.id !== id));
   };
 
-  const focus = () => canvas.current?.focus({ preventScroll: true });
   const enter = async () => {
     if (!handle.current || tour !== "off") return;
     setTour("starting");
@@ -135,7 +178,7 @@ export function ModelViewer({ src, name, bytes, auto, edits: saved, save }: { sr
     }
   };
   const leave = () => {
-    if (hold) endHold(true);
+    if (hold) endHold(hold.id, true);
     exit();
     setStack([]);
     setAll(false);
@@ -152,7 +195,7 @@ export function ModelViewer({ src, name, bytes, auto, edits: saved, save }: { sr
         if (gone) return;
         handle.current = mountModel(el, src, {
           onProgress: (loaded, total) => setPhase({ at: "loading", pct: total > 0 ? Math.min(99, Math.floor((loaded / total) * 100)) : bytes > 0 ? Math.min(99, Math.floor((loaded / bytes) * 100)) : null }),
-          onReady: () => { load(); setPhase({ at: "ready" }); setFloors(handle.current?.floors() ?? []); },
+          onReady: () => { load(); setPhase({ at: "ready" }); setFloors(handle.current?.floors() ?? []); void bring(adopt); },
           onError: (message) => setPhase({ at: "error", message }),
           onTour: setState,
           onPick: (ids) => {
@@ -171,12 +214,12 @@ export function ModelViewer({ src, name, bytes, auto, edits: saved, save }: { sr
       handle.current?.dispose();
       handle.current = null;
     };
-  }, [started, src, bytes, load]);
+  }, [started, src, bytes, load, bring, adopt]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const el = e.target instanceof HTMLElement ? e.target : null;
-      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.code !== "KeyZ" || hold || (el && el !== document.body && !stage.current?.contains(el)) || el?.matches("input:not([type=checkbox], [type=color])")) return;
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.code !== "KeyZ" || hold || (el && el !== document.body && !stage.current?.contains(el)) || el?.matches("input:not([type=checkbox], [type=color], [type=file])")) return;
       e.preventDefault();
       undo();
     };
@@ -224,6 +267,7 @@ export function ModelViewer({ src, name, bytes, auto, edits: saved, save }: { sr
               <div className="m3d-views">
                 {canUndo && <button type="button" disabled={hold !== null} aria-label={t("Urungkan", "Undo")} title={t("Urungkan", "Undo")} onClick={() => { undo(); if (on) focus(); }}><Icon name="undo" /></button>}
                 <button type="button" disabled={hold !== null} aria-label={t("Daftar benda", "Object list")} title={t("Daftar benda", "Object list")} aria-pressed={view?.at === "list"} onClick={showList}><Icon name="list" /></button>
+                {tools && <button type="button" disabled={hold !== null} aria-label={t("Tambah benda", "Add object")} title={t("Tambah benda", "Add object")} aria-pressed={view?.at === "add"} onClick={showAdd}>{making.length ? <span className="spin" /> : <Icon name="plus" />}</button>}
                 <button type="button" disabled={hold !== null} aria-label={t("Alat ukur", "Measure")} title={t("Alat ukur", "Measure")} aria-pressed={ruler !== null} onClick={() => { toggleRuler(); if (on) focus(); }}><Icon name="ruler" /></button>
                 <button type="button" aria-label={fullLabel} title={fullLabel} onClick={() => { toggle(); if (on) focus(); }}><Icon name={full ? "shrink" : "expand"} /></button>
                 {on && <button type="button" aria-label={t("Keluar tur", "Exit tour")} title={t("Keluar tur", "Exit tour")} onClick={leave}><Icon name="close" /></button>}
@@ -231,6 +275,7 @@ export function ModelViewer({ src, name, bytes, auto, edits: saved, save }: { sr
             </div>
           )}
           {failed && <p className="m3d-rule m3d-fail" role="alert"><span>{t("Perubahan belum tersimpan.", "Changes are not saved.")}</span><button type="button" className="small ghost" onClick={retry}>{t("Coba lagi", "Try again")}</button></p>}
+          {notice && <Toast kind={notice.kind} on={notice.at}>{t(notice.text)}</Toast>}
           {ruler && !failed && (
             <p className="m3d-rule" role="status">
               {ruler.span
@@ -240,10 +285,11 @@ export function ModelViewer({ src, name, bytes, auto, edits: saved, save }: { sr
           )}
           {ready && view && catalog && (
             <BendaPanel guest={guest} catalog={catalog} view={view} back={stack.length > 1} all={all} walking={on} name={name} edits={edits} hidden={hold !== null} handle={getHandle} change={change} load={load} onHold={startHold}
+              tools={tools} heights={heights} making={making} results={results} onAdd={addObject} onPhoto={make} onResize={(id, height) => resize(id, height, get(id))} onRemove={removeObject}
               onOpen={open} onAll={setAll} onClose={() => { close(); if (on) focus(); }} onBack={() => { setAll(false); setStack((s) => s.slice(0, -1)); }} />
           )}
           {hold && catalog && (
-            <HoldBar catalog={catalog} id={hold.id} state={hold.state} seats={hold.seats.length} along={hold.along} handle={getHandle} onTool={focus} onEnd={(keep) => { endHold(keep); if (on) focus(); }}
+            <HoldBar catalog={catalog} id={hold.id} state={hold.state} seats={hold.seats.length} along={hold.along} handle={getHandle} onTool={focus} onEnd={(keep) => { endHold(hold.id, keep); if (on) focus(); }}
               onAlong={(along) => { setHold({ ...hold, along }); handle.current?.holdSeats(along ? hold.seats : []); }} />
           )}
           {on && (
