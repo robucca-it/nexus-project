@@ -124,7 +124,7 @@ export function defaultModel(provider: Pick<MediaProvider, "has"> | null, kind: 
 export const sourcePair = (row: MediaModel): string | null =>
   row.source ? null : OFFERED_MODELS.find((x) => x.source && x.kind === row.kind && x.name === row.name)?.key ?? null;
 
-export type MediaParams = { ratio?: string; duration?: number; audio?: boolean; variant?: string; /** Hanya area bertanda yang diubah. */ marked?: true };
+export type MediaParams = { ratio?: string; duration?: number; audio?: boolean; variant?: string; /** Hanya area bertanda yang diubah. */ marked?: true; /** Papan material Moodboard (lib/materialBoard.ts), termasuk hasil ubahannya. */ sheet?: true };
 
 /** Model pengolah gambar untuk mengubah satu gambar: model yang membuat gambar itu, atau bawaan bila tidak tersedia. */
 export function editModelFor(conn: DB, provider: Pick<MediaProvider, "has"> | null, projectId: number, fileId: number): string | undefined {
@@ -270,6 +270,10 @@ export function sourceImages(conn: DB, projectId: number, limit = 200): { id: nu
     .all(projectId, limit) as { id: number; name: string }[];
 }
 
+/** Gambar ini papan material dari Moodboard. */
+const isSheet = (conn: DB, fileId: number): boolean =>
+  conn.prepare("SELECT 1 FROM media_jobs WHERE file_id=? AND json_extract(params, '$.sheet')=1").get(fileId) !== undefined;
+
 type Fail = { ok: false; error: string };
 const fail = (error: string): Fail => ({ ok: false, error });
 const usd = (n: number, conn: DB): string => rp(n, getKurs(conn));
@@ -283,7 +287,7 @@ export async function createJob(
   conn: DB,
   store: ObjectStore,
   provider: MediaProvider,
-  p: { projectId: number; userId: number; model: unknown; prompt: string | null; ratio?: string | null; duration?: number | null; audio?: boolean; variant?: string | null; sourceFileId?: number | null; board?: boolean; request?: string | null; /** Brand yang menjadi acuan prompt ini. */ brandId?: number | null; /** Area yang diubah di gambar acuan. */ mark?: Mark | null },
+  p: { projectId: number; userId: number; model: unknown; prompt: string | null; ratio?: string | null; duration?: number | null; audio?: boolean; variant?: string | null; sourceFileId?: number | null; board?: boolean; request?: string | null; /** Brand yang menjadi acuan prompt ini. */ brandId?: number | null; /** Area yang diubah di gambar acuan. */ mark?: Mark | null; /** Promptnya membuat papan material. */ sheet?: boolean },
 ): Promise<{ ok: true; id: number; estUsd: number } | Fail> {
   const row = mediaModel(p.model);
   if (!row || row.retired) return fail(m("Pilih jenis yang tersedia.", "Select an available type."));
@@ -321,6 +325,9 @@ export async function createJob(
     if (p.mark) markSource = { key: src.object_key, size: src.size_bytes };
     else sourceUrl = await store.presignGet(src.object_key, 3600);
   }
+
+  // Papan material yang diubah tetap papan material.
+  if (p.sheet || (p.board && sourceId !== null && isSheet(conn, sourceId))) params.sheet = true;
 
   // Pemeriksaan murah dulu, supaya pagu yang sudah habis tidak memicu panggilan ke penyedia.
   const pre = mediaUsage(conn);

@@ -32,14 +32,14 @@ import { getT } from "@/lib/i18nServer";
 import { m } from "@/lib/i18n";
 
 // Rasio yang didukung Nano Banana 3 (lib/media.ts); Seedream tanpa 4:5 (jatuh ke 9:16). Diabaikan bila melampirkan gambar acuan.
-// "Otomatis": mengikuti gambar yang diubah, atau 16:9 untuk gambar baru.
+// "Otomatis": mengikuti papan yang diubah, atau 3:4 untuk papan baru.
 // Contoh arahan yang "diketik" bergantian di kotak tulis saat generate aktif.
 const WAIT: Record<string, string> = { queued: m("Dalam antrean…", "Queued…"), running: m("Cooking", "Cooking"), saving: m("Menyimpan…", "Saving…") };
 const PROMPT_EXAMPLES = [
-  m("Fasad villa tropis dua lantai, atap landai, kayu dan batu alam…", "Two-storey tropical villa facade, sloped roof, wood and natural stone…"),
-  m("Ruang tamu minimalis gaya Jepang, cahaya pagi, lantai kayu terang…", "Minimalist Japanese-style living room, morning light, light wood floor…"),
-  m("Kafe industrial dengan bata ekspos, lampu gantung, dan banyak tanaman…", "Industrial café with exposed brick, pendant lights, and lots of plants…"),
-  m("Kamar tidur hangat bernuansa alami, tekstur linen, jendela besar…", "Warm bedroom in earthy tones, linen textures, large windows…"),
+  m("Dinding bata roster, lantai tegel kunci, kusen kayu jati…", "Breeze block walls, encaustic tile floor, teak frames…"),
+  m("Villa tropis: batu alam, kayu ulin, anyaman rotan, linen krem…", "Tropical villa: natural stone, ironwood, woven rattan, cream linen…"),
+  m("Kafe industrial: bata ekspos, beton, besi hitam, kulit cokelat…", "Industrial café: exposed brick, concrete, black steel, brown leather…"),
+  m("Kamar tidur gaya Jepang: kayu terang, cat krem, kain katun…", "Japanese-style bedroom: light wood, cream paint, cotton fabric…"),
 ];
 const RATIOS = [{ value: "auto", label: m("Otomatis", "Automatic") }, "16:9", "4:3", "1:1", "3:4", "4:5", "9:16"];
 
@@ -74,9 +74,9 @@ async function Entry({ e, projectId, me, canMark }: { e: FeedEntry; projectId: n
   return (
     <>
       <Bubble {...by} media={e.sourceId !== null && <ImagePreview id={e.sourceId} alt={e.source ?? t("Gambar acuan", "Reference image")} className="msg-img src" mark={mark} />}
-        text={<>{e.request ?? t("Buat gambar konsep dari lingkup dan catatan.", "Generate a concept image from the scope and notes.")}{e.source && e.sourceId === null ? <span className="msg-sub">{t(" · acuan: ", " · reference: ")}{e.source}</span> : null}{e.marked ? <span className="msg-sub">{"\n"}{t("bagian yang ditandai", "marked area")}</span> : null}</>} />
+        text={<>{e.request ?? t("Buat moodboard dari lingkup dan catatan.", "Generate a moodboard from the scope and notes.")}{e.source && e.sourceId === null ? <span className="msg-sub">{t(" · acuan: ", " · reference: ")}{e.source}</span> : null}{e.marked ? <span className="msg-sub">{"\n"}{t("bagian yang ditandai", "marked area")}</span> : null}</>} />
       {e.status === "done" && e.fileId !== null
-        ? <Bubble {...ai} media={<ImagePreview id={e.fileId} alt={e.request ?? t("Gambar konsep AI", "AI concept image")} className="msg-img" mark={mark} />} action={<DelFile id={e.fileId} name={`Gambar AI ${e.id}`} />} />
+        ? <Bubble {...ai} media={<ImagePreview id={e.fileId} alt={e.request ?? t("Moodboard AI", "AI moodboard")} className="msg-img" mark={mark} />} action={<DelFile id={e.fileId} name={`Gambar AI ${e.id}`} />} />
         : e.status === "failed"
           ? <Bubble {...ai} text={<span className="msg-err">{t("Gagal: ", "Failed: ")}{e.error ? t(e.error) : t("tanpa keterangan", "no details")}</span>} />
           : <Bubble {...ai} time={null} media={<GenLoading label={t(WAIT[e.status] ?? WAIT.running)} />} />}
@@ -110,7 +110,7 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
         <div className="chat-log">
           {feed.length === 0 && (
             <ParticleRing icon="photo" title={t("Moodboard masih kosong", "The moodboard is empty")}
-              text={genOn && usage ? t("Unggah gambar atau tulis arahan untuk membuat gambar konsep.", "Upload an image or write a direction to generate a concept image.") : t("Tulis catatan, tempel tautan, atau unggah gambar.", "Write a note, paste a link, or upload an image.")} />
+              text={genOn && usage ? t("Tulis material atau unggah gambar untuk membuat papan material.", "Name materials or upload an image to generate a material board.") : t("Tulis catatan, tempel tautan, atau unggah gambar.", "Write a note, paste a link, or upload an image.")} />
           )}
           {feed.map((e, i) => (
             <Fragment key={`${e.t}${e.id}`}>
@@ -131,8 +131,8 @@ export default async function MoodboardPage({ params, searchParams }: { params: 
           )}
           {genOn && usage && <IconSelect name="ratio" options={RATIOS} defaultValue="auto" icon="ratio" label={t("Rasio gambar", "Image aspect ratio")} />}
           <div className="chat-say">
-            <TypingTextarea name="text" rows={1} maxLength={4000} aria-label={t("Tulis catatan atau arahan gambar", "Write a note or image direction")}
-              placeholder={genOn && usage ? t("Tulis arahan gambar konsep…", "Write a concept image direction…") : t("Tulis catatan atau tempel tautan…", "Write a note or paste a link…")}
+            <TypingTextarea name="text" rows={1} maxLength={4000} aria-label={t("Tulis catatan atau material", "Write a note or materials")}
+              placeholder={genOn && usage ? t("Tulis material atau gaya…", "Write materials or a style…") : t("Tulis catatan atau tempel tautan…", "Write a note or paste a link…")}
               examples={genOn && usage ? PROMPT_EXAMPLES : []} />
             {/* Tanpa generate (kunci penyedia belum ada), catatan tetap bisa disimpan. */}
             {genOn && usage

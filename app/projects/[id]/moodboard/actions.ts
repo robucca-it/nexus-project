@@ -6,9 +6,10 @@ import { requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { db } from "@/lib/db";
 import { addBoardNote, boardBrief, deleteBoardNote, MAX_BRIEF_NOTES, noteFromText } from "@/lib/moodboard";
-import { AiError, readMediaContext, writeMediaPrompt } from "@/lib/ai";
+import { AiError, planMaterials, readMediaContext } from "@/lib/ai";
 import { mediaBrand } from "@/lib/mediaBrand";
-import { createJob, defaultModel, fitRatio, mediaModel, mediaUsage } from "@/lib/media";
+import { boardRatio, materialPrompt, readReference } from "@/lib/materialBoard";
+import { createJob, defaultModel, mediaModel, mediaUsage } from "@/lib/media";
 import { applyContext, historyText, mediaHistory, needsContext } from "@/lib/mediaContext";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { objectStore, StoreError } from "@/lib/storage";
@@ -17,6 +18,8 @@ import { intOrNull, str } from "@/lib/util";
 import { m } from "@/lib/i18n";
 
 // Moodboard hanya untuk proyek WP Build; semua anggota divisi proyek (dan super admin) boleh mengubah.
+const STORE_DOWN = m("Penyimpanan sedang mengalami gangguan. Coba lagi nanti.", "Storage is temporarily unavailable. Try again later.");
+
 type Proj = { id: number; agency: string; title: string; scope: string | null; brand_id: number | null };
 
 async function gate(fd: FormData) {
@@ -46,10 +49,10 @@ export async function removeNote(fd: FormData) {
 
 
 /**
- * Gambar konsep dari catatan moodboard: Claude menyusun prompt dari scope + catatan terpilih (+ Brand
- * Memory resmi bila proyeknya punya brand), lalu dikirim ke penyedia gambar lewat jalur Generate biasa (pagu,
- * batas aktif, simpan ke Berkas). Hasilnya otomatis tampil di Gambar referensi. Permintaan lanjutan tanpa
- * lampiran ("dindingnya lebih gelap") mengubah gambar AI sebelumnya di moodboard ini (lib/mediaContext.ts).
+ * Papan material (lib/materialBoard.ts): Claude memilih materialnya dari permintaan, scope, catatan, gambar
+ * lampiran, dan Brand Memory resmi bila ada, lalu dikirim ke penyedia gambar lewat jalur Generate biasa (pagu,
+ * batas aktif, simpan ke Berkas). Permintaan lanjutan tanpa lampiran ("kayunya lebih gelap") mengubah papan
+ * sebelumnya di moodboard ini (lib/mediaContext.ts).
  */
 export async function sendBoard(fd: FormData) {
   if (fd.get("do") === "gambar") return generateConcept(fd);
@@ -82,42 +85,54 @@ async function generateConcept(fd: FormData) {
   if (sourceFileId && !conn.prepare(`SELECT 1 FROM files WHERE id=? AND project_id=? AND status='ready' AND (board=1 OR ${PENDING_ATTACH})`).get(sourceFileId, p.id, user.id)) back(path, "err", m("Gambar lampiran tidak ditemukan. Lampirkan kembali.", "The attached image was not found. Attach it again."));
   const brand = mediaBrand(conn, user, p.id);
 
-  const purpose = "gambar konsep desain untuk moodboard tim (bahan diskusi, bukan gambar kerja). Gaya visualisasi arsitektur/interior yang realistis.";
   const picked = str(fd, "ratio", 10);
-  const asked = picked === "auto" ? null : picked;
-  const model = defaultModel(provider, "image", sourceFileId !== null);
-  let ask: { model: string | undefined; prompt: string; ratio: string | null; sourceFileId: number | null } | null = null;
+  let ratio = picked === "auto" ? null : picked;
+  let source = sourceFileId;
+  let instruction = request;
+  let ask: { model: string | undefined; prompt: string; ratio: string | null; sourceFileId: number | null; sheet?: boolean } | null = null;
   try {
     const history = request ? mediaHistory(conn, p.id, user.id, { board: true }) : [];
-    const row = mediaModel(model);
+    const row = mediaModel(defaultModel(provider, "image", source !== null));
     if (request && needsContext(row, history)) {
-      const plan = await readMediaContext({ kind: "image", history: historyText(history), request, brand: brand?.text ?? null, project: { purpose, context: brief.text } }, user.id);
-      // Gambar baru tanpa prompt: disusun seperti permintaan pertama, di bawah.
-      if (plan.action === "ubah" || plan.prompt?.trim()) {
-        const c = applyContext(history, row, plan, { text: request, ratio: asked });
-        if (!c.ok) back(path, "err", c.error);
-        ask = { ...c, ratio: c.sourceFileId === null ? fitRatio(c.model, c.ratio) : c.ratio };
+      const plan = await readMediaContext({ kind: "image", history: historyText(history), request, brand: brand?.text ?? null, board: { context: brief.text } }, user.id);
+      const c = applyContext(history, row, plan, { text: request, ratio });
+      if (!c.ok) back(path, "err", c.error);
+      if (c.sourceFileId === null) {
+        // Papan baru; prompt dari Claude hanya ada bila permintaannya perlu digabung dengan riwayat.
+        if (c.request) instruction = `${request}\n\nMaksud lengkap: ${c.prompt}`;
+        ratio ??= plan.ratio;
+      } else if (history.some((h) => h.id === plan.target && h.sheet)) ask = c;
+      // Gambar moodboard lama (ruang atau fasad) menjadi acuan untuk papan materialnya.
+      else {
+        source = c.sourceFileId;
+        ratio = c.ratio;
       }
     }
-    ask ??= {
-      model, sourceFileId, ratio: fitRatio(model, asked ?? "16:9"),
-      prompt: (await writeMediaPrompt({ kind: "image", purpose, context: brief.text, brand: brand?.text ?? null, instruction: request, edit: sourceFileId !== null }, user.id)).prompt,
-    };
+    if (!ask) {
+      const ref = source === null ? null : await readReference(conn, store, p.id, source);
+      if (ref && !ref.ok) back(path, "err", ref.error);
+      const prompt = materialPrompt(await planMaterials({ context: brief.text, brand: brand?.text ?? null, instruction, reference: ref?.file ?? null }, user.id), source !== null);
+      if (!prompt) back(path, "err", m("AI tidak menemukan material untuk ditampilkan. Sebutkan material yang diinginkan.", "The AI found no materials to show. Name the materials you want."));
+      const model = defaultModel(provider, "image", source !== null);
+      ask = { model, prompt, ratio: boardRatio(model, ratio), sourceFileId: source, sheet: true };
+    }
   } catch (e) {
     if (e instanceof AiError) back(path, "err", e.message);
-    throw e;
+    if (!(e instanceof StoreError)) throw e;
+    console.error("[moodboard acuan]", e);
+    back(path, "err", STORE_DOWN);
   }
 
   let r;
   try {
     r = await createJob(conn, store, provider, {
       projectId: p.id, userId: user.id, board: true, request, brandId: brand?.brandId,
-      model: ask.model, prompt: ask.prompt, ratio: ask.ratio, sourceFileId: ask.sourceFileId,
+      model: ask.model, prompt: ask.prompt, ratio: ask.ratio, sourceFileId: ask.sourceFileId, sheet: ask.sheet,
     });
   } catch (e) {
     if (!(e instanceof StoreError)) throw e;
     console.error("[moodboard media]", e);
-    back(path, "err", m("Penyimpanan sedang mengalami gangguan. Coba lagi nanti.", "Storage is temporarily unavailable. Try again later."));
+    back(path, "err", STORE_DOWN);
   }
   if (!r.ok) back(path, "err", r.error);
   // Lampiran yang terkirim jadi bagian moodboard (tampil di gelembung permintaannya).
