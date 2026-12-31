@@ -430,3 +430,28 @@ test("media: hasil generate untuk moodboard tersimpan sebagai gambar board", asy
   await syncJob(db, store, provider, b.id);
   assert.deepEqual(db.prepare("SELECT name, board FROM files ORDER BY id").all().map((f) => Object.values(f as object)), [[`AI gambar ${a.id}.png`, 1], [`AI gambar ${b.id}.png`, 0]]);
 });
+
+test("media: ubahan papan material di moodboard tetap papan material", async () => {
+  const { db, user, p1, due } = seed();
+  const { store } = fakeStore();
+  const { provider, inputs, s } = fakeProvider();
+  const params = (id: number) => JSON.parse(db.prepare("SELECT params FROM media_jobs WHERE id=?").pluck().get(id) as string);
+  const base = { projectId: p1, userId: user, prompt: "papan material" };
+  const make = async (o: Partial<Parameters<typeof createJob>[3]>) => {
+    const r = await createJob(db, store, provider, { ...base, model: "nb3", ...o });
+    assert.ok(r.ok);
+    due();
+    s.state = { state: "done" };
+    await syncJob(db, store, provider, r.id);
+    return { id: r.id, file: db.prepare("SELECT file_id FROM media_jobs WHERE id=?").pluck().get(r.id) as number };
+  };
+  const sheet = await make({ ratio: "3:4", board: true, sheet: true });
+  const old = await make({ ratio: "16:9", board: true });
+  assert.deepEqual([params(sheet.id), params(old.id)], [{ ratio: "3:4", sheet: true }, { ratio: "16:9" }]);
+  assert.equal("sheet" in inputs[0], false, "penanda tidak dikirim ke penyedia");
+  const edit = await make({ model: "nb3-edit", board: true, sourceFileId: sheet.file });
+  assert.deepEqual(params(edit.id), { sheet: true });
+  assert.deepEqual(params((await make({ model: "nb3-edit", board: true, sourceFileId: edit.file })).id), { sheet: true }, "ubahan dari ubahan");
+  assert.deepEqual(params((await make({ model: "nb3-edit", board: true, sourceFileId: old.file })).id), {}, "gambar ruang lama bukan papan");
+  assert.deepEqual(params((await make({ model: "nb3-edit", sourceFileId: sheet.file })).id), {}, "di Pembuatan media bukan papan");
+});

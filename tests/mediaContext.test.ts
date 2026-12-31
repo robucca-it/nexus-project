@@ -52,7 +52,9 @@ test("mediaContext: Moodboard hanya membaca permintaan gambarnya sendiri", () =>
   db.prepare("UPDATE media_jobs SET board=1 WHERE id=?").run(a);
   job({ prompt: "poster promo dari Pembuatan media", file: file() });
   const h = mediaHistory(db, p1, hans, { board: true });
-  assert.deepEqual(h.map((x) => [x.id, x.fileId, x.text]), [[a, f, "Fasad villa"]]);
+  assert.deepEqual(h.map((x) => [x.id, x.fileId, x.text, x.sheet]), [[a, f, "Fasad villa", false]]);
+  db.prepare("UPDATE media_jobs SET params='{\"ratio\":\"3:4\",\"sheet\":true}' WHERE id=?").run(a);
+  assert.equal(mediaHistory(db, p1, hans, { board: true })[0].sheet, true, "papan material dikenali");
   assert.equal(mediaHistory(db, p1, hans).length, 2, "Pembuatan media menampilkan keduanya");
 });
 
