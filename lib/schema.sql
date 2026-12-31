@@ -404,6 +404,18 @@ CREATE TABLE IF NOT EXISTS tour_shares (
   expires_at TEXT NOT NULL
 );
 
+-- Titik pindah di dalam panorama tur 360 (lib/tour.ts): dari ruang from_id ke ruang to_id, di arah lon/lat gambar from_id.
+-- Selalu berpasangan (pergi dan kembali) dan hilang bersama berkas panoramanya.
+CREATE TABLE IF NOT EXISTS tour_links (
+  from_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  to_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  lon REAL NOT NULL CHECK (lon >= 0 AND lon < 360),
+  lat REAL NOT NULL CHECK (lat BETWEEN -85 AND 85),
+  PRIMARY KEY (from_id, to_id),
+  CHECK (from_id <> to_id)
+);
+CREATE INDEX IF NOT EXISTS tour_links_to ON tour_links(to_id);
+
 -- Presentasi proyek (kedua divisi): dek berisi slide berurutan. Gambar slide = berkas proyek;
 -- bila berkasnya dihapus, slide tetap ada tanpa gambar.
 CREATE TABLE IF NOT EXISTS decks (
