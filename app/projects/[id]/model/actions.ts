@@ -12,6 +12,7 @@ import { brandPrompt, mediaBrand } from "@/lib/mediaBrand";
 import { TRIPO_MAX_PROMPT } from "@/lib/tripo";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { EditPatch, writeModelEdits } from "@/lib/modelEdits";
+import { addModelObject, HeightInput, ObjectInput, ObjectPatch, removeModelObject, resizeModelObject, writeObjectEdits } from "@/lib/modelObjects";
 import { createModelShare, revokeModelShare } from "@/lib/modelShare";
 import { objectStore, StoreError } from "@/lib/storage";
 import { intOrNull, str } from "@/lib/util";
@@ -88,9 +89,45 @@ export async function retryModel(fd: FormData) {
 export async function saveModelEdits(fileId: number, patch: unknown): Promise<boolean> {
   const user = await requireUser();
   const changes = EditPatch.safeParse(patch);
-  const file = Number.isSafeInteger(fileId) ? readyFile(db(), fileId) : undefined;
-  if (!changes.success || !file || file.agency !== "WPB" || !canAccess(user, file.agency) || !/\.glb$/i.test(file.name)) return false;
+  if (!changes.success || !modelOpen(user, fileId)) return false;
   return writeModelEdits(db(), fileId, user.id, changes.data as [number, Edit | null][]);
+}
+
+/** Model yang boleh diubah pengguna ini: GLB siap pakai di proyek WP Build. */
+function modelOpen(user: Parameters<typeof canAccess>[0], fileId: unknown): boolean {
+  const file = typeof fileId === "number" && Number.isSafeInteger(fileId) ? readyFile(db(), fileId) : undefined;
+  return Boolean(file && file.agency === "WPB" && canAccess(user, file.agency) && /\.glb$/i.test(file.name));
+}
+const NO_MODEL = m("Model tidak ditemukan atau sudah dihapus.", "The model was not found or has been deleted.");
+
+// Benda tambahan di satu model (lib/modelObjects.ts). Dipanggil penampil, jadi masukannya tidak dipercaya.
+export async function addObject(fileId: number, input: unknown): Promise<{ ok: true; id: number } | { ok: false; error: string }> {
+  const user = await requireUser();
+  if (!modelOpen(user, fileId)) return { ok: false, error: NO_MODEL };
+  const o = ObjectInput.safeParse(input);
+  if (!o.success) return { ok: false, error: m("Nama atau tinggi benda tidak valid.", "The object name or height is not valid.") };
+  return addModelObject(db(), fileId, user.id, o.data);
+}
+
+export async function resizeObject(fileId: number, id: number, height: unknown): Promise<boolean> {
+  const user = await requireUser();
+  const h = HeightInput.safeParse(height);
+  return h.success && Number.isSafeInteger(id) && modelOpen(user, fileId) && resizeModelObject(db(), fileId, user.id, id, h.data);
+}
+
+export async function removeObject(fileId: number, id: number): Promise<boolean> {
+  const user = await requireUser();
+  if (!Number.isSafeInteger(id) || !modelOpen(user, fileId)) return false;
+  removeModelObject(db(), fileId, id); // sudah dihapus orang lain: hasilnya sama
+  return true;
+}
+
+export async function saveObjectEdits(fileId: number, patch: unknown): Promise<boolean> {
+  const user = await requireUser();
+  const changes = ObjectPatch.safeParse(patch);
+  if (!changes.success || !modelOpen(user, fileId)) return false;
+  writeObjectEdits(db(), fileId, user.id, changes.data as [number, Edit | null][]);
+  return true;
 }
 
 /** Proyek dan model dari formulir tautan klien; kembali ke model yang sama sesudahnya. */

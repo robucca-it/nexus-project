@@ -613,6 +613,8 @@ details.pitem.off > summary b, details.pitem.off > summary .num { color: var(--m
   .m3d-bar button.small::after { content: ""; position: absolute; inset: -5px -3px; }
   /* Tampak kecil, area sentuhnya tetap sekitar 44px. */
   .m3d-views { gap: 6px; } .m3d-views button::after { content: ""; position: absolute; inset: -6px -3px; }
+  /* Enam tombol (saat tur, setelah ada yang bisa diurungkan) tetap muat sebaris di layar 360px. */
+  .m3d-views:has(> button:nth-child(6)) { gap: 0; } .m3d-views:has(> button:nth-child(6)) button { width: 30px; } .m3d-views:has(> button:nth-child(6)) button::after { inset: -6px 0; }
   .m3d-prompt::after { content: ""; position: absolute; inset: -6px; } .m3d-stick::after, .m3d-jump::after { content: ""; position: absolute; inset: -8px; border-radius: var(--radius-full); }
 }
 /* Detail benda (lib/ui/BendaPanel.tsx): kartu di kanan panggung; di panggung sempit menjadi lembar bawah. */
@@ -658,6 +660,11 @@ details.pitem.off > summary b, details.pitem.off > summary .num { color: var(--m
 /* Mengubah benda (lib/ui/EditViews.tsx) */
 .bp[hidden] { display: none; }
 .bp-acts + .bp-acts { margin-top: 6px; }
+.bp-add { display: grid; gap: 8px; } .bp-add > * { min-width: 0; } .bp-add h4 { margin: 6px 0 -4px; }
+.bp-add > label:not(.btn), .bp-size label { display: grid; gap: 4px; margin: 0; font-size: 12px; font-weight: 500; color: var(--muted); }
+.bp-add input:not([type=file]), .bp-size input { width: 100%; min-height: 36px; margin: 0; padding: 6px 10px; font-size: 14px; border-radius: var(--radius-sm); }
+.bp-add label.btn { min-height: 36px; margin: 0; justify-content: center; font-size: 13px; } .bp-add label.btn svg { width: 15px; height: 15px; } .bp-add .bp-list svg { flex: none; width: 18px; height: 18px; color: var(--muted); }
+.bp-size { display: flex; align-items: flex-end; gap: 6px; margin-top: 10px; } .bp-size label { flex: 1; min-width: 0; } .m3d-stage .bp .bp-size button.small { min-height: 36px; }
 .bp-edit { gap: 8px; } .bp-same.bp-edit > span { text-align: left; }
 .bp-tints { display: inline-flex; gap: 3px; vertical-align: -2px; } .bp-tints i { width: 14px; height: 14px; border-radius: var(--radius-full); box-shadow: inset 0 0 0 1px light-dark(rgba(0,0,0,.16), rgba(255,255,255,.24)); }
 .bp-list button[aria-pressed=true] { background: var(--fill); box-shadow: inset 0 0 0 1.5px var(--accent); }

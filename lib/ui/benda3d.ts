@@ -20,6 +20,8 @@ export type Kind = {
 export type Item = {
   id: number; kind: number; floor: number; room: number; center: [number, number, number]; base: number;
   facts: Fact[]; near: [id: number, cm: number][]; wall?: [id: number, cm: number]; table?: number; bench?: number;
+  /** Benda tambahan yang sudah dihapus (added3d.ts). Nomornya tidak dipakai lagi, supaya nomor benda lain tidak bergeser. */
+  gone?: true;
 };
 export type Catalog = {
   cats: string[]; floors: { name: string; level: number }[]; rooms: string[]; mats: Material[]; kinds: Kind[]; items: Item[];
@@ -175,6 +177,8 @@ export function sizeText(k: Kind, lang: Lang): string {
 // ---- menjawab pertanyaan panel
 
 export const kindOf = (c: Catalog, id: number): Kind => c.kinds[c.items[id - 1].kind];
+/** Benda yang masih ada di model. */
+export const present = (c: Catalog): Item[] => c.items.filter((it) => !it.gone);
 export const nameOf = (c: Catalog, id: number): string => kindOf(c, id).name;
 export function placeOf(c: Catalog, it: Item): string[] {
   return [c.floors[it.floor]?.name, c.rooms[it.room]].filter((x): x is string => Boolean(x));
@@ -191,7 +195,7 @@ export type MaterialUse = { mat: number; area: number; items: number[] };
 /** Pemakaian tiap bahan di seluruh model, dari yang terluas. */
 export function materialUse(c: Catalog): MaterialUse[] {
   const use = new Map<number, MaterialUse>();
-  for (const it of c.items) for (const [mat, area] of c.kinds[it.kind].mats) {
+  for (const it of present(c)) for (const [mat, area] of c.kinds[it.kind].mats) {
     let u = use.get(mat);
     if (!u) use.set(mat, (u = { mat, area: 0, items: [] }));
     u.area += area;
@@ -209,7 +213,7 @@ export function groups(c: Catalog, f: Filter, lang: Lang): Group[] {
   const kindText = c.kinds.map((k) => fold([k.name, c.cats[k.cat], k.source ?? "", ...k.mats.map(([i]) => c.mats[i].name)].map((s) => pick(s, lang)).join(" ")));
   const roomText = c.rooms.map((r) => fold(pick(r, lang)));
   const out = new Map<string, Group>();
-  for (const it of c.items) {
+  for (const it of present(c)) {
     const k = c.kinds[it.kind];
     if (f.floor != null && it.floor !== f.floor) continue;
     if (f.cat != null && k.cat !== f.cat) continue;

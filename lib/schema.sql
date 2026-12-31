@@ -390,6 +390,25 @@ CREATE TABLE IF NOT EXISTS model_edits (
   PRIMARY KEY (file_id, item)
 ) WITHOUT ROWID;
 
+-- Benda yang ditambahkan ke satu model 3D dari GLB lain di proyek yang sama (lib/modelObjects.ts). x, y, z = titik
+-- tengah alasnya dan height = tingginya, dalam meter; turn = putaran dalam radian; edit = JSON `Edit` seperti di model_edits.
+CREATE TABLE IF NOT EXISTS model_objects (
+  id INTEGER PRIMARY KEY,
+  file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  source_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  height REAL NOT NULL CHECK (height > 0),
+  x REAL NOT NULL, y REAL NOT NULL, z REAL NOT NULL, turn REAL NOT NULL,
+  edit TEXT,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  CHECK (source_id <> file_id)
+);
+CREATE INDEX IF NOT EXISTS model_objects_file_idx ON model_objects(file_id);
+CREATE INDEX IF NOT EXISTS model_objects_source_idx ON model_objects(source_id);
+
 -- Link klien untuk satu model 3D (lib/modelShare.ts): satu link aktif per file, bisa dicabut, hilang bersama filenya.
 CREATE TABLE IF NOT EXISTS model_shares (
   file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,

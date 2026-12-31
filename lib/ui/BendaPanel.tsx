@@ -1,20 +1,22 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AddedTools, AddObject, type Pick } from "./AddObject";
 import { editsCsv, movable, moveText, paintColors, type Edits } from "./edit3d";
 import { ChangesView, EditSummary, PaintView, type Change } from "./EditViews";
 import { Icon } from "./Icon";
 import { useT } from "./Lang";
 import type { ModelHandle } from "./modelScene3d";
 import { pointIn } from "./stageFull";
+import type { ObjectTools } from "./useAdded";
 import {
-  fmtFact, fmtLen, fmtNum, groups, itemText, itemsCsv, kindOf, materialUse, materialsCsv, nameOf, placeOf, refState, refText, sameKind, seatsAt, sizeRows, sizeText,
+  fmtFact, fmtLen, fmtNum, groups, itemText, itemsCsv, kindOf, materialUse, materialsCsv, nameOf, placeOf, present, refState, refText, sameKind, seatsAt, sizeRows, sizeText,
   type Catalog, type Fact, type Material,
 } from "./benda3d";
 import { m, type T } from "../i18n";
 
 /** Isi panel: rincian satu benda, ganti warnanya, satu bahan, atau daftar. `hits` = benda lain di titik yang sama, dari depan ke belakang. */
-export type PanelView = { at: "item"; id: number; hits: number[] } | { at: "paint"; id: number } | { at: "material"; mat: number } | { at: "list" };
+export type PanelView = { at: "item"; id: number; hits: number[] } | { at: "paint"; id: number } | { at: "material"; mat: number } | { at: "list" } | { at: "add" };
 type Props = {
   catalog: Catalog; view: PanelView; back: boolean; all: boolean; walking: boolean; name: string; edits: Edits;
   /** Tersembunyi selama benda dipindah, supaya panggungnya lapang. */
@@ -23,6 +25,8 @@ type Props = {
   guest: boolean;
   handle(): ModelHandle | null; onOpen(v: PanelView): void; onBack(): void; onAll(on: boolean): void; onClose(): void;
   change: Change; load(): void; onHold(id: number): void;
+  /** Benda tambahan: tingginya per nomor benda, dan cara mengubahnya. Tanpa `tools` = hanya melihat. */
+  heights: Record<number, number>; tools?: ObjectTools; onAdd(p: Pick): Promise<string | null>; onResize(id: number, height: number): Promise<void>; onRemove(id: number): Promise<void>;
 };
 
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
@@ -98,7 +102,7 @@ function FactRow({ f, t, guest }: { f: Fact; t: T; guest: boolean }) {
   );
 }
 
-function ItemView({ catalog: c, id, hits, all, walking, edits, handle, onOpen, onAll, change, onHold, guest }: Props & { id: number; hits: number[] }) {
+function ItemView({ catalog: c, id, hits, all, walking, edits, handle, onOpen, onAll, change, onHold, guest, heights, onResize, onRemove }: Props & { id: number; hits: number[] }) {
   const t = useT();
   const it = c.items[id - 1], k = kindOf(c, id);
   const same = useMemo(() => sameKind(c, id), [c, id]);
@@ -138,6 +142,7 @@ function ItemView({ catalog: c, id, hits, all, walking, edits, handle, onOpen, o
         <button type="button" className="small ghost" onClick={() => { onAll(false); onOpen({ at: "paint", id }); }}><Icon name="brush" />{t("Ganti warna", "Change colour")}</button>
         {movable(c, id) && <button type="button" className="small ghost" onClick={() => onHold(id)}><Icon name="move" />{t("Pindahkan", "Move")}</button>}
       </div>}
+      {!guest && heights[id] !== undefined && <AddedTools key={id} height={heights[id]} onResize={(h) => onResize(id, h)} onRemove={() => onRemove(id)} />}
       {edit && !guest && (
         <div className="bp-same bp-edit">
           <span><EditSummary edits={edits} id={id} /></span>
@@ -258,7 +263,7 @@ function ListView({ catalog: c, name, view, edits, handle, onOpen, onAll, change
   return (
     <>
       <div className="m3d-tabs" role="group" aria-label={t("Isi daftar", "List contents")}>
-        <button type="button" aria-pressed={tab === "items"} onClick={() => setTab("items")}>{t("Benda", "Objects")} {c.items.length}</button>
+        <button type="button" aria-pressed={tab === "items"} onClick={() => setTab("items")}>{t("Benda", "Objects")} {present(c).length}</button>
         <button type="button" aria-pressed={tab === "mats"} onClick={() => setTab("mats")}>{t("Bahan", "Materials")} {mats.length}</button>
         {changed > 0 && <button type="button" aria-pressed={tab === "edits"} onClick={() => setTab("edits")}>{t("Perubahan", "Changes")} {changed}</button>}
       </div>
@@ -324,7 +329,7 @@ export function BendaPanel(p: Props) {
   const t = useT();
   const { catalog: c, view } = p;
   const box = useRef<HTMLElement>(null), body = useRef<HTMLDivElement>(null);
-  const key = view.at === "item" ? `i${view.id}` : view.at === "paint" ? `p${view.id}` : view.at === "material" ? `m${view.mat}` : "l";
+  const key = view.at === "item" ? `i${view.id}` : view.at === "paint" ? `p${view.id}` : view.at === "material" ? `m${view.mat}` : view.at === "add" ? "a" : "l";
   useEffect(() => { body.current?.scrollTo(0, 0); }, [key]);
   // Gambar 3D bergeser ke sisa ruang di samping panel, supaya benda yang dipilih tidak tertutup.
   const { handle, onClose } = p;
@@ -345,7 +350,7 @@ export function BendaPanel(p: Props) {
     return () => { ro.disconnect(); h.aside(0, 0); };
   }, [handle]);
   const it = view.at === "item" || view.at === "paint" ? c.items[view.id - 1] : null;
-  const title = it ? nameOf(c, it.id) : view.at === "material" ? c.mats[view.mat].name : m("Daftar benda", "Object list");
+  const title = it ? nameOf(c, it.id) : view.at === "material" ? c.mats[view.mat].name : view.at === "add" ? m("Tambah benda", "Add object") : m("Daftar benda", "Object list");
   const sub = view.at === "paint" ? t("Ganti warna", "Change colour") : it ? [c.cats.length > 1 ? c.cats[kindOf(c, it.id).cat] : null, ...placeOf(c, it).slice(0, p.edits[it.id]?.move ? 1 : 2)].filter((x): x is string => Boolean(x)).map((x) => t(x)).join(" · ") : view.at === "material" ? t("Bahan", "Material") : "";
   return (
     <section className="bp" hidden={p.hidden} ref={box} aria-label={t("Detail benda", "Object details")}>
@@ -358,6 +363,7 @@ export function BendaPanel(p: Props) {
         {/* Daftar tetap terpasang supaya pencariannya tidak hilang saat kembali dari rincian. */}
         <div hidden={view.at !== "list"}><ListView {...p} /></div>
         {view.at === "item" && <ItemView {...p} id={view.id} hits={view.hits} />}
+        {view.at === "add" && p.tools && <AddObject projectId={p.tools.projectId} sources={p.tools.sources} maxBytes={p.tools.maxBytes} onAdd={p.onAdd} />}
         {view.at === "paint" && <PaintView key={view.id} catalog={c} id={view.id} edits={p.edits} every={p.all} onEvery={p.onAll} handle={p.handle} change={p.change} />}
         {view.at === "material" && <MaterialView {...p} mat={view.mat} />}
       </div>

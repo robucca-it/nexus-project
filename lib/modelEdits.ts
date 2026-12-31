@@ -7,7 +7,7 @@ import type { Edit, Edits } from "./ui/edit3d.ts";
 const MAX_ROWS = 5000; // jauh di atas jumlah benda satu bangunan; menahan tabel ini membengkak
 const MAX_ITEM = 65_535; // batas nomor benda di katalog model (lib/ui/benda3d.ts)
 const metres = z.number().min(-1000).max(1000);
-const EditInput = z.strictObject({
+export const EditInput = z.strictObject({
   move: z.tuple([metres, metres, metres, z.number().min(-3.1417).max(3.1417)]).optional(),
   paint: z.array(z.tuple([z.string().max(200), z.string().regex(/^#[0-9a-f]{6}$/i), z.boolean()])).min(1).max(300).optional(),
 }).refine((e) => e.move !== undefined || e.paint !== undefined);
