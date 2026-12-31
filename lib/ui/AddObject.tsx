@@ -4,6 +4,7 @@
 // modelnya dibuat dulu dengan model AI yang dipilih, dan penampil meletakkannya begitu jadi (useAdded.ts).
 import { useEffect, useRef, useState } from "react";
 import { requestUpload } from "@/app/files/actions";
+import { objectProblem } from "../model3d";
 import type { Making } from "../modelObjects";
 import { Icon, type IconName } from "./Icon";
 import { useT } from "./Lang";
@@ -49,6 +50,8 @@ export function AddObject({ tools, making, results, onAdd, onPhoto }: { tools: O
     const pct = (n: number) => setUp({ at, pct: n });
     pct(0);
     try {
+      const wrong = at === "glb" ? await objectProblem(file) : null;
+      if (wrong) throw new UploadError(wrong);
       const r = await requestUpload({ projectId, name: file.name, mime: file.type, size: file.size, model: at === "glb" });
       if (!r.ok) throw new UploadError(r.error);
       await putFile(r.put, file, pct, (x) => { xhr.current = x; });

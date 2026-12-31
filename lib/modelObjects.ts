@@ -3,6 +3,7 @@
 // barunya memakai bentuk `Edit` yang sama dengan benda bawaan model (lib/modelEdits.ts).
 // Tidak bergantung pada Next.js.
 import { z } from "zod";
+import { MAX_FILE_BYTES } from "./config.ts";
 import type { DB } from "./db.ts";
 import { m } from "./i18n.ts";
 import { ACTIVE, type PlaceFor } from "./media.ts";
@@ -12,8 +13,8 @@ import type { Edit } from "./ui/edit3d.ts";
 
 /** Setiap benda diunduh dan digambar utuh, juga di HP klien. */
 export const MAX_MODEL_OBJECTS = 30;
-/** Batas satu GLB benda. Sama dengan model yang boleh dimuat tanpa bertanya (MODEL_AUTOLOAD_BYTES). */
-export const MAX_OBJECT_BYTES = 60 * 1024 * 1024;
+/** Batas satu GLB benda, sama dengan file proyek lain (permintaan Hans 2026-12-31). Yang besar ikut dihitung sebelum model dimuat otomatis (objectBytes). */
+export const MAX_OBJECT_BYTES = MAX_FILE_BYTES;
 
 const metres = z.number().min(-1000).max(1000);
 /** Tinggi benda dalam meter: 1 cm sampai 100 m. */
@@ -45,12 +46,16 @@ export function readModelObjects(conn: DB, fileId: number): ModelObject[] {
   return rows.map((r) => ({ id: r.id, source: r.source_id, name: r.name, height: r.height, at: [r.x, r.y, r.z, r.turn], edit: editOf(r.edit) }));
 }
 
+/** Ukuran unduhan semua benda tambahan satu model. File yang dipakai beberapa kali diunduh sekali. */
+export const objectBytes = (conn: DB, fileId: number): number =>
+  conn.prepare("SELECT COALESCE(SUM(size_bytes),0) FROM files WHERE id IN (SELECT source_id FROM model_objects WHERE file_id=?)").pluck().get(fileId) as number;
+
 export function addModelObject(conn: DB, fileId: number, userId: number, o: z.output<typeof ObjectInput>): { ok: true; id: number } | { ok: false; error: string } {
   // Sumbernya harus GLB siap pakai di proyek yang sama: tautan klien ikut membukanya.
   const size = conn.prepare(`SELECT s.size_bytes FROM files s JOIN files f ON f.project_id=s.project_id
     WHERE f.id=? AND s.id=? AND s.id<>f.id AND s.status='ready' AND lower(s.name) LIKE '%.glb'`).pluck().get(fileId, o.source) as number | undefined;
   if (size === undefined) return { ok: false, error: m("File benda tidak ditemukan di proyek ini.", "The object file was not found in this project.") };
-  if (size > MAX_OBJECT_BYTES) return { ok: false, error: m("File benda terlalu besar (maksimal 60 MB).", "The object file is too large (maximum 60 MB).") };
+  if (size > MAX_OBJECT_BYTES) return { ok: false, error: m("File benda terlalu besar (maksimal 500 MB).", "The object file is too large (maximum 500 MB).") };
   if ((conn.prepare("SELECT count(*) FROM model_objects WHERE file_id=?").pluck().get(fileId) as number) >= MAX_MODEL_OBJECTS)
     return { ok: false, error: m(`Satu model maksimal ${MAX_MODEL_OBJECTS} benda tambahan.`, `Up to ${MAX_MODEL_OBJECTS} added objects per model.`) };
   const [x, y, z, turn] = o.at;

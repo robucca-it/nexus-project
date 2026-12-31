@@ -139,6 +139,23 @@ export function summarizeGltf(json: unknown): ModelInfo {
   };
 }
 
+/** Benda tambahan yang lebih rinci dari ini memberatkan tur, terutama di HP. */
+export const MAX_OBJECT_TRIANGLES = 2_000_000;
+export const TOO_DETAILED = m("Benda ini terlalu rinci (maksimal 2 juta segitiga). Sederhanakan dulu di Blender atau SketchUp.", "This object is too detailed (maximum 2 million triangles). Simplify it in Blender or SketchUp first.");
+/** Alasan satu GLB tidak bisa menjadi benda tambahan, dibaca dari awal filenya sebelum ratusan MB terlanjur diunggah. */
+export async function objectProblem(file: Blob): Promise<string | null> {
+  const bytes = async (from: number, to: number) => new Uint8Array(await file.slice(from, to).arrayBuffer());
+  const head = glbJsonLength(await bytes(0, 20));
+  if (!head.ok) return head.error;
+  if (head.length > MAX_GLB_JSON_BYTES) return null; // tidak diringkas; penampil yang memeriksanya nanti
+  let json: unknown = null;
+  try { json = JSON.parse(new TextDecoder().decode(await bytes(20, 20 + head.length))); } catch { /* ditolak di bawah */ }
+  const info = summarizeGltf(json);
+  if (!info.ok) return info.error;
+  if (info.needs.includes("KHR_draco_mesh_compression")) return m("Kompresi Draco belum didukung. Ekspor ulang tanpa Draco.", "Draco compression is not supported yet. Export it again without Draco.");
+  return info.triangles > MAX_OBJECT_TRIANGLES ? TOO_DETAILED : null;
+}
+
 type FileRef = { id: number; name: string; object_key: string };
 
 /** Ringkasan tersimpan, atau null bila belum pernah dibuat. */

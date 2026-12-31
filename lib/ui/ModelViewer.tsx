@@ -66,8 +66,8 @@ function Stick({ label, onMove }: { label: string; onMove(x: number, y: number):
 // dan memori HP tidak habis tanpa diminta. Ganti model dengan mengganti `key` komponen ini.
 // `edits` = warna dan letak benda yang sudah diubah tim, disimpan lewat `save` terpisah dari filenya.
 // Tanpa `save` = halaman klien: hanya melihat, tanpa ubah benda, unduh CSV, dan catatan kerja tim.
-// `objects` = benda tambahan dari GLB lain, `tools` = menambah, mengubah tinggi, dan menghapusnya.
-export function ModelViewer({ src, name, bytes, auto, edits: saved, save, objects = [], tools }: { src: string; name: string; bytes: number; auto: boolean; edits: Edits; save?: SaveEdits; objects?: SavedObject[]; tools?: ObjectTools }) {
+// `extra` = ukuran unduhan benda tambahannya. `objects` = benda tambahan dari GLB lain, `tools` = menambah, mengubah tinggi, dan menghapusnya.
+export function ModelViewer({ src, name, bytes, extra = 0, auto, edits: saved, save, objects = [], tools }: { src: string; name: string; bytes: number; extra?: number; auto: boolean; edits: Edits; save?: SaveEdits; objects?: SavedObject[]; tools?: ObjectTools }) {
   const t = useT();
   const guest = !save;
   const stage = useRef<HTMLDivElement>(null);
@@ -307,7 +307,7 @@ export function ModelViewer({ src, name, bytes, auto, edits: saved, save, object
             <div className="m3d-over" role="status">
               {phase.at === "idle" && (
                 <>
-                  <p>{t("Ukuran model ", "Model size ")}{t.bytes(bytes)}.</p>
+                  <p>{t("Ukuran model ", "Model size ")}{t.bytes(bytes + extra)}.</p>
                   <button type="button" className="small" onClick={() => { setPhase({ at: "loading", pct: null }); setStarted(true); }}>{t("Buka model", "Open model")}</button>
                 </>
               )}
