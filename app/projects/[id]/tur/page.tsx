@@ -13,7 +13,7 @@ import { ChatRoom } from "@/lib/ui/ChatRoom";
 import { PanoViewer } from "@/lib/ui/PanoViewer";
 import { Submit } from "@/lib/ui/Submit";
 import { deleteFile } from "../../../files/actions";
-import { renameTourScene, shareTour, unshareTour } from "./actions";
+import { deleteTourLink, placeTourLink, renameTourScene, shareTour, unshareTour } from "./actions";
 import { ProjectRooms } from "@/lib/ui/FeatureSwitch";
 import { getT } from "@/lib/i18nServer";
 
@@ -50,7 +50,8 @@ export default async function TourPage({ params, searchParams }: { params: Promi
       ))}>
       <div className="vc-stage">
         {scenes.length > 0 && storageOn ? (
-          <PanoViewer scenes={scenes.map((s) => ({ id: s.id, title: s.title, src: `/files/${s.id}` }))} />
+          <PanoViewer scenes={scenes.map((s) => ({ id: s.id, title: s.title, links: s.links, src: `/files/${s.id}` }))}
+            edit={{ place: placeTourLink.bind(null, p.id), remove: deleteTourLink.bind(null, p.id) }} />
         ) : (
           <ParticleRing icon="pano" title={t("Belum ada panorama", "No panoramas yet")}
             text={t(`Foto 360° dengan rasio 2:1, maksimal ${t.bytes(MAX_PANO_BYTES)}. Satu file per ruang.`, `360° photos with a 2:1 ratio, up to ${t.bytes(MAX_PANO_BYTES)}. One file per room.`)} />

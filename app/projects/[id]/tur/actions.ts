@@ -1,19 +1,20 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { REVIEW_LINK_DAYS } from "@/lib/config";
 import { db } from "@/lib/db";
-import { createTourShare, renameScene, revokeTourShare } from "@/lib/tour";
+import { createTourShare, removeTourLink, renameScene, revokeTourShare, saveTourLink } from "@/lib/tour";
 import { intOrNull, str } from "@/lib/util";
 import { m } from "@/lib/i18n";
 
 // Tur 360 hanya untuk proyek WP Build; semua anggota divisi proyek (dan super admin) boleh mengubahnya.
-async function gate(fd: FormData): Promise<{ projectId: number; path: string }> {
+async function gate(from: FormData | number): Promise<{ projectId: number; path: string }> {
   const user = await requireUser();
-  const id = intOrNull(fd, "project_id");
-  const p = id ? (db().prepare("SELECT id, agency FROM projects WHERE id=?").get(id) as { id: number; agency: string } | undefined) : undefined;
+  const id = typeof from === "number" ? from : intOrNull(from, "project_id");
+  const p = Number.isSafeInteger(id) ? (db().prepare("SELECT id, agency FROM projects WHERE id=?").get(id) as { id: number; agency: string } | undefined) : undefined;
   if (!p || p.agency !== "WPB" || !canAccess(user, p.agency)) redirect("/projects");
   return { projectId: p.id, path: `/projects/${p.id}/tur` };
 }
@@ -23,6 +24,22 @@ export async function renameTourScene(fd: FormData) {
   const { projectId, path } = await gate(fd);
   const r = renameScene(db(), projectId, intOrNull(fd, "id") ?? 0, str(fd, "title", 200));
   back(path, r.ok ? "ok" : "err", r.ok ? m("Tersimpan.", "Saved.") : r.error);
+}
+
+/** Pasang atau geser titik pindah. Dipanggil penampil; hasilnya pesan kesalahan, atau null bila tersimpan. */
+export async function placeTourLink(project: number, from: number, to: number, look: { lon: number; lat: number }): Promise<string | null> {
+  const { projectId, path } = await gate(Number(project));
+  const r = saveTourLink(db(), projectId, Number(from), Number(to), { lon: Number(look?.lon), lat: Number(look?.lat) });
+  revalidatePath(path);
+  return r.ok ? null : r.error;
+}
+
+/** Hapus jalur antara dua ruang. Jalur yang sudah tidak ada dianggap terhapus. */
+export async function deleteTourLink(project: number, a: number, b: number): Promise<string | null> {
+  const { projectId, path } = await gate(Number(project));
+  removeTourLink(db(), projectId, Number(a), Number(b));
+  revalidatePath(path);
+  return null;
 }
 
 export async function shareTour(fd: FormData) {

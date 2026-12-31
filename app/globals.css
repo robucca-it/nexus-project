@@ -699,6 +699,24 @@ details.pitem.off > summary b, details.pitem.off > summary .num { color: var(--m
 .pano-note { font-size: 13px; margin: 8px 0 0; }
 .pano-rooms { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .pano-stage .pano-rooms { position: absolute; inset: auto calc(10px + var(--s-r)) calc(10px + var(--s-b)) calc(10px + var(--s-l)); margin: 0; flex-wrap: nowrap; justify-content: safe center; overflow-x: auto; pointer-events: none; } .pano-stage .pano-rooms button { flex: none; pointer-events: auto; } .pano-stage .pano-rooms button.ghost { background: light-dark(rgba(255,255,255,.92), rgba(17,17,17,.88)); color: var(--ink); }
+/* Titik pindah: letaknya diisi PanoViewer lewat transform; titik jangkar = tengah lingkarannya */
+.pano-stage canvas.editing, .pano-stage canvas.editing:active { cursor: crosshair; }
+.pano-stage canvas.pano-fade { position: absolute; inset: 0; pointer-events: none; }
+.pano-pts { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.pano-pt, button.pano-pt:hover, button.pano-pt:active { position: absolute; left: 0; top: 0; translate: -50% -26px; visibility: hidden; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 52px; min-height: 0; padding: 0; background: none; color: var(--ink); pointer-events: auto; touch-action: none; transition: none; }
+.pano-pt i { display: grid; place-items: center; width: 52px; height: 52px; }
+.pano-pt i::before { content: ""; grid-area: 1 / 1; width: 40px; height: 40px; border-radius: var(--radius-full); background: light-dark(rgba(255,255,255,.92), rgba(17,17,17,.88)); box-shadow: 0 0 0 4px rgba(255,255,255,.35), 0 2px 10px rgba(0,0,0,.35); transition: scale .15s var(--ease); }
+.pano-pt:hover i::before { scale: 1.12; }
+.pano-pt svg { grid-area: 1 / 1; z-index: 1; width: 20px; height: 20px; }
+.pano-pt span { max-width: 180px; padding: 3px 10px; border-radius: var(--radius-full); background: light-dark(rgba(255,255,255,.92), rgba(17,17,17,.88)); font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pano-pt.new { pointer-events: none; } .pano-pt.new i::before { background: var(--accent); } .pano-pt.new svg { color: var(--on-accent); }
+.pano-pt:focus-visible { outline: none; } .pano-pt:focus-visible i::before { outline: 3px solid var(--link); outline-offset: 2px; }
+.pano-pt.busy svg { visibility: hidden; }
+.pano-pt.busy i::after { content: ""; grid-area: 1 / 1; z-index: 1; width: 20px; height: 20px; border: 2.5px solid var(--line); border-top-color: var(--ink); border-radius: var(--radius-full); animation: pano-spin .8s linear infinite; }
+@keyframes pano-spin { to { rotate: 1turn; } }
+.m3d-views button.pano-edit { display: flex; align-items: center; gap: 8px; width: auto; padding: 0 12px; font-size: 14px; }
+.pano-box { position: absolute; z-index: 1; left: 50%; bottom: calc(10px + var(--s-b)); translate: -50% 0; width: max-content; max-width: min(560px, calc(100% - 20px)); max-height: 55%; overflow-y: auto; box-sizing: border-box; display: grid; gap: 10px; padding: 12px 16px; border-radius: var(--radius-xl); background: light-dark(rgba(255,255,255,.94), rgba(17,17,17,.92)); box-shadow: 0 2px 14px rgba(0,0,0,.25); font-size: 14px; }
+.pano-box p { margin: 0; } .pano-box .row { gap: 8px; }
 .pano-share { margin-top: 14px; }
 .pano-name .row { gap: 8px; flex-wrap: nowrap; } .pano-name .row button { flex: none; width: auto; } .pano-name input[name=title] { flex: 1 1 auto; min-width: 0; width: auto; }
 @media (max-width: 860px) { .pano-stage { aspect-ratio: 4 / 5; } }

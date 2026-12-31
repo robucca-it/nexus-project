@@ -31,7 +31,7 @@ export default async function SharedTourPage({ params }: { params: Promise<{ tok
     <ClientView title={t("WP Build · tur virtual 360°", "WP Build · 360° virtual tour")}>
       {tour.scenes.length === 0
         ? <p className="room-empty">{t("Panorama sedang disiapkan.", "The panoramas are being prepared.")}</p>
-        : <PanoViewer scenes={tour.scenes.map((s) => ({ id: s.id, title: s.title, src: `/review/tur/${token}/berkas/${s.id}` }))} />}
+        : <PanoViewer scenes={tour.scenes.map((s) => ({ id: s.id, title: s.title, links: s.links, src: `/review/tur/${token}/berkas/${s.id}` }))} />}
     </ClientView>
   );
 }
