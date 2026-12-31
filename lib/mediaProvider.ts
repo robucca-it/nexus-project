@@ -54,7 +54,7 @@ export type MediaProvider = {
 };
 
 /** Masukan satu permintaan gambar (dibentuk lib/media.ts `inputFor`). */
-export type ImageInput = { prompt: string; aspectRatio?: string; imageSize: "1K"; sourceUrl?: string | null; /** Salinan gambar acuan dengan area yang diubah diberi cat. */ markedUrl?: string | null };
+export type ImageInput = { prompt: string; aspectRatio?: string; imageSize: "1K"; sourceUrl?: string | null; /** Salinan gambar acuan dengan area yang diubah diberi cat. */ markedUrl?: string | null; /** Beberapa foto acuan, menggantikan sourceUrl. */ photoUrls?: string[] };
 
 export type GeminiConfig = { key: string; api: string };
 
@@ -133,7 +133,7 @@ export function createGeminiProvider(cfg: GeminiConfig, fetchFn: typeof fetch = 
 
   async function generate(model: string, input: ImageInput): Promise<{ bytes: Uint8Array; mime: string }> {
     const parts: Record<string, unknown>[] = [{ text: input.prompt }];
-    for (const url of [input.sourceUrl, input.markedUrl]) {
+    for (const url of input.photoUrls ?? [input.sourceUrl, input.markedUrl]) {
       if (!url) continue;
       const s = await source(url);
       parts.push({ inline_data: { mime_type: s.mime, data: s.data } });

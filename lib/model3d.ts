@@ -203,6 +203,20 @@ export function listModels(conn: DB, projectId: number): ProjectModel[] {
     .all(projectId) as ProjectModel[];
 }
 
+/** Nama material dari model 3D proyek yang sudah punya ringkasan. */
+export function modelMaterials(conn: DB, projectId: number, limit = 40): string[] {
+  const rows = conn.prepare("SELECT m.info FROM files f JOIN model_info m ON m.file_id=f.id WHERE f.project_id=? AND f.status='ready' ORDER BY f.id DESC LIMIT 5").pluck().all(projectId) as string[];
+  const names = rows.flatMap((r) => {
+    try {
+      const i = JSON.parse(r) as ModelInfo;
+      return i.ok ? i.materials : [];
+    } catch {
+      return [];
+    }
+  });
+  return [...new Set(names)].slice(0, limit);
+}
+
 /**
  * Baris konteks untuk Asisten AI: model yang sudah punya ringkasan. Nama komponen dan material
  * berasal dari berkas, jadi diberi tanda sebagai data.
