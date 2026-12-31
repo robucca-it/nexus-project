@@ -4,7 +4,8 @@
 // Nomor benda di katalog hanya berlaku di browser ini (urutannya bergantung pada yang selesai diunduh), jadi server selalu
 // memakai nomor barisnya sendiri.
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Pick, Source } from "./AddObject";
+import type { MadeState, Making } from "../modelObjects";
+import type { Pick, PhotoPick, Source } from "./AddObject";
 import type { Edit, Move } from "./edit3d";
 import { norm } from "./edit3d";
 import type { Added, At, ModelHandle } from "./modelScene3d";
@@ -19,17 +20,25 @@ export type ObjectTools = {
   resize(id: number, height: number): Promise<boolean>;
   remove(id: number): Promise<boolean>;
   saveEdits(patch: [number, Edit | null][]): Promise<boolean>;
+  /** Membuat benda dari foto; tidak ada bila Generate 3D belum aktif. */
+  photo?: {
+    maxBytes: number; variants: { value: string; label: string }[]; making: Making[];
+    make(p: PhotoPick): Promise<{ ok: true; id: number } | { ok: false; error: string }>;
+    state(job: number): Promise<MadeState | null>;
+  };
 };
 type Row = { db: Promise<number | null>; height: number };
+const POLL_MS = 5000;
 const FAILED = m("Tidak dapat terhubung ke server. Coba lagi.", "Could not connect to the server. Try again.");
 
 export function useAdded(saved: SavedObject[], tools: ObjectTools | undefined, save: SaveEdits, handle: () => ModelHandle | null, changed: () => void) {
   const [first] = useState(saved); // penampil tidak dimuat ulang saat halaman disegarkan
   const [heights, setHeights] = useState<Record<number, number>>({});
-  const [notice, setNotice] = useState<{ text: string; at: number } | null>(null);
+  const [notice, setNotice] = useState<{ text: string; at: number; kind: "ok" | "err" } | null>(null);
+  const [sent, setSent] = useState<Making[]>([]), [over, setOver] = useState<number[]>([]), [made, setMade] = useState<(Pick & { job: number })[]>([]), [results, setResults] = useState<Source[]>([]);
   const rows = useRef(new Map<number, Row>()), fresh = useRef<{ id: number; pick: Pick } | null>(null), live = useRef({ tools, save, changed });
   useEffect(() => { live.current = { tools, save, changed }; });
-  const tell = useCallback((text: string) => setNotice({ text, at: Date.now() }), []);
+  const tell = useCallback((text: string, kind: "ok" | "err" = "err") => setNotice({ text, at: Date.now(), kind }), []);
   const track = useCallback((id: number, row: Row) => { rows.current.set(id, row); setHeights((h) => ({ ...h, [id]: row.height })); live.current.changed(); }, []);
 
   /** Setelah modelnya tampil. `adopt` menerapkan perubahan tersimpan tiap benda. */
@@ -103,5 +112,34 @@ export function useAdded(saved: SavedObject[], tools: ObjectTools | undefined, s
     live.current.changed();
     return true;
   };
-  return { heights, notice, bring, saveAll, place, settle, resize, remove };
+
+  // Benda dari foto: ditunggu di sini, bukan di panelnya, supaya panel boleh ditutup dan tur tetap dipakai.
+  const making = [...(tools?.photo?.making ?? []), ...sent].filter((x, i, all) => !over.includes(x.id) && all.findIndex((y) => y.id === x.id) === i);
+  const waiting = useRef(making), key = making.map((x) => x.id).join();
+  useEffect(() => { waiting.current = making; });
+  useEffect(() => {
+    if (!key) return;
+    let stop = false, timer: ReturnType<typeof setTimeout>;
+    const tick = async () => {
+      for (const { id, name, height } of waiting.current) {
+        const s = await live.current.tools?.photo?.state(id).catch(() => ({ at: "busy" as const })); // jaringan putus sesaat: dicoba lagi
+        if (stop) return;
+        if (s?.at === "busy") continue;
+        setOver((v) => [...v, id]);
+        if (s?.at === "done") { setResults((v) => [s.source, ...v]); setMade((v) => [...v, { job: id, source: s.source.id, name, height }]); }
+        else tell(m(`${name} gagal dibuat: ${s?.error ?? "permintaannya tidak ditemukan."}`, `${name} could not be created: ${s?.error ?? "the request was not found."}`));
+      }
+      timer = setTimeout(tick, POLL_MS);
+    };
+    timer = setTimeout(tick, POLL_MS);
+    return () => { stop = true; clearTimeout(timer); };
+  }, [key, tell]);
+  const make = async (p: PhotoPick): Promise<string | null> => {
+    const r = await live.current.tools!.photo!.make(p).catch(() => ({ ok: false as const, error: FAILED }));
+    if (!r.ok) return r.error;
+    setSent((v) => [...v, { id: r.id, name: p.name, height: p.height }]);
+    return null;
+  };
+  const taken = useCallback((job: number) => setMade((v) => v.filter((x) => x.job !== job)), []);
+  return { making, made, results, make, taken, tell, heights, notice, bring, saveAll, place, settle, resize, remove };
 }

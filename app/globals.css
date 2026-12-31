@@ -662,7 +662,8 @@ details.pitem.off > summary b, details.pitem.off > summary .num { color: var(--m
 .bp-acts + .bp-acts { margin-top: 6px; }
 .bp-add { display: grid; gap: 8px; } .bp-add > * { min-width: 0; } .bp-add h4 { margin: 6px 0 -4px; }
 .bp-add > label:not(.btn), .bp-size label { display: grid; gap: 4px; margin: 0; font-size: 12px; font-weight: 500; color: var(--muted); }
-.bp-add input:not([type=file]), .bp-size input { width: 100%; min-height: 36px; margin: 0; padding: 6px 10px; font-size: 14px; border-radius: var(--radius-sm); }
+.bp-from { display: flex; gap: 6px; } .bp-from > label.btn { flex: 1; } .bp-photo { display: block; width: 100%; height: 88px; object-fit: contain; border-radius: var(--radius-sm); background: var(--fill); } .bp-making { display: flex; align-items: center; gap: 8px; }
+.bp-add input:not([type=file]), .bp-add select, .bp-size input { width: 100%; min-height: 36px; margin: 0; padding: 6px 10px; font-size: 14px; border-radius: var(--radius-sm); }
 .bp-add label.btn { min-height: 36px; margin: 0; justify-content: center; font-size: 13px; } .bp-add label.btn svg { width: 15px; height: 15px; } .bp-add .bp-list svg { flex: none; width: 18px; height: 18px; color: var(--muted); }
 .bp-size { display: flex; align-items: flex-end; gap: 6px; margin-top: 10px; } .bp-size label { flex: 1; min-width: 0; } .m3d-stage .bp .bp-size button.small { min-height: 36px; }
 .bp-edit { gap: 8px; } .bp-same.bp-edit > span { text-align: left; }

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AddedTools, AddObject, type Pick } from "./AddObject";
+import type { Making } from "../modelObjects";
+import { AddedTools, AddObject, type PhotoPick, type Pick, type Source } from "./AddObject";
 import { editsCsv, movable, moveText, paintColors, type Edits } from "./edit3d";
 import { ChangesView, EditSummary, PaintView, type Change } from "./EditViews";
 import { Icon } from "./Icon";
@@ -26,7 +27,10 @@ type Props = {
   handle(): ModelHandle | null; onOpen(v: PanelView): void; onBack(): void; onAll(on: boolean): void; onClose(): void;
   change: Change; load(): void; onHold(id: number): void;
   /** Benda tambahan: tingginya per nomor benda, dan cara mengubahnya. Tanpa `tools` = hanya melihat. */
-  heights: Record<number, number>; tools?: ObjectTools; onAdd(p: Pick): Promise<string | null>; onResize(id: number, height: number): Promise<void>; onRemove(id: number): Promise<void>;
+  heights: Record<number, number>; tools?: ObjectTools; onAdd(p: Pick): Promise<string | null>;
+  /** Benda dari foto: yang sedang dibuat, dan yang sudah jadi selama halaman ini terbuka. */
+  making: Making[]; results: Source[]; onPhoto(p: PhotoPick): Promise<string | null>;
+  onResize(id: number, height: number): Promise<void>; onRemove(id: number): Promise<void>;
 };
 
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
@@ -363,7 +367,7 @@ export function BendaPanel(p: Props) {
         {/* Daftar tetap terpasang supaya pencariannya tidak hilang saat kembali dari rincian. */}
         <div hidden={view.at !== "list"}><ListView {...p} /></div>
         {view.at === "item" && <ItemView {...p} id={view.id} hits={view.hits} />}
-        {view.at === "add" && p.tools && <AddObject projectId={p.tools.projectId} sources={p.tools.sources} maxBytes={p.tools.maxBytes} onAdd={p.onAdd} />}
+        {view.at === "add" && p.tools && <AddObject tools={p.tools} making={p.making} results={p.results} onAdd={p.onAdd} onPhoto={p.onPhoto} />}
         {view.at === "paint" && <PaintView key={view.id} catalog={c} id={view.id} edits={p.edits} every={p.all} onEvery={p.onAll} handle={p.handle} change={p.change} />}
         {view.at === "material" && <MaterialView {...p} mat={view.mat} />}
       </div>

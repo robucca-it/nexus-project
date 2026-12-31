@@ -35,8 +35,7 @@ const TIMEOUT_MS = 30_000;
  * Pilihan model 3D yang ditawarkan (permintaan Hans 2026-12-21: "tambahkan semua opsi model"). Semuanya
  * dengan tekstur standar + PBR. Harga dalam USD (1 kredit = US$ 0,01) dari estimasi `tripo make --dry-run`
  * Tripo CLI 0.11.6 (21 Des 2026) dan developers.tripo3d.ai/en/models/p1 (P2: tekstur standar US$ 1,10).
- * "Ultra" = geometry_quality "detailed" (hanya seri H). H3.5 masih Preview. P1 belum punya harga resmi:
- * dicadangkan setara P2 (Tripo menyebut P1 pilihan yang lebih murah), jadi pagu tidak pernah kurang hitung.
+ * "Ultra" = geometry_quality "detailed" (hanya seri H). H3.5 masih Preview. P1: halaman harga resmi, 31 Des 2026.
  * Legacy H3.0 tidak ditawarkan.
  */
 export const TRIPO_VARIANTS = [
@@ -45,7 +44,7 @@ export const TRIPO_VARIANTS = [
   { key: "h35", label: "H3.5 (Preview)", model: "v3.5-20261108", detailed: false, usd: { text: 0.4, image: 0.4 } },
   { key: "h35u", label: "H3.5 Ultra (Preview)", model: "v3.5-20261108", detailed: true, usd: { text: 0.55, image: 0.55 } },
   { key: "p2", label: "P2", model: "P2-20260801", detailed: false, usd: { text: 1.1, image: 1.1 } },
-  { key: "p1", label: "P1 (low-poly)", model: "P1-20260311", detailed: false, usd: { text: 1.1, image: 1.1 } },
+  { key: "p1", label: "P1 (low-poly)", model: "P1-20260311", detailed: false, usd: { text: 0.4, image: 0.5 } },
 ] as const;
 export type TripoVariant = (typeof TRIPO_VARIANTS)[number];
 export const tripoVariant = (key: unknown): TripoVariant | undefined => TRIPO_VARIANTS.find((v) => v.key === key);
@@ -54,6 +53,13 @@ export const tripoVariant = (key: unknown): TripoVariant | undefined => TRIPO_VA
 export function tripoBody(v: TripoVariant): Record<string, unknown> {
   return { model: v.model, texture: true, pbr: true, texture_quality: "standard", ...(v.detailed ? { geometry_quality: "detailed" } : {}) };
 }
+
+/**
+ * Batas segitiga untuk benda yang diletakkan di tur. Tanpa batas, seri H membuat sampai 2 juta segitiga (5 juta untuk
+ * Ultra): satu kursi bisa lebih berat dari seluruh bangunan. Tidak menambah biaya. Seri P sudah maksimal 50 ribu.
+ */
+export const TRIPO_OBJECT_FACES = 150_000;
+export const tripoFaces = (v: TripoVariant): Record<string, unknown> => (v.model.startsWith("v") ? { face_limit: TRIPO_OBJECT_FACES } : {});
 
 /** Harga per task dari badan yang akan dikirim; undefined bila kombinasinya tidak dikenal (lalu tidak dikirim). */
 export function tripoPrice(endpoint: string, input: Record<string, unknown>): number | undefined {

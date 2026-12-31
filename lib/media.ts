@@ -19,7 +19,7 @@ import { parseMark, type Mark } from "./markShape.ts";
 import { MediaError, MediaRetry, TOO_LARGE, type ImageInput, type MediaProvider } from "./mediaProvider.ts";
 import type { ObjectStore } from "./storage.ts";
 import { todayWIB } from "./util.ts";
-import { TRIPO_IMAGE_TO_3D, TRIPO_MAX_PROMPT, TRIPO_TEXT_TO_3D, TRIPO_VARIANTS, tripoBody, tripoVariant } from "./tripo.ts";
+import { TRIPO_IMAGE_TO_3D, TRIPO_MAX_PROMPT, TRIPO_TEXT_TO_3D, TRIPO_VARIANTS, tripoBody, tripoFaces, tripoVariant } from "./tripo.ts";
 import { m, plural } from "./i18n.ts";
 
 export const MAX_PROMPT = 2000;
@@ -124,7 +124,8 @@ export function defaultModel(provider: Pick<MediaProvider, "has"> | null, kind: 
 export const sourcePair = (row: MediaModel): string | null =>
   row.source ? null : OFFERED_MODELS.find((x) => x.source && x.kind === row.kind && x.name === row.name)?.key ?? null;
 
-export type MediaParams = { ratio?: string; duration?: number; audio?: boolean; variant?: string; /** Hanya area bertanda yang diubah. */ marked?: true; /** Papan material Moodboard (lib/materialBoard.ts), termasuk hasil ubahannya. */ sheet?: true; /** Label di papan baru. */ labels?: string[] };
+export type MediaParams = { ratio?: string; duration?: number; audio?: boolean; variant?: string; /** Hanya area bertanda yang diubah. */ marked?: true; /** Papan material Moodboard (lib/materialBoard.ts), termasuk hasil ubahannya. */ sheet?: true; /** Label di papan baru. */ labels?: string[]; /** Model 3D ini untuk diletakkan di satu model lain (Tambah benda). */ place?: PlaceFor };
+export type PlaceFor = { file: number; name: string; height: number };
 
 /** Model pengolah gambar untuk mengubah satu gambar: model yang membuat gambar itu, atau bawaan bila tidak tersedia. */
 export function editModelFor(conn: DB, provider: Pick<MediaProvider, "has"> | null, projectId: number, fileId: number): string | undefined {
@@ -176,7 +177,8 @@ export function inputFor(row: MediaModel, prompt: string, p: MediaParams, source
       // Gambar ke 3D tidak memakai prompt; tekstur PBR supaya material tampil wajar di penampil.
       const v = tripoVariant(p.variant ?? TRIPO_VARIANTS[0].key);
       if (!v) throw new MediaError(m("Pilih model 3D yang tersedia.", "Select an available 3D model."));
-      return row.key === "tripo-i23d" ? { input: sourceUrl, ...tripoBody(v) } : { prompt, ...tripoBody(v) };
+      const body = { ...tripoBody(v), ...(p.place ? tripoFaces(v) : {}) };
+      return row.key === "tripo-i23d" ? { input: sourceUrl, ...body } : { prompt, ...body };
     }
     default:
       throw new MediaError(m("Model tidak dikenali.", "Unknown model."));
@@ -287,7 +289,7 @@ export async function createJob(
   conn: DB,
   store: ObjectStore,
   provider: MediaProvider,
-  p: { projectId: number; userId: number; model: unknown; prompt: string | null; ratio?: string | null; duration?: number | null; audio?: boolean; variant?: string | null; sourceFileId?: number | null; board?: boolean; request?: string | null; /** Brand yang menjadi acuan prompt ini. */ brandId?: number | null; /** Area yang diubah di gambar acuan. */ mark?: Mark | null; /** Promptnya membuat papan material dengan label ini. */ sheet?: string[]; /** Foto acuan (JPG kecil), urut seperti disebut di prompt; menggantikan isi gambar acuan. */ photos?: Uint8Array[] },
+  p: { projectId: number; userId: number; model: unknown; prompt: string | null; ratio?: string | null; duration?: number | null; audio?: boolean; variant?: string | null; sourceFileId?: number | null; board?: boolean; request?: string | null; /** Brand yang menjadi acuan prompt ini. */ brandId?: number | null; /** Area yang diubah di gambar acuan. */ mark?: Mark | null; /** Promptnya membuat papan material dengan label ini. */ sheet?: string[]; /** Foto acuan (JPG kecil), urut seperti disebut di prompt; menggantikan isi gambar acuan. */ photos?: Uint8Array[]; /** Model 3D: diletakkan di model ini begitu jadi. */ place?: PlaceFor },
 ): Promise<{ ok: true; id: number; estUsd: number } | Fail> {
   const row = mediaModel(p.model);
   if (!row || row.retired) return fail(m("Pilih jenis yang tersedia.", "Select an available type."));
@@ -310,6 +312,8 @@ export async function createJob(
     if (!row.variants.some((x) => x.value === v)) return fail(m("Pilih model yang tersedia.", "Select an available model."));
     params.variant = v;
   }
+
+  if (row.kind === "model" && p.place) params.place = p.place;
 
   let sourceId: number | null = null;
   let sourceUrl: string | null = null;
@@ -450,7 +454,7 @@ export function sniffMedia(b: Uint8Array): { mime: string; ext: string } | null 
   return null;
 }
 
-type JobRow = { id: number; project_id: number; user_id: number | null; kind: MediaKind; status: string; request_id: string | null; status_url: string | null; response_url: string | null; file_id: number | null; attempts: number; board: number; model: string; source_file_id: number | null; mark: string | null };
+type JobRow = { id: number; project_id: number; user_id: number | null; kind: MediaKind; status: string; request_id: string | null; status_url: string | null; response_url: string | null; file_id: number | null; attempts: number; board: number; model: string; source_file_id: number | null; mark: string | null; place_name: string | null };
 
 /** Hasil model untuk job bertanda: hanya area tandanya yang ditempel ke gambar asal. */
 async function mergeMarked(conn: DB, store: ObjectStore, j: JobRow, result: Uint8Array): Promise<Uint8Array> {
@@ -470,7 +474,7 @@ async function mergeMarked(conn: DB, store: ObjectStore, j: JobRow, result: Uint
  * tidak ada objek tanpa catatan bila proses berhenti di tengah.
  */
 export async function syncJob(conn: DB, store: ObjectStore, provider: MediaProvider, id: number): Promise<void> {
-  const j = conn.prepare(`SELECT id, project_id, user_id, kind, status, request_id, status_url, response_url, file_id, attempts, board, model, source_file_id, mark FROM media_jobs WHERE id=? AND status IN ${ACTIVE}`).get(id) as JobRow | undefined;
+  const j = conn.prepare(`SELECT id, project_id, user_id, kind, status, request_id, status_url, response_url, file_id, attempts, board, model, source_file_id, mark, json_extract(params, '$.place.name') AS place_name FROM media_jobs WHERE id=? AND status IN ${ACTIVE}`).get(id) as JobRow | undefined;
   if (!j) return;
   if (conn.prepare(`SELECT 1 FROM media_jobs WHERE id=? AND COALESCE(retried_at, created_at) < datetime('now','-${STALE_HOURS} hours')`).get(id)) {
     return finish(conn, id, "failed", m("Permintaan tidak selesai dalam satu hari. Biaya mungkin tetap dikenakan; periksa dasbor penyedia.", "The request did not finish within a day. You may still be charged; check the provider dashboard."));
@@ -529,7 +533,7 @@ export async function syncJob(conn: DB, store: ObjectStore, provider: MediaProvi
     }
     const type = sniffMedia("file" in got ? got.head : got.bytes);
     if (!type || !type.mime.startsWith(`${j.kind}/`)) throw new MediaError(m("Format file hasil dari penyedia tidak didukung.", "The provider returned an unsupported file format."));
-    const name = `AI ${j.kind === "image" ? "gambar" : j.kind === "video" ? "video" : "model 3D"} ${id}.${type.ext}`;
+    const name = j.place_name ? `${j.place_name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Benda"} (AI ${id}).${type.ext}` : `AI ${j.kind === "image" ? "gambar" : j.kind === "video" ? "video" : "model 3D"} ${id}.${type.ext}`;
 
     // Percobaan ulang memakai baris dan kunci yang sama (put menimpa), jadi tidak ada objek ganda.
     let fileId = j.file_id && conn.prepare("SELECT 1 FROM files WHERE id=? AND status='pending'").get(j.file_id) ? j.file_id : null;

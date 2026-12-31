@@ -1,18 +1,19 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { canAccess } from "@/lib/access";
 import { REVIEW_LINK_DAYS } from "@/lib/config";
 import { db } from "@/lib/db";
 import { readyFile } from "@/lib/files";
 import { AiError, aiStatus, brandDirection } from "@/lib/ai";
-import { createJob, mediaUsage, retrySave } from "@/lib/media";
+import { createJob, mediaUsage, retrySave, syncJob } from "@/lib/media";
 import { brandPrompt, mediaBrand } from "@/lib/mediaBrand";
 import { TRIPO_MAX_PROMPT } from "@/lib/tripo";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { EditPatch, writeModelEdits } from "@/lib/modelEdits";
-import { addModelObject, HeightInput, ObjectInput, ObjectPatch, removeModelObject, resizeModelObject, writeObjectEdits } from "@/lib/modelObjects";
+import { addModelObject, HeightInput, madeState, MAX_PHOTO_BYTES, ObjectInput, ObjectPatch, PhotoInput, removeModelObject, resizeModelObject, writeObjectEdits } from "@/lib/modelObjects";
 import { createModelShare, revokeModelShare } from "@/lib/modelShare";
 import { objectStore, StoreError } from "@/lib/storage";
 import { intOrNull, str } from "@/lib/util";
@@ -107,6 +108,44 @@ export async function addObject(fileId: number, input: unknown): Promise<{ ok: t
   const o = ObjectInput.safeParse(input);
   if (!o.success) return { ok: false, error: m("Nama atau tinggi benda tidak valid.", "The object name or height is not valid.") };
   return addModelObject(db(), fileId, user.id, o.data);
+}
+
+/** Membuat benda dari satu foto lewat Tripo. Hasilnya diletakkan pemintanya di model ini begitu jadi (lib/ui/useAdded.ts). */
+export async function photoObject(fileId: number, input: unknown): Promise<{ ok: true; id: number } | { ok: false; error: string }> {
+  const user = await requireUser();
+  if (!modelOpen(user, fileId)) return { ok: false, error: NO_MODEL };
+  const o = PhotoInput.safeParse(input);
+  if (!o.success) return { ok: false, error: m("Nama atau tinggi benda tidak valid.", "The object name or height is not valid.") };
+  const store = objectStore(), provider = mediaProvider(), conn = db();
+  if (!store || !provider) return { ok: false, error: m("Pembuatan model 3D belum aktif.", "3D generation is not enabled.") };
+  const { photo, name, height, variant } = o.data;
+  const projectId = conn.prepare("SELECT project_id FROM files WHERE id=?").pluck().get(fileId) as number;
+  const src = conn.prepare("SELECT name, size_bytes FROM files WHERE id=? AND project_id=?").get(photo, projectId) as { name: string; size_bytes: number } | undefined;
+  if (!src) return { ok: false, error: m("Foto tidak ditemukan.", "Photo not found.") };
+  if (src.size_bytes > MAX_PHOTO_BYTES) return { ok: false, error: m("Foto terlalu besar (maksimal 20 MB).", "The photo is too large (maximum 20 MB).") };
+  try {
+    const r = await createJob(conn, store, provider, {
+      projectId, userId: user.id, model: "tripo-i23d", variant, sourceFileId: photo, place: { file: fileId, name, height },
+      prompt: m(`Model 3D dari ${src.name}`, `3D model from ${src.name}`),
+    });
+    return r.ok ? { ok: true, id: r.id } : r;
+  } catch (e) {
+    if (!(e instanceof StoreError)) throw e;
+    console.error("[media]", e);
+    return { ok: false, error: m("Penyimpanan sedang mengalami gangguan. Coba lagi nanti.", "Storage is temporarily unavailable. Try again later.") };
+  }
+}
+
+/** Keadaan satu permintaan benda dari foto, sekaligus memajukannya. Dipanggil berkala selama masih berjalan. */
+export async function photoState(fileId: number, jobId: number) {
+  const user = await requireUser();
+  if (!Number.isSafeInteger(jobId) || !modelOpen(user, fileId)) return null;
+  const store = objectStore(), provider = mediaProvider(), conn = db();
+  const now = madeState(conn, fileId, user.id, jobId);
+  if (now?.at !== "busy" || !store || !provider) return now ?? null;
+  // Setelah menjawab: menyimpan hasilnya bisa lama, dan browser menahan penyimpanan lain selama satu aksi belum dijawab.
+  after(() => syncJob(conn, store, provider, jobId).catch((e) => console.error("[media] sinkron gagal:", e)));
+  return now;
 }
 
 export async function resizeObject(fileId: number, id: number, height: unknown): Promise<boolean> {

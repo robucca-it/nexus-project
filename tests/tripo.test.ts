@@ -308,11 +308,11 @@ test("tripo: model 3D dari teks, batas 1024 karakter, harga US$ 0,20", async () 
 
 test("tripo: semua pilihan model punya badan dan harga sesuai dry-run CLI", async () => {
   const { tp } = fake({});
-  // Kredit dari `tripo make --dry-run` (CLI 0.11.6, 21 Des 2026); P1 dicadangkan setara P2.
+  // Kredit dari `tripo make --dry-run` (CLI 0.11.6, 21 Des 2026); P1 dari halaman harga resmi, 31 Des 2026.
   const want: Record<string, [number, number, string, boolean]> = {
     h31: [0.2, 0.3, "v3.1-20260211", false], h31u: [0.4, 0.5, "v3.1-20260211", true],
     h35: [0.4, 0.4, "v3.5-20261108", false], h35u: [0.55, 0.55, "v3.5-20261108", true],
-    p2: [1.1, 1.1, "P2-20260801", false], p1: [1.1, 1.1, "P1-20260311", false],
+    p2: [1.1, 1.1, "P2-20260801", false], p1: [0.4, 0.5, "P1-20260311", false],
   };
   assert.deepEqual(TRIPO_VARIANTS.map((v) => v.key), Object.keys(want));
   for (const [key, [text, image, model, detailed]] of Object.entries(want)) {

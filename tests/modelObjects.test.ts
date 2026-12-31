@@ -2,7 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
 import { openDb, createProject } from "../lib/db.ts";
-import { addModelObject, HeightInput, MAX_MODEL_OBJECTS, MAX_OBJECT_BYTES, modelsUsing, objectFile, ObjectInput, ObjectPatch, objectSources, readModelObjects, removeModelObject, resizeModelObject, writeObjectEdits } from "../lib/modelObjects.ts";
+import { addModelObject, HeightInput, madeState, makingFor, MAX_MODEL_OBJECTS, MAX_OBJECT_BYTES, modelsUsing, objectFile, ObjectInput, ObjectPatch, objectSources, PhotoInput, readModelObjects, removeModelObject, resizeModelObject, writeObjectEdits } from "../lib/modelObjects.ts";
+import { createJob, inputFor, mediaModel } from "../lib/media.ts";
+import type { MediaProvider } from "../lib/mediaProvider.ts";
+import type { ObjectStore } from "../lib/storage.ts";
 import { ADDED, createObjects, readObject, type At } from "../lib/ui/added3d.ts";
 import { groups, kindOf, materialUse, present } from "../lib/ui/benda3d.ts";
 import { movable } from "../lib/ui/edit3d.ts";
@@ -35,6 +38,37 @@ test("benda tambahan: hanya GLB siap pakai dari proyek yang sama, dengan batas j
   assert.equal(objectFile(db, other, r.id), undefined, "lewat model lain tidak terbuka");
   for (let i = 1; i < MAX_MODEL_OBJECTS; i++) assert.ok(add(statue).ok);
   assert.equal(add(statue).ok, false);
+});
+
+test("benda dari foto: segitiganya dibatasi, dan hanya pemintanya yang meletakkan hasilnya", async () => {
+  const { db, user, p1, file } = seed();
+  const other = Number(db.prepare("INSERT INTO users (name, email, password_hash, agency, role) VALUES ('B','b@x.id','x','WPB','staff')").run().lastInsertRowid);
+  const tour = file(p1, "kafe.glb"), lain = file(p1, "tur-lain.glb");
+  const photo = Number(db.prepare("INSERT INTO files (project_id, name, object_key, mime, size_bytes, status) VALUES (?,'patung.jpg','k/foto','image/jpeg',10,'ready')").run(p1).lastInsertRowid);
+  const store = { presignGet: async (k: string) => `https://bucket.test/${k}` } as unknown as ObjectStore;
+  let sent: Record<string, unknown> = {};
+  const provider = { has: () => true, estimate: async () => 0.3, submit: async (_e: string, input: Record<string, unknown>) => { sent = input; return { requestId: "t1", statusUrl: "tripo:t1", responseUrl: "tripo:t1", cancelUrl: "tripo:t1" }; } } as unknown as MediaProvider;
+  const r = await createJob(db, store, provider, { projectId: p1, userId: user, model: "tripo-i23d", variant: "h31", prompt: "Model 3D dari patung.jpg", sourceFileId: photo, place: { file: tour, name: "Patung gajah", height: 2.5 } });
+  assert.ok(r.ok, JSON.stringify(r));
+  assert.equal(sent.face_limit, 150_000);
+  const place = { file: tour, name: "x", height: 1 };
+  assert.equal((inputFor(mediaModel("tripo-i23d")!, "x", { variant: "p2", place }, "https://b/x.png") as Record<string, unknown>).face_limit, undefined, "seri P sudah kecil");
+  assert.equal((inputFor(mediaModel("tripo-i23d")!, "x", { variant: "h31" }, "https://b/x.png") as Record<string, unknown>).face_limit, undefined, "Generate 3D biasa tidak berubah");
+
+  assert.deepEqual(makingFor(db, tour, user), [{ id: r.id, name: "Patung gajah", height: 2.5 }]);
+  assert.deepEqual([makingFor(db, tour, other), makingFor(db, lain, user)], [[], []]);
+  assert.deepEqual(madeState(db, tour, user, r.id), { at: "busy" });
+  assert.equal(madeState(db, tour, other, r.id), undefined);
+  assert.equal(madeState(db, lain, user, r.id), undefined);
+  const glb = file(p1, "Patung gajah (AI 1).glb");
+  db.prepare("UPDATE media_jobs SET status='done', file_id=? WHERE id=?").run(glb, r.id);
+  assert.deepEqual(madeState(db, tour, user, r.id), { at: "done", source: { id: glb, name: "Patung gajah (AI 1).glb", bytes: 10 } });
+  assert.deepEqual(makingFor(db, tour, user), []);
+  assert.ok(objectSources(db, p1).has(glb), "hasilnya tidak menggantikan model yang tampil");
+  db.prepare("UPDATE media_jobs SET status='failed', error='Gagal' WHERE id=?").run(r.id);
+  assert.deepEqual(madeState(db, tour, user, r.id), { at: "failed", error: "Gagal" });
+  assert.equal(PhotoInput.safeParse({ photo, name: " ", height: 2.5, variant: "h31" }).success, false);
+  assert.equal(PhotoInput.safeParse({ photo, name: "Patung", height: 0, variant: "h31" }).success, false);
 });
 
 test("benda tambahan: tinggi, letak, dan hapus hanya berlaku lewat modelnya sendiri", () => {

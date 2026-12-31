@@ -5,6 +5,7 @@
 import { z } from "zod";
 import type { DB } from "./db.ts";
 import { m } from "./i18n.ts";
+import { ACTIVE, type PlaceFor } from "./media.ts";
 import { EditInput } from "./modelEdits.ts";
 import type { At } from "./ui/added3d.ts";
 import type { Edit } from "./ui/edit3d.ts";
@@ -78,7 +79,33 @@ export function objectFile(conn: DB, fileId: number, id: number): string | undef
 export function modelsUsing(conn: DB, sourceId: number): string[] {
   return conn.prepare("SELECT DISTINCT f.name FROM model_objects o JOIN files f ON f.id=o.file_id WHERE o.source_id=? ORDER BY f.name").pluck().all(sourceId) as string[];
 }
-/** File di proyek ini yang menjadi benda tambahan di model lain. */
+/** File di proyek ini yang menjadi benda tambahan di model lain, atau dibuat dari foto untuk itu. */
 export function objectSources(conn: DB, projectId: number): Set<number> {
-  return new Set(conn.prepare("SELECT DISTINCT o.source_id FROM model_objects o JOIN files s ON s.id=o.source_id WHERE s.project_id=?").pluck().all(projectId) as number[]);
+  return new Set(conn.prepare(`SELECT o.source_id FROM model_objects o JOIN files s ON s.id=o.source_id WHERE s.project_id=@p
+    UNION SELECT file_id FROM media_jobs WHERE project_id=@p AND kind='model' AND file_id IS NOT NULL AND json_extract(params, '$.place.file') IS NOT NULL`).pluck().all({ p: projectId }) as number[]);
+}
+
+// ---- Benda dari foto: model 3D-nya dibuat lewat lib/media.ts, lalu diletakkan pemintanya di penampil.
+
+/** Batas satu foto di Tripo. */
+export const MAX_PHOTO_BYTES = 20 * 1024 * 1024;
+export const PhotoInput = z.strictObject({ photo: z.number().int().positive(), name: ObjectInput.shape.name, height: HeightInput, variant: z.string().max(20) });
+/** Benda yang sedang dibuat dari foto. `id` = nomor permintaannya. */
+export type Making = { id: number; name: string; height: number };
+
+/** Permintaan yang masih berjalan milik orang ini untuk satu model. Orang lain tidak ikut meletakkannya. */
+export function makingFor(conn: DB, fileId: number, userId: number): Making[] {
+  const rows = conn.prepare(`SELECT id, params FROM media_jobs WHERE user_id=? AND kind='model' AND status IN ${ACTIVE} AND json_extract(params, '$.place.file')=? ORDER BY id`).all(userId, fileId) as { id: number; params: string }[];
+  return rows.map((r) => { const { name, height } = (JSON.parse(r.params) as { place: PlaceFor }).place; return { id: r.id, name, height }; });
+}
+
+export type MadeState = { at: "busy" } | { at: "done"; source: { id: number; name: string; bytes: number } } | { at: "failed"; error: string };
+/** Keadaan satu permintaan; undefined = bukan milik orang ini atau bukan untuk model ini. */
+export function madeState(conn: DB, fileId: number, userId: number, jobId: number): MadeState | undefined {
+  const j = conn.prepare(`SELECT j.status, j.error, f.id, f.name, f.size_bytes FROM media_jobs j LEFT JOIN files f ON f.id=j.file_id AND f.status='ready'
+    WHERE j.id=? AND j.user_id=? AND j.kind='model' AND json_extract(j.params, '$.place.file')=?`).get(jobId, userId, fileId) as { status: string; error: string | null; id: number | null; name: string; size_bytes: number } | undefined;
+  if (!j) return undefined;
+  if (j.status === "done") return j.id ? { at: "done", source: { id: j.id, name: j.name, bytes: j.size_bytes } } : { at: "failed", error: m("File hasilnya sudah dihapus.", "The result file has been deleted.") };
+  if (j.status === "failed" || j.status === "cancelled") return { at: "failed", error: j.error ?? m("Pembuatan dibatalkan.", "Generation was cancelled.") };
+  return { at: "busy" };
 }
