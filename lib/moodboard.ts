@@ -4,7 +4,6 @@ import type { DB } from "./db.ts";
 import { avatarUrl } from "./avatars.ts";
 import { m } from "./i18n.ts";
 import { modelMaterials } from "./model3d.ts";
-import type { SheetMaterial } from "./media.ts";
 
 export const MAX_BOARD_NOTES = 300;
 
@@ -137,7 +136,7 @@ type FeedBase = { id: number; authorId: number | null; author: string | null; ph
 export type FeedEntry = FeedBase & (
   | { t: "note"; title: string; body: string | null; url: string | null; ai: number }
   | { t: "image"; name: string; /** 1 bila formatnya bisa diolah model gambar (bukan GIF). */ editable: number }
-  | { t: "gen"; request: string | null; status: string; error: string | null; fileId: number | null; source: string | null; sourceId: number | null; ratio: string | null; marked: number; finishedTime: string | null; /** Isi papan material dan asalnya. */ materials: SheetMaterial[]; /** Temuan pemeriksaan papan. */ check: string[] }
+  | { t: "gen"; request: string | null; status: string; error: string | null; fileId: number | null; source: string | null; sourceId: number | null; ratio: string | null; marked: number; finishedTime: string | null }
 );
 
 const authorAt = (at: string) => `u.id AS authorId, u.name AS author, u.avatar, ${at} AS at, strftime('%Y-%m-%d', ${at}, '+7 hours') AS day, strftime('%H:%M', ${at}, '+7 hours') AS time`;
@@ -158,12 +157,11 @@ export function boardFeed(conn: DB, projectId: number, limit = FEED_LIMIT): Feed
       WHERE f.project_id=? AND f.board=1 AND f.status='ready' AND NOT EXISTS (SELECT 1 FROM media_jobs j WHERE j.file_id=f.id OR (j.board=1 AND j.source_file_id=f.id)) ORDER BY f.id DESC LIMIT ?`)
     .all(projectId, limit) as Row[];
   const gens = conn
-    .prepare(`SELECT 'gen' AS t, j.id, j.request, j.status, j.error, f.id AS fileId, s.name AS source, CASE WHEN s.status='ready' THEN s.id END AS sourceId, json_extract(j.params,'$.ratio') AS ratio, j.mark IS NOT NULL AS marked, json_extract(j.params,'$.materials') AS materials, json_extract(j.params,'$.check') AS 'check', strftime('%H:%M', j.finished_at, '+7 hours') AS finishedTime, ${authorAt("j.created_at")}
+    .prepare(`SELECT 'gen' AS t, j.id, j.request, j.status, j.error, f.id AS fileId, s.name AS source, CASE WHEN s.status='ready' THEN s.id END AS sourceId, json_extract(j.params,'$.ratio') AS ratio, j.mark IS NOT NULL AS marked, strftime('%H:%M', j.finished_at, '+7 hours') AS finishedTime, ${authorAt("j.created_at")}
       FROM media_jobs j LEFT JOIN users u ON u.id=j.user_id LEFT JOIN files f ON f.id=j.file_id AND f.status='ready' LEFT JOIN files s ON s.id=j.source_file_id
       WHERE j.project_id=? AND j.board=1 AND j.status <> 'cancelled' AND NOT (j.status='done' AND f.id IS NULL) ORDER BY j.id DESC LIMIT ?`)
-    .all(projectId, limit) as (Row & { materials: string | null; check: string | null })[];
-  const parsed = gens.map((g) => ({ ...g, materials: g.materials ? JSON.parse(g.materials) : [], check: g.check ? JSON.parse(g.check) : [] }));
-  return [...notes, ...images, ...parsed].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).slice(-limit)
+    .all(projectId, limit) as Row[];
+  return [...notes, ...images, ...gens].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).slice(-limit)
     .map(({ avatar, ...e }) => ({ ...e, photo: avatarUrl(e.authorId, avatar) }) as FeedEntry);
 }
 

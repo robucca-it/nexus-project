@@ -2,9 +2,8 @@ import { test } from "node:test";
 import assert from "./assertId.ts";
 import sharp from "sharp";
 import { createProject, openDb } from "../lib/db.ts";
-import { boardRatio, buildSheet, checkSheets, LABEL_MAX, LOOK_MAX, type Material, MAX_MATERIALS, readReference, teamPhotos, usableMaterials } from "../lib/materialBoard.ts";
+import { boardRatio, buildSheet, LABEL_MAX, LOOK_MAX, type Material, MAX_MATERIALS, readReference, teamPhotos, usableMaterials } from "../lib/materialBoard.ts";
 import { CATALOG_NAMES, MATERIAL_CATALOG } from "../lib/materialCatalog.ts";
-import { boardFeed } from "../lib/moodboard.ts";
 import { MAX_PROMPT } from "../lib/media.ts";
 import type { ObjectStore } from "../lib/storage.ts";
 
@@ -12,12 +11,12 @@ const mat = (label: string, look: string, o: Partial<Material> = {}): Material =
 const roster = mat("Bata roster", "terracotta", { catalog: "Bata roster" });
 
 test("papan material: contoh material berlabel, bentuk dari katalog, bukan gambar ruang", () => {
-  const { prompt: p, photos, materials } = buildSheet({ background: "warm off-white", materials: [roster, mat("Lampu", "small brass pendant", { from: "brand" })] }, 0)!;
+  const { prompt: p, photos, labels } = buildSheet({ background: "warm off-white", materials: [roster, mat("Lampu", "small brass pendant", { from: "brand" })] }, 0)!;
   assert.match(p, /exactly 2 material samples on a plain warm off-white background/);
   assert.match(p, /1\. "BATA ROSTER": terracotta; ventilation breeze blocks [^\n]*open geometric cut-out[^\n]*\n2\. "LAMPU": small brass pendant\n/);
   assert.match(p, /No other samples, room, building/);
   assert.doesNotMatch(p, /picture/);
-  assert.deepEqual([photos, materials], [[], [{ label: "BATA ROSTER", from: "permintaan" }, { label: "LAMPU", from: "brand" }]]);
+  assert.deepEqual([photos, labels], [[], ["BATA ROSTER", "LAMPU"]]);
 });
 
 test("papan material: label ganda, kosong, dan tanda kutip dibersihkan; tanpa material ditolak", () => {
@@ -62,32 +61,6 @@ test("papan material: jawaban terpanjang tetap muat dan aturan label tidak terpo
 test("katalog material: nama tidak ganda, muat sebagai label, dan bentuknya ringkas", () => {
   assert.equal(new Set(CATALOG_NAMES.map((n) => n.toLowerCase())).size, CATALOG_NAMES.length);
   for (const x of MATERIAL_CATALOG) assert.ok(x.name.length <= LABEL_MAX && x.form.length <= LOOK_MAX, `${x.name} ${x.form.length}`);
-});
-
-test("papan material: hasil diperiksa sekali; gagal memeriksa tidak mengubah hasil", async () => {
-  const { db, p1, p2, store, file } = await seed();
-  const a = file("a");
-  const user = Number(db.prepare("INSERT INTO users (name,email,password_hash,agency,role) VALUES ('U','u@x','x','WPB','staff')").run().lastInsertRowid);
-  const job = (params: object) => Number(db.prepare("INSERT INTO media_jobs (project_id,user_id,kind,model,prompt,params,est_usd,status,board,file_id,finished_at) VALUES (?,?,'image','nb3','x',?,0,'done',1,?,datetime('now'))").run(p1, user, JSON.stringify(params), a).lastInsertRowid);
-  const materials = [{ label: "TERASO", from: "foto" }];
-  const one = job({ sheet: true, materials }), edit = job({ sheet: true });
-  const check = (id: number) => JSON.parse(db.prepare("SELECT params FROM media_jobs WHERE id=?").pluck().get(id) as string).check;
-  let calls = 0;
-  const run = (issues: () => string[], project = p1) => checkSheets(db, store, project, async (_f, m) => { calls++; assert.deepEqual(m, materials); return issues(); });
-  await run(() => [], p2);
-  await run(() => ["Label  salah\neja.", " ", "b", "c", "d"]);
-  await run(() => ["lagi"]);
-  assert.deepEqual([calls, check(one), check(edit)], [1, ["Label salah eja.", "b", "c"], undefined]);
-  const two = job({ sheet: true, materials });
-  const log = console.error;
-  console.error = () => {};
-  try {
-    await run(() => { throw new Error("AI mati"); });
-  } finally {
-    console.error = log;
-  }
-  assert.deepEqual(check(two), []);
-  assert.deepEqual(boardFeed(db, p1).flatMap((e) => (e.t === "gen" ? [[e.materials.length, e.check.length]] : [])).sort(), [[0, 0], [1, 0], [1, 3]]);
 });
 
 test("papan material: foto tim terbaru dibaca, gambar AI dan berkas biasa tidak", async () => {

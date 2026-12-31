@@ -30,7 +30,7 @@ export function mediaHistory(conn: DB, projectId: number, userId: number, { boar
   const rows = conn
     .prepare(
       `SELECT j.id, j.kind, COALESCE(j.request, j.prompt) AS text, j.status, json_extract(j.params, '$.ratio') AS ratio, j.user_id IS ? AS mine, j.mark IS NOT NULL AS marked, json_extract(j.params, '$.sheet') IS NOT NULL AS sheet,
-              (SELECT group_concat(json_extract(x.value, '$.label'), ', ') FROM json_each(j.params, '$.materials') x) AS labels,
+              (SELECT group_concat(x.value, ', ') FROM json_each(j.params, '$.labels') x) AS labels,
               strftime('%Y-%m-%d %H:%M', j.created_at, '+7 hours') AS at, f.id AS fileId,
               (SELECT MAX(s.id) FROM media_jobs s WHERE s.file_id=j.source_file_id AND s.project_id=j.project_id) AS fromId
        FROM media_jobs j LEFT JOIN files f ON f.id=j.file_id AND f.status='ready' AND f.mime IN ('image/jpeg','image/png','image/webp')

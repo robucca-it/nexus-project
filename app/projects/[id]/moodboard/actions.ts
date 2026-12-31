@@ -10,7 +10,7 @@ import { AiError, planMaterials, readMediaContext } from "@/lib/ai";
 import { mediaBrand } from "@/lib/mediaBrand";
 import type { BriefFile } from "@/lib/briefFiles";
 import { boardRatio, buildSheet, MAX_PHOTOS, readReference, teamPhotos } from "@/lib/materialBoard";
-import { createJob, defaultModel, mediaModel, mediaUsage, type SheetMaterial } from "@/lib/media";
+import { createJob, defaultModel, mediaModel, mediaUsage } from "@/lib/media";
 import { applyContext, historyText, mediaHistory, needsContext } from "@/lib/mediaContext";
 import { mediaProvider } from "@/lib/mediaProvider";
 import { objectStore, StoreError } from "@/lib/storage";
@@ -90,7 +90,7 @@ async function generateConcept(fd: FormData) {
   let ratio = picked === "auto" ? null : picked;
   let source = sourceFileId;
   let instruction = request;
-  let ask: { model: string | undefined; prompt: string; ratio: string | null; sourceFileId: number | null; sheet?: SheetMaterial[]; photos?: Uint8Array[] } | null = null;
+  let ask: { model: string | undefined; prompt: string; ratio: string | null; sourceFileId: number | null; sheet?: string[]; photos?: Uint8Array[] } | null = null;
   try {
     const history = request ? mediaHistory(conn, p.id, user.id, { board: true }) : [];
     const row = mediaModel(defaultModel(provider, "image", source !== null));
@@ -121,7 +121,7 @@ async function generateConcept(fd: FormData) {
       const sheet = buildSheet(await planMaterials({ context: brief.text, brand: brand?.text ?? null, instruction, photos, attached: source !== null }, user.id), photos.length, source !== null);
       if (!sheet) back(path, "err", m("AI tidak menemukan material untuk ditampilkan. Sebutkan material yang diinginkan.", "The AI found no materials to show. Name the materials you want."));
       const model = defaultModel(provider, "image", sheet.photos.length > 0);
-      ask = { model, prompt: sheet.prompt, ratio: boardRatio(model, ratio), sourceFileId: source, sheet: sheet.materials, photos: sheet.photos.map((n) => photos[n - 1].data) };
+      ask = { model, prompt: sheet.prompt, ratio: boardRatio(model, ratio), sourceFileId: source, sheet: sheet.labels, photos: sheet.photos.map((n) => photos[n - 1].data) };
     }
   } catch (e) {
     if (e instanceof AiError) back(path, "err", e.message);

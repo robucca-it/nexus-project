@@ -3,7 +3,7 @@
 // - Claude (lib/ai.ts `planMaterials`) memilih material dari data proyek dan menyebut asalnya; usulannya sendiri dibatasi.
 // - Bentuk material yang dikenal diambil dari lib/materialCatalog.ts.
 // - Material yang terlihat di foto tim digambar dari foto itu, bukan dari teks saja.
-// - Tata letaknya ditulis di sini, dan hasilnya diperiksa lagi (`checkSheets`).
+// - Tata letaknya ditulis di sini.
 // Tidak bergantung pada Next.js supaya bisa diuji langsung.
 import sharp from "sharp";
 import type { BriefFile } from "./briefFiles.ts";
@@ -11,14 +11,14 @@ import type { DB } from "./db.ts";
 import { m } from "./i18n.ts";
 import { queued } from "./markImage.ts";
 import { catalogForm } from "./materialCatalog.ts";
-import { fitRatio, MAX_PROMPT, mediaModel, type SheetMaterial } from "./media.ts";
+import { fitRatio, MAX_PROMPT, mediaModel } from "./media.ts";
 import type { ObjectStore } from "./storage.ts";
 
 export type Material = {
   /** Tulisan di gambar. */ label: string;
   /** Nama di katalog; bentuknya diambil dari sana. */ catalog: string | null;
   /** Bahasa Inggris: warna, motif, finishing; ditambah bentuk bila tidak ada di katalog. */ look: string;
-  from: SheetMaterial["from"];
+  /** Asalnya; "usulan" = pilihan AI, dibatasi. */ from: "permintaan" | "foto" | "proyek" | "brand" | "usulan";
   /** Nomor foto acuan yang memperlihatkan material ini, mulai dari 1. */ photo: number | null;
 };
 export type MaterialPlan = { background: string; materials: Material[] };
@@ -57,7 +57,7 @@ export function usableMaterials(materials: readonly Material[], photos: number):
   return [...sourced, ...all.filter((x) => x.from === "usulan").slice(0, Math.max(0, FILL_UP_TO - sourced.length))];
 }
 
-export type Sheet = { prompt: string; materials: SheetMaterial[]; /** Nomor foto yang dikirim ke model, urut seperti di prompt. */ photos: number[] };
+export type Sheet = { prompt: string; labels: string[]; /** Nomor foto yang dikirim ke model, urut seperti di prompt. */ photos: number[] };
 
 /** Prompt papan material, atau null bila tidak ada material. `photos` = jumlah foto acuan yang dibaca Claude; `attached`: foto pertama dilampirkan pada permintaan ini, jadi selalu ikut dikirim. */
 export function buildSheet(plan: MaterialPlan, photos: number, attached = false): Sheet | null {
@@ -73,7 +73,7 @@ Write every label exactly once, spelled exactly as quoted, in small elegant uppe
   const heads = items.map((x, i) => `${i + 1}. "${x.label}"${x.photo === null ? "" : ` (same material as in picture ${used.indexOf(x.photo) + 1})`}: `);
   // Batas panjang prompt dibagi rata ke uraian material, supaya aturan label di akhir tidak pernah terpotong.
   const room = Math.floor((MAX_PROMPT - write(heads).length) / items.length);
-  return { prompt: write(items.map((x, i) => heads[i] + clean(x.look, room))), materials: items.map(({ label, from }) => ({ label, from })), photos: used };
+  return { prompt: write(items.map((x, i) => heads[i] + clean(x.look, room))), labels: items.map((x) => x.label), photos: used };
 }
 
 /** Rasio papan: pilihan pengguna, atau potret 3:4 (diterima semua model gambar). */
@@ -104,29 +104,5 @@ export async function readReference(conn: DB, store: ObjectStore, projectId: num
   } catch (e) {
     console.error("[moodboard acuan]", fileId, e);
     return { ok: false, error };
-  }
-}
-
-/**
- * Periksa papan yang baru jadi: label salah eja, contoh yang tidak sesuai labelnya, atau material yang hilang. Model
- * gambar bisa salah walau promptnya benar, jadi temuannya ditampilkan di bawah gambar. Tiap papan diperiksa sekali.
- * `check` = lib/ai.ts checkSheet. Kegagalan pemeriksaan tidak mengubah hasilnya.
- */
-export async function checkSheets(conn: DB, store: ObjectStore, projectId: number, check: (file: BriefFile, materials: SheetMaterial[]) => Promise<string[]>): Promise<void> {
-  const rows = conn
-    .prepare(`SELECT id, file_id, params FROM media_jobs WHERE project_id=? AND board=1 AND status='done' AND file_id IS NOT NULL AND json_type(params,'$.materials')='array'
-      AND json_type(params,'$.check') IS NULL AND finished_at > datetime('now','-1 hour') ORDER BY id LIMIT 3`)
-    .all(projectId) as { id: number; file_id: number; params: string }[];
-  for (const r of rows) {
-    // Diklaim dulu: halaman yang sama bisa terbuka di beberapa perangkat.
-    if (conn.prepare("UPDATE media_jobs SET params=json_set(params,'$.check',json('[]')) WHERE id=? AND json_type(params,'$.check') IS NULL").run(r.id).changes !== 1) continue;
-    try {
-      const img = await readReference(conn, store, projectId, r.file_id);
-      if (!img.ok) continue;
-      const issues = (await check(img.file, (JSON.parse(r.params) as { materials: SheetMaterial[] }).materials)).map((s) => s.replace(/\s+/g, " ").trim().slice(0, 160)).filter(Boolean).slice(0, 3);
-      if (issues.length) conn.prepare("UPDATE media_jobs SET params=json_set(params,'$.check',json(?)) WHERE id=?").run(JSON.stringify(issues), r.id);
-    } catch (e) {
-      console.error("[moodboard periksa]", r.id, e);
-    }
   }
 }
